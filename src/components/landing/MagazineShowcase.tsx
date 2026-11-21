@@ -90,16 +90,8 @@ const DEFAULTS = {
 };
 
 const CORRIDOR_DIM = 0.22;
-const TAP_SLOP = 6;
+const TAP_SLOP = 14;
 const TAP_MS = 600;
-/** v1.3.81 — jendela "jangan batalkan dulu" setelah lembaran mulai naik.
-    Bug yang dilaporkan owner: ketuk lembaran → popup live sempat terbuka
-    (atau belum sempat muncul) lalu langsung kembali ke tumpukan. Penyebabnya
-    tap kedua — entah double-click bawaan pengguna, entah ketukan iseng karena
-    animasi angkat terasa lama (≈0,6 detik). Sebelum v1.3.81 tap kedua saat
-    fokus aktif selalu memanggil `releaseFocus()`, membatalkan animasi tepat
-    sebelum iframe tampil. Sekarang tap pembatal diabaikan selama TAP_GUARD_MS. */
-const TAP_GUARD_MS = 700;
 /** v1.3.76: 1600 → 2048 — lembaran lebih besar & lebih rapat, jadi
     downscale pass pick dibuat lebih halus agar tepi tumpang-tindih tetap
     menunjuk lembaran yang benar-benar diketuk (1× render per klik). */
@@ -1135,14 +1127,37 @@ class MagazineScene {
 
     this.renderer.setClearColor(0x000000, 1);
     this.renderer.render(this.scene, this.camera);
+    const cx = Math.min(tw - 1, Math.floor(u * tw));
+    const cy = Math.min(th - 1, Math.floor((1 - v) * th));
+
     this.renderer.readRenderTargetPixels(
-      this.pickTarget,
-      Math.min(tw - 1, Math.floor(u * tw)),
-      Math.min(th - 1, Math.floor((1 - v) * th)),
-      1,
-      1,
-      this.pickBuffer
+      this.pickTarget, cx, cy, 1, 1, this.pickBuffer
     );
+
+    // v1.3.94 — 3×3 neighbourhood fallback: lembaran koridor tipis dilihat dari
+    // sudut curam sehingga 1 piksel di ujung/celah sering mengembalikan 0x000000
+    // (hit = -1). Sebelum menyerah, cek 8 tetangga terdekat (±1 px).
+    let hit = this.pickBuffer[0] - 1;
+    if (!(hit >= 0 && hit < this.settings().pages)) {
+      const offsets = [-1, 0, 1];
+      outer: for (const dy of offsets) {
+        for (const dx of offsets) {
+          if (dx === 0 && dy === 0) continue;
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (nx < 0 || ny < 0 || nx >= tw || ny >= th) continue;
+          this.renderer.readRenderTargetPixels(
+            this.pickTarget, nx, ny, 1, 1, this.pickBuffer
+          );
+          const h = this.pickBuffer[0] - 1;
+          if (h >= 0 && h < this.settings().pages) {
+            hit = h;
+            break outer;
+          }
+        }
+      }
+    }
+
     this.renderer.setRenderTarget(null);
     this.renderer.setClearColor(0x000000, 0);
     this.mesh.material = previous;
@@ -1150,17 +1165,16 @@ class MagazineScene {
       this.videoMeshes[i].visible = videoVisible[i];
     }
 
-    const hit = this.pickBuffer[0] - 1;
     return hit >= 0 && hit < this.settings().pages ? hit : -1;
   }
 
   private onTap(hit: number) {
     if (!this.settings().tapToView) return;
     if (this.focus.index >= 0) {
-      // v1.3.81 — lihat TAP_GUARD_MS: tap kedua terlalu cepat diabaikan,
-      // bukan membatalkan animasi angkat sebelum demo live tampil.
-      if (performance.now() - this.focusStamp < TAP_GUARD_MS) return;
-      this.releaseFocus();
+      // v1.3.94 — tap pada lembaran yang sedang terangkat / sudah live TIDAK
+      // pernah membatalkan fokus. Pembatalan hanya lewat: (1) closeLive
+      // (backdrop click), (2) tombol ✕, (3) Escape. Ini mencegah double-click
+      // atau tap iseng saat animasi angkat langsung menutup demo.
       return;
     }
     if (hit >= 0) {
@@ -1656,7 +1670,7 @@ export default function MagazineShowcase({
       mengetuk, jadi sisa gestur yang sama bisa langsung menutupnya. Beri jeda
       singkat sebelum klik-luar / tombol ✕ boleh menutup. */
   const closeLive = () => {
-    if (performance.now() - liveOpenedAt.current < 300) return;
+    if (performance.now() - liveOpenedAt.current < 600) return;
     sceneRef.current?.releaseFocus();
     setLive(null);
     setPreloadingIndex(null);
