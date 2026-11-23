@@ -698,8 +698,6 @@ class MagazineScene {
   private drag = { active: false, lastX: 0, id: -1 };
 
   private focus = { index: -1, t: 0, target: 0, fired: false };
-  /** Kapan fokus terakhir dimulai (ms) — dipakai guard tap pembatal. */
-  private focusStamp = 0;
 
   private tap = { x: 0, y: 0, at: 0, id: -1, hit: -1 };
 
@@ -1181,7 +1179,6 @@ class MagazineScene {
       this.focus.index = hit;
       this.focus.target = 1;
       this.focus.fired = false;
-      this.focusStamp = performance.now();
       this.onFocusStart?.(hit);
     }
   }

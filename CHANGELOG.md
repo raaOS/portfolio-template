@@ -3,6 +3,19 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.3.94] - 2026-11-21
+
+### Hero: Klik Lembaran Demo Kadang Tidak Membuka, dan Demo Live Langsung Tertutup
+
+Keluhan owner di koridor majalah 3D: kadang klik lembaran tidak bereaksi sama sekali, dan saat bereaksi demo live sempat membesar lalu langsung kembali ke tumpukan. Penyebabnya lebih dari satu, jadi empat hal diperbaiki sekaligus.
+
+- **Tap pada lembaran yang sedang/sudah terangkat tidak lagi menutup.** Dulu tap kedua (double-click, atau ketukan iseng karena animasi angkat terasa lama ≈0,6 detik) memanggil `releaseFocus()` begitu guard 700 ms lewat — persis saat overlay baru tampil. Sekarang menutup hanya lewat klik backdrop, tombol ✕, atau Escape; guard `TAP_GUARD_MS` + field `focusStamp` yang jadi tidak terpakai ikut dihapus.
+- **Toleransi geser tap 6 → 14 px.** Pergeseran kecil mouse/trackpad antara tekan dan lepas tidak lagi dianggap gestur drag koridor, sehingga tap tetap terbaca.
+- **Jeda tutup backdrop 300 → 600 ms.** Sisa klik/ketukan dari gestur pembuka tidak lagi menutup overlay live yang baru muncul.
+- **Pick 3×3 piksel.** Lembaran koridor tipis dilihat dari sudut curam; kalau piksel tepat di bawah kursor kosong (`-1`), 8 tetangga terdekat ikut diperiksa. Tetap memakai depth-buffer, jadi lembaran terdepan yang menang — bukan snap ke lembaran sembarang.
+
+**Bukti:** `tsc --noEmit` 0 error; `eslint` bersih pada file yang berubah; `vitest` `magazine-showcase` + `constants` **21/21 PASS**. Jalur tap/backdrop tidak bisa diuji di jsdom; diuji di Chromium (localhost:3000, 1280×574): tap tunggal → overlay live muncul & bertahan >5 dtk; double-tap 120 ms → overlay tetap muncul & bertahan >3 dtk (sebelumnya tidak pernah muncul); klik backdrop 750 ms setelah tap → overlay bertahan (sebelumnya tertutup); Esc dan backdrop setelah guard tetap menutup normal. Tidak ada perubahan route/API/D1.
+
 ## [1.3.93] - 2026-11-19
 
 ### Checkout Multi-Template + Kupon Diskon: Satu Tagihan QRIS, Diskon Dihitung Server
