@@ -3,6 +3,20 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.3.95] - 2026-11-25
+
+### Struktur: `MagazineShowcase.tsx` Dipecah Menjadi 5 Modul
+
+File hero koridor majalah sebelumnya **2.012 baris** dalam satu file sehingga sulit dibaca dan ditelusuri. Kini dipecah **tanpa perubahan perilaku**: kode dipindah apa adanya, bukan ditulis ulang.
+
+- `magazine/magazineConfig.ts` (255 baris) — konstanta, tipe, dan helper murni (`settingsFor`, `videoSlotIndices`, `previewVideoOf`, `templateIdOf`, dll.).
+- `magazine/magazineShaders.ts` (233 baris) — seluruh shader GLSL.
+- `magazine/magazineAtlas.ts` (146 baris) — pemuat gambar, kartu placeholder, atlas, `blankTexture`.
+- `magazine/MagazineScene.ts` (868 baris) — mesin 3D (render loop, fokus/live, pointer/wheel, lapisan video) **tetap satu kelas utuh** karena berbagi ~15 field di 25+ handler; memecah isinya berisiko memutus state, jadi hanya dipindah ke file sendiri.
+- `MagazineShowcase.tsx` (597 baris) — tinggal komponen React + `FallbackGrid` + overlay live. API publik tetap sama (`MagazineImage`, `sameOriginMediaUrl`, `previewVideoOf`, `templateIdOf`, `videoSlotIndices` di-re-export), jadi `LandingPage.tsx` dan unit test tidak berubah satu baris pun.
+
+**Bukti:** `tsc --noEmit` 0 error; `eslint` bersih pada kelima file; `vitest` `magazine-showcase` + `constants` **21/21 PASS**; tiap blok hasil pindahan dibandingkan byte-per-byte dengan `git show HEAD:` → **5/5 IDENTIK**. Uji di Chromium (localhost:3000, 1920×911): klik lembaran → demo terbuka (`iframe = 1`, judul "Demo live: Spatial Gallery"); tombol ✕ → tertutup (`0`); **klik lembaran segera setelah tutup (saat animasi turun) → langsung terbuka lagi (`1`)** — perilaku v1.3.94 tetap aman; klik backdrop di luar guard → tertutup (`0`); Escape → tertutup. Tidak ada perubahan route/API/D1.
+
 ## [1.3.94] - 2026-11-21
 
 ### Hero: Klik Lembaran Demo Kadang Tidak Membuka, dan Demo Live Langsung Tertutup
