@@ -1168,19 +1168,18 @@ class MagazineScene {
 
   private onTap(hit: number) {
     if (!this.settings().tapToView) return;
-    if (this.focus.index >= 0) {
-      // v1.3.94 — tap pada lembaran yang sedang terangkat / sudah live TIDAK
-      // pernah membatalkan fokus. Pembatalan hanya lewat: (1) closeLive
-      // (backdrop click), (2) tombol ✕, (3) Escape. Ini mencegah double-click
-      // atau tap iseng saat animasi angkat langsung menutup demo.
-      return;
-    }
-    if (hit >= 0) {
-      this.focus.index = hit;
-      this.focus.target = 1;
-      this.focus.fired = false;
-      this.onFocusStart?.(hit);
-    }
+    // Sedang naik / sudah live → tap TIDAK pernah membatalkan (v1.3.94).
+    if (this.focus.index >= 0 && this.focus.target === 1) return;
+    if (hit < 0) return;
+    // v1.3.94 — saat lembaran sedang TURUN (baru ditutup), tap harus langsung
+    // membuka lagi. Dulu `focus.index >= 0` membuat tap pertama setelah tutup
+    // diabaikan sampai animasi turun selesai (~0,56 dtk) → terasa "klik
+    // pertama gagal, klik kedua baru jalan".
+    if (hit !== this.focus.index) this.focus.t = 0;
+    this.focus.index = hit;
+    this.focus.target = 1;
+    this.focus.fired = false;
+    this.onFocusStart?.(hit);
   }
 
   private onKeyDown = (event: KeyboardEvent) => {
@@ -1242,19 +1241,22 @@ class MagazineScene {
        di container me-retarget click ke container, sehingga tombol overlay
        tak pernah terpicu (bug: Tab Baru tidak membuka tab apa pun). */
     if (event.target !== this.renderer.domElement) return;
+    // Lembaran sedang naik / live → tap diabaikan; selain itu (diam atau
+    // sedang turun) hit dihitung supaya tap saat turun bisa langsung membuka.
+    const rising = this.focus.index >= 0 && this.focus.target === 1;
     this.tap = {
       x: event.clientX,
       y: event.clientY,
       at: performance.now(),
       id: event.pointerId,
       hit:
-        this.focus.index < 0 && this.settings().tapToView
+        !rising && this.settings().tapToView
           ? this.pick(event.clientX, event.clientY)
           : -1,
     };
     this.container.setPointerCapture?.(event.pointerId);
 
-    if (this.focus.index >= 0) return;
+    if (rising) return;
     this.drag.active = true;
     this.drag.lastX = event.clientX;
     this.drag.id = event.pointerId;
