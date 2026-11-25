@@ -100,6 +100,13 @@ body.mag-live-active .mag-stage {
   z-index: 35;
 }
 
+/* v1.3.97 — saat demo live terbuka, kanvas koridor (termasuk lapisan
+   Video Hero dan posternya) disembunyikan total. Tumpukan hanya boleh
+   terlihat sebelum demo dibuka; latar belakang brand tetap tampil. */
+body.mag-live-active .mag-stage canvas {
+  visibility: hidden;
+}
+
 body.mag-live-active .wave-nav-floating {
   opacity: 0;
   pointer-events: none;

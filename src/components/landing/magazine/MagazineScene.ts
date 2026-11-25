@@ -452,6 +452,14 @@ export class MagazineScene {
     }
   }
 
+  /** v1.3.97 — matikan seluruh Video Hero tanpa menunggu frame render
+      berikutnya. Dipanggil tepat saat lembaran diketuk; `updateVideos`
+      tetap menjadi penjaga rutin tiap frame setelahnya. */
+  private suspendVideos() {
+    for (const mesh of this.videoMeshes) mesh.visible = false;
+    for (const el of this.videoEls) el.pause();
+  }
+
   /** Tab tersembunyi → jeda semua video (hemat baterai); saat kembali
       tampil, updateVideos (tiap frame) otomatis memutarnya lagi. */
   private onVisibilityChange = () => {
@@ -544,6 +552,10 @@ export class MagazineScene {
     // Sedang naik / sudah live → tap TIDAK pernah membatalkan (v1.3.94).
     if (this.focus.index >= 0 && this.focus.target === 1) return;
     if (hit < 0) return;
+    // v1.3.97 — hentikan Video Hero SEKETIKA saat lembaran diketuk, jangan
+    // menunggu frame berikutnya. Lembaran naik/live tidak boleh menampilkan
+    // video sama sekali (permintaan owner: Video Hero hanya di tumpukan).
+    this.suspendVideos();
     // v1.3.94 — saat lembaran sedang TURUN (baru ditutup), tap harus langsung
     // membuka lagi. Dulu `focus.index >= 0` membuat tap pertama setelah tutup
     // diabaikan sampai animasi turun selesai (~0,56 dtk) → terasa "klik

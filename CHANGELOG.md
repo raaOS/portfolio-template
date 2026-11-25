@@ -3,6 +3,19 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.3.97] - 2026-11-26
+
+### Hero: Video Hero Hanya di Tumpukan, Tidak Tampak Saat Demo Live
+
+Keluhan owner: Video Hero masih terlihat seperti “terbawa” ke demo live dan mengganggu latar belakang; demo juga terasa menunggu video ditutup dulu.
+
+- **Video dihentikan seketika saat lembaran diketuk.** `onTap` kini memanggil `suspendVideos()` langsung (sembunyikan semua mesh video + `pause()` elemen `<video>`), tidak menunggu frame render berikutnya. Selama lembaran naik dan demo live terbuka, tidak ada Video Hero yang diputar.
+- **Kanvas koridor disembunyikan total saat demo live aktif.** Satu aturan CSS `body.mag-live-active .mag-stage canvas { visibility: hidden; }` menghilangkan tumpukan 3D, poster, dan sisa Video Hero dari latar belakang demo. Latar belakang brand (split off-white/biru) tetap terlihat, jadi tidak ada lagi “bg visual glitch”.
+- **Video kembali normal setelah demo ditutup.** Saat lembaran turun dan kembali ke tumpukan, `updateVideos` memutar lagi video seperti sebelumnya.
+- **Temuan data (belum diubah):** video yang terpasang di slot `os-desktop` di D1 berisi rekaman **Spatial Gallery** (biru KVS), dan `public/landing/os-desktop.webp` juga gambar Spatial Gallery; `spatial-gallery.webp`/`infinite-canvas.webp` masih berupa layar loading. Rekam ulang + unggah lewat panel **Video Hero** (poster otomatis ikut dibuat) agar cover cocok dengan demo yang dibuka.
+
+**Bukti:** `tsc --noEmit` 0 error; `eslint` bersih; `vitest` magazine-showcase **15/15** + constants **6/6 PASS**. Browser lokal (Chromium, 1920×855): sebelum klik kanvas `visibility: visible`, video playing; setelah klik video `paused` seketika; saat live `live: true` + kanvas `visibility: hidden` + iframe 1094×684; setelah Esc kanvas `visible` lagi dan video resume. Tidak ada perubahan route/API/D1.
+
 ## [1.3.96] - 2026-11-25
 
 ### Hero: Demo Live Tidak Lagi Memuat Ulang Saat Lembaran Selesai Terangkat
