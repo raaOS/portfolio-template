@@ -52,5 +52,7 @@ Temuan:
 
 ## Status
 
-- **Belum deploy** (produksi masih 1.3.94; 1.3.95 refactor + 1.3.96 fix menunggu perintah owner).
+- **Sudah deploy produksi 2026-11-25** (`npm run deploy`, exit 0). Pre-deploy gates lolos: compat audit 0 blocker, `tsc` 0, `eslint src` bersih, `vitest` **158 file / 1.378 test PASS**. Worker version **`5584ec88-38e0-4b6e-8124-be565d023be9`** (`portfolio-os-template`).
+- Verifikasi produksi `https://makeitbetter.my.id`: `GET /api/health` → `version: "1.3.96"`, `database: "connected"`; `GET /api/os/version` → `1.3.96`; homepage 200.
+- Uji browser produksi (Chromium, 1264×771): satu klik lembaran → overlay live + iframe `opacity: 1` tanpa pil memuat (`/preview/os-desktop`), bertahan >3 dtk; Esc menutup; klik lagi membuka lagi dengan demo langsung siap; Esc menutup. (Deploy ini sekaligus membawa refactor v1.3.95 yang sebelumnya belum terpasang.)
 - Tidak ada perubahan route/API/D1.
