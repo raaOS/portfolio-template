@@ -150,9 +150,6 @@ export default function MagazineShowcase({
 
   /** Kapan overlay live terakhir kali dipasang (ms) — guard tutup tak sengaja. */
   const liveOpenedAt = useRef(0);
-  /** Indeks yang sedang ditayangkan; dipakai agar `liveReady` tidak di-reset
-      saat `onLive` terpanggil ulang hanya karena rect berubah (resize). */
-  const liveIndexRef = useRef(-1);
 
   // Ref agar callback terbaru terpakai tanpa meresefkan scene (disinkronkan
   // di effect — pola wajib React Compiler; lihat Dock.tsx isClientHydrated).
@@ -193,21 +190,21 @@ export default function MagazineShowcase({
     }
     /* eslint-enable react-hooks/set-state-in-effect */
     scene.onFocusStart = (index) => {
+      // Tap baru selalu memasang iframe (baru) untuk lembaran itu, jadi
+      // kesiapan di-reset. Kalau iframe preload sudah selesai dimuat saat
+      // lembaran masih naik, `onLoad` sudah menyalakan `liveReady` lagi —
+      // `onLive` di bawah sengaja TIDAK me-reset-nya.
+      setLiveReady(false);
       setPreloadingIndex(index);
     };
     scene.onLive = (index, rect) => {
-      // Hanya reset kesiapan jika lembaran memang berganti. `setSize` memanggil
-      // `onLive` lagi setiap container berubah ukuran; dulu itu mengembalikan
-      // iframe ke opacity 0 padahal `onLoad` sudah lewat → demo tampak hitam.
-      if (index !== liveIndexRef.current) {
-        liveIndexRef.current = index;
-        setLiveReady(false);
-      }
+      // Jangan sentuh `liveReady` di sini: iframe preload & live satu elemen.
+      // Dulu reset di sini memaksa demo memuat ulang tepat saat lembaran
+      // selesai terangkat (poster + "Memuat demo live…" tampil lebih lama).
       liveOpenedAt.current = performance.now();
       setLive({ index, rect });
     };
     scene.onLiveEnd = () => {
-      liveIndexRef.current = -1;
       liveOpenedAt.current = 0;
       setLive(null);
       setPreloadingIndex(null);
@@ -259,9 +256,6 @@ export default function MagazineShowcase({
     setPreloadingIndex(null);
     setLiveReady(false);
   };
-  const liveImage = live
-    ? images[live.index % Math.max(1, images.length)]
-    : null;
 
   if (fallback) {
     return (
@@ -333,62 +327,73 @@ export default function MagazineShowcase({
           </span>
         )}
 
-        {/* Preload iframe di background saat lembaran mulai terangkat */}
-        {preloadingIndex !== null && !live && images[preloadingIndex % images.length] && (
-          <iframe
-            src={previewUrlOf(images[preloadingIndex % images.length])}
-            title="Preload live demo"
-            tabIndex={-1}
-            aria-hidden="true"
-            onLoad={() => setLiveReady(true)}
-            style={{
-              position: 'absolute',
-              width: '1px',
-              height: '1px',
-              opacity: 0,
-              pointerEvents: 'none',
-              border: 0,
-            }}
-          />
-        )}
+        {/* Satu iframe dipakai untuk preload & live (v1.3.96). Elemen yang sama
+            dipertahankan saat lembaran terangkat supaya demo TIDAK memuat ulang;
+            dulu preload dibuang dan iframe live memuat dari nol sehingga poster
+            "Memuat demo live…" tampil ~1 dtk lebih lama — jendela itu membuat
+            pengguna mengklik lagi dan backdrop menutup demo. */}
+        {(live || preloadingIndex !== null) && (() => {
+          const index = live?.index ?? preloadingIndex ?? -1;
+          const img =
+            index >= 0 ? images[index % Math.max(1, images.length)] : undefined;
+          if (!img) return null;
+          // Tanpa previewUrl tidak ada demo yang bisa ditayangkan — jangan
+          // memasang iframe ber-src kosong (itu memuat halaman ini sendiri).
+          const previewUrl = previewUrlOf(img);
+          if (!previewUrl) return null;
 
-        {/* Demo LIVE sungguhan ditumpangkan presisi di atas lembaran
-            terangkat (Opsi 2). Scaled 1440x900 desktop viewport utuh (16:10 rasio asli);
-            header bar elegan di atas frame sehingga isi website 100% utuh tanpa kepotong;
-            klik di luar / ✕ / Esc menutup demo. */}
-        {live && liveImage && (() => {
-          const scale = live.rect.width / DESIGN_WIDTH;
-          const isTightTop = live.rect.top < 46;
+          const scale = live ? live.rect.width / DESIGN_WIDTH : 0.0007;
+          const isTightTop = live ? live.rect.top < 46 : false;
 
           return (
             <>
-              {/* Backdrop untuk klik di luar menutup */}
+              {/* Backdrop klik-di-luar. `display:none` saat preload supaya
+                  posisi anak tetap stabil (iframe tidak di-remount). Saat live,
+                  klik backdrop diabaikan sampai iframe selesai dimuat: poster
+                  masih tampil, jadi klik ulang di posisi kartu asal tidak boleh
+                  menutup demo yang sebenarnya baru akan muncul. */}
               <div
-                onClick={closeLive}
+                key="mag-backdrop"
+                onClick={() => {
+                  if (liveReady) closeLive();
+                }}
                 style={{
+                  display: live ? 'block' : 'none',
                   position: 'absolute',
                   inset: 0,
                   zIndex: 2,
                   background: 'rgba(0,0,0,0.4)',
-
-                  cursor: 'zoom-out',
+                  cursor: liveReady ? 'zoom-out' : 'default',
                 }}
               />
 
-              {/* Kontainer frame live tepat di atas lembaran 3D */}
+              {/* Kontainer frame live tepat di atas lembaran 3D (atau 1x1
+                  tersembunyi saat preload — elemen & iframe tetap sama). */}
               <div
-                style={{
-                  position: 'absolute',
-                  left: live.rect.left,
-                  top: live.rect.top,
-                  width: live.rect.width,
-                  height: live.rect.height,
-                  zIndex: 3,
-                  borderRadius: 0,
-                  background: '#0d0d12',
-                  boxShadow: 'none',
-
-                }}
+                key="mag-frame"
+                style={
+                  live
+                    ? {
+                        position: 'absolute',
+                        left: live.rect.left,
+                        top: live.rect.top,
+                        width: live.rect.width,
+                        height: live.rect.height,
+                        zIndex: 3,
+                        borderRadius: 0,
+                        background: '#0d0d12',
+                        boxShadow: 'none',
+                      }
+                    : {
+                        position: 'absolute',
+                        width: 1,
+                        height: 1,
+                        overflow: 'hidden',
+                        opacity: 0,
+                        pointerEvents: 'none',
+                        border: 0,
+                      }
+                }
               >
                 {/* v1.3.81 — selama iframe belum selesai dimuat, tampilkan
                     tangkapan layar lembaran + label "memuat" agar pengguna
@@ -401,7 +406,7 @@ export default function MagazineShowcase({
                       position: 'absolute',
                       inset: 0,
                       zIndex: 1,
-                      backgroundImage: `url(${srcOf(liveImage)})`,
+                      backgroundImage: `url(${srcOf(img)})`,
                       backgroundSize: 'cover',
                       backgroundPosition: 'center',
                     }}
@@ -467,7 +472,7 @@ export default function MagazineShowcase({
                           letterSpacing: '0.01em',
                         }}
                       >
-                        {altOf(liveImage) || 'Live Demo'}
+                        {altOf(img) || 'Live Demo'}
                       </span>
                       <span
                         style={{
@@ -490,9 +495,9 @@ export default function MagazineShowcase({
                         sedang dilihat: /checkout?template=<id> memilih
                         template itu di form checkout. */}
                     <Link
-                      href={`/checkout?template=${templateIdOf(liveImage)}`}
-                      title={`Pesan template ${altOf(liveImage) || ''}`.trim()}
-                      aria-label={`Pesan template ${altOf(liveImage) || 'ini'}`}
+                      href={`/checkout?template=${templateIdOf(img)}`}
+                      title={`Pesan template ${altOf(img) || ''}`.trim()}
+                      aria-label={`Pesan template ${altOf(img) || 'ini'}`}
                       style={{
                         color: '#fff',
                         textDecoration: 'none',
@@ -511,7 +516,7 @@ export default function MagazineShowcase({
 
                     <button
                       type="button"
-                      onClick={() => openDemo(liveImage)}
+                      onClick={() => openDemo(img)}
                       title="Buka di tab baru"
                       aria-label="Buka demo di tab baru"
                       style={{
@@ -563,8 +568,10 @@ export default function MagazineShowcase({
                   }}
                 >
                   <iframe
-                    src={previewUrlOf(liveImage)}
-                    title={`Demo live: ${altOf(liveImage) || 'template'}`}
+                    src={previewUrl}
+                    title={`Demo live: ${altOf(img) || 'template'}`}
+                    tabIndex={live ? undefined : -1}
+                    aria-hidden={live ? undefined : true}
                     onLoad={() => setLiveReady(true)}
                     style={{
                       width: `${DESIGN_WIDTH}px`,

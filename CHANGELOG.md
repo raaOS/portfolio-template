@@ -3,6 +3,19 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.3.96] - 2026-11-25
+
+### Hero: Demo Live Tidak Lagi Memuat Ulang Saat Lembaran Selesai Terangkat
+
+Keluhan owner: butuh 2–3 klik sebelum demo template benar-benar terbuka; klik pertama sempat mengangkat lembaran lalu seolah kembali ke tumpukan. v1.3.94 sudah memperbaiki tap/guard, tetapi akar berikutnya baru terukur sekarang.
+
+- **Satu iframe untuk preload + live.** Dulu iframe preload dibuang tepat saat `onLive`, lalu iframe live dimuat dari nol; `onLive` juga me-reset `liveReady` sehingga poster "Memuat demo live…" tampil lagi. Sekarang elemen iframe yang sama dipakai dari preload sampai live (`timeOrigin` dokumen tidak berubah, hanya 1 iframe sepanjang transisi), jadi demo sudah terlihat begitu lembaran selesai naik.
+- **Backdrop tidak menutup selama demo belum siap.** Sebelum iframe `onLoad`, klik di luar frame (termasuk di posisi kartu asal) diabaikan — dulu klik kedua di posisi itu menutup overlay yang masih menampilkan poster, terasa seperti "kembali ke tumpukan". Tombol ✕ dan Escape tetap bisa menutup kapan saja.
+- **Preload tidak bisa di-Tab/dibacakan.** Iframe preload (1×1, transparan) memakai `tabIndex=-1` + `aria-hidden`; keduanya dilepas saat live.
+- Lembaran tanpa `previewUrl` tidak lagi memasang iframe ber-`src` kosong.
+
+**Bukti:** `tsc --noEmit` 0 error; `eslint src` bersih; `vitest` penuh **158 file / 1.378 test PASS**. Chromium build produksi lokal (1264×771, tab visible): preload muncul 254 ms setelah klik (1×1, opacity 0), live 862 ms — pada sampel pertama live iframe sudah `opacity: 1`, tanpa pil "Memuat…", dan `timeOrigin` iframe tetap sama (tidak ada muat ulang). Proxy yang menunda `/preview/*` 4 dtk: saat live tetapi iframe masih `opacity: 0` + pil memuat, klik backdrop **tidak menutup**; setelah iframe siap, backdrop menutup normal. Klik di dalam demo tidak menutup; ✕ dan Esc menutup; klik lembaran segera setelah tutup (saat animasi turun) langsung membuka lagi. Tidak ada perubahan route/API/D1.
+
 ## [1.3.95] - 2026-11-25
 
 ### Struktur: `MagazineShowcase.tsx` Dipecah Menjadi 5 Modul
