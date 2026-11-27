@@ -24,7 +24,7 @@ Temuan:
 1. **Video memang berhenti ±200 ms setelah klik** — bukan tetap diputar saat live. Penyebab yang terlihat sebagai "Video Hero kebawa" adalah **tumpukan koridor + poster/cover lembaran masih tampak di belakang overlay live**, karena backdrop hanya `rgba(0,0,0,0.4)`.
 2. **Poster/screenshot ikut terlihat di latar belakang** saat live; pada slot `os-desktop`, poster itu berasal dari rekaman/video yang sama sehingga tampak seperti Video Hero yang belum hilang.
 3. **Iframe live sudah mulai dimuat bersamaan dengan video dihentikan** (bukan setelah video ditutup), tetapi overlay baru muncul setelah animasi angkat ±0,56 dtk selesai.
-4. **Temuan data:** `heroVideos` D1 hanya berisi `os-desktop → hero-os-desktop.mp4`, tetapi isi rekamannya adalah **Spatial Gallery** (biru KVS). `heroPosters` kosong (video diunggah sebelum fitur auto-poster v1.3.57). `public/landing/os-desktop.webp` juga gambar Spatial Gallery; `spatial-gallery.webp` dan `infinite-canvas.webp` masih berupa layar loading. Ini masalah konten, bukan kode — belum diubah.
+4. **Temuan data:** `heroVideos` D1 hanya berisi `os-desktop → hero-os-desktop.mp4`, tetapi isi rekamannya adalah **Spatial Gallery** (biru KVS). `heroPosters` kosong (video diunggah sebelum fitur auto-poster v1.3.57). `public/landing/os-desktop.webp` juga gambar Spatial Gallery; `spatial-gallery.webp` dan `infinite-canvas.webp` masih berupa layar loading. Ini masalah konten, bukan kode — **cover statis sudah dirapikan** (lihat bagian Cover Statis), video masih perlu rekam ulang.
 
 ## Perbaikan
 
@@ -32,6 +32,9 @@ Temuan:
 |---|---|
 | `src/components/landing/magazine/MagazineScene.ts` | Tambah `suspendVideos()` (sembunyikan semua `videoMeshes` + `pause()` semua elemen `<video>`), dipanggil **langsung di `onTap`** sebelum animasi angkat. Tidak menunggu frame render berikutnya. |
 | `src/components/landing/landing.css` | `body.mag-live-active .mag-stage canvas { visibility: hidden; }` — saat demo live aktif, seluruh kanvas koridor (termasuk poster/Video Hero) disembunyikan. Latar belakang brand (split off-white/biru) tetap terlihat. |
+| `public/landing/os-desktop.webp` | Diganti tangkapan layar asli `/preview/os-desktop` (desktop + Finder + dock), 1280×800 WebP q80. |
+| `public/landing/infinite-canvas.webp` | Diganti tangkapan kanvas + panel detail proyek (`/preview/infinite-canvas`, zoom 25%), 1280×800 WebP q80. |
+| `public/landing/spatial-gallery.webp` | Diganti tangkapan dinding poster 3D (`/preview/spatial-gallery`), 1280×800 WebP q80. |
 | `src/lib/constants.ts` | `APP_VERSION` 1.3.96 → **1.3.97** |
 | `CHANGELOG.md` | entri `[1.3.97]` |
 | `docs/tracker/INDEX_TRACKER.md` | entri #197 |
@@ -51,8 +54,20 @@ Tidak ada perubahan route, API, D1, atau R2. Video kembali diputar otomatis sete
 - Screenshot live: tidak ada tumpukan/poster/Video Hero di sekitar demo; hanya latar split off-white/biru yang diredupkan.
 - Setelah Esc + fokus tab: kanvas `visibility: visible` lagi, iframe 0, video `paused: false` (resume).
 
+### Cover statis (2026-11-27)
+
+Ketiga cover lama tidak mewakili demo: `os-desktop.webp` berisi Spatial Gallery, `infinite-canvas.webp` layar "hello", `spatial-gallery.webp` layar loading. Diambil ulang dari demo asli dengan Playwright (Chromium headless, viewport 1440×900), lalu dikonversi ke 1280×800 WebP q80 (rasio 16:10 sama dengan halaman majalah 960×600).
+
+| File | Sumber | Ukuran |
+|---|---|---|
+| `public/landing/os-desktop.webp` | `/preview/os-desktop` setelah 10 dtk (desktop, Finder "Tentang Saya", welcome note, dock) | 160,3 KB |
+| `public/landing/infinite-canvas.webp` | `/preview/infinite-canvas`, zoom 25%, klik kartu proyek (kanvas + panel detail "Politik Pop Digital") | 29,5 KB |
+| `public/landing/spatial-gallery.webp` | `/preview/spatial-gallery` setelah 10 dtk (dinding poster 3D) | 54,2 KB |
+
+Verifikasi: ketiga file dimuat `200` di hero (`/landing/*.webp`), tidak ada request gagal, dan tampil di tumpukan (screenshot `scratch/hero-covers-stack.png`). Cover `os-desktop` memakai wallpaper demo apa adanya (tengkorak) — ini konten demo, bukan lagi gambar Spatial Gallery. Video `hero-os-desktop.mp4` **belum** diubah dan masih berisi Spatial Gallery, jadi saat video diputar di tumpukan isinya masih tidak cocok.
+
 ## Status
 
 - **Kode + dokumen + gate selesai; BELUM deploy.** Produksi masih `1.3.96`.
 - Deploy hanya dijalankan setelah perintah owner.
-- Tindak lanjut konten yang disarankan (di luar kode): rekam ulang demo **OS Desktop** dan unggah ke slot `os-desktop` lewat panel **Video Hero**; poster otomatis akan dibuat dan menggantikan screenshot statis. Ganti juga `public/landing/*.webp` yang masih menampilkan layar loading bila ingin cover statis yang rapi.
+- Cover statis ketiga template **sudah** diganti tangkapan layar asli demo (1280×800 WebP). Tindak lanjut konten yang tersisa: rekam ulang demo **OS Desktop** dan unggah ke slot `os-desktop` lewat panel **Video Hero**; poster otomatis akan dibuat dan menggantikan cover statis saat video tersedia.
