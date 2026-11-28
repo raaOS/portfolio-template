@@ -137,11 +137,33 @@ dibuat saat rekaman).
   poster, lalu `Escape` → jumlah modal `0`; screenshot sebelum/sesudah
   tersimpan di `scratch/hero-verify/`. Tanpa console error.
 
-## Belum selesai / langkah berikutnya
+## Bagian 4 — Deploy Produksi (2026-11-28)
 
-1. **Deploy** v1.3.97 + v1.3.98 hanya atas perintah owner (produksi masih
-   v1.3.96; `/api/health` terverifikasi `1.3.96`).
-2. Setelah deploy: verifikasi di produksi (a) video hero tidak tampak selama
-   demo live, (b) Escape menutup modal Spatial Gallery.
-3. Housekeeping: hapus `UPLOAD SEMENTARA/` (kredensial plaintext) setelah tidak
-   diperlukan; sudah masuk `.gitignore` sebagai pengaman.
+- `npm run deploy` **exit 0**: pre-deploy lulus (TypeScript 0 error, ESLint bersih,
+  vitest **159 file / 1.382 test PASS**, Workers compat audit 0 blocker), lalu
+  OpenNext build + wrangler deploy.
+- Worker `portfolio-os-template`, Version ID
+  `cd290af1-39ea-4147-a83e-926b048317d6`; 15 aset statis baru ter-upload
+  (termasuk cover `landing/*.webp` v1.3.97).
+- `/api/health` produksi → `version: "1.3.98"`, `database: connected`.
+- Push GitHub: `18503e2..59b5fc0` (11 commit tertunda), pre-push audit/tsc/eslint lulus.
+- `UPLOAD SEMENTARA/` sudah dihapus dari mesin owner; tidak pernah masuk commit
+  (gitignored), terverifikasi lewat `git log --all -- "UPLOAD SEMENTARA"` = kosong.
+
+### Verifikasi produksi pasca-deploy (browser, Chromium 1440×900 + GPU)
+
+| Skenario | Hasil terukur |
+|---|---|
+| Hero idle | 3 video hero `paused: false` (t 3,6–3,8 dtk), kanvas `visible` |
+| Klik lembaran → demo live | `body.mag-live-active` aktif, `.mag-stage canvas` `visibility: hidden`, ketiga video `paused: true`, iframe `/preview/spatial-gallery` |
+| Selama live +1,5 dtk | kondisi sama — tidak ada koridor/video di belakang overlay (screenshot `prod-live-open.png`) |
+| Escape saat live | kelas live dilepas, kanvas `visible`, ketiga video resume (t 4,6–4,8 dtk) |
+| Spatial Gallery: klik poster → modal → Escape | modal terbuka, skip-link `z-[100000]` ada, Escape → jumlah modal `0` (screenshot sebelum/sesudah) |
+| Console error | **0** di kedua halaman |
+
+## Status akhir
+
+Selesai dan ter-deploy. Tidak ada langkah tersisa. Kalau kelak rekaman hero
+diganti lagi, ulangi Bagian 1 (rekam) + Bagian 3 (upload) — panel Video Hero
+manual maupun endpoint admin menghasilkan data yang sama.
+
