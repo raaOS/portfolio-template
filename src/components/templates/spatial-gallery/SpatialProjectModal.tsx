@@ -28,7 +28,11 @@ export function SpatialProjectModal({ project, onClose }: SpatialProjectModalPro
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (document.querySelector('[class*="z-[100000]"]')) return;
+      // Lightbox galeri memakai Escape sendiri; jangan ikut menutup panel
+      // selama lightbox masih ter-mount (termasuk animasi exit 200 ms).
+      // Jangan pakai selector kelas z-index: skip-link global di layout juga
+      // memuat `z-[100000]`, sehingga panel tidak pernah bisa ditutup.
+      if (document.querySelector('[data-lightbox-root]')) return;
       onClose();
     };
     window.addEventListener('keydown', handleKeyDown);

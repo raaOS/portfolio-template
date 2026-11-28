@@ -118,6 +118,7 @@ export default function LightboxGallery({
         role="dialog"
         aria-label={groupName ? `Gallery: ${groupName}` : 'Image gallery'}
         aria-modal="true"
+        data-lightbox-root=""
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}

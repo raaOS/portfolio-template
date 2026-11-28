@@ -3,6 +3,18 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.3.98] - 2026-11-27
+
+### Spatial Gallery: Escape Kembali Menutup Modal Project
+
+Ditemukan saat merekam ulang Video Hero: menekan **Esc** tidak menutup modal detail project di template Spatial Gallery — teks di dalam modal justru ikut terseleksi saat drag berikutnya. Klik tombol ✕ tetap bekerja, jadi masalah hanya di jalur keyboard.
+
+- **Akar masalah:** guard di `SpatialProjectModal` memakai `document.querySelector('[class*="z-[100000]"]')` untuk mendeteksi lightbox galeri. Selector substring itu juga cocok dengan **skip-link global** di `src/app/layout.tsx` yang selalu ada di DOM dengan kelas `focus:z-[100000]`, sehingga handler Escape selalu berhenti lebih awal dan `onClose()` tidak pernah dipanggil.
+- **Perbaikan presisi:** root `LightboxGallery` diberi penanda stabil `data-lightbox-root`; modal kini hanya melewati Escape bila penanda itu ada (lightbox benar-benar terbuka, termasuk animasi exit 200 ms). Tidak ada perubahan perilaku lightbox.
+- **Regresi dikunci test:** 4 test baru — Esc menutup panel, Esc diabaikan saat lightbox terbuka, skip-link `z-[100000]` tidak menghalangi Esc, dan tombol Tutup memanggil `onClose`.
+
+**Bukti:** `tsc --noEmit` 0 error; `eslint src` bersih; `vitest` penuh **159 file / 1.382 test PASS** (4 test baru). Tidak ada perubahan route/API/D1.
+
 ## [1.3.97] - 2026-11-26
 
 ### Hero: Video Hero Hanya di Tumpukan, Tidak Tampak Saat Demo Live
