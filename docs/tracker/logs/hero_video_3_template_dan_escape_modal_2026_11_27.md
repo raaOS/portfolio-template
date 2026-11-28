@@ -86,9 +86,62 @@ Perilaku lightbox tidak berubah: selama lightbox ter-mount (termasuk animasi exi
 - Rekaman: frame awal/tengah/akhir tiap klip diperiksa manual (klik + drag terlihat,
   modal terbuka/tertutup, kembali ke tampilan awal untuk loop).
 - `ffmpeg -i` tiap file final: 1152×720, 60 fps, H.264, tanpa audio, `moov` sebelum `mdat`.
+- Commit kode + dokumen: `2d7efd0` (`fix(spatial): Escape kembali menutup modal project (v1.3.98)`).
+
+## Bagian 3 — Upload Produksi (2026-11-28)
+
+Owner meminta AI yang mengunggah (bukan lewat panel manual). Kredensial admin
+diambil dari `UPLOAD SEMENTARA/videohero.md` (staging owner). Folder itu kini
+masuk `.gitignore` agar kredensial plaintext tidak pernah ter-commit.
+
+### Metode
+
+Endpoint admin resmi yang sama dengan panel — tanpa UI, tanpa kompresi ulang:
+
+1. `POST /api/auth/login` → cookie `site_user_token` + `csrf_token`.
+2. `POST /api/admin/upload?folder=assets/hero-videos&filename=hero-<slot>`
+   untuk video, lalu `...-poster` untuk poster.
+3. `PUT /api/admin/hero-videos` `{ slug, url, posterUrl }` per slot.
+
+File yang diunggah = **file final** (`os-desktop.mp4`, `infinite-canvas.mp4`,
+`spatial-gallery.mp4` di `UPLOAD SEMENTARA/`), bukan `source-*`. Alasannya:
+jalur API tidak menjalankan FFmpeg, jadi byte tersimpan apa adanya — dan file
+final itu **sudah** merupakan output profil panel (1152×720, 60 fps, CRF 24,
+GOP 60, `+faststart`). Tidak ada kompresi kedua. SHA-256 ketiga file identik
+dengan salinan di `scratch/hero-videos/`.
+
+Poster = `scratch/hero-videos/poster-*.jpg` (frame pertama tiap video final,
+dibuat saat rekaman).
+
+### Bukti
+
+- **R2 (6 objek):** HTTP 200, content-type sesuai (`video/mp4` / `image/jpeg`),
+  ukuran byte + **SHA-256 sama persis** dengan file lokal:
+  os-desktop 2.758.311 B, infinite-canvas 622.305 B, spatial-gallery 2.362.310 B;
+  poster 158.996 / 41.579 / 81.802 B.
+- **D1 `platform_settings.hero_preview_videos`:** 3 video + 3 poster tersimpan,
+  `updatedAt = 2026-11-28T02:58:57.912Z`. GET admin mengembalikan 3 + 3 URL
+  dengan `?v=` anti-cache.
+- **HTML beranda produksi:** memuat keenam nama file
+  (`hero-<slot>.mp4` + `hero-<slot>-poster.jpg`) — polling ISR berhasil pada
+  percobaan ke-4 (±45 dtk).
+- **Browser produksi** (Chromium headless 1440×900, GPU):
+  ketiga video dimuat `206` dengan `content-length` penuh, ketiga poster `200`;
+  `document.querySelectorAll('video')` = 3, semuanya `paused: false`,
+  `readyState: 4`, `currentTime` maju; dua screenshot 4,5 dtk terpisah
+  menunjukkan frame lembaran berubah (video benar-benar diputar).
+  Satu-satunya console error = `429` dari resource non-hero (analytics),
+  bukan aset hero.
+- **Tes Escape di browser lokal** (fix v1.3.98): skip-link
+  `focus:z-[100000]` terdeteksi ada, modal project berhasil dibuka lewat klik
+  poster, lalu `Escape` → jumlah modal `0`; screenshot sebelum/sesudah
+  tersimpan di `scratch/hero-verify/`. Tanpa console error.
 
 ## Belum selesai / langkah berikutnya
 
-1. Owner upload `source-*.mp4` lewat panel Video Hero (R2 + D1 berubah — butuh aksi owner).
-2. Setelah upload: verifikasi hero memutar video yang benar + poster otomatis muncul.
-3. Deploy hanya atas perintah owner (produksi masih v1.3.96; v1.3.97 + v1.3.98 belum deploy).
+1. **Deploy** v1.3.97 + v1.3.98 hanya atas perintah owner (produksi masih
+   v1.3.96; `/api/health` terverifikasi `1.3.96`).
+2. Setelah deploy: verifikasi di produksi (a) video hero tidak tampak selama
+   demo live, (b) Escape menutup modal Spatial Gallery.
+3. Housekeeping: hapus `UPLOAD SEMENTARA/` (kredensial plaintext) setelah tidak
+   diperlukan; sudah masuk `.gitignore` sebagai pengaman.

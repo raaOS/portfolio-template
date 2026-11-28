@@ -96,6 +96,9 @@ PRD_ContextPack_*.docx
 # Client Archives (contains private client tokens)
 arsip-klien/
 
+# Staging upload sementara (berisi kredensial plaintext — jangan di-commit)
+UPLOAD SEMENTARA/
+
 # tooling cache & agent scratch
 .codebuddy/
 
