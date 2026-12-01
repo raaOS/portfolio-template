@@ -79,6 +79,14 @@ Temuan audit lain **tidak diubah** karena menunggu keputusan owner:
 - Seam loop video: spatial-gallery 21,54%, infinite-canvas 5,3%, os-desktop 4,8% (perlu re-encode + izin upload R2).
 - Poster dibuang saat iframe `onLoad` padahal demo masih menampilkan loader sendiri di atas hitam.
 
+## Verifikasi Produksi (setelah deploy)
+
+- `/api/health`: `version: "1.3.99"`, `status: "ok"`, `database: "connected"`, Worker Version ID `441bcae6-5579-476c-a280-aeb1e51cc734`.
+- HTML beranda memuat **3** `<link rel="preload" ... as="image">` poster.
+- Chromium 1440×900, produksi: hitam murni **1,96–2,75%** pada 0–2000 ms setelah kanvas mount (baseline v1.3.98: 26,9%); `initiator: "link"` untuk ketiga poster; semua request `.mp4`/poster membawa `?v=2026-11-28T02%3A58%3A57.912Z`.
+- Probe rAF demo live: `flashFrames = 0`.
+- Asap live: `mag-live-active` true, kanvas `hidden`, iframe 1152×720, ketiga video `paused`; setelah Escape kanvas `visible`, iframe 0, video resume; **0 console error**.
+
 ## Status
 
-Kode + dokumen selesai, **belum di-commit dan belum deploy**. Produksi masih v1.3.98. Deploy menunggu perintah owner (`npm run deploy`).
+Kode + dokumen selesai, **sudah di-commit dan di-deploy ke produksi** pada 2026-12-01. Produksi berjalan v1.3.99.
