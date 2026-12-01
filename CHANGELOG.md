@@ -3,6 +3,20 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.3.99] - 2026-12-01
+
+### Hero: Lembaran Hitam Saat Muat Hilang, Cache Media Ikut Terbarui
+
+Keluhan owner: saat halaman pertama dibuka, tumpukan lembaran tampil **hitam pekat** 1-3 detik sebelum poster/video muncul; selain itu video atau poster yang di-upload ulang ke slot yang sama tidak pernah sampai ke pengunjung lama.
+
+- **Akar black flash:** lapisan `VideoTexture` dibuat `visible` sejak frame pertama, padahal elemen `<video>` belum punya data. Tekstur kosong dirender hitam pekat (fragment opaque, alpha 1) dan menutupi poster atlas. Terukur **26,9% area viewport** hitam murni di produksi v1.3.98 (frame pertama sampai video siap, 0,97-1,5 dtk; >3 dtk saat muat dingin).
+- **Guard frame siap:** `MagazineScene` mencatat URL yang sudah pernah menghasilkan frame (`videoAlive`, sticky) dan baru menampilkan mesh video setelah `readyState >= 2`. Selama video diunduh, pengunjung melihat poster atlas; setelah frame pertama tersedia, video menggantikan poster. Penanda sengaja sticky agar poster tidak muncul lagi saat buffering di tengah pemutaran (kedip).
+- **Poster di-preload dari HTML awal:** `src/app/page.tsx` memanggil `preload()` (React 19) untuk 3 poster hero dengan URL hasil `sameOriginMediaUrl` (termasuk `?v=`). Tanpa ini, atlas poster baru diminta setelah bundel JS mount (~3 dtk) sehingga lembaran sempat tampil abu placeholder `#2E2E30`. Terverifikasi hanya **1 request per poster** (initiator `link`, dipakai ulang atlas - tidak unduh dua kali).
+- **Navbar tidak lagi tampil 1 frame di atas demo live:** class `mag-live-active` dipasang lewat `useLayoutEffect` (pola isomorphic, SSR tetap `useEffect`), sehingga commit overlay live dan penyembunyian navbar terjadi pada frame yang sama. Probe rAF produksi v1.3.98 menemukan tepat 1 frame iframe 1152px + navbar opacity 1; build ini **0 frame**.
+- **Cache-buster `?v=` dipertahankan:** `sameOriginMediaUrl` kini meneruskan query dari D1 ke URL `/r2/`. Key R2 tetap tanpa query (`extractStoragePath`), tetapi respons `/r2/` di-cache browser 1 tahun `immutable` - tanpa query, media yang di-upload ulang ke key yang sama tidak pernah sampai ke pengunjung lama.
+
+**Bukti:** `tsc --noEmit` 0 error; `eslint` bersih pada 5 file berubah; `vitest` penuh **159 file / 1.382 test PASS**. Verifikasi build lokal (`next start`, Chromium 1440x900, GPU aktif): piksel hitam murni turun dari **26,9%** (produksi v1.3.98) menjadi **2,1-2,9%** (setara latar brand, bukan lembaran); poster tampil sejak frame pertama kanvas; mobile 390x844 juga **2,2-2,5%** tanpa lembaran hitam. Uji jaringan lambat (3 request `.mp4` ditunda 6 dtk): lembaran tetap menampilkan poster, hitam murni tetap ~2%, video menyusul setelah siap. Semua request media membawa `?v=2026-11-28...`. Tidak ada perubahan route/API/D1/R2.
+
 ## [1.3.98] - 2026-11-27
 
 ### Spatial Gallery: Escape Kembali Menutup Modal Project

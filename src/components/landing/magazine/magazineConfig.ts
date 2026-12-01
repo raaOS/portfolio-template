@@ -112,10 +112,20 @@ export function previewUrlOf(image: MagazineImage): string {
     repo, mendukung Range + CORS `*`). Diperlukan karena WebGL MENOLAK
     `texImage2D` untuk video/gambar lintas domain tanpa header CORS
     (SecurityError) — domain R2 publik belum tentu mengirimkannya. Key yang
-    tidak dikenal (URL eksternal) dikembalikan apa adanya. */
+    tidak dikenal (URL eksternal) dikembalikan apa adanya.
+
+    v1.3.99 — cache-buster (`?v=<timestamp>` dari D1) WAJIB ikut di URL proxy.
+    R2 key memang tanpa query (`extractStoragePath` membuangnya), tetapi
+    respons `/r2/` di-cache browser 1 tahun `immutable` (lihat route R2).
+    Tanpa query, video/poster yang di-upload ulang ke slot yang sama tidak
+    pernah sampai ke pengunjung lama. Query hanya mengubah cache key browser,
+    tidak memengaruhi objek R2 yang diambil. */
 export function sameOriginMediaUrl(url: string): string {
   const key = extractStoragePath(url);
-  return key ? `/r2/${key}` : url;
+  if (!key) return url;
+  const q = url.indexOf('?');
+  const suffix = q >= 0 ? url.slice(q).split('#')[0] : '';
+  return `/r2/${key}${suffix}`;
 }
 
 /** Video preview rekaman demo (v1.3.49, dirapikan v1.3.53): HANYA URL dari

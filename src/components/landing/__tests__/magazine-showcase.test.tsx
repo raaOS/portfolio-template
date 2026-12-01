@@ -135,12 +135,14 @@ describe('MagazineShowcase', () => {
       ).toBe('/r2/assets/hero-videos/os-desktop.mp4');
     });
 
-    it('parameter ?v= (anti-cache) ikut dibuang — key R2 tanpa query', () => {
+    // v1.3.99 — query TIDAK boleh dibuang: respons /r2/ immutable 1 tahun,
+    // jadi tanpa ?v= video/poster yang di-upload ulang tak sampai ke pengunjung.
+    it('cache-buster ?v= ikut di URL proxy — key R2 tetap tanpa query', () => {
       expect(
         sameOriginMediaUrl(
           'https://cdn.example.com/assets/hero-videos/a.mp4?v=2026-10-23T01%3A02%3A03'
         )
-      ).toBe('/r2/assets/hero-videos/a.mp4');
+      ).toBe('/r2/assets/hero-videos/a.mp4?v=2026-10-23T01%3A02%3A03');
     });
 
     it('path relatif & URL eksternal yang bukan media R2 tidak diubah', () => {
@@ -161,7 +163,7 @@ describe('MagazineShowcase', () => {
           src: '/x.webp',
           previewVideo: 'https://pub-abc.r2.dev/assets/hero-videos/a.mp4?v=1',
         })
-      ).toBe('/r2/assets/hero-videos/a.mp4');
+      ).toBe('/r2/assets/hero-videos/a.mp4?v=1');
     });
 
     it('video absolut same-origin dinormalkan ke jalur /r2/ (tetap dipakai)', () => {

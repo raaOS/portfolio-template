@@ -84,6 +84,8 @@ export class MagazineScene {
   private videoTextures: THREE.VideoTexture[] = [];
   private videoUrls: string[] = [];
   private videoDead = new Set<string>();
+  /** URL yang sudah pernah menghasilkan frame (sticky — lihat updateVideos). */
+  private videoAlive = new Set<string>();
   private videoTabHidden = false;
 
   /** Dipanggil saat lembaran mulai diketuk/fokus ke depan (untuk preload iframe). */
@@ -424,7 +426,14 @@ export class MagazineScene {
         mesh.visible = false;
         continue;
       }
-      mesh.visible = true;
+      // v1.3.99 — lapisan video BARU boleh tampil setelah elemen video punya
+      // frame. VideoTexture kosong dirender hitam pekat (fragment opaque,
+      // alpha 1) dan menutupi poster atlas selama video diunduh — terukur
+      // 26% area viewport hitam 1–3+ dtk di produksi. Penanda `videoAlive`
+      // sengaja sticky: saat buffering readyState bisa turun di bawah 2, dan
+      // poster TIDAK boleh muncul lagi di tengah pemutaran (terlihat kedip).
+      if (this.videoEls[v].readyState >= 2) this.videoAlive.add(url);
+      mesh.visible = this.videoAlive.has(url);
       this.videoAttrs[layer].setX(0, slot);
       this.videoAttrs[layer].needsUpdate = true;
       const mat = mesh.material as THREE.ShaderMaterial;
@@ -756,6 +765,7 @@ export class MagazineScene {
     this.videoMeshes = [];
     this.videoAttrs = [];
     this.videoDead.clear();
+    this.videoAlive.clear();
   }
 
   updateConfig(cfg: Config) {

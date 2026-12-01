@@ -53,7 +53,7 @@
  */
 
 import * as React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
 import {
@@ -69,6 +69,14 @@ import {
   type MagazineShowcaseProps,
 } from './magazine/magazineConfig';
 import { MagazineScene } from './magazine/MagazineScene';
+
+/* Class `mag-live-active` harus terpasang SEBELUM paint (navbar & kanvas
+   disembunyikan CSS). Dengan useEffect, tepat 1 frame overlay live tampil
+   bersama navbar (terukur via probe rAF di produksi v1.3.98). Pola alias
+   isomorphic sama dengan useWindowInitialization.ts — SSR tetap memakai
+   useEffect agar tidak memicu peringatan React. */
+const useIsomorphicLayoutEffect =
+  typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 export type { MagazineImage, MagazineShowcaseProps } from './magazine/magazineConfig';
 export {
@@ -231,8 +239,10 @@ export default function MagazineShowcase({
     scene.updateConfig(makeConfig(imagesRef.current));
   }, [imageKey]);
 
-  // Elevasi panggung ke atas navbar saat live demo aktif
-  useEffect(() => {
+  // Elevasi panggung ke atas navbar saat live demo aktif. useLayoutEffect:
+  // class harus terpasang di commit yang sama dengan overlay live, supaya
+  // tidak ada satu frame pun di mana navbar masih terlihat di atas overlay.
+  useIsomorphicLayoutEffect(() => {
     if (live) {
       document.body.classList.add('mag-live-active');
     } else {

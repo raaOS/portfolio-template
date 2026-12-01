@@ -1,4 +1,6 @@
+import { preload } from 'react-dom';
 import LandingPage from '@/components/landing/LandingPage';
+import { sameOriginMediaUrl } from '@/components/landing/magazine/magazineConfig';
 import { isStorefrontDeployment } from '@/lib/storefront';
 import { SITE_ID } from '@/crud/shared/config';
 import { queryD1 } from '@/lib/cloudflareD1';
@@ -48,6 +50,21 @@ export default async function Home() {
       getHeroPreviewVideos(),
       getHeroPreviewPosters(),
     ]);
+    // v1.3.99 — preload poster hero di HTML awal. Tanpa ini atlas poster baru
+    // diminta SETELAH bundel JS mount (~3 dtk), sehingga lembaran sempat
+    // tampil hitam (lapisan video kosong) atau abu placeholder. `preload`
+    // (React 19) menaruh <link rel="preload"> di <head>; URL dinormalkan
+    // persis seperti yang dipakai atlas (same-origin + cache-buster) agar
+    // browser memakai respons yang sama, bukan mengunduh dua kali.
+    for (const poster of Object.values(heroPosters)) {
+      if (!poster) continue;
+      const href = sameOriginMediaUrl(poster);
+      preload(href, {
+        as: 'image',
+        fetchPriority: 'high',
+        crossOrigin: /^https?:/i.test(href) ? 'anonymous' : undefined,
+      });
+    }
     return <LandingPage heroVideos={heroVideos} heroPosters={heroPosters} />;
   }
 
