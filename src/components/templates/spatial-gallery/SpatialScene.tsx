@@ -9,7 +9,7 @@
 
 import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
-import { Environment, Loader, useGLTF, useTexture } from '@react-three/drei'
+import { Environment, Loader, useGLTF, useProgress, useTexture } from '@react-three/drei'
 import {
   Box3,
   DoubleSide,
@@ -546,8 +546,17 @@ export function SpatialCanvas(props: {
       </Canvas>
 
       <Loader />
+      {/* v1.3.100 — penanda status muat untuk landing: poster demo live
+          ditahan selama elemen ini ada, supaya pengunjung tidak melihat
+          layar "Loading %" milik demo setelah iframe onLoad. */}
+      <LoadingMarker />
     </>
   )
+}
+
+function LoadingMarker() {
+  const { active } = useProgress()
+  return active ? <div data-preview-loading hidden /> : null
 }
 
 export default SpatialCanvas

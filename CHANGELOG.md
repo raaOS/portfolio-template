@@ -3,6 +3,18 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.3.100] - 2026-12-01
+
+### Hero: Demo Live di HP Layar Penuh + Poster Ditahan Sampai Demo Siap
+
+Tindak lanjut tiga temuan sisa v1.3.99. Dua yang dikerjakan di rilis ini:
+
+- **Demo live di HP kini layar penuh (bukan lembaran 312x195).** Sebelumnya iframe 1440x900 diperkecil ke lembaran: di 390x844 frame hanya **312x195**, teks demo tak terbaca, dan grup tombol **167,2x44 px** meluber 6 px dari header 312 px (label 2 baris). Kini saat `innerWidth <= 640` atau `innerHeight <= 500` (HP miring), overlay memakai `inset: 0` layar penuh dengan layout HP milik halaman demo sendiri: header ringkas **48 px** + safe-area, label 1 baris, tombol ikon 32 px, iframe **100% tanpa scale** (390x796 di 390x844; landscape 844x390 → iframe 844x342), poster loading `contain` + lapisan blur 18 px di sisa layar. Desktop tidak berubah (frame 1152x720, header 38 px).
+- **Poster tidak lagi dibuang tepat saat `onLoad` iframe.** Rekaman produksi v1.3.99: poster dilepas **0,64 dtk** setelah overlay terbuka, lalu yang tampil justru layar **"Loading 4.55%"** milik drei (`z-index: 1000`) yang menutupi animasi HELLO template (`z-200`) selama 0,8-4,5 dtk. Kini `SpatialScene` memasang penanda `data-preview-loading` selama `useProgress().active`, dan `MagazineShowcase` menahan poster sampai penanda itu hilang (poll 200 ms, minimal 1,2 dtk, 2x kosong berturut-turut, batas aman 12 dtk) — poster baru dilepas dengan **fade 280 ms** dan pil "Memuat demo live…" ikut memudar. Template tanpa loader sistem (os-desktop, infinite-canvas) tetap dilepas saat `onLoad`: layar boot keduanya adalah konten interaktif, bukan indikator muat.
+- **Bukti lokal** (Chromium + GPU, `next start`): spatial-gallery — poster bertahan sampai loader drei hilang (3,0-4,3 dtk tergantung cache), **tidak ada satu pun sampel** poster sudah 0 saat penanda loader masih ada; fade terukur di opacity 0,62-0,87; 0 console error. HP 390x844: fade mulus, `loadingText` tidak pernah terlihat saat poster masih menutup. `tsc --noEmit` 0 error; `eslint` bersih pada 2 file berubah; `npm run build` sukses.
+
+**Catatan sisa:** tablet portrait 768x1024 masih memakai jalur lama (frame 614x384) — menunggu keputusan owner apakah ikut ambang compact. Seam loop video (item 2) belum dikerjakan.
+
 ## [1.3.99] - 2026-12-01
 
 ### Hero: Lembaran Hitam Saat Muat Hilang, Cache Media Ikut Terbarui

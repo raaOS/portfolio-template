@@ -78,6 +78,14 @@ import { MagazineScene } from './magazine/MagazineScene';
 const useIsomorphicLayoutEffect =
   typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
+/** Hentikan polling kesiapan demo (jika ada) — dipakai saat fokus pindah/tutup. */
+function clearDemoReadyPoll(ref: React.MutableRefObject<number | null>) {
+  if (ref.current !== null) {
+    window.clearTimeout(ref.current);
+    ref.current = null;
+  }
+}
+
 export type { MagazineImage, MagazineShowcaseProps } from './magazine/magazineConfig';
 export {
   sameOriginMediaUrl,
@@ -154,7 +162,25 @@ export default function MagazineShowcase({
     rect: { left: number; top: number; width: number; height: number };
   } | null>(null);
   const [liveReady, setLiveReady] = useState(false);
+  /* v1.3.100 — demo benar-benar siap dilihat (bukan sekadar iframe onLoad).
+     spatial-gallery memuat aset 3D SETELAH onLoad dan menampilkan layar
+     "Loading %"; poster ditahan sampai penanda data-preview-loading hilang. */
+  const [demoReady, setDemoReady] = useState(false);
+  const demoReadyTimer = useRef<number | null>(null);
   const [preloadingIndex, setPreloadingIndex] = useState<number | null>(null);
+
+  /* v1.3.100 — HP / layar pendek: demo live tampil LAYAR PENUH dengan layout
+     responsif milik halaman demo. Sebelumnya iframe 1440x900 diperkecil ke
+     lembaran (312x195 di 390x844) sehingga teks demo tak terbaca dan header
+     kontrol meluber. Ambang: lebar <=640 px atau tinggi <=500 px (HP miring). */
+  const [compactStage, setCompactStage] = useState(false);
+  useEffect(() => {
+    const sync = () =>
+      setCompactStage(window.innerWidth <= 640 || window.innerHeight <= 500);
+    sync();
+    window.addEventListener('resize', sync);
+    return () => window.removeEventListener('resize', sync);
+  }, []);
 
   /** Kapan overlay live terakhir kali dipasang (ms) — guard tutup tak sengaja. */
   const liveOpenedAt = useRef(0);
@@ -202,6 +228,8 @@ export default function MagazineShowcase({
       // kesiapan di-reset. Kalau iframe preload sudah selesai dimuat saat
       // lembaran masih naik, `onLoad` sudah menyalakan `liveReady` lagi —
       // `onLive` di bawah sengaja TIDAK me-reset-nya.
+      clearDemoReadyPoll(demoReadyTimer);
+      setDemoReady(false);
       setLiveReady(false);
       setPreloadingIndex(index);
     };
@@ -214,6 +242,8 @@ export default function MagazineShowcase({
     };
     scene.onLiveEnd = () => {
       liveOpenedAt.current = 0;
+      clearDemoReadyPoll(demoReadyTimer);
+      setDemoReady(false);
       setLive(null);
       setPreloadingIndex(null);
       setLiveReady(false);
@@ -262,6 +292,8 @@ export default function MagazineShowcase({
   const closeLive = () => {
     if (performance.now() - liveOpenedAt.current < 600) return;
     sceneRef.current?.releaseFocus();
+    clearDemoReadyPoll(demoReadyTimer);
+    setDemoReady(false);
     setLive(null);
     setPreloadingIndex(null);
     setLiveReady(false);
@@ -354,6 +386,19 @@ export default function MagazineShowcase({
 
           const scale = live ? live.rect.width / DESIGN_WIDTH : 0.0007;
           const isTightTop = live ? live.rect.top < 46 : false;
+          const compact = Boolean(live) && compactStage;
+          /* Header ringkas 48 px; iframe mengisi sisa layar. Saat preload
+             (kontainer 1x1) iframe tetap dimuat dengan ukuran HP supaya
+             layout responsif demo sudah siap sebelum overlay dibuka. */
+          const LIVE_HEADER = 48;
+          const preloadW =
+            compactStage && typeof window !== 'undefined'
+              ? window.innerWidth
+              : DESIGN_WIDTH;
+          const preloadH =
+            compactStage && typeof window !== 'undefined'
+              ? Math.max(320, window.innerHeight - LIVE_HEADER)
+              : DESIGN_HEIGHT;
 
           return (
             <>
@@ -382,7 +427,15 @@ export default function MagazineShowcase({
               <div
                 key="mag-frame"
                 style={
-                  live
+                  compact
+                    ? {
+                        position: 'absolute',
+                        inset: 0,
+                        zIndex: 3,
+                        background: '#0d0d12',
+                        boxShadow: 'none',
+                      }
+                    : live
                     ? {
                         position: 'absolute',
                         left: live.rect.left,
@@ -405,66 +458,122 @@ export default function MagazineShowcase({
                       }
                 }
               >
-                {/* v1.3.81 — selama iframe belum selesai dimuat, tampilkan
-                    tangkapan layar lembaran + label "memuat" agar pengguna
+                {/* v1.3.81 — poster lembaran + label "memuat" agar pengguna
                     tidak melihat kotak hitam lalu mengetuk lagi (yang dulu
                     malah menutup overlay). */}
-                {!liveReady && (
+                <div
+                  aria-hidden="true"
+                  data-live-poster=""
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    zIndex: 1,
+                    overflow: 'hidden',
+                    backgroundColor: '#0d0d12',
+                    pointerEvents: 'none',
+                    /* v1.3.100 — poster ditahan sampai `demoReady` (bukan
+                       onLoad) lalu dilepas dengan fade 280 ms. Dulu dibuang
+                       tepat saat onLoad sehingga yang tampil layar
+                       "Loading 4.55%" milik drei (z-index 1000, menutupi
+                       HELLO z-200). */
+                    opacity: demoReady ? 0 : 1,
+                    transition: 'opacity 280ms ease',
+                  }}
+                >
+                  {/* HP: poster 16:10 tidak mengisi layar potret. Lapisan
+                      blur menutup sisa layar, poster tajam tetap utuh di
+                      tengah (dulu sisa layar hitam pekat). */}
+                  {compact && (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        inset: -24,
+                        backgroundImage: `url(${srcOf(img)})`,
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center',
+                        filter: 'blur(18px)',
+                        opacity: 0.55,
+                      }}
+                    />
+                  )}
                   <div
-                    aria-hidden="true"
                     style={{
                       position: 'absolute',
                       inset: 0,
-                      zIndex: 1,
                       backgroundImage: `url(${srcOf(img)})`,
-                      backgroundSize: 'cover',
+                      backgroundSize: compact ? 'contain' : 'cover',
+                      backgroundRepeat: 'no-repeat',
                       backgroundPosition: 'center',
                     }}
                   />
-                )}
-                {!liveReady && (
-                  <div
-                    role="status"
-                    style={{
-                      position: 'absolute',
-                      left: '50%',
-                      bottom: 12,
-                      transform: 'translateX(-50%)',
-                      zIndex: 5,
-                      maxWidth: '90%',
-                      padding: '6px 12px',
-                      borderRadius: 999,
-                      background: 'rgba(15,15,22,0.86)',
-                      color: '#fff',
-                      fontSize: 12,
-                      lineHeight: 1.2,
-                      textAlign: 'center',
-                      pointerEvents: 'none',
-                    }}
-                  >
-                    Memuat demo live…
-                  </div>
-                )}
+                </div>
+                <div
+                  role="status"
+                  aria-hidden={demoReady}
+                  style={{
+                    position: 'absolute',
+                    left: '50%',
+                    bottom: 12,
+                    transform: 'translateX(-50%)',
+                    zIndex: 5,
+                    maxWidth: '90%',
+                    padding: '6px 12px',
+                    borderRadius: 999,
+                    background: 'rgba(15,15,22,0.86)',
+                    color: '#fff',
+                    fontSize: 12,
+                    lineHeight: 1.2,
+                    textAlign: 'center',
+                    pointerEvents: 'none',
+                    opacity: demoReady ? 0 : 1,
+                    transition: 'opacity 220ms ease',
+                  }}
+                >
+                  Memuat demo live…
+                </div>
                 {/* Top Header Bar di atas frame agar tidak memotong isi viewport */}
                 <div
                   style={{
                     position: 'absolute',
-                    ...(isTightTop
+                    ...(compact
+                      ? {
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          height: `calc(${LIVE_HEADER}px + env(safe-area-inset-top, 0px))`,
+                          boxSizing: 'border-box',
+                        }
+                      : isTightTop
                       ? { top: 8, right: 8, height: 32 }
                       : { bottom: 'calc(100% + 8px)', left: 0, right: 0, height: 38 }),
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: isTightTop ? 'flex-end' : 'space-between',
-                    padding: '0 12px',
+                    justifyContent:
+                      compact || !isTightTop ? 'space-between' : 'flex-end',
+                    padding: compact
+                      ? 'env(safe-area-inset-top, 0px) 12px 0'
+                      : '0 12px',
                     background: 'rgba(15, 15, 22, 0.95)',
                     backdropFilter: 'blur(12px)',
-                    border: '1px solid rgba(255,255,255,0.15)',
+                    border: compact
+                      ? 'none'
+                      : '1px solid rgba(255,255,255,0.15)',
+                    borderBottom: compact
+                      ? '1px solid rgba(255,255,255,0.15)'
+                      : undefined,
                     borderRadius: 0,
                     zIndex: 10,
                   }}
                 >
-                  {!isTightTop && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {(compact || !isTightTop) && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        minWidth: 0,
+                      }}
+                    >
                       <span
                         style={{
                           width: 8,
@@ -472,35 +581,49 @@ export default function MagazineShowcase({
                           borderRadius: '50%',
                           backgroundColor: '#10B981',
                           boxShadow: 'none',
+                          flexShrink: 0,
                         }}
                       />
                       <span
                         style={{
                           color: '#fff',
-                          fontSize: 13,
+                          fontSize: compact ? 14 : 13,
                           fontWeight: 600,
                           letterSpacing: '0.01em',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
                         }}
                       >
                         {altOf(img) || 'Live Demo'}
                       </span>
-                      <span
-                        style={{
-                          fontSize: 10,
-                          color: 'rgba(255,255,255,0.7)',
-                          background: 'rgba(255,255,255,0.1)',
-                          padding: '2px 6px',
-                          borderRadius: 4,
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.05em',
-                        }}
-                      >
-                        Live Web
-                      </span>
+                      {!compact && (
+                        <span
+                          style={{
+                            fontSize: 10,
+                            color: 'rgba(255,255,255,0.7)',
+                            background: 'rgba(255,255,255,0.1)',
+                            padding: '2px 6px',
+                            borderRadius: 4,
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.05em',
+                            flexShrink: 0,
+                          }}
+                        >
+                          Live Web
+                        </span>
+                      )}
                     </div>
                   )}
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: compact ? 6 : 8,
+                      flexShrink: 0,
+                    }}
+                  >
                     {/* v1.3.82 — pintu masuk jualan langsung dari demo yang
                         sedang dilihat: /checkout?template=<id> memilih
                         template itu di form checkout. */}
@@ -519,6 +642,7 @@ export default function MagazineShowcase({
                         alignItems: 'center',
                         gap: 4,
                         background: '#0008FF',
+                        whiteSpace: 'nowrap',
                       }}
                     >
                       Pesan
@@ -533,16 +657,19 @@ export default function MagazineShowcase({
                         border: 'none',
                         color: '#fff',
                         borderRadius: 6,
-                        padding: '4px 8px',
+                        padding: compact ? 0 : '4px 8px',
+                        width: compact ? 32 : undefined,
+                        height: compact ? 32 : undefined,
                         fontSize: 11,
                         display: 'flex',
                         alignItems: 'center',
+                        justifyContent: 'center',
                         gap: 4,
                         cursor: 'pointer',
                       }}
                     >
-                      <span>Tab Baru</span>
-                      <ExternalLink size={12} />
+                      {!compact && <span>Tab Baru</span>}
+                      <ExternalLink size={compact ? 14 : 12} />
                     </button>
 
                     <button
@@ -551,8 +678,8 @@ export default function MagazineShowcase({
                       aria-label="Tutup demo live"
                       title="Tutup (Esc)"
                       style={{
-                        width: 28,
-                        height: 28,
+                        width: compact ? 32 : 28,
+                        height: compact ? 32 : 28,
                         borderRadius: 6,
                         border: 'none',
                         color: '#fff',
@@ -567,26 +694,83 @@ export default function MagazineShowcase({
                   </div>
                 </div>
 
-                {/* Scaled Iframe Viewport (1440x900 standar desktop 16:10 utuh) */}
+                {/* Scaled Iframe Viewport (desktop 1440x900; HP = 100% layar) */}
                 <div
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    overflow: 'hidden',
-                    borderRadius: 0,
-                    background: '#000',
-                  }}
+                  style={
+                    compact
+                      ? {
+                          position: 'absolute',
+                          top: `calc(${LIVE_HEADER}px + env(safe-area-inset-top, 0px))`,
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          overflow: 'hidden',
+                          background: '#000',
+                        }
+                      : {
+                          position: 'absolute',
+                          inset: 0,
+                          overflow: 'hidden',
+                          borderRadius: 0,
+                          background: '#000',
+                        }
+                  }
                 >
                   <iframe
                     src={previewUrl}
                     title={`Demo live: ${altOf(img) || 'template'}`}
                     tabIndex={live ? undefined : -1}
                     aria-hidden={live ? undefined : true}
-                    onLoad={() => setLiveReady(true)}
+                    onLoad={(event) => {
+                      setLiveReady(true);
+                      clearDemoReadyPoll(demoReadyTimer);
+                      /* Hanya spatial-gallery yang memuat aset 3D setelah
+                         onLoad (layar "Loading %" drei). Template lain sudah
+                         menampilkan kontennya tepat saat onLoad. */
+                      if (templateIdOf(img) !== 'spatial-gallery') {
+                        setDemoReady(true);
+                        return;
+                      }
+                      const frame = event.currentTarget;
+                      const startedAt = performance.now();
+                      let misses = 0;
+                      const tick = () => {
+                        demoReadyTimer.current = null;
+                        if (!frame.isConnected) return;
+                        const marker =
+                          frame.contentDocument?.querySelector(
+                            '[data-preview-loading]'
+                          ) ?? null;
+                        const elapsed = performance.now() - startedAt;
+                        /* Minimal 1,2 dtk: penanda baru muncul setelah
+                           hidrasi; jangan anggap "tidak ada loader" terlalu
+                           dini. 2x kosong berturut-turut = loader benar-benar
+                           selesai (menutup fade-out 300 ms drei). */
+                        if (!marker && elapsed >= 1200) {
+                          misses += 1;
+                          if (misses >= 2) {
+                            setDemoReady(true);
+                            return;
+                          }
+                        } else {
+                          misses = 0;
+                        }
+                        if (elapsed >= 12000) {
+                          setDemoReady(true);
+                          return;
+                        }
+                        demoReadyTimer.current = window.setTimeout(tick, 200);
+                      };
+                      tick();
+                    }}
                     style={{
-                      width: `${DESIGN_WIDTH}px`,
-                      height: `${DESIGN_HEIGHT}px`,
-                      transform: `scale(${scale})`,
+                      width: compact
+                        ? '100%'
+                        : `${live ? DESIGN_WIDTH : preloadW}px`,
+                      height: compact
+                        ? '100%'
+                        : `${live ? DESIGN_HEIGHT : preloadH}px`,
+                      transform: compact ? 'none' : `scale(${scale})`,
                       transformOrigin: 'top left',
                       border: 0,
                       display: 'block',
