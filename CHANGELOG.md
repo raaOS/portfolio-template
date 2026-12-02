@@ -24,6 +24,8 @@ Temuan ketiga v1.3.99: saat video hero mengulang, frame terakhir melompat ke fra
 - **Poster ikut dibuat ulang** dari frame pertama video baru, supaya transisi poster → video tidak berkedip.
 - **Bukti produksi** (`https://makeitbetter.my.id`, frame video asli diukur lewat `requestVideoFrameCallback` + canvas): selisih frame di titik loop **os 0,99%**, **infinite 0,21%**, **spatial 0,49%** — di bawah lonjakan normal (maks 12,78% / 10,19% / 3,64%) dan **0 console error**. HTML beranda sudah memuat `?v=2026-12-02...`; 6 file R2 diverifikasi sha256 byte-identik.
 
+**Deploy v1.3.100 (2026-12-02):** `npm run deploy` sukses (Worker Version `6dc923cf-9799-4f22-8f3c-a6425695f4a1`), `/api/health` → `version: "1.3.100"`. Verifikasi ulang di produksi: demo live 390x844 → frame **390x844** + iframe 390x796 (landscape 844x390 → iframe 844x342; desktop tetap 1152x720), poster spatial-gallery dilepas **1.236 ms** saat penanda loader drei sudah hilang (fade 0,87 → 0,03), os-desktop 1.482 ms, 0 console error.
+
 ## [1.3.99] - 2026-12-01
 
 ### Hero: Lembaran Hitam Saat Muat Hilang, Cache Media Ikut Terbarui

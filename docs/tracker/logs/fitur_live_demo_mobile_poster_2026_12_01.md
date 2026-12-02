@@ -90,6 +90,23 @@ Tidak ada perubahan route, API, D1, atau R2.
 
 Diff titik loop jauh di bawah lonjakan normal, 0 console error, beranda sudah menyajikan `?v=2026-12-02...`.
 
+## Verifikasi Produksi v1.3.100 (deploy 2026-12-02)
+
+Deploy `npm run deploy` sukses dari commit `d40122a`; Worker Version ID **`6dc923cf-9799-4f22-8f3c-a6425695f4a1`**, `/api/health` → `version: "1.3.100"`, database connected.
+
+**Geometri demo live (Chromium + GPU, produksi):**
+
+| Kasus | Frame | Header | Iframe | Label | Grup tombol |
+|---|---|---|---|---|---|
+| 390×844 | **390×844** (0,0) | 48 px | **390×796** | 1 baris | right 378 < 390 |
+| 844×390 | **844×390** | 48 px | **844×342** | 1 baris | right 832 < 844 |
+| 1440×900 | 1152×720 (144,90) | 38 px | 1152×720 | 1 baris | right 1283 < 1296 |
+
+**Poster ditahan sampai demo siap (produksi):**
+
+- os-desktop: poster dilepas 1.482 ms, fade `0,87 → 0,22 → 0,08 → 0`, `loadingText` tidak pernah terlihat, 0 console error.
+- spatial-gallery (dicoba beberapa titik sampai slot ini terbuka): penanda drei terdeteksi **5 sampel**; poster dilepas **1.236 ms** saat penanda sudah hilang; fade `0,87 → 0,49 → 0,12 → 0,03`; teks "Loading %" hanya ada saat poster masih opacity 1 (tertutup), dan sudah hilang saat poster 0. 0 console error.
+
 ## Keputusan & catatan
 
 - Ambang compact **640 px / 500 px**: tablet portrait 768×1024 **tidak** ikut compact (frame 614×384) — owner memilih biarkan seperti sekarang (2026-12-02).
@@ -99,5 +116,5 @@ Diff titik loop jauh di bawah lonjakan normal, 0 console error, beranda sudah me
 
 ## Sisa pekerjaan
 
-1. Deploy kode v1.3.100 (item #1 & #3) ke produksi — menunggu perintah owner. Media item #2 **sudah live** di R2 + D1.
+1. Tidak ada. Kode v1.3.100 (item #1 & #3) **sudah deploy** 2026-12-02 (Worker Version `6dc923cf-9799-4f22-8f3c-a6425695f4a1`), media item #2 live di R2 + D1.
 2. Tidak ada temuan visual terbuka dari tiga item ini.
