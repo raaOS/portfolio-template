@@ -1,14 +1,14 @@
-# Hero: Demo Live Layar Penuh di HP + Poster Ditahan Sampai Demo Siap (v1.3.100, 2026-12-01)
+# Hero: Demo Live Layar Penuh di HP + Poster Ditahan Sampai Demo Siap + Seam Loop Hilang (v1.3.100, 2026-12-01/02)
 
 ## Laporan Owner
 
 Tindak lanjut tiga temuan sisa v1.3.99:
 
 1. **Geometri demo live di HP** — iframe 1440×900 diperkecil ke lembaran sehingga teks demo tak terbaca dan header kontrol meluber.
-2. **Seam loop video hero** (spatial-gallery 21,54%, infinite-canvas 5,3%, os-desktop 4,8%) — **belum dikerjakan**, menunggu keputusan owner + izin upload R2.
+2. **Seam loop video hero** (spatial-gallery 21,54%, infinite-canvas 5,3%, os-desktop 4,8%) — media di-encode ulang + upload R2 (2026-12-02).
 3. **Poster dibuang saat iframe `onLoad`** padahal demo masih menampilkan loader sendiri.
 
-Rilis ini mengerjakan #1 dan #3. #2 tetap terbuka.
+Rilis ini menyelesaikan ketiganya: #1 dan #3 lewat kode, #2 lewat media (tanpa perubahan kode).
 
 ## Diagnosis #3 (rekaman nyata v1.3.99)
 
@@ -56,14 +56,48 @@ Tidak ada perubahan route, API, D1, atau R2.
 
 **Catatan:** pada `spatial-gallery` poster dilepas saat loader drei selesai, lalu pengunjung melihat animasi HELLO template sampai selesai (±7,0 dtk) — animasi boot bawaan, bukan layar "Loading %". Bila owner ingin langsung ke konten, opsi lanjutan adalah menyenyapkan `HelloIntro` untuk demo embed (perlu persetujuan karena mengubah perilaku demo).
 
+## Item #2 — Seam Loop Video Hero (2026-12-02, media saja)
+
+**Pengukuran awal dari frame asli video live:**
+
+| Slot | Frame terakhir vs pertama | Durasi | Ukuran |
+|---|---|---|---|
+| spatial-gallery | **21,54%** | 12,98 dtk | 2,25 MB |
+| infinite-canvas | **5,3%** | 7,7 dtk | 0,59 MB |
+| os-desktop | **4,8%** | 9,53 dtk | 2,63 MB |
+
+**Metode:** scan frame 5 fps untuk mencari pasangan `(start, end)` paling mirip, lalu sambung dengan crossfade pendek; khusus spatial dipakai ping-pong karena kamera tidak pernah kembali.
+
+| Slot | Perlakuan | Durasi baru | Ukuran baru |
+|---|---|---|---|
+| os-desktop | potong 0,6-6,8 dtk + crossfade 0,2 dtk | **6,0 dtk** | 1,75 MB |
+| infinite-canvas | potong 2,0-7,4 dtk + crossfade 0,3 dtk | **5,1 dtk** | 0,36 MB |
+| spatial-gallery | ping-pong 0,4-8,8 dtk (maju + mundur) | **16,8 dtk** | 2,79 MB |
+
+- Poster tiap slot dibuat ulang dari frame pertama video baru (`hero-<slot>-poster.jpg`), jadi transisi poster → video tetap satu frame.
+- Strip frame batas diperiksa visual: os (closed desktop → closed desktop, tanpa ghost), infinite (grid → grid, identik), spatial (turnaround 8,4 dtk nyaris diam).
+- Frame terakhir vs pertama file hasil: os 1,08%, infinite 0,36%, spatial 2,93% — satu langkah frame normal, bukan lompatan.
+
+**Upload produksi:** `POST /api/admin/upload` + `PUT /api/admin/hero-videos` lewat sesi admin mint (owner mode + CSRF). 6 file R2 (3 video + 3 poster) diverifikasi **sha256 byte-identik**; D1 diperbarui ke `?v=2026-12-02T01%3A02%3A02.234Z`.
+
+**Bukti produksi — video asli diukur lewat `requestVideoFrameCallback` + canvas:**
+
+| Slot | Diff di titik loop | Median diff normal | Maks diff normal |
+|---|---|---|---|
+| os-desktop | **0,99%** | 0,09% | 12,78% |
+| infinite-canvas | **0,21%** | 0,01% | 10,19% |
+| spatial-gallery | **0,49%** | 0,07% | 3,64% |
+
+Diff titik loop jauh di bawah lonjakan normal, 0 console error, beranda sudah menyajikan `?v=2026-12-02...`.
+
 ## Keputusan & catatan
 
-- Ambang compact **640 px / 500 px**: tablet portrait 768×1024 **belum** ikut compact (masih frame 614×384) — menunggu keputusan owner.
+- Ambang compact **640 px / 500 px**: tablet portrait 768×1024 **tidak** ikut compact (frame 614×384) — owner memilih biarkan seperti sekarang (2026-12-02).
+- `spatial-gallery` memakai ping-pong karena selisih frame terbaik untuk segmen ≥8 dtk masih 9,79%; alternatif crossfade 0,8 dtk akan menimbulkan ghosting. Bila owner lebih suka durasi pendek, alternatifnya potong 3,2-6,2 dtk (3 dtk) — tapi adegannya nyaris diam.
 - Poster `opacity: 0` sengaja **tidak di-unmount** agar fade bisa dibalik saat fokus pindah tanpa remount; `pointer-events: none` + `aria-hidden` menjaga iframe tetap bisa diklik dan tidak terbaca screen reader.
 - `next-env.d.ts` sempat berubah ke `.next/dev/types` karena dev server (`next dev -p 3000 --webpack`) berjalan; dikembalikan sebelum commit.
 
 ## Sisa pekerjaan
 
-1. **Seam loop video hero** (item #2): butuh re-encode + upload R2 — menunggu izin owner.
-2. Keputusan cakupan tablet (768×1024).
-3. Deploy produksi — menunggu perintah owner.
+1. Deploy kode v1.3.100 (item #1 & #3) ke produksi — menunggu perintah owner. Media item #2 **sudah live** di R2 + D1.
+2. Tidak ada temuan visual terbuka dari tiga item ini.

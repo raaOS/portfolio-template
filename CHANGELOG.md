@@ -7,13 +7,22 @@ Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **U
 
 ### Hero: Demo Live di HP Layar Penuh + Poster Ditahan Sampai Demo Siap
 
-Tindak lanjut tiga temuan sisa v1.3.99. Dua yang dikerjakan di rilis ini:
+Tindak lanjut tiga temuan sisa v1.3.99. Ketiganya selesai: item 1 & 3 lewat kode, item 2 lewat encoding ulang media (tanpa perubahan kode).
 
 - **Demo live di HP kini layar penuh (bukan lembaran 312x195).** Sebelumnya iframe 1440x900 diperkecil ke lembaran: di 390x844 frame hanya **312x195**, teks demo tak terbaca, dan grup tombol **167,2x44 px** meluber 6 px dari header 312 px (label 2 baris). Kini saat `innerWidth <= 640` atau `innerHeight <= 500` (HP miring), overlay memakai `inset: 0` layar penuh dengan layout HP milik halaman demo sendiri: header ringkas **48 px** + safe-area, label 1 baris, tombol ikon 32 px, iframe **100% tanpa scale** (390x796 di 390x844; landscape 844x390 → iframe 844x342), poster loading `contain` + lapisan blur 18 px di sisa layar. Desktop tidak berubah (frame 1152x720, header 38 px).
 - **Poster tidak lagi dibuang tepat saat `onLoad` iframe.** Rekaman produksi v1.3.99: poster dilepas **0,64 dtk** setelah overlay terbuka, lalu yang tampil justru layar **"Loading 4.55%"** milik drei (`z-index: 1000`) yang menutupi animasi HELLO template (`z-200`) selama 0,8-4,5 dtk. Kini `SpatialScene` memasang penanda `data-preview-loading` selama `useProgress().active`, dan `MagazineShowcase` menahan poster sampai penanda itu hilang (poll 200 ms, minimal 1,2 dtk, 2x kosong berturut-turut, batas aman 12 dtk) — poster baru dilepas dengan **fade 280 ms** dan pil "Memuat demo live…" ikut memudar. Template tanpa loader sistem (os-desktop, infinite-canvas) tetap dilepas saat `onLoad`: layar boot keduanya adalah konten interaktif, bukan indikator muat.
 - **Bukti lokal** (Chromium + GPU, `next start`): spatial-gallery — poster bertahan sampai loader drei hilang (3,0-4,3 dtk tergantung cache), **tidak ada satu pun sampel** poster sudah 0 saat penanda loader masih ada; fade terukur di opacity 0,62-0,87; 0 console error. HP 390x844: fade mulus, `loadingText` tidak pernah terlihat saat poster masih menutup. `tsc --noEmit` 0 error; `eslint` bersih pada 2 file berubah; `npm run build` sukses.
 
-**Catatan sisa:** tablet portrait 768x1024 masih memakai jalur lama (frame 614x384) — menunggu keputusan owner apakah ikut ambang compact. Seam loop video (item 2) belum dikerjakan.
+**Tablet portrait 768x1024** tetap memakai jalur lama (frame 614x384) — keputusan owner: biarkan seperti sekarang.
+
+### Seam Loop Video Hero Hilang (3 Video Di-encode Ulang, Media Saja)
+
+Temuan ketiga v1.3.99: saat video hero mengulang, frame terakhir melompat ke frame pertama. Diukur dari frame asli video: **spatial-gallery 21,54%**, **infinite-canvas 5,3%**, **os-desktop 4,8%** (rata-rata selisih piksel). Tidak ada perubahan kode — hanya 3 file MP4 + 3 poster di R2 `assets/hero-videos/`, diunggah lewat endpoint admin resmi (byte apa adanya, tanpa kompresi ulang), lalu D1 `platform_settings.hero_preview_videos` diperbarui (`?v=2026-12-02T01:02:02.234Z`).
+
+- **os-desktop & infinite-canvas:** dipilih sub-segmen yang ujung-ujungnya paling mirip (os 0,6-6,8 dtk; infinite 2,0-7,4 dtk), lalu disambung dengan crossfade 0,2-0,3 dtk. Durasi 9,53 → **6,0 dtk** dan 7,7 → **5,1 dtk**; ukuran 2,63 → **1,75 MB** dan 0,59 → **0,36 MB**.
+- **spatial-gallery:** kamera tidak pernah kembali ke titik awal (selisih terbaik ≥9,8%), jadi dipakai **ping-pong** 0,4-8,8 dtk (maju lalu mundur) — loop dijamin tanpa ghosting. Durasi **16,8 dtk**, **2,79 MB**.
+- **Poster ikut dibuat ulang** dari frame pertama video baru, supaya transisi poster → video tidak berkedip.
+- **Bukti produksi** (`https://makeitbetter.my.id`, frame video asli diukur lewat `requestVideoFrameCallback` + canvas): selisih frame di titik loop **os 0,99%**, **infinite 0,21%**, **spatial 0,49%** — di bawah lonjakan normal (maks 12,78% / 10,19% / 3,64%) dan **0 console error**. HTML beranda sudah memuat `?v=2026-12-02...`; 6 file R2 diverifikasi sha256 byte-identik.
 
 ## [1.3.99] - 2026-12-01
 
