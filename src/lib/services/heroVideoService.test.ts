@@ -66,6 +66,11 @@ describe('isHeroVideoSlot', () => {
     expect(isHeroVideoSlot('bogus')).toBe(false);
     expect(isHeroVideoSlot(undefined)).toBe(false);
   });
+
+  // v1.3.104 — demo pameran LeafThrough punya slot rekaman sendiri.
+  it('menerima slot leafthrough (demo pameran, bukan produk)', () => {
+    expect(isHeroVideoSlot('leafthrough')).toBe(true);
+  });
 });
 
 describe('getHeroPreviewVideos', () => {

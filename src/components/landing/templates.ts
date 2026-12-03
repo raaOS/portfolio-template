@@ -8,6 +8,11 @@ export interface TemplateItem {
   previewUrl: string;
   /** Tangkapan layar demo (hero MagazineShowcase) — diperebutkan dari preview live. */
   screenshot: string;
+  /**
+   * v1.3.104 — `false` = demo pameran saja: tampil di koridor hero, tapi
+   * TIDAK dijual (tombol "Pesan" disembunyikan). Dipakai LeafThrough.
+   */
+  orderable?: boolean;
 }
 
 export const TEMPLATES_DATA: TemplateItem[] = [
@@ -58,5 +63,23 @@ export const TEMPLATES_DATA: TemplateItem[] = [
     ],
     previewUrl: '/preview/spatial-gallery',
     screenshot: '/landing/spatial-gallery.webp',
+  },
+  {
+    id: 'leafthrough',
+    name: 'LeafThrough',
+    subtitle: '3D Flipbook Magazine',
+    badge: 'Majalah 3D',
+    description:
+      'Portofolio berbentuk majalah 3D: setiap halaman bisa ditarik dan dibalik seperti kertas sungguhan, lengkap dengan tekstur kertas, bayangan, dan lengkungan halaman.',
+    features: [
+      'Flipbook 3D dengan balik halaman fisik',
+      'Grain kertas, bayangan & curl realistis',
+      'Navigasi gestur, tombol, dan keyboard',
+      'Tata letak single / spread otomatis',
+    ],
+    previewUrl: '/preview/leafthrough',
+    screenshot: '/landing/leafthrough.webp',
+    // Demo pameran — bukan template yang dijual (belum ada di registry checkout).
+    orderable: false,
   },
 ];

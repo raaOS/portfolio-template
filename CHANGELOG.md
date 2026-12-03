@@ -3,6 +3,14 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.3.104] - 2026-12-03
+
+### Hero Storefront: LeafThrough Masuk Tumpukan + Slot Video Hero Sendiri
+
+- **Lembaran keempat di koridor hero:** `/preview/leafthrough` kini ikut tampil di tumpukan majalah halaman utama sebagai **demo pameran** (`orderable: false`), dengan tangkapan layar baru `public/landing/leafthrough.webp` (1280×800, spread halaman 2–3). Tombol **"Pesan"** pada overlay demo-nya disembunyikan agar pengunjung tidak diarahkan ke checkout untuk template yang tidak dijual.
+- **Slot Video Hero `leafthrough`:** panel admin **Video Hero** (`/admin/hero-videos`) sekarang punya slot LeafThrough. Rekaman yang diupload otomatis dikompres (MP4 720p, tanpa audio) + poster frame pertama, sama seperti tiga slot lain — tidak perlu perubahan manual di D1.
+- **Rekaman contoh disiapkan** (tidak di-commit): `UPLOAD SEMENTARA/leafthrough-hero.mp4` — 1440×900, 10,9 detik, 866 KB, urutan cover → spread 2–3 → spread 4–5 → kembali ke cover sehingga loop-nya menyambung.
+
 ## [1.3.103] - 2026-12-02
 
 ### Demo Mandiri LeafThrough di `/preview/leafthrough`

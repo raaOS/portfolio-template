@@ -63,6 +63,7 @@ export default function LandingPage({
             alt: tpl.name,
             previewUrl: tpl.previewUrl,
             previewVideo: heroVideos?.[tpl.id],
+            orderable: tpl.orderable,
           }))}
         />
       </div>

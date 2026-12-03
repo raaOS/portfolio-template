@@ -31,6 +31,8 @@ const SLOT_LABELS: Record<string, string> = {
   'os-desktop': 'OS Desktop',
   'infinite-canvas': 'Infinite Canvas',
   'spatial-gallery': 'Spatial Gallery',
+  // v1.3.104 — demo pameran (bukan produk), rekaman tetap bisa diupload.
+  leafthrough: 'LeafThrough',
 };
 const SLOTS = Object.keys(SLOT_LABELS);
 /** Rekaman mentah > 500 MB tidak layak diproses di browser. */

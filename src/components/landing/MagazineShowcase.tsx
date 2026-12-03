@@ -630,30 +630,34 @@ export default function MagazineShowcase({
                   >
                     {/* v1.3.82 — pintu masuk jualan langsung dari demo yang
                         sedang dilihat: /checkout?template=<id> memilih
-                        template itu di form checkout. */}
-                    <Link
-                      href={`/checkout?template=${templateIdOf(img)}`}
-                      title={`Pesan template ${altOf(img) || ''}`.trim()}
-                      aria-label={`Pesan template ${altOf(img) || 'ini'}`}
-                      style={{
-                        color: '#fff',
-                        textDecoration: 'none',
-                        borderRadius: 6,
-                        padding: '5px 10px',
-                        minHeight: 0,
-                        minWidth: 0,
-                        fontSize: 11,
-                        fontWeight: 600,
-                        lineHeight: 1.2,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 4,
-                        background: '#0008FF',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      Pesan
-                    </Link>
+                        template itu di form checkout.
+                        v1.3.104 — demo pameran (LeafThrough) bukan produk:
+                        tombol "Pesan" tidak ditampilkan. */}
+                    {img.orderable !== false && (
+                      <Link
+                        href={`/checkout?template=${templateIdOf(img)}`}
+                        title={`Pesan template ${altOf(img) || ''}`.trim()}
+                        aria-label={`Pesan template ${altOf(img) || 'ini'}`}
+                        style={{
+                          color: '#fff',
+                          textDecoration: 'none',
+                          borderRadius: 6,
+                          padding: '5px 10px',
+                          minHeight: 0,
+                          minWidth: 0,
+                          fontSize: 11,
+                          fontWeight: 600,
+                          lineHeight: 1.2,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          background: '#0008FF',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        Pesan
+                      </Link>
+                    )}
 
                     <button
                       type="button"

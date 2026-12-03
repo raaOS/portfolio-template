@@ -64,6 +64,11 @@ export type MagazineImage = {
    * bawaan tidak lagi ikut tampil (v1.3.53, permintaan owner).
    */
   previewVideo?: string;
+  /**
+   * v1.3.104 — `false` = demo pameran (LeafThrough): tampil di koridor hero
+   * tetapi bukan produk, jadi tombol "Pesan" di overlay live disembunyikan.
+   */
+  orderable?: boolean;
 };
 
 export interface MagazineShowcaseProps {
