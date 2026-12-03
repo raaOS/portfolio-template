@@ -25,6 +25,8 @@ import MagazineShowcase, {
   previewVideoOf,
   templateIdOf,
 } from '@/components/landing/MagazineShowcase';
+import { DRAG_THRESHOLD, TAP_SLOP, VIDEO_LAYERS } from '@/components/landing/magazine/magazineConfig';
+import { HelloIntro } from '@/components/shared/HelloIntro';
 
 const IMAGES: MagazineImage[] = [
   { src: '/landing/os-desktop.webp', alt: 'OS Desktop', previewUrl: '/preview/os-desktop' },
@@ -200,6 +202,25 @@ describe('MagazineShowcase', () => {
 
     it('kosong bila lembaran tidak punya previewUrl', () => {
       expect(templateIdOf({ src: '/x.webp' })).toBe('');
+    });
+  });
+
+  describe('konstanta interaksi & efisiensi video hero', () => {
+    it('DRAG_THRESHOLD lebih kecil dari TAP_SLOP agar klik tipis tidak tercuri drag', () => {
+      expect(DRAG_THRESHOLD).toBeGreaterThan(0);
+      expect(DRAG_THRESHOLD).toBeLessThan(TAP_SLOP);
+    });
+
+    it('VIDEO_LAYERS dibatasi untuk kartu terdepan agar tidak menumpuk 20 mesh video', () => {
+      expect(VIDEO_LAYERS).toBeGreaterThanOrEqual(2);
+      expect(VIDEO_LAYERS).toBeLessThanOrEqual(6);
+    });
+
+    it('HelloIntro dilewati otomatis saat berjalan di dalam iframe demo (window.self !== window.top)', () => {
+      const topStub = {} as Window;
+      vi.stubGlobal('top', topStub);
+      const { container } = render(<HelloIntro />);
+      expect(container.querySelector('[data-testid="hello-intro"]')).toBeNull();
     });
   });
 });

@@ -26,7 +26,7 @@ export const PLACEHOLDER_ASPECTS = [0.72, 1.5, 0.78, 1.33, 1.0, 1.62, 0.68, 1.2,
 /* Default hero: tap to focus ke depan, drift halus, rasio layar 16:10.
    v1.3.76: spacing 5 → 2 & drift 1.2 → 0.62 (jarak 250px ≈ −31%, ritme
    luncur tetap ±3,5 dtk/lembaran: 0.26 / (0.12 × 0.62)). */
-export const DEFAULT_VIEW = { tap: true, zoom: 5, speed: 8 };
+export const DEFAULT_VIEW = { tap: true, zoom: 5, speed: 9 };
 export const DEFAULT_TRAVEL = { drift: 0.62, smoothing: 5, wave: 5 };
 export const DEFAULTS = {
   pages: 20,
@@ -39,15 +39,16 @@ export const DEFAULTS = {
 };
 
 export const CORRIDOR_DIM = 0.22;
+export const DRAG_THRESHOLD = 6;
 export const TAP_SLOP = 14;
 export const TAP_MS = 600;
 /** v1.3.76: 1600 → 2048 — lembaran lebih besar & lebih rapat, jadi
     downscale pass pick dibuat lebih halus agar tepi tumpang-tindih tetap
     menunjuk lembaran yang benar-benar diketuk (1× render per klik). */
-export const PICK_MAX = 2048;
-/** Batas default pemilih slot `videoSlotIndices` (fungsional murni).
-    Koridor sendiri kini memakai jumlah lembaran ber-video dinamis (v1.3.55). */
-export const VIDEO_LAYERS = 2;
+export const PICK_MAX = 1024;
+/** Batas jumlah mesh lapisan video aktif di koridor (kartu terdekat).
+    Membatasi ke 4 lapis terdepan mencegah penumpukan 20 mesh/shader video. */
+export const VIDEO_LAYERS = 4;
 /** Lembaran di dekat pusat (sliver) — v1.3.56: set ke 0 agar seluruh lembaran ber-video terlapisi penuh tanpa ada yang mati di tengah. */
 export const VIDEO_SKIP_CENTER = 0;
 

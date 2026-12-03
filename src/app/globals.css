@@ -476,6 +476,11 @@ html[data-os-booted='true'] body::before {
   display: none;
 }
 
+/* Sembunyikan layar intro HELLO seketika sebelum hidrasi saat berjalan di iframe demo */
+html[data-embedded='true'] [data-testid='hello-intro'] {
+  display: none !important;
+}
+
 /* ==========================================================================
    Page View Transitions (Opsi 2 — True Native App Slide)
    via next-view-transitions. Halaman lama geser full ke kiri (100vw),

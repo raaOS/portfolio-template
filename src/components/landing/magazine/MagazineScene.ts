@@ -12,12 +12,14 @@ import {
   CAM_Z,
   clamp,
   DEFAULTS,
+  DRAG_THRESHOLD,
   MAX_PAGES,
   OFFSET_RANGE,
   PAGE_SEGMENTS,
   PICK_MAX,
   TAP_MS,
   TAP_SLOP,
+  VIDEO_LAYERS,
   VIDEO_SKIP_CENTER,
   offsetOf,
   power2InOut,
@@ -68,16 +70,16 @@ export class MagazineScene {
   private offsetAttr: THREE.InstancedBufferAttribute;
 
   private scroll = { target: 0, current: 0, speed: 0 };
-  private drag = { active: false, lastX: 0, id: -1 };
+  private drag = { active: false, dragging: false, startX: 0, lastX: 0, id: -1 };
 
   private focus = { index: -1, t: 0, target: 0, fired: false };
 
-  private tap = { x: 0, y: 0, at: 0, id: -1, hit: -1 };
+  private tap = { x: 0, y: 0, at: 0, id: -1 };
 
   private settingsCache: ReturnType<typeof settingsFor> | null = null;
   private liveActive = false;
 
-  /** v1.3.49 — lapisan video preview (v1.3.55: satu per lembaran ber-video). */
+  /** v1.3.49 — lapisan video preview (dibatasi VIDEO_LAYERS terdepan). */
   private videoMeshes: THREE.InstancedMesh[] = [];
   private videoAttrs: THREE.InstancedBufferAttribute[] = [];
   private videoEls: HTMLVideoElement[] = [];
@@ -96,6 +98,21 @@ export class MagazineScene {
     | null = null;
   /** Dipanggil saat live ditutup (lembaran kembali jadi biasa). */
   onLiveEnd: (() => void) | null = null;
+
+  /** Index lembaran terdekat ke kamera saat ini (untuk pre-warm idle 1 iframe). */
+  getFrontIndex(): number {
+    const S = this.settings();
+    return (
+      videoSlotIndices(
+        this.scroll.current,
+        S.pages,
+        S.pageSpacing,
+        S.thickness,
+        1,
+        0
+      )[0] ?? 0
+    );
+  }
 
   /** Tutup lembaran terangkat (dipanggil ✕/Esc/ketuk luar). */
   releaseFocus() {
@@ -302,7 +319,7 @@ export class MagazineScene {
       el.muted = true;
       el.loop = true;
       el.playsInline = true;
-      el.preload = 'auto';
+      el.preload = 'metadata';
       // CORS-clean: video dipakai sebagai tekstur WebGL (texImage2D menolak
       // data lintas domain). Lewat proxy /r2/ sudah same-origin; atribut ini
       // tetap dipasang sebagai jaring pengaman bila URL ternyata eksternal —
@@ -334,11 +351,14 @@ export class MagazineScene {
     // layer → biaya nyaris nol (hanya draw call tambahan per lembaran aktif).
     const vcount = Math.max(1, this.cfg.images.length);
     const vpages = this.settings().pages;
-    let layers = 0;
+    let videoSlots = 0;
     for (let i = 0; i < vpages; i++) {
       const url = previewVideoOf(this.cfg.images[i % vcount]);
-      if (url !== '' && !this.videoDead.has(url)) layers++;
+      if (url !== '' && !this.videoDead.has(url)) videoSlots++;
     }
+    // Batasi mesh video aktif hanya ke VIDEO_LAYERS lembaran terdepan
+    // agar tidak menumpuk 20 mesh/shader tambahan untuk 3 video saja.
+    const layers = Math.min(VIDEO_LAYERS, videoSlots);
 
     const shared = this.material.uniforms;
     for (let layer = 0; layer < layers; layer++) {
@@ -638,26 +658,36 @@ export class MagazineScene {
     // Lembaran sedang naik / live → tap diabaikan; selain itu (diam atau
     // sedang turun) hit dihitung supaya tap saat turun bisa langsung membuka.
     const rising = this.focus.index >= 0 && this.focus.target === 1;
+    // Catat timestamp event hardware (bukan performance.now() setelah pick)
+    // agar render GPU lambat tidak membatalkan tap sebagai "tekan lama".
     this.tap = {
       x: event.clientX,
       y: event.clientY,
-      at: performance.now(),
+      at: event.timeStamp || performance.now(),
       id: event.pointerId,
-      hit:
-        !rising && this.settings().tapToView
-          ? this.pick(event.clientX, event.clientY)
-          : -1,
     };
     this.container.setPointerCapture?.(event.pointerId);
 
     if (rising) return;
-    this.drag.active = true;
-    this.drag.lastX = event.clientX;
-    this.drag.id = event.pointerId;
+    this.drag = {
+      active: true,
+      dragging: false,
+      startX: event.clientX,
+      lastX: event.clientX,
+      id: event.pointerId,
+    };
   };
 
   private onPointerMove = (event: PointerEvent) => {
     if (!this.drag.active || event.pointerId !== this.drag.id) return;
+    // Jangan mulai geser koridor sebelum melewati ambang drag: klik dengan
+    // getaran halus tidak boleh menggeser tumpukan atau memicu snap.
+    if (!this.drag.dragging) {
+      if (Math.abs(event.clientX - this.drag.startX) < DRAG_THRESHOLD) return;
+      this.drag.dragging = true;
+      this.drag.lastX = event.clientX;
+      return;
+    }
     const delta = this.drag.lastX - event.clientX;
     this.drag.lastX = event.clientX;
 
@@ -666,14 +696,19 @@ export class MagazineScene {
   };
 
   private onPointerUp = (event: PointerEvent) => {
+    let wasDragging = false;
     if (event.pointerId === this.drag.id) {
+      wasDragging = this.drag.dragging;
       this.drag.active = false;
+      this.drag.dragging = false;
       this.drag.id = -1;
-      // Snap ala carousel: koridor berhenti tepat di posisi satu lembaran.
-      const S = this.settings();
-      if (S.pageSpacing > 0) {
-        this.scroll.target =
-          Math.round(this.scroll.target / S.pageSpacing) * S.pageSpacing;
+      // Snap ala carousel hanya jika pengguna benar-benar menggeser.
+      if (wasDragging) {
+        const S = this.settings();
+        if (S.pageSpacing > 0) {
+          this.scroll.target =
+            Math.round(this.scroll.target / S.pageSpacing) * S.pageSpacing;
+        }
       }
     }
     if (event.pointerId !== this.tap.id) return;
@@ -684,14 +719,18 @@ export class MagazineScene {
       event.clientX - this.tap.x,
       event.clientY - this.tap.y
     );
-    if (moved <= TAP_SLOP && performance.now() - this.tap.at <= TAP_MS) {
-      this.onTap(this.tap.hit);
+    const heldMs = (event.timeStamp || performance.now()) - this.tap.at;
+    const rising = this.focus.index >= 0 && this.focus.target === 1;
+    if (!wasDragging && !rising && this.settings().tapToView && moved <= TAP_SLOP && heldMs <= TAP_MS) {
+      const hit = this.pick(event.clientX, event.clientY);
+      this.onTap(hit);
     }
   };
 
   private onPointerCancel = (event: PointerEvent) => {
     if (event.pointerId === this.drag.id) {
       this.drag.active = false;
+      this.drag.dragging = false;
       this.drag.id = -1;
     }
     if (event.pointerId === this.tap.id) {
@@ -827,7 +866,6 @@ export class MagazineScene {
           if (img && previewUrlOf(img)) {
             this.liveActive = true;
             this.material.uniforms.uLiveActive.value = 1;
-            this.renderer.render(this.scene, this.camera);
             this.onLive?.(this.focus.index, this.computeFocusRect());
           }
         }

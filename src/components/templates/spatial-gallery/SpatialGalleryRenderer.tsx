@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic'
 import type { Project } from '@/types/projects'
 import type { PortfolioTemplateData } from '@/types/template'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { useIsEmbedded } from '@/hooks/useIsEmbedded'
 import { HelloIntro } from '@/components/shared/HelloIntro'
 import { SpatialProjectModal } from './SpatialProjectModal'
 import SpatialInfoOverlay from './SpatialInfoOverlay'
@@ -75,9 +76,11 @@ export default function SpatialGalleryRenderer({
   // berinteraksi (scroll/hover). Poster SSR tetap tampil penuh sampai scene
   // siap — visitor HP melihat poster ±1-2s lalu bola 3D fade-in; fase
   // kritis LCP/TBT bersih dari kerja berat.
+  const isEmbedded = useIsEmbedded()
   const [canvasReady, setCanvasReady] = useState(false)
+  const effectiveCanvasReady = canvasReady || isEmbedded
   useEffect(() => {
-    if (typeof window === 'undefined') return
+    if (typeof window === 'undefined' || isEmbedded) return
     let cancelled = false
     let rid = 0
     let tid: ReturnType<typeof setTimeout> | null = null
@@ -102,7 +105,7 @@ export default function SpatialGalleryRenderer({
       if (rid && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(rid)
       if (tid) clearTimeout(tid)
     }
-  }, [])
+  }, [isEmbedded])
 
   const tooltipElRef = useRef<HTMLDivElement | null>(null)
   const tooltipTarget = useRef({ x: 0, y: 0 })
@@ -194,6 +197,7 @@ export default function SpatialGalleryRenderer({
         className="w-full h-screen relative overflow-hidden"
         ref={containerRef}
         onPointerEnter={() => setCanvasReady(true)}
+        onPointerDown={() => setCanvasReady(true)}
         onPointerMove={onPointerMove}
         onPointerLeave={onPointerLeave}
         onWheel={(e) => {
@@ -202,7 +206,7 @@ export default function SpatialGalleryRenderer({
         }}
         style={{ background: '#000000', touchAction: 'none' }}
       >
-        {canvasReady && (
+        {effectiveCanvasReady && (
           <SpatialCanvas
             targetCenterUv={targetCenterUv}
             tubeScrollTarget={tubeScrollTarget}
@@ -223,6 +227,10 @@ export default function SpatialGalleryRenderer({
             onReady={() => setSceneReady(true)}
           />
         )}
+
+        {/* Penanda SSR sejak t=0 sampai scene 3D benar-benar siap: mencegah
+            landing demo melepas status loading sebelum chunk SpatialScene terunduh. */}
+        {!sceneReady && <div data-preview-loading hidden />}
 
         {/* Intro HELLO (v1.3.36): animasi diputar sampai selesai satu putaran
             penuh — baru fade-out menampilkan galeri. Disembunyikan lebih awal

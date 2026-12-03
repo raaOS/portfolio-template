@@ -100,7 +100,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           */}
           <script
             dangerouslySetInnerHTML={{
-              __html: `(function(){try{var h=document.documentElement,b=sessionStorage.getItem('portfolio_os_booted')==='true';if(b){h.setAttribute('data-os-booted','true');h.removeAttribute('data-os-needs-boot');return}var r=document.referrer;if(r){try{if(new URL(r).host===window.location.host){h.setAttribute('data-os-booted','true');h.removeAttribute('data-os-needs-boot');return}}catch(e){}}var s=window.location.search||'';if(s.indexOf('app=')!==-1){h.setAttribute('data-os-booted','true');h.removeAttribute('data-os-needs-boot');return}var p=window.location.pathname||'/';if(p==='/templates/os-desktop/demo'){h.setAttribute('data-os-needs-boot','true');return}h.removeAttribute('data-os-needs-boot')}catch(e){}})()`,
+              __html: `(function(){try{var h=document.documentElement;try{if(window.self!==window.top){h.setAttribute('data-embedded','true')}}catch(e){h.setAttribute('data-embedded','true')}var b=sessionStorage.getItem('portfolio_os_booted')==='true';if(b){h.setAttribute('data-os-booted','true');h.removeAttribute('data-os-needs-boot');return}var r=document.referrer;if(r){try{if(new URL(r).host===window.location.host){h.setAttribute('data-os-booted','true');h.removeAttribute('data-os-needs-boot');return}}catch(e){}}var s=window.location.search||'';if(s.indexOf('app=')!==-1){h.setAttribute('data-os-booted','true');h.removeAttribute('data-os-needs-boot');return}var p=window.location.pathname||'/';if(p==='/templates/os-desktop/demo'){h.setAttribute('data-os-needs-boot','true');return}h.removeAttribute('data-os-needs-boot')}catch(e){}})()`,
             }}
           />
           <style

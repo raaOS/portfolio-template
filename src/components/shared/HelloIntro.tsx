@@ -10,6 +10,7 @@
 
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { useIsEmbedded } from '@/hooks/useIsEmbedded';
 import helloAnimationData from '../../../public/lottie/hello orange.json';
 
 const Lottie = dynamic(() => import('lottie-react'), { ssr: false });
@@ -27,6 +28,7 @@ interface HelloIntroProps {
 const FADE_MS = 700;
 
 export function HelloIntro({ ready = true }: HelloIntroProps) {
+  const isEmbedded = useIsEmbedded();
   const [completedOnce, setCompletedOnce] = useState(false);
   const [gone, setGone] = useState(false);
 
@@ -38,12 +40,14 @@ export function HelloIntro({ ready = true }: HelloIntroProps) {
   const leaving = completedOnce && ready;
 
   useEffect(() => {
-    if (!leaving) return;
+    if (isEmbedded || !leaving) return;
     const t = setTimeout(() => setGone(true), FADE_MS);
     return () => clearTimeout(t);
-  }, [leaving]);
+  }, [isEmbedded, leaving]);
 
-  if (gone) return null;
+  // Saat dibuka di dalam iframe demo live storefront, langsung tampilkan konten
+  // tanpa memutar layar hitam HELLO selama beberapa detik.
+  if (isEmbedded || gone) return null;
 
   return (
     <div

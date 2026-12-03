@@ -1,0 +1,122 @@
+.leafthrough-demo {
+  --lt-paper: #f5f1e8;
+  --lt-paper-deep: #ebe4d7;
+  --lt-surface: #fffdf8;
+  --lt-ink: #242a24;
+  --lt-muted: #77796f;
+  --lt-line: #ded8ca;
+  --lt-charcoal: #343633;
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 58% 48%, #fffdf8 0, var(--lt-paper) 68%, #eee9df 100%);
+  color: var(--lt-ink);
+  font: 14px/1.5 Arial, Helvetica, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.leafthrough-demo * { box-sizing: border-box; }
+.leafthrough-demo button, .leafthrough-demo select { color: inherit; font: inherit; }
+.leafthrough-demo a { color: inherit; text-decoration: none; }
+.leafthrough-header { position: relative; z-index: 3; display: flex; height: 72px; min-height: 72px; align-items: center; gap: 22px; padding: 0 clamp(16px, 2vw, 32px); }
+.leafthrough-brand { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 10px; font-size: 16px; }
+.leafthrough-mark { display: grid; width: 29px; height: 29px; place-items: center; color: #70836e; }
+.leafthrough-frameworks { display: flex; align-items: center; gap: 4px; }
+.leafthrough-frameworks a, .leafthrough-utility { display: inline-flex; min-height: 36px; align-items: center; justify-content: center; gap: 8px; border: 1px solid transparent; border-radius: 8px; padding: 0 12px; color: #65675f; font-size: 12px; white-space: nowrap; }
+.leafthrough-frameworks a.is-active { background: #efebe3; color: var(--lt-ink); font-weight: 700; }
+.leafthrough-frameworks a:hover, .leafthrough-utility:hover { background: rgb(255 253 248 / 82%); border-color: var(--lt-line); color: var(--lt-ink); }
+.leafthrough-header-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.leafthrough-utility { border-color: var(--lt-line); background: rgb(255 253 248 / 62%); backdrop-filter: blur(8px); cursor: pointer; font-weight: 650; }
+.leafthrough-workspace { display: grid; min-height: 0; flex: 1; grid-template-columns: minmax(0, 1fr); }
+.leafthrough-workspace.has-settings { grid-template-columns: minmax(0, 1fr) min(440px, 38vw); }
+.leafthrough-stage { position: relative; display: flex; min-width: 0; min-height: 0; flex-direction: column; align-items: center; justify-content: center; padding: 18px 28px 32px; }
+.leafthrough-stage.is-hidden { visibility: hidden; }
+.leafthrough-reader-wrap { display: flex; width: min(100%, 1120px); min-height: 0; flex: 0 1 auto; align-items: center; justify-content: center; }
+.leafthrough-reader { display: block; width: 100%; max-width: 1120px; overflow: visible; }
+.leafthrough-reader [data-leafthrough] { outline: none; }
+.leafthrough-navigation { display: flex; height: 44px; align-items: center; gap: 12px; margin-top: clamp(20px, 4vh, 42px); color: var(--lt-muted); }
+.leafthrough-navigation button { display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid transparent; border-radius: 50%; background: transparent; cursor: pointer; }
+.leafthrough-navigation button:hover:not(:disabled) { border-color: var(--lt-line); background: rgb(255 253 248 / 78%); color: var(--lt-ink); }
+.leafthrough-navigation button:disabled { cursor: default; opacity: .4; }
+.leafthrough-navigation span { min-width: 72px; text-align: center; font-variant-numeric: tabular-nums; }
+.leafthrough-tips { position: absolute; bottom: 25%; left: clamp(22px, 5vw, 76px); width: min(440px, 39%); border: 1px solid rgb(222 216 202 / 68%); border-radius: 14px; padding: 17px 42px 16px 18px; background: rgb(255 253 248 / 60%); box-shadow: 0 12px 30px rgb(57 48 31 / 5%); color: #62655e; backdrop-filter: blur(8px); }
+.leafthrough-tips p + p { margin-top: 4px; }
+.leafthrough-tips p:first-of-type { font-weight: 650; }
+.leafthrough-dismiss { position: absolute; top: 11px; right: 11px; display: grid; width: 28px; height: 28px; place-items: center; border: 0; background: transparent; color: #77796f; cursor: pointer; }
+.leafthrough-settings-backdrop { display: none; }
+.leafthrough-settings { min-height: 0; overflow-y: auto; border-left: 1px solid var(--lt-line); background: rgb(255 253 248 / 90%); }
+.leafthrough-settings-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: flex-start; justify-content: space-between; padding: 24px 20px 12px; background: rgb(255 253 248 / 94%); backdrop-filter: blur(12px); }
+.leafthrough-settings-top span { color: var(--lt-muted); font-size: 11px; }
+.leafthrough-settings-top h1 { margin-top: 3px; font-size: 19px; letter-spacing: -.025em; }
+.leafthrough-settings-top button, .leafthrough-code-dialog > button { display: grid; width: 32px; height: 32px; place-items: center; border: 1px solid var(--lt-line); border-radius: 8px; background: transparent; cursor: pointer; }
+.leafthrough-settings-intro { padding: 0 20px 18px; color: var(--lt-muted); font-size: 12px; }
+.leafthrough-settings details { border-top: 1px solid var(--lt-line); padding: 0 20px 12px; }
+.leafthrough-settings summary { display: flex; min-height: 43px; align-items: center; justify-content: space-between; cursor: pointer; font-weight: 700; list-style: none; }
+.leafthrough-settings summary::-webkit-details-marker { display: none; }
+.leafthrough-settings summary span { color: var(--lt-muted); font-size: 16px; font-weight: 400; }
+.leafthrough-settings details label { display: grid; min-height: 42px; grid-template-columns: 1fr auto; align-items: center; gap: 8px 16px; color: #5e625b; font-size: 12px; }
+.leafthrough-settings details label:has(input[type='range']) { grid-template-columns: 1fr auto; }
+.leafthrough-settings input[type='range'] { grid-column: 1 / -1; width: 100%; accent-color: #6e806e; }
+.leafthrough-settings output { grid-column: 2; grid-row: 1 / span 2; color: var(--lt-muted); font-variant-numeric: tabular-nums; }
+.leafthrough-settings select { min-width: 100px; max-width: 190px; border: 1px solid var(--lt-line); border-radius: 6px; padding: 6px 8px; background: var(--lt-surface); text-align: right; }
+.leafthrough-settings select:disabled { color: #65675f; opacity: 1; }
+.leafthrough-note, .leafthrough-attribution { padding: 2px 0 10px; color: var(--lt-muted); font-size: 12px; }
+.leafthrough-attribution { padding: 18px 20px; }
+.leafthrough-attribution a { text-decoration: underline; text-underline-offset: 2px; }
+.leafthrough-reset { border: 1px solid var(--lt-line); border-radius: 7px; padding: 7px 10px; background: transparent; cursor: pointer; font-size: 12px !important; }
+.leafthrough-dialog-backdrop { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px; background: rgb(36 42 36 / 32%); backdrop-filter: blur(4px); }
+.leafthrough-code-dialog { position: relative; width: min(640px, calc(100vw - 32px)); max-height: min(80svh, 720px); overflow: auto; border: 1px solid var(--lt-line); border-radius: 14px; padding: 26px; background: var(--lt-surface); box-shadow: 0 24px 80px rgb(36 42 36 / 20%); }
+.leafthrough-code-dialog > button { position: absolute; top: 16px; right: 16px; }
+.leafthrough-code-dialog h2 { margin-bottom: 20px; font-size: 19px; }
+.leafthrough-code-dialog pre { overflow: auto; border-radius: 8px; padding: 18px; background: #242624; color: #f5f1e8; font-size: 12px; line-height: 1.7; }
+.leafthrough-code-dialog p { margin-top: 14px; color: var(--lt-muted); font-size: 12px; }
+
+@media (max-width: 1100px) {
+  .leafthrough-tips { bottom: 23%; width: min(390px, 39%); }
+  .leafthrough-workspace.has-settings { position: relative; display: block; }
+  .leafthrough-workspace.has-settings .leafthrough-settings { position: absolute; inset: 0 0 0 auto; z-index: 2; width: min(390px, 42vw); box-shadow: -12px 0 32px rgb(36 42 36 / 8%); }
+  .leafthrough-settings-top { padding-top: 16px; }
+}
+
+@media (max-width: 900px) {
+  .leafthrough-header { height: 100px; min-height: 100px; display: grid; grid-template-columns: 1fr auto; grid-template-rows: 48px 38px; gap: 0 10px; padding: 6px 16px 4px; }
+  .leafthrough-brand { grid-column: 1; grid-row: 1; }
+  .leafthrough-frameworks { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; overflow: auto; }
+  .leafthrough-frameworks a { padding: 0 9px; }
+  .leafthrough-header-actions { grid-column: 2; grid-row: 1; gap: 5px; }
+  .leafthrough-utility { width: 40px; min-width: 40px; height: 40px; padding: 0; }
+  .leafthrough-utility span { display: none; }
+  .leafthrough-workspace.has-settings .leafthrough-settings-backdrop { position: absolute; inset: 0; z-index: 1; display: block; border: 0; background: rgb(36 42 36 / 12%); }
+  .leafthrough-workspace.has-settings .leafthrough-settings { position: absolute; inset: 0; z-index: 2; width: 100%; }
+  .leafthrough-stage { padding: 8px 5vw 18px; }
+  .leafthrough-reader { height: min(68vh, 640px) !important; min-height: 0 !important; }
+  .leafthrough-navigation { margin-top: 12px; }
+  .leafthrough-tips { top: 12px; bottom: auto; left: 5vw; width: min(300px, calc(100% - 10vw)); padding: 11px 38px 11px 12px; font-size: 11px; }
+}
+
+@media (max-width: 640px) {
+  .leafthrough-header { padding-right: max(12px, env(safe-area-inset-right)); padding-left: max(12px, env(safe-area-inset-left)); }
+  .leafthrough-brand { gap: 7px; font-size: 14px; }
+  .leafthrough-mark { width: 24px; height: 24px; }
+  .leafthrough-frameworks { gap: 0; }
+  .leafthrough-frameworks a { min-height: 32px; padding: 0 8px; font-size: 11px; }
+  .leafthrough-stage { padding-right: 10px; padding-left: 10px; }
+  .leafthrough-reader { height: min(65svh, 570px) !important; }
+  .leafthrough-tips { left: 12px; width: min(255px, calc(100% - 24px)); }
+  .leafthrough-settings-top { padding-right: 14px; padding-left: 14px; }
+  .leafthrough-settings-intro { padding-right: 14px; padding-left: 14px; }
+  .leafthrough-settings details { padding-right: 14px; padding-left: 14px; }
+}
+
+@media (max-height: 760px) {
+  .leafthrough-stage { padding-top: 8px; padding-bottom: 10px; }
+  .leafthrough-navigation { margin-top: 12px; }
+  .leafthrough-tips { bottom: 18%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leafthrough-demo *, .leafthrough-demo *::before, .leafthrough-demo *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}

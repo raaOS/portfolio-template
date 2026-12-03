@@ -3,6 +3,34 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.3.103] - 2026-12-02
+
+### Demo Mandiri LeafThrough di `/preview/leafthrough`
+
+- Menambahkan halaman demo flipbook 3D mandiri di `/preview/leafthrough` yang mengikuti shell LeafThrough (MIT): header + navigasi framework, pembaca 3D 12 halaman, kontrol & indikator halaman, kartu tips, dialog View code, dan panel Customize responsif. Demo ini **tidak** didaftarkan sebagai template jual dan tidak mengubah alur checkout.
+- Memakai library `leafthrough@0.1.8` (peer `three` sudah terpasang) dengan artwork 12 halaman bawaan demo upstream (MIT, atribusi di `public/leafthrough/LICENSE`, berkas di `public/leafthrough/pages/`) agar tampilan sama dengan referensi; isi majalah bisa diganti kapan saja dengan menukar berkas PNG tersebut.
+- Indikator halaman mengikuti referensi (`2–3 / 12` saat spread), kartu tips otomatis hilang setelah halaman berputar atau panel Customize dibuka, dan tombol Next nonaktif di halaman terakhir.
+- Perbaikan bug halaman kosong: SVG data-URI tanpa `width`/`height` intrinsik gagal di-upload sebagai tekstur WebGL (`texSubImage2D: bad image data`) sehingga seluruh halaman tampil putih. Halaman kini memakai PNG yang punya ukuran intrinsik.
+
+## [1.3.102] - 2026-12-02
+
+### Spatial Gallery: Grid Latar Fullscreen Edge-to-Edge, Background Hitam, & Pop-up Project Light
+
+- **Grid layar penuh tanpa garis potong kiri-kanan:** `GridPlane` di `SpatialScene.tsx` sebelumnya dipatok berukuran persegi `18 × 18`, sehingga pada layar lebar/ultrawide (`16:9` / `21:9`) tepi kiri dan kanan terpotong menyisakan ruang kosong. Kini ukuran plane dihitung dinamis mengikuti `aspect` viewport (`GRID_VISIBLE_H * 1.15 * aspect`) dengan kompensasi `uAspect` di fragment shader agar kotak grid tetap proporsional (persegi) dari tepi kiri hingga kanan.
+- **Latar belakang hitam murni:** `<color attach="background" />` di `SpatialCanvas` disamakan ke `#000000` (dari `#050510`) agar menyatu dengan warna dasar grid.
+- **Pop-up detail project mode terang (light):** `SpatialProjectModal` tidak lagi memaksa kelas `dark` dan `dark:bg-black` sehingga jendela detail karya saat tile diklik tampil dengan tema terang (`bg-white`).
+
+## [1.3.101] - 2026-12-02
+
+### Hero: Klik 1× Stabil, Video Hero Khusus Tumpukan, & Demo Siap Lebih Cepat
+
+Perbaikan menyeluruh di panggung koridor hero (`MagazineShowcase` / `MagazineScene`) agar klik pertama langsung membuka live demo secara stabil tanpa kembali ke tumpukan, tanpa Video Hero/poster terbawa saat live, dan tanpa menumpuk aset:
+
+- **Fix klik 1× kembali ke tumpukan / gagal membuka:** uji klik nyata di browser menemukan `pick()` (`PICK_MAX = 2048`) + preload sinkron di `onPointerDown` bisa menahan main thread **1,1–1,3 dtk** sehingga `TAP_MS = 600` menolak `onTap` diam-diam. Kini `pick()` dipindah ke `onPointerUp` (hanya saat bukan drag), memakai `event.timeStamp` hardware, `PICK_MAX` diturunkan ke `1024`, drag menunggu `DRAG_THRESHOLD` (`6 px`), `mag-backdrop` mengecek `demoReady` (bukan `liveReady`), dan tombol `✕` selalu menutup seketika.
+- **Video Hero hanya aktif di tumpukan:** lapisan poster `data-live-poster` (yang sebelumnya menampilkan frame Video Hero di atas frame live dan 2 lapis blur di HP) dihapus dari overlay live. Saat demo dibuka, overlay hanya menampilkan permukaan gelap bersih + pil muat hingga siap lalu di-unmount dari DOM.
+- **Demo siap lebih cepat:** idle preload ringan (`<link rel="prefetch">` + 1 iframe terdepan saat halaman tenang), `SpatialGalleryRenderer` langsung memuat kanvas 3D saat berjalan di iframe (tanpa menunggu idle 20 detik), dan `HelloIntro` layar hitam disembunyikan sebelum hidrasi (`html[data-embedded="true"]`) lalu dilewati penuh (`useIsEmbedded`).
+- **Rapikan tumpukan aset & CSS header:** mesh video aktif dibatasi ke `VIDEO_LAYERS = 4` kartu terdepan (bukan 20 mesh/shader terpisah), video memakai `preload="metadata"`, tombol `Pesan`/`Tab Baru`/`✕` tidak lagi meluber dari `min-height: 44px` global, `isTightTop` menempel rapi di tepi atas tanpa menutupi UI demo, dan latar iframe memakai `#0d0d12` (anti-flash putih).
+
 ## [1.3.100] - 2026-12-01
 
 ### Hero: Demo Live di HP Layar Penuh + Poster Ditahan Sampai Demo Siap

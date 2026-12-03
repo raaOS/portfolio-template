@@ -61,12 +61,20 @@ function AlwaysInvalidate() {
 
 // ─── GridPlane: background grid with center glow ───────────────────────────
 const tmpCenter = new Vector2()
+const GRID_Z = -5.2
+const GRID_VISIBLE_H = 2 * (6.5 - GRID_Z) * Math.tan((50 * Math.PI) / 360)
 
 function GridPlane({ targetCenterUv }: { targetCenterUv: React.MutableRefObject<XY> }) {
   const meshRef = useRef<Mesh>(null)
+  const size = useThree((state) => state.size)
+  const aspect = Math.max(0.25, size.width / Math.max(1, size.height))
+  const planeH = GRID_VISIBLE_H * 1.15
+  const planeW = planeH * aspect
+
   const uniforms = useMemo(
     () => ({
-      uGridScale: { value: 28.0 },
+      uGridScale: { value: 20.0 },
+      uAspect: { value: 1.0 },
       uLineWidth: { value: 0.5 },
       uEdgeWidth: { value: 0.14 },
       uEdgeAmp: { value: 1.35 },
@@ -85,13 +93,14 @@ function GridPlane({ targetCenterUv }: { targetCenterUv: React.MutableRefObject<
     if (!mesh) return
     const material = mesh.material as ShaderMaterial
     material.uniforms.uTime.value = state.clock.getElapsedTime()
+    material.uniforms.uAspect.value = aspect
     tmpCenter.set(targetCenterUv.current.x, targetCenterUv.current.y)
     ;(material.uniforms.uCenter.value as Vector2).lerp(tmpCenter, 0.08)
   })
 
   return (
-    <mesh ref={meshRef} position={[0, 0, -5.2]}>
-      <planeGeometry args={[18, 18, 512, 512]} />
+    <mesh ref={meshRef} position={[0, 0, GRID_Z]} scale={[planeW, planeH, 1]}>
+      <planeGeometry args={[1, 1, 256, 256]} />
       <shaderMaterial
         attach="material"
         args={[
@@ -119,6 +128,7 @@ function GridPlane({ targetCenterUv }: { targetCenterUv: React.MutableRefObject<
             fragmentShader: `
               varying vec2 vUv;
               uniform float uGridScale;
+              uniform float uAspect;
               uniform float uLineWidth;
               uniform float uTime;
               uniform float uScrollSpeed;
@@ -128,7 +138,8 @@ function GridPlane({ targetCenterUv }: { targetCenterUv: React.MutableRefObject<
                 return 1.0 - smoothstep(width * fw, (width + 1.0) * fw, p);
               }
               void main() {
-                vec2 uv = (vUv + vec2(uTime * uScrollSpeed, 0.0)) * uGridScale;
+                vec2 aspectUv = vec2((vUv.x - 0.5) * uAspect + 0.5, vUv.y);
+                vec2 uv = (aspectUv + vec2(uTime * uScrollSpeed, 0.0)) * uGridScale;
                 float gx = gridLine(uv.x, uLineWidth);
                 float gy = gridLine(uv.y, uLineWidth);
                 float g = max(gx, gy);
@@ -519,7 +530,7 @@ export function SpatialCanvas(props: {
         <Suspense fallback={null}>
           <SceneReadySignal onReady={onReady} />
           <AlwaysInvalidate />
-          <color attach="background" args={['#050510']} />
+          <color attach="background" args={['#000000']} />
           <ambientLight intensity={0.7} />
           <directionalLight position={[5, 8, 5]} intensity={1.5} />
           <pointLight position={[0, 0, 4]} intensity={0.8} />
