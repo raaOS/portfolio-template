@@ -875,4 +875,17 @@ Kustomisasi per-section template `landing-bento` (Pro-only): kontrak settings zo
       - _Status:_ Completed (`tsc`, `eslint`, `vitest`, browser nyata) — **belum deploy**; rekaman contoh belum diupload owner.
       - _Isi:_ LeafThrough masuk koridor hero sebagai lembaran keempat (`templates.ts`, `orderable: false`) dengan tangkapan layar baru `public/landing/leafthrough.webp` (1280×800, spread 2–3, 41 KB). Tombol **"Pesan"** di overlay live disembunyikan untuk demo pameran (`MagazineImage.orderable`), karena `/checkout?template=leafthrough` akan diam-diam memilih template pertama. Slot **Video Hero `leafthrough`** ditambahkan (`HERO_VIDEO_SLOTS` + label panel), jadi owner bisa upload sendiri lewat Admin → Video Hero (kompres MP4 720p + poster otomatis). Rekaman contoh Playwright 1440×900 di-encode ke `UPLOAD SEMENTARA/leafthrough-hero.mp4` (10,92 dtk, 866 KB, loop cover → spread → cover; folder gitignored). Test baru `magazine-orderable.test.tsx` (2 kasus) + `isHeroVideoSlot('leafthrough')`. Bukti browser: 4 lembaran tampil di koridor, 0 error console/page. Version bump 1.3.103 → **1.3.104**.
 
+205.  **[LeafThrough: Demo Library → Template Portofolio Berisi Data D1 (v1.3.105, 2026-12-05) — DIARSIPKAN](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/arsip/fitur_leafthrough_template_data_d1_2026_12_05.md)**
+      - _Status:_ 🗄️ Dibatalkan & diarsipkan 2026-12-06 (revert total ke artwork statis). Kode ada di branch `archive/leafthrough-d1`.
+      - _Isi:_ Arsip percobaan halaman flipbook dari data D1 sebelum diganti editor majalah freeform.
+
+206.  **[LeafThrough: Katalog Masonry, Hotspot Karya, & Drawer Cerita (v1.3.106, 2026-12-06) — DIARSIPKAN](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/arsip/fitur_leafthrough_katalog_masonry_2026_12_06.md)**
+      - _Status:_ 🗄️ Dibatalkan & diarsipkan 2026-12-06. Kode ada di branch `archive/leafthrough-d1`.
+      - _Isi:_ Arsip masonry 3 kolom + hotspot + drawer; tidak dipakai di `main`.
+
+207.  **[LeafThrough: Editor Majalah Freeform + Upgrade Template (rencana, target v1.4.0, 2026-12-06)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/fitur_leafthrough_editor_majalah_2026_12_06.md)** ⬅️ **TERBARU**
+      - _Status:_ 🟡 Fase 0 selesai (arsip/revert) — mulai Fase 1. Editor majalah freeform 744×1024 (maks 24 halaman, publish wajib genap, blok teks/gambar/project/kontak, pratinjau 3D, mode teks) + upgrade LeafThrough menjadi template yang dijual dengan gate build.
+      - _Isi:_ Sumber kebenaran 6 fase (arsip/revert → fondasi dokumen → editor → publik 3D → upgrade template → rilis), arsitektur `site_settings` draft/published, aturan spread, keamanan, gate test, protokol dokumentasi tiap fase, serta handoff/token-habis agar agent lain bisa melanjutkan tanpa mengulang dari nol. **Wajib dibaca agent berikutnya sebelum menyentuh LeafThrough.**
+
+
 
