@@ -63,7 +63,7 @@ Agent berikutnya **dilarang mulai dari nol**. Baca handoff, cek git, lanjutkan d
 
 | Fase | Nama | Status | Commit | Terakhir diperbarui |
 |---|---|---|---|---|
-| 0 | Arsip & revert total ke artwork statis | 🟢 Selesai | `a95ca36` + commit dokumentasi | 2026-12-06 |
+| 0 | Arsip & revert total ke artwork statis | 🟢 Selesai | `a95ca36` + `925eef6` | 2026-12-06 |
 | 1 | Fondasi dokumen + renderer halaman | ⬜ Belum | — | — |
 | 2 | Editor majalah freeform (MVP) | ⬜ Belum | — | — |
 | 3 | Publik 3D, hotspot, aksesibilitas, mobile | ⬜ Belum | — | — |
@@ -385,8 +385,8 @@ Saat LeafThrough dijual:
   - `src/components/templates/leafthrough/artwork.ts` → ada ✅
   - `pages.tsx`, `useSheetCanvases.ts`, `WorkDrawer.tsx` → tidak ada ✅ (`WorkListDialog.tsx` ikut hilang)
 - [x] 0.6 Tambahkan entri INDEX 205/206/207 (Bab 18). Entri 205/206 menunjuk ke `arsip/`, 207 menunjuk dokumen ini.
-- [x] 0.7 Commit dokumentasi (lihat Log Eksekusi untuk hash).
-  Jangan commit `next-env.d.ts` kecuali memang perlu.
+- [x] 0.7 Commit dokumentasi → `925eef6 chore(leafthrough): arsipkan eksperimen D1 + tracker fase editor majalah` (4 file, 997 insertions; pre-commit lint PASS).
+  `next-env.d.ts` tidak ikut di-commit.
 
 ### Acceptance
 
@@ -818,13 +818,12 @@ Setelah satu fase selesai, lakukan **semua** ini:
 **Peringatan untuk agent berikutnya:**
 1. Baca Bab 0 sebelum menyentuh apa pun.
 2. `archive/leafthrough-d1` = satu-satunya sumber `pages.tsx`/`WorkDrawer.tsx`/masonry. Jangan dihapus. Jangan cherry-pick `pages.tsx` (masonry) ke `main`.
-3. `git status` setelah Fase 0 hanya boleh berisi dokumen tracker sebelum commit; `next-env.d.ts` dibiarkan.
-4. Jangan `git clean -fd` selama ada file tracker untracked.
-5. Jangan deploy, jangan set `orderable: true` sebelum Fase 4.
+3. `git status` saat ini bersih; dokumen tracker sudah di-commit (`925eef6`). Jangan `git clean -fd` tanpa alasan.
+4. Jangan deploy, jangan set `orderable: true` sebelum Fase 4.
 
 **3 langkah berikutnya:**
-1. Commit dokumentasi Fase 0 (`chore(leafthrough): arsipkan eksperimen D1 + tracker editor majalah`).
-2. Mulai Fase 1: `src/types/magazine.ts` → `src/lib/magazine/schema.ts` → `scaffold.ts`.
+1. Mulai Fase 1: `src/types/magazine.ts` (tipe + `PAGE_WIDTH=744`, `PAGE_HEIGHT=1024`).
+2. Lanjut `src/lib/magazine/schema.ts` (Zod strict + clamp) dan `scaffold.ts` (4 halaman).
 3. Lanjut `magazineLayoutService.ts` + API admin + `MagazineSheet.tsx`, lalu test (Bab 7).
 
 ---
