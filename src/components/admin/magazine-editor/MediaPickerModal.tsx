@@ -1,0 +1,317 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { Image as ImageIcon, Loader2, Search, Upload, X } from 'lucide-react';
+import { useStorageUpload } from '@/app/admin/components/file-upload/hooks/useStorageUpload';
+import { getWritableCsrfToken } from '@/lib/security/client-csrf';
+import { resolveStorageUrl } from '@/lib/urlResolver';
+import type { AboutData } from '@/types/about';
+import type { Project } from '@/types/projects';
+
+interface MediaCandidate {
+  url: string;
+  label: string;
+  source: string;
+}
+
+interface MediaPickerModalProps {
+  open: boolean;
+  csrfToken: string;
+  projects: Project[];
+  aboutData?: AboutData;
+  onSelect: (url: string, alt?: string) => void;
+  onClose: () => void;
+}
+
+const ALLOWED_IMAGE_MIME = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+]);
+
+export default function MediaPickerModal({
+  open,
+  csrfToken,
+  projects,
+  aboutData,
+  onSelect,
+  onClose,
+}: MediaPickerModalProps) {
+  const [tab, setTab] = useState<'library' | 'upload'>('library');
+  const [search, setSearch] = useState('');
+  const [explorerImages, setExplorerImages] = useState<MediaCandidate[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  const { upload } = useStorageUpload({
+    folder: 'media',
+    csrfToken: getWritableCsrfToken(csrfToken),
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, onClose]);
+
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+
+    async function loadExplorerImages() {
+      try {
+        const res = await fetch('/api/explorer?all=true', {
+          credentials: 'include',
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          nodes?: Array<{
+            type?: string;
+            fileType?: string;
+            name?: string;
+            url?: string;
+          }>;
+        };
+        const nodes = Array.isArray(data.nodes) ? data.nodes : [];
+        const imgs: MediaCandidate[] = [];
+        for (const node of nodes) {
+          if (node.type === 'file' && node.fileType === 'image' && node.url) {
+            imgs.push({
+              url: resolveStorageUrl(node.url),
+              label: node.name || 'Berkas Explorer',
+              source: 'Explorer',
+            });
+          }
+        }
+        setExplorerImages(imgs);
+      } catch {
+        // Explorer opsional — gambar dari projects/wallpaper tetap tersedia
+      }
+    }
+
+    void loadExplorerImages();
+    return () => controller.abort();
+  }, [open]);
+
+  const candidates = useMemo(() => {
+    const seen = new Set<string>();
+    const list: MediaCandidate[] = [];
+
+    const add = (url: string | undefined, label: string, source: string) => {
+      if (!url) return;
+      const resolved = resolveStorageUrl(url);
+      if (!resolved || seen.has(resolved)) return;
+      seen.add(resolved);
+      list.push({ url: resolved, label, source });
+    };
+
+    for (const project of projects) {
+      add(project.cover, project.title, 'Sampul Karya');
+      for (const item of project.galleryItems || []) {
+        if (item.kind === 'image') {
+          add(item.src, item.alt || project.title, 'Galeri Karya');
+        }
+      }
+    }
+
+    for (const wp of aboutData?.wallpaperConfig?.collection || []) {
+      if (wp.type === 'image') {
+        add(wp.url, wp.name || 'Wallpaper', 'Wallpaper');
+      }
+    }
+
+    for (const item of explorerImages) {
+      add(item.url, item.label, item.source);
+    }
+
+    const term = search.trim().toLowerCase();
+    if (!term) return list;
+    return list.filter(
+      (item) =>
+        item.label.toLowerCase().includes(term) ||
+        item.source.toLowerCase().includes(term)
+    );
+  }, [aboutData?.wallpaperConfig?.collection, explorerImages, projects, search]);
+
+  if (!open) return null;
+
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    if (!ALLOWED_IMAGE_MIME.has(file.type)) {
+      setUploadError('Gunakan format JPEG, PNG, WebP, GIF, atau AVIF.');
+      return;
+    }
+
+    setUploading(true);
+    setUploadProgress(0);
+    setUploadError(null);
+
+    try {
+      const result = await upload(file, {
+        onUploadProgress: (pct) => setUploadProgress(pct),
+      });
+      if (!result?.success || !result.url) {
+        setUploadError(result?.error || 'Gagal mengunggah gambar ke R2.');
+        return;
+      }
+      onSelect(resolveStorageUrl(result.url), file.name.replace(/\.[^.]+$/, ''));
+      onClose();
+    } catch {
+      setUploadError('Terjadi kesalahan saat mengunggah gambar.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Pilih atau Unggah Gambar"
+      onClick={onClose}
+    >
+      <div
+        className="flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-gray-200 bg-white text-gray-900 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-gray-200 px-5 py-3.5">
+          <div className="flex items-center gap-2">
+            <ImageIcon className="h-4 w-4 text-blue-600" />
+            <h2 className="text-sm font-semibold">Pilih Media Situs</h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+            aria-label="Tutup pemilih media"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="flex border-b border-gray-200 px-5">
+          <button
+            type="button"
+            onClick={() => setTab('library')}
+            className={`border-b-2 px-3 py-2 text-xs font-semibold ${
+              tab === 'library'
+                ? 'border-blue-600 text-blue-600'
+                : 'border-transparent text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            Aset Situs ({candidates.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('upload')}
+            className={`border-b-2 px-3 py-2 text-xs font-semibold ${
+              tab === 'upload'
+                ? 'border-blue-600 text-blue-600'
+                : 'border-transparent text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            Unggah Baru ke R2
+          </button>
+        </div>
+
+        {tab === 'library' ? (
+          <div className="flex flex-1 flex-col overflow-hidden">
+            <div className="border-b border-gray-100 p-3">
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-gray-400" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Cari nama karya atau sumber gambar..."
+                  className="w-full rounded-md border border-gray-300 py-1.5 pr-3 pl-8 text-xs focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4">
+              {candidates.length === 0 ? (
+                <div className="py-12 text-center text-xs text-gray-500">
+                  Belum ada gambar yang cocok. Gunakan tab <strong>Unggah Baru ke R2</strong>.
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+                  {candidates.map((item) => (
+                    <button
+                      key={item.url}
+                      type="button"
+                      onClick={() => {
+                        onSelect(item.url, item.label);
+                        onClose();
+                      }}
+                      className="group overflow-hidden rounded-lg border border-gray-200 bg-gray-50 text-left transition hover:border-blue-500 hover:ring-2 hover:ring-blue-500/20"
+                    >
+                      <div className="aspect-square overflow-hidden bg-gray-100">
+                        <img
+                          src={item.url}
+                          alt={item.label}
+                          className="h-full w-full object-cover transition group-hover:scale-105"
+                        />
+                      </div>
+                      <div className="p-1.5">
+                        <p className="truncate text-[11px] font-medium text-gray-800">
+                          {item.label}
+                        </p>
+                        <p className="truncate text-[10px] text-gray-500">{item.source}</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="p-6">
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-10 text-center transition hover:border-blue-500 hover:bg-blue-50/40">
+              {uploading ? (
+                <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+              ) : (
+                <Upload className="h-8 w-8 text-gray-400" />
+              )}
+              <span className="mt-2 text-sm font-medium text-gray-800">
+                {uploading
+                  ? `Mengunggah ke R2 (${uploadProgress}%)...`
+                  : 'Pilih gambar untuk diunggah ke R2 situs'}
+              </span>
+              <span className="mt-1 text-xs text-gray-500">
+                JPEG, PNG, WebP, GIF, atau AVIF (SVG dinonaktifkan demi keamanan).
+              </span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                disabled={uploading}
+                onChange={(e) => void handleFileChange(e)}
+                className="sr-only"
+              />
+            </label>
+
+            {uploadError ? (
+              <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">
+                {uploadError}
+              </p>
+            ) : null}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

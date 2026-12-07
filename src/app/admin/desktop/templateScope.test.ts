@@ -95,6 +95,7 @@ describe('getTemplateScopeLabel', () => {
     expect(getTemplateScopeLabel(['os-desktop'])).toBe('macOS saja');
     expect(getTemplateScopeLabel(['infinite-canvas'])).toBe('Canvas saja');
     expect(getTemplateScopeLabel(['spatial-gallery'])).toBe('Spatial saja');
+    expect(getTemplateScopeLabel(['leafthrough'])).toBe('Majalah saja');
     expect(getTemplateScopeLabel(['os-desktop', 'spatial-gallery'])).toBe('macOS + Spatial saja');
   });
 });

@@ -4,7 +4,7 @@ import type { LucideIcon } from 'lucide-react';
  * Template yang dikonsumsi sebuah app admin. Nilainya = key template di
  * `sites.active_template_key` / `src/lib/templates/registry.ts`.
  */
-export type TemplateScope = 'os-desktop' | 'infinite-canvas' | 'spatial-gallery';
+export type TemplateScope = 'os-desktop' | 'infinite-canvas' | 'spatial-gallery' | 'leafthrough';
 
 // ─── Window state for each open CRUD window ───
 export interface AdminWindowState {

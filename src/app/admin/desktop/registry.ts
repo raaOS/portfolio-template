@@ -24,6 +24,7 @@ import {
   MonitorPlay,
   Clapperboard,
   Map as MapIcon,
+  BookOpen,
 } from 'lucide-react';
 import type { AdminZone } from './types';
 
@@ -290,6 +291,16 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         defaultWidth: 950,
         defaultHeight: 700,
       },
+      {
+        id: 'magazine',
+        label: 'Majalah',
+        icon: BookOpen,
+        iconColor: 'text-amber-700',
+        iconBg: 'bg-amber-100',
+        defaultWidth: 1280,
+        defaultHeight: 800,
+        templateScope: ['leafthrough'],
+      },
     ],
   },
   {
@@ -375,4 +386,5 @@ export const APP_ROUTE_MAP: Record<string, string> = {
   feedback: '/admin/communications/feedback',
   contacts: '/admin/communications/contacts',
   petaFitur: '/admin/system/peta-fitur',
+  magazine: '/admin/system/magazine',
 };

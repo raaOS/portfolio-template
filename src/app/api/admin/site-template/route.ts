@@ -36,7 +36,8 @@ export async function GET(request: NextRequest) {
     if (
       raw === 'os-desktop' ||
       raw === 'infinite-canvas' ||
-      raw === 'spatial-gallery'
+      raw === 'spatial-gallery' ||
+      raw === 'leafthrough'
     ) {
       activeTemplateKey = raw;
     }
