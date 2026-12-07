@@ -16,7 +16,6 @@ import { LastUpdatedProvider } from '@/contexts/LastUpdatedContext';
 import OSDesktopRenderer from '@/components/templates/os-desktop/OSDesktopRenderer';
 import InfiniteCanvasRenderer from '@/components/templates/infinite-canvas/InfiniteCanvasRenderer';
 import SpatialGalleryRenderer from '@/components/templates/spatial-gallery/SpatialGalleryRenderer';
-import LeafThroughRenderer from '@/components/templates/leafthrough/LeafThroughRenderer';
 import HomepageLoaderGate from '@/components/shared/HomepageLoaderGate';
 import { getPublishedMagazineSafe } from '@/lib/services/magazineLayoutService';
 
@@ -100,9 +99,13 @@ export default async function Home() {
   });
 
   // LeafThrough = pengalaman majalah penuh: tanpa chrome OS/dock, tanpa gate
-  // loader desktop. Data konten (project/kontak/about) di-bind di renderer.
+  // loader desktop. Import dinamis agar bundle three/leafthrough tidak ikut
+  // dimuat deployment template lain.
   if (activeTemplateKey === 'leafthrough') {
-    const magazineDoc = await getPublishedMagazineSafe();
+    const [{ default: LeafThroughRenderer }, magazineDoc] = await Promise.all([
+      import('@/components/templates/leafthrough/LeafThroughRenderer'),
+      getPublishedMagazineSafe(),
+    ]);
     return <LeafThroughRenderer data={templateData} doc={magazineDoc} />;
   }
 
