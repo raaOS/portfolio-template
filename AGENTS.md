@@ -670,7 +670,7 @@ npx wrangler deploy --config .open-next/wrangler.client.<slug>.jsonc
 - **Bindings:** blok `project` dan `contact` membaca data CRUD runtime (`projects`, `about`, `contact`) lewat `src/lib/magazine/bindings.ts`; jangan menyalin isi konten ke JSON layout.
 - **Render publik** `LeafThroughSite` (client, library `leafthrough@0.1.8`) + wrapper server `LeafThroughRenderer`. Homepage deployment dengan `active_template_key='leafthrough'` **tidak** memakai `LayoutClient`/dock/loader OS.
 - **Admin** app `magazine` (`templateScope: ['leafthrough']`) + panel `MagazineEditorPanel`; route API `/api/admin/leafthrough` (GET/PUT draft, `publish`, `reset`) memakai auth admin + CSRF.
-- **Gate versi** `TemplateMeta.minBuild='1.4.0'`; portal menolak aktivasi template ini di build < 1.4.0. Jangan set `orderable: true` di landing sebelum build rilis siap; jangan deploy storefront tanpa perintah owner.
+- **Gate versi** `TemplateMeta.minBuild='1.4.0'`; portal menolak aktivasi template ini di build < 1.4.0. `orderable: true` sudah ada di kode v1.4.0, tetapi **deploy storefront menunggu perintah eksplisit owner** (setelah demo 4.9 + smoke test). Untuk membatalkan penjualan: ubah `orderable` ke `false`, build, deploy ulang.
 - **Setelah `npm run cf:bootstrap`**, katalog owner ikut disinkronkan dari registry (`syncTemplateCatalog`) sehingga baris `leafthrough` tersedia tanpa SQL manual.
 
 ### Admin UI Zones (4 Zones)

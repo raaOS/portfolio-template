@@ -49,7 +49,13 @@ const SITE_R2_PATH_PATTERN = /(?:^|\/)sites\/([^/?#]+)\//;
 function isMediaOwnedBySite(url: string, siteId: string): boolean {
   const match = SITE_R2_PATH_PATTERN.exec(url);
   if (!match) return true;
-  return decodeURIComponent(match[1]) === siteId;
+  try {
+    return decodeURIComponent(match[1]) === siteId;
+  } catch {
+    // Percent-encoding rusak (mis. `/sites/%/x`) — tolak sebagai media asing,
+    // jangan biarkan URIError menjatuhkan simpan draft dengan 500.
+    return false;
+  }
 }
 
 function findForeignMediaIssues(doc: MagazineDoc, siteId: string): string[] {

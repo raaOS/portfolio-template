@@ -4,7 +4,7 @@
 > Bukan kode. Jangan menganggap commit lama sebagai status terbaru.
 > Setiap agent yang melanjutkan **wajib membaca Bab 0**, lalu memperbarui dokumen ini setelah selesai satu fase.
 
-**Status keseluruhan:** 🟡 **FASE 4 SELESAI (KODE), FASE 5 BERIKUTNYA** — LeafThrough sudah masuk registry + checkout, homepage/preview merender majalah, gate `minBuild=1.4.0` aktif, katalog owner disinkronkan, `orderable: true`, versi `1.4.0`. Sisa satu item owner: demo layout di D1 owner + screenshot baru (4.9). Belum di-deploy.
+**Status keseluruhan:** 🟡 **FASE 0–5.6 SELESAI; MENUNGGU OWNER (4.9 + DEPLOY)** — LeafThrough sudah dijual di kode (`orderable: true`, `minBuild=1.4.0`), homepage/preview/checkout/portal/admin tersambung, keamanan & beban 24 halaman diaudit, regression penuh lulus, versi `1.4.0`. Dua hal tersisa dan **hanya owner** yang bisa: (1) menyusun demo layout layak jual lalu publish + ganti `public/landing/leafthrough.webp` (4.9), (2) memberi perintah eksplisit untuk deploy 5.7–5.8. **Belum di-deploy.**
 **Repo kerja:** `C:\Users\USER\Documents\tamplate-portofolio`
 **Branch:** `main` · **HEAD Fase 4:** `691442d` + `4031da6` (import dinamis renderer) · **arsip:** `archive/leafthrough-d1` (`e85dfb9`)
 **Rilis target:** `1.4.0` (versi kode sudah 1.4.0; belum di-deploy)
@@ -68,11 +68,11 @@ Agent berikutnya **dilarang mulai dari nol**. Baca handoff, cek git, lanjutkan d
 | 2 | Editor majalah freeform (MVP) | 🟢 Selesai | `0b29961` | 2026-12-07 |
 | 3 | Publik 3D, hotspot, aksesibilitas, mobile | 🟢 Selesai | `fase-3` (lihat git log) | 2026-12-07 |
 | 4 | Upgrade LeafThrough menjadi template yang dijual | 🟢 Selesai (kode) | `691442d` | 2026-12-07 |
-| 5 | Hardening, test penuh, dokumentasi, rilis | 🟡 Berjalan | — | 2026-12-07 |
+| 5 | Hardening, test penuh, dokumentasi, rilis | 🟢 Selesai 5.1–5.6; 5.7–5.8 menunggu owner | `fase-5` (lihat git log) | 2026-12-08 |
 
-**Fase berjalan:** Fase 5 (hardening + rilis), dengan 4.9 (demo layout owner) masih terbuka.
-**Fase terakhir selesai:** Fase 4 (registry, homepage, preview, scope, gate, katalog, docs) — 2026-12-07
-**Next action:** Fase 5.1–5.5 (audit keamanan, uji 24 halaman, regression penuh, browser matrix, dokumentasi final); 4.9 dikerjakan owner lewat editor.
+**Fase berjalan:** — (agent selesai; menunggu perintah deploy owner)
+**Fase terakhir selesai:** Fase 5.1–5.6 (audit keamanan, beban 24 halaman, regression, browser matrix, dokumentasi, versi) — 2026-12-08
+**Next action:** owner menyusun & publish demo layout 4.9 + mengganti screenshot, lalu memberi perintah eksplisit deploy; agent menjalankan 5.7–5.8 (smoke + site uji).
 
 ---
 
@@ -607,18 +607,30 @@ Saat LeafThrough dijual:
 
 ### Task
 
-- [ ] 5.1 Audit keamanan editor:
-  - XSS/HTML, URL, media ownership, ukuran payload, auth/CSRF, concurrency.
-- [ ] 5.2 Uji beban 24 halaman:
-  - waktu rasterisasi, memori, mobile low-end; catat angka.
-- [ ] 5.3 Regression penuh:
-  - `npx tsc --noEmit`,
-  - `npx eslint` pada path yang disentuh,
-  - `npm test`,
-  - `npm run build` (atau `cf:build` sesuai alur deploy).
-- [ ] 5.4 Browser matrix:
-  - 1440×900, 1280×800, 390×844,
-  - editor, publish, publik, mobile, keyboard, Esc, resize.
+- [x] 5.1 Audit keamanan editor: **lulus** (2026-12-08).
+  - **XSS/HTML:** tidak ada `dangerouslySetInnerHTML`/`innerHTML`/`eval`/`new Function` di `magazine-editor`, `templates/leafthrough`, `lib/magazine`, API, atau service. Teks dirender sebagai teks React. Latar gambar memakai `url("…")` hanya setelah `isSafeBackgroundImageUrl` (tolak kutip/backslash/newline; hanya `/…` non-`//` atau `http(s)`).
+  - **URL:** `mediaUrlSchema` hanya `http:`/`https:` atau path root; `blockActionSchema` URL hanya `http(s)`, email divalidasi; background `image` memakai `mediaUrlSchema`. Link publik dibuka `noopener,noreferrer`.
+  - **Media ownership:** `findForeignMediaIssues` menolak path `/sites/<site-lain>/…`; URL eksternal biasa tetap diizinkan by design. Bug percent-encoding rusak (`/sites/%/…`) yang dulu bisa `URIError` → 500 sudah diperbaiki menjadi 400 + test regresi.
+  - **Payload:** batas `256 KB` dicek dari `request.text()` sebelum parse (413), 24 halaman × 40 blok, teks 2.000 karakter, `strictObject` menolak field asing.
+  - **Auth/CSRF:** GET/PUT/POST memakai sesi admin (`validateSiteMutationRequest`) → 401; CSRF double-submit ditegakkan middleware untuk semua `/api/*` mutasi (path ini tidak ada di allowlist). D1 selalu parameterized (`?`). Audit log mencatat simpan/publish/reset tanpa data sensitif.
+  - **Concurrency (residual risk):** `baseVersion` menolak simpan berurutan dari tab lain dengan 409. Cek-versi → tulis masih dua query terpisah, jadi dua PUT benar-benar simultan dengan versi sama bisa sama-sama lolos (last write wins). Dampak rendah untuk deployment 1 admin + autosave; dicatat untuk revisit bila kelak multi-editor.
+- [x] 5.2 Uji beban 24 halaman: **lulus** (2026-12-08, Chromium headless, `html-to-image` + CSS `.lt-sheet` asli, 24 halaman × 6 blok, WebP q0.92, hasil 744×1024).
+  - Desktop 1440×900: **1.848 ms** total (~77 ms/halaman), **897.850 B** (~877 KB), JS heap **1,55 MB**, 0 overflow.
+  - Laptop 1280×800: **1.784 ms** total.
+  - Mobile 390×844 + DPR 2 + CPU throttle 4×: **4.525 ms** total (~188 ms/halaman), heap **1,58 MB**, 0 overflow.
+  - Catatan: benchmark sintetis memakai 4 gambar yang diulang; 24 foto unik dapat menambah waktu decode/encode. `useSheetCanvases` sudah mengosongkan canvas per halaman dan menyimpan blob WebP, bukan array canvas.
+- [x] 5.3 Regression penuh: **lulus** (2026-12-08).
+  - `npx tsc --noEmit` → **0 error**.
+  - `npx eslint` pada seluruh path LeafThrough/magazine yang disentuh → **0 error / 0 warning**.
+  - `npm test` → **173 file / 1.447 test PASS** (termasuk test baru Fase 5: media percent-encoding rusak dan Esc).
+  - `npm run build` → **sukses**; route debug lama hilang, `/preview/leafthrough` tetap statis (5m/1y), `/checkout` dinamis.
+  - `npm run cf:build` → lihat baris Log Eksekusi (build artefak OpenNext).
+- [x] 5.4 Browser matrix: **lulus** (2026-12-08, Chromium Playwright headless).
+  - **Publik** `/preview/leafthrough` (demo upstream): 1 canvas; Next `1/12` → `2–3/12` (desktop) dan `1/12` → `2/12` (mobile); Customize buka & **Esc tutup**; resize 1366×768 / 360×780; **0 console/page error**, 0 overflow.
+  - **Produk** `LeafThroughSite` (scaffold 4 halaman lewat route uji sementara): ArrowRight `01/04` → `02–03/04`, ArrowLeft kembali `01/04`; **Baca teks** dan **Daftar halaman** buka & **Esc tutup**; 1440×900, 1280×800, 390×844; 0 error, 0 overflow. Route uji dihapus setelah verifikasi.
+  - **Checkout** `/checkout?template=leafthrough`: HTTP 200, judul “Checkout”, memuat “LeafThrough”, 0 error, tanpa overflow.
+  - **Auth:** `GET /api/admin/leafthrough` tanpa sesi → **401**; `/admin/desktop` → **307** ke login.
+  - **Editor & publish:** interaksi drag/undo/autosave/409/publish/route API ditutup unit/component test (bukan browser karena butuh login + D1 nyata); lihat 5.3. Tombol keyboard demo upstream baru aktif setelah mode “global” dipilih — produk memakai `keyboard: 'global'` sejak awal.
 - [ ] 5.5 Dokumentasi final:
   - tracker ini (status 🟢 semua),
   - INDEX,
@@ -635,10 +647,20 @@ Saat LeafThrough dijual:
 
 ### Acceptance
 
-- [ ] Semua gate lulus; angka test dicatat.
-- [ ] Tidak ada error console di halaman yang diuji.
-- [ ] Dokumen status 🟢 dan handoff final.
-- [ ] Produksi masih aman jika deploy ditunda: `orderable` bisa dimatikan kembali.
+- [x] Semua gate lulus; angka test dicatat.
+- [x] Tidak ada error console di halaman yang diuji.
+- [x] Dokumen status 🟢 dan handoff final (5.5, 2026-12-08).
+- [x] Produksi masih aman jika deploy ditunda: kode `orderable: true`/`1.4.0` belum terpasang di produksi sampai owner memerintahkan deploy. Untuk membatalkan penjualan setelah deploy, ubah `orderable` menjadi `false` lalu build+deploy ulang (nilai ini build-time, bukan sakelar runtime).
+
+### Catatan deploy & rollback (untuk 5.7–5.8, belum dieksekusi)
+
+1. **Prasyarat:** `npm run pre-deploy` (menolak deploy bila `OWNER_MODE`/`NEXT_PUBLIC_OWNER_MODE` bukan `"true"`), `npm test`, `npm run build`, `npm run cf:build`, dan backup D1 owner.
+2. **Katalog:** `npm run cf:bootstrap` (menjalankan `--apply-schema` + `syncTemplateCatalog`; harga baris lama tidak ditimpa). Lakukan sebelum/sesudah deploy agar baris `leafthrough` ada.
+3. **Deploy owner:** `npm run deploy` (= pre-deploy check → `cf:build` → deploy Worker lewat wrapper `run-opennext-cloudflare-deploy.js`). Deploy klien tetap lewat portal `PENGELOLA_KLIEN.bat`, bukan dari sini.
+4. **Smoke produksi:** `/api/health` harus `version = 1.4.0`; buka `/`, `/preview/leafthrough`, `/checkout?template=leafthrough`, `/admin/login`; cek console bersih dan tidak ada overflow di 390×844.
+5. **Site uji:** provisioning/aktivasi `active_template_key='leafthrough'` lewat portal di akun uji (gladi), lalu cek homepage merender majalah (bukan os-desktop), editor Majalah muncul, publish dan tampil di publik.
+6. **Rollback aplikasi:** deploy ulang commit v1.3.104 (`git checkout v1.3.104`/commit lama → `npm run deploy`). Data `site_settings` draft/published/version **tidak dihapus** oleh rollback; build lama mengabaikannya. Katalog `portfolio_templates` boleh tetap berisi baris `leafthrough` (tidak berbahaya untuk build lama), atau dihapus manual hanya atas keputusan owner.
+7. **Rollback penjualan:** build ulang dengan `orderable: false` di `src/components/landing/templates.ts` lalu deploy. Tidak ada tombol runtime untuk mematikan checkout LeafThrough.
 
 ---
 
@@ -774,6 +796,7 @@ Setelah satu fase selesai, lakukan **semua** ini:
 | 2026-12-07 | 2 | agent | 🟢 Selesai | Bangun Editor Majalah Freeform MVP (Framer-style): registrasi app `Majalah` (`templateScope: ['leafthrough']`), 3-pane studio, snap guides ±6 px, 8 resize handles + `Shift` aspect, inline edit teks, picker media R2 + project + kontak, undo/redo 50 langkah, autosave 1,5 dtk + konflik 409, fullscreen, 4 suite test baru | `src/app/admin/desktop/*`, `src/app/admin/system/magazine/page.tsx`, `src/app/api/admin/site-template/route.ts`, `src/lib/magazine/{bindings,editorOps}.ts`, `src/components/admin/magazine-editor/*` | `tsc` 0; `eslint` 0 error/0 warning; `vitest` 13 file / 66 test PASS | Fase 3 |
 | 2026-12-07 | 3 | agent | 🟢 Selesai | Publik 3D `LeafThroughSite` + `LeafThroughRenderer`, `WorkDrawer` dari arsip, `useSheetCanvases` blob WebP + cleanup canvas, hotspot non-blocking (`≤6 px`), `PreviewDialog` 3D nyata di editor, `transcript.ts` + Mode Baca Teks + Daftar Halaman + mobile responsif, hubungkan `/preview/leafthrough` ke `getPublishedMagazine()` | `src/lib/magazine/transcript.ts`, `src/components/templates/leafthrough/{WorkDrawer,useSheetCanvases,LeafThroughSite,LeafThroughRenderer}.tsx`, `leafthrough.css`, `PreviewDialog.tsx`, `MagazineEditor.tsx`, `src/app/preview/leafthrough/page.tsx`, 3 suite test baru | `tsc` 0; `eslint` 0; `vitest` 11 file / 41 test PASS; Chromium 24 hal `1.618 ms` (`160 KB`, `9,5 MB` heap, 0 overflow) | Fase 4 |
 | 2026-12-07 | 4 | agent | 🟢 Selesai (kode) | LeafThrough masuk `TEMPLATES` + `minBuild=1.4.0`; homepage tanpa chrome OS (renderer di-import dinamis); preview statis + case dinamis; `TemplateScope 'leafthrough'` + app Majalah pindah ke zone Konten; `orderable: true` + copy baru; gate portal & cermin UI; `cf:bootstrap` sync katalog owner; versi `1.4.0`; CHANGELOG/AGENTS/operations diperbarui. Sisa owner: 4.9 demo layout + screenshot | `691442d` + `4031da6` (25 file) | `tsc` 0; `eslint` 0 error; `vitest` 22 file / 155 test PASS; `npm run build` OK; smoke `npm start`: `/api/health` v1.4.0, `/preview/leafthrough` 200 (24.091 B), `/checkout?template=leafthrough` 200 + memuat LeafThrough | Fase 5 + 4.9 owner |
+| 2026-12-08 | 5 | agent | 🟢 Selesai (5.1–5.6) | Audit keamanan (XSS/URL/media/payload/auth/CSRF/concurrency) + fix `URIError` percent-encoding → 400 + test regresi; benchmark 24 halaman (desktop 1.848 ms / mobile CPU 4× 4.525 ms, heap ~1,6 MB, 0 overflow); regression penuh `tsc`/`eslint`/`npm test` 173 file 1.447 test/build; browser matrix publik/produk/checkout/auth + fix Esc panel demo + test Esc; hapus route debug `/admin/debug/leafthrough`; dokumentasi final (tracker/INDEX/CHANGELOG/AGENTS/operations). 5.7–5.8 menunggu perintah deploy owner | `src/lib/services/magazineLayoutService.ts`, `LeafThroughDemo.tsx`, test baru, `src/app/admin/debug/leafthrough/` dihapus, CHANGELOG/AGENTS/operations/tracker | `tsc` 0; `eslint` 0; `vitest` 173 file / 1.447 test PASS; `npm run build` sukses (route debug hilang, `/preview/leafthrough` statis); browser matrix 0 error/0 overflow; auth 401/307 | 4.9 owner + deploy 5.7–5.8 |
 
 ---
 
@@ -781,44 +804,41 @@ Setelah satu fase selesai, lakukan **semua** ini:
 
 > Diisi ulang setiap sesi berhenti. Jangan hapus riwayat Log Eksekusi.
 
-**Tanggal:** 2026-12-07
-**Fase:** 4 selesai (kode) — berikutnya Fase 5
-**Status:** LeafThrough sudah menjadi template yang bisa dibeli & diaktifkan dengan gate build. Versi kode `1.4.0`. Satu item owner (4.9: demo layout + screenshot baru) dan Phase 5 hardening belum selesai. **Belum di-deploy.**
+**Tanggal:** 2026-12-08
+**Fase:** 5.1–5.6 selesai — menunggu owner untuk 4.9 + deploy 5.7–5.8
+**Status:** Seluruh pekerjaan agent untuk rilis 1.4.0 **selesai dan lulus gate**. LeafThrough siap dijual di kode (`orderable: true`, `minBuild=1.4.0`), versi `1.4.0`. **Belum di-deploy** dan demo layout 4.9 belum dibuat.
 
-**Yang sudah selesai (Fase 4, commit `691442d`):**
-- `TemplateMeta.minBuild` + entri `leafthrough` (`minBuild: '1.4.0'`) di registry.
-- Homepage `src/app/page.tsx`: cabang `leafthrough` → `LeafThroughRenderer` + `getPublishedMagazineSafe()`, tanpa `LayoutClient`/dock/loader; fallback scaffold 4 halaman.
-- Preview: route statis `/preview/leafthrough` (published → demo) + metadata & case `leafthrough` di `[template]/page.tsx` (tanpa generate ganda).
-- Admin scope: `TemplateScope` + label "Majalah"; app Majalah pindah ke zone **Konten & Berkas** dengan `templateScope: ['leafthrough']`; label 3-template diperbaiki (bukan "Semua").
-- Marketing: `orderable: true`, copy fitur editor, slot hero video tetap.
-- Gate: `checkTemplateVersionGate` membaca `minBuild`; portal mengirim `versionGate.minBuild` dan cermin `templateGateFor` memblokir build lama.
-- Katalog: onboarding/`ensureTemplateCatalog` sudah generik; `npm run cf:bootstrap` kini memanggil `syncTemplateCatalog()` (harga lama tidak ditimpa).
-- Versi `src/lib/constants.ts` = `1.4.0`; CHANGELOG v1.4.0; AGENTS bagian editor majalah; operations doc §7 + §12.
-- Test baru: gate LeafThrough 1.3.104 blok / 1.4.0 lolos, registry `minBuild`, scope Majalah, endpoint site-template `leafthrough`, `orderable: true`.
+**Yang selesai di Fase 5 (2026-12-08):**
+- **5.1 Audit keamanan:** tidak ada `dangerouslySetInnerHTML`/`innerHTML`/`eval`/`new Function`/`document.write` di jalur majalah; teks plain-text React, skema Zod ketat (`strictObject`, teks ≤2.000, warna regex), URL hanya `http(s)`/root-relative/email, `isSafeBackgroundImageUrl` menolak kutip/backslash/newline sebelum CSS `url()`. Guard media menolak `/sites/<site-lain>/…`; bug percent-encoding rusak (`/sites/%/…`) yang bisa `URIError` → 500 **diperbaiki jadi 400** + test regresi. Payload 256 KB (413 sebelum parse), maks 24 halaman × 40 blok, auth sesi admin (401), CSRF global middleware, query D1 parameterized, audit log tanpa data sensitif. Risiko residual diterima: CAS versi `baseVersion` bukan atomik (dua PUT benar-benar simultan bisa last-write-wins; dampak rendah untuk 1 admin).
+- **5.2 Uji beban 24 halaman** (Chromium headless, `html-to-image` + CSS `.lt-sheet` asli, WebP q0.92, 744×1024): desktop 1440×900 **1.848 ms** (~77 ms/hal), laptop 1280×800 **1.784 ms**, mobile 390×844 DPR 2 + CPU 4× **4.525 ms** (~188 ms/hal); total **897.850 B**, heap **~1,6 MB**, 0 overflow. Benchmark sintetis memakai 4 gambar berulang.
+- **5.3 Regression penuh:** `tsc` 0 error; `eslint` 0 error/0 warning pada semua path LeafThrough/magazine; **`npm test` 173 file / 1.447 test PASS**; `npm run build` sukses (route debug hilang, `/preview/leafthrough` statis).
+- **5.4 Browser matrix** (Playwright, `npm start`): publik `/preview/leafthrough` 1440×900 / 1280×800 / 390×844 → 1 canvas, navigasi halaman, Customize + **Esc**, resize, **0 console/page error**, 0 overflow. Produk `LeafThroughSite` (scaffold via route uji sementara, sudah dihapus): ArrowRight/ArrowLeft, Baca teks + Esc, Daftar halaman + Esc, 0 error. `/checkout?template=leafthrough` 200 memuat LeafThrough. Auth: `GET /api/admin/leafthrough` 401, `/admin/desktop` 307.
+- **5.5 Dokumentasi:** tracker ini 🟢, INDEX 207, CHANGELOG v1.4.0 (baris hardening), AGENTS (LeafThrough section), operations §12, catatan deploy/rollback.
+- **Kebersihan rilis:** route debug `/admin/debug/leafthrough` dihapus; panel pengaturan & dialog kode demo LeafThrough bisa ditutup dengan Esc (+ test).
 
 **Bukti verifikasi:**
 - `npx tsc --noEmit` → 0 error.
-- `npx eslint` pada file yang disentuh → 0 error, 0 warning.
-- `npx vitest run` (Phase 4 + leafthrough/magazine) → **22 file / 155 test PASS**.
-- `npm run build` → sukses; `/preview/leafthrough` tercatat statis (5m/1y), `/checkout` dinamis.
-- Smoke `npm start` + `Invoke-WebRequest`: `/api/health` → `version 1.4.0`; `/preview/leafthrough` → HTTP 200 (24.091 B); `/checkout?template=leafthrough` → HTTP 200 (24.875 B) dan HTML memuat "LeafThrough".
+- `npx eslint` path terdampak → 0 error / 0 warning.
+- `npm test` → **173 file / 1.447 test PASS** (~54 dtk).
+- `npm run build` → sukses.
+- Browser matrix + benchmark seperti di atas; semua angka terverifikasi di sesi ini.
 
-**Yang belum / sisa:**
-- **4.9 (owner):** buat demo layout majalah yang layak jual di editor admin, publish, lalu perbarui `public/landing/leafthrough.webp`. Sampai itu selesai, preview memakai demo artwork statis dan screenshot lama. Agent tidak menulis konten ke D1 owner tanpa izin.
-- **Fase 5:** audit keamanan editor (XSS/URL/media/payload/auth/concurrency), uji beban 24 halaman, regression penuh (`npm test`, build), browser matrix 1440×900/1280×800/390×844, site uji `active_template_key='leafthrough'`, dokumentasi final + handoff rilis.
-- **Deploy** hanya setelah Fase 5 lulus dan owner memberi perintah eksplisit.
+**Yang belum / sisa (owner):**
+- **4.9 (owner):** susun demo layout majalah layak jual di editor admin, publish, lalu ganti `public/landing/leafthrough.webp`. Agent tidak menulis konten ke D1 owner tanpa izin.
+- **5.7–5.8 (owner → agent):** deploy hanya setelah perintah eksplisit. Urutan: backup D1 owner → `npm run pre-deploy` → `npm run deploy` → `npm run cf:bootstrap` → smoke `/api/health` (version `1.4.0`), `/`, `/preview/leafthrough`, `/checkout?template=leafthrough`, `/admin/login`, lalu site uji `active_template_key='leafthrough'` (portal/gladi).
+- Rollback: deploy ulang commit v1.3.104; data `site_settings` draft/published/version tidak dihapus dan diabaikan build lama. Rollback penjualan = `orderable: false` + build/deploy ulang (build-time, bukan runtime).
 
 **Peringatan untuk agent berikutnya:**
-1. Baca Bab 0 sebelum menyentuh apa pun. Jangan mulai dari nol.
-2. `orderable: true` dan versi `1.4.0` sudah aktif di kode; jangan deploy storefront selama Fase 5 belum lulus.
-3. Jangan mengubah D1 owner produksi untuk 4.9 tanpa izin owner; gunakan site uji/gladi.
-4. Setelah deploy, jalankan `npm run cf:bootstrap` agar baris katalog `leafthrough` ada di D1 owner, lalu smoke test `/`, `/preview/leafthrough`, `/checkout?template=leafthrough`, `/admin/login`.
-5. Jangan hapus branch `archive/leafthrough-d1` dan jangan cherry-pick masonry `pages.tsx`.
+1. Baca Bab 0; jangan mulai dari nol.
+2. Jangan deploy tanpa perintah eksplisit owner.
+3. Jangan mengubah D1 owner produksi untuk 4.9 tanpa izin; gunakan site uji/gladi.
+4. Jangan hapus branch `archive/leafthrough-d1`; jangan cherry-pick masonry `pages.tsx`.
+5. Jika menambah kolom/tabel bersama, sinkronkan `SHARED_SCHEMA_QUERIES` dan `D1_SCHEMA_QUERIES`.
 
 **3 langkah berikutnya:**
-1. Fase 5.1–5.2: audit keamanan editor & uji beban 24 halaman (catat angka).
-2. Fase 5.3–5.4: `npm test` penuh, `npm run build`, browser matrix + site uji leafthrough.
-3. Fase 5.5: finalkan tracker/INDEX/CHANGELOG/AGENTS, lalu minta izin owner untuk deploy.
+1. Owner menyelesaikan 4.9 (demo + screenshot).
+2. Owner memberi perintah deploy; agent jalankan 5.7 (pre-deploy, deploy, cf:bootstrap, smoke).
+3. Agent jalankan 5.8 (checkout, aktivasi portal, satu site uji LeafThrough) lalu tandai rilis 1.4.0 selesai.
 
 ---
 

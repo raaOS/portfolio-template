@@ -72,6 +72,21 @@ describe('magazineLayoutService', () => {
     });
     const forbidden = await saveMagazineDraft(foreignDoc, initial.version);
     expect(forbidden).toMatchObject({ ok: false, status: 400 });
+
+    const malformedDoc = structuredClone(initial.draft);
+    malformedDoc.pages[1].blocks.push({
+      id: 'img-malformed',
+      type: 'image',
+      x: 20,
+      y: 20,
+      w: 100,
+      h: 100,
+      z: 1,
+      style: {},
+      content: { mediaUrl: '/r2/sites/%/secret.png' },
+    });
+    const malformed = await saveMagazineDraft(malformedDoc, initial.version);
+    expect(malformed).toMatchObject({ ok: false, status: 400 });
   });
 
   it('publish menyalin draft ke published, menolak halaman ganjil, dan membiarkan draft tetap independen', async () => {

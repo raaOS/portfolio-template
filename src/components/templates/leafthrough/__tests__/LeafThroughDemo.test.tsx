@@ -57,4 +57,18 @@ describe('LeafThroughDemo', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close code example' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+
+  it('menutup panel pengaturan dan dialog kode dengan Escape', () => {
+    render(<LeafThroughDemo />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
+    expect(screen.getByRole('complementary', { name: 'Reader settings' })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('complementary', { name: 'Reader settings' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'View code' }));
+    expect(screen.getByRole('dialog', { name: 'React setup' })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 });

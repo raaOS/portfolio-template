@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Code2, Github, Leaf, SlidersHorizontal, X } from 'lucide-react';
 import {
   LeafThrough,
@@ -35,6 +35,20 @@ export default function LeafThroughDemo() {
     [],
   );
   const update = (options: Partial<LeafThroughOptions>) => readerRef.current?.instance?.update(options);
+
+  useEffect(() => {
+    if (!settingsOpen && !codeOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (codeOpen) {
+        setCodeOpen(false);
+      } else if (settingsOpen) {
+        setSettingsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [codeOpen, settingsOpen]);
 
   const firstPage = view.pages.length ? view.pages[0] + 1 : view.page + 1;
   const lastPage = view.pages.length ? view.pages[view.pages.length - 1] + 1 : firstPage;

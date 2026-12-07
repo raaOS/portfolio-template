@@ -12,6 +12,7 @@ Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **U
 - **Template dijual:** LeafThrough masuk registry, katalog checkout, dan portal onboarding. `minBuild` v1.4.0 membuat portal menolak aktivasi di build lama dengan pesan yang jelas. Harga tetap mengikuti panel **Harga Jual** (default Rp199.000).
 - **Katalog owner:** `npm run cf:bootstrap` kini menyinkronkan `portfolio_templates` dari registry (metadata + status aktif; harga lama tidak ditimpa), jadi baris `leafthrough` tidak perlu SQL manual.
 - **Scaffold aman:** site LeafThrough baru menampilkan 4 halaman awal (cover, 2 halaman kosong, back cover) tanpa auto-fill data pribadi; klien mengisi sendiri lewat editor.
+- **Hardening:** audit XSS/URL/media/payload/auth/CSRF; URL media dengan percent-encoding rusak kini ditolak **400** (bukan 500), panel pengaturan dan dialog kode demo bisa ditutup dengan **Esc**, dan halaman uji debug sementara dihapus dari rute produksi. Uji beban 24 halaman: ~1,8 dtk desktop, ~4,5 dtk mobile CPU 4×, 0 overflow.
 
 ## [1.3.104] - 2026-12-03
 
