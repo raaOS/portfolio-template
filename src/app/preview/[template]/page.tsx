@@ -9,6 +9,8 @@ import InfiniteCanvasRenderer from '@/components/templates/infinite-canvas/Infin
 
 export const revalidate = 300;
 
+// `leafthrough` punya route statis sendiri (`/preview/leafthrough`) yang sudah
+// menangani layout published + fallback demo; jangan di-generate ganda di sini.
 const PREVIEW_SLUGS = ['os-desktop', 'infinite-canvas', 'spatial-gallery'] as const;
 
 // Tanpa ini /preview/* selalu render penuh per-request (TTFB 6.3s terukur di
@@ -34,7 +36,9 @@ export async function generateMetadata({
         ? '3D Infinite Canvas Template Demo'
         : templateSlug === 'spatial-gallery'
           ? '3D Spatial Gallery Template Demo'
-          : 'Portfolio Template Demo';
+          : templateSlug === 'leafthrough'
+            ? 'LeafThrough 3D Magazine Template Demo'
+            : 'Portfolio Template Demo';
 
   return {
     title,
@@ -112,6 +116,24 @@ export default async function PreviewPage({
         '@/components/templates/os-desktop/OSDesktopRenderer'
       );
       return <OSDesktopRenderer data={templateData} />;
+    case 'leafthrough': {
+      // Preview pembeli: tampilkan layout published milik site owner; bila
+      // belum ada, fallback ke demo artwork statis (bukan halaman kosong).
+      const { default: LeafThroughRenderer } = await import(
+        '@/components/templates/leafthrough/LeafThroughRenderer'
+      );
+      const { getPublishedMagazineSafe } = await import(
+        '@/lib/services/magazineLayoutService'
+      );
+      const doc = await getPublishedMagazineSafe();
+      if (!doc) {
+        const { default: LeafThroughDemo } = await import(
+          '@/components/templates/leafthrough/LeafThroughDemo'
+        );
+        return <LeafThroughDemo />;
+      }
+      return <LeafThroughRenderer data={templateData} doc={doc} />;
+    }
     default:
       notFound();
   }

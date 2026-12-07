@@ -155,6 +155,19 @@ export function checkTemplateVersionGate(
       message: 'Versi deployment tidak terbaca. Cek Status Board sebelum mengganti template.',
     };
   }
+
+  // Gate per template: `minBuild` di registry. LeafThrough butuh build yang
+  // memuat editor majalah (1.4.0); build lama tidak boleh diaktifkan.
+  const meta = getTemplate(targetKey);
+  if (meta?.minBuild && compareVersions(deployedVersion, meta.minBuild) < 0) {
+    return {
+      level: 'block',
+      message:
+        `Template ${meta.name} butuh build ≥ v${meta.minBuild}; deployment masih ` +
+        `v${deployedVersion}. Deploy update dulu, lalu ulangi aktivasi.`,
+    };
+  }
+
   if (targetKey === SYSTEM_DEFAULT_TEMPLATE_ID) {
     return { level: 'ok', message: '' };
   }

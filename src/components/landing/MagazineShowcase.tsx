@@ -630,9 +630,8 @@ export default function MagazineShowcase({
                   >
                     {/* v1.3.82 — pintu masuk jualan langsung dari demo yang
                         sedang dilihat: /checkout?template=<id> memilih
-                        template itu di form checkout.
-                        v1.3.104 — demo pameran (LeafThrough) bukan produk:
-                        tombol "Pesan" tidak ditampilkan. */}
+                        template itu di form checkout. `orderable: false`
+                        menyembunyikan tombol untuk demo non-produk. */}
                     {img.orderable !== false && (
                       <Link
                         href={`/checkout?template=${templateIdOf(img)}`}

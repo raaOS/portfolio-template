@@ -1,8 +1,6 @@
 /**
- * v1.3.104 — LeafThrough masuk koridor hero sebagai demo pameran
- * (`orderable: false`), bukan produk. Overlay demo live-nya TIDAK boleh
- * menampilkan tombol "Pesan" (yang akan mengarah ke /checkout dengan id
- * template tak dikenal dan diam-diam memilih template pertama).
+ * v1.4.0 — LeafThrough kini template yang dijual (`orderable: true`).
+ * Overlay demo live menampilkan tombol "Pesan" ke `/checkout?template=leafthrough`.
  *
  * Jalur live butuh WebGL nyata, jadi `MagazineScene` dimock: test memanggil
  * `onLive` langsung seperti yang dilakukan scene asli saat lembaran terangkat.
@@ -45,7 +43,7 @@ const IMAGES: MagazineImage[] = [
     src: '/landing/leafthrough.webp',
     alt: 'LeafThrough',
     previewUrl: '/preview/leafthrough',
-    orderable: false,
+    orderable: true,
   },
 ];
 
@@ -62,7 +60,7 @@ const pesanLinks = (container: HTMLElement) =>
     (a) => a.textContent?.trim() === 'Pesan'
   );
 
-describe('MagazineShowcase — demo pameran (orderable: false)', () => {
+describe('MagazineShowcase — LeafThrough dijual (orderable: true)', () => {
   beforeEach(() => {
     scenes.length = 0;
     vi.stubGlobal(
@@ -80,11 +78,13 @@ describe('MagazineShowcase — demo pameran (orderable: false)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('demo LeafThrough tetap bisa dibuka live, tanpa tombol "Pesan"', () => {
+  it('demo LeafThrough bisa dibuka live dan menampilkan tombol "Pesan" ke checkout', () => {
     const container = openLive(3);
 
     expect(container.textContent).toContain('LeafThrough');
-    expect(pesanLinks(container)).toHaveLength(0);
+    const links = pesanLinks(container);
+    expect(links).toHaveLength(1);
+    expect(links[0].getAttribute('href')).toBe('/checkout?template=leafthrough');
     expect(container.querySelector('iframe')?.getAttribute('src')).toBe(
       '/preview/leafthrough'
     );

@@ -260,3 +260,17 @@ export async function resetMagazine(
 export async function getPublishedMagazine(): Promise<MagazineDoc | null> {
   return readStoredDoc(MAGAZINE_SETTING_KEYS.published);
 }
+
+/**
+ * Versi aman untuk render halaman publik/build: kegagalan D1 tidak boleh
+ * menjatuhkan homepage klien. Mengembalikan `null` → renderer memakai
+ * scaffold "Majalah belum disusun".
+ */
+export async function getPublishedMagazineSafe(): Promise<MagazineDoc | null> {
+  try {
+    return await getPublishedMagazine();
+  } catch (error) {
+    console.warn('[magazineLayoutService] Gagal membaca layout published:', error);
+    return null;
+  }
+}

@@ -9,6 +9,12 @@ export interface TemplateMeta {
   id: string;
   name: string;
   description: string;
+  /**
+   * Versi build minimum yang bisa mengaktifkan template ini. Dipakai gate
+   * portal onboarding (`checkTemplateVersionGate`) supaya build lama tidak
+   * diaktifkan ke template yang belum didukung build tersebut.
+   */
+  minBuild?: string;
 }
 
 /**
@@ -30,6 +36,13 @@ export const TEMPLATES: TemplateMeta[] = [
     id: 'spatial-gallery',
     name: 'Spatial Gallery',
     description: 'Portfolio 3D spatial gallery dengan curved grid, orbital artwork, dan central metallic sculpture.',
+  },
+  {
+    id: 'leafthrough',
+    name: 'LeafThrough',
+    description:
+      'Majalah portofolio 3D dengan editor halaman bebas: susun teks, gambar, karya, dan kontak dalam halaman 744×1024, lalu pengunjung membalik halaman seperti kertas sungguhan.',
+    minBuild: '1.4.0',
   },
 ];
 

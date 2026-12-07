@@ -1,5 +1,6 @@
 import { bootstrapD1Schema, queryD1 } from '../../src/lib/cloudflareD1';
 import { headR2Object, uploadToR2 } from '../../src/lib/r2Storage';
+import { TEMPLATES } from '../../src/lib/templates/registry';
 import {
   loadProductEnv,
   printProductEnvReport,
@@ -116,6 +117,30 @@ async function liveCheck() {
   requireProductCloudflareEnvConfirmed('run live Cloudflare connectivity check');
   const rows = await queryD1<{ ok: number }>('SELECT 1 as ok');
   console.log(`D1 live check: ${rows[0]?.ok === 1 ? 'ok' : 'unexpected response'}`);
+}
+
+/**
+ * Sinkronkan katalog `portfolio_templates` owner dengan registry. Harga baris
+ * lama TIDAK ditimpa (harga diatur panel Harga Jual); hanya metadata + status
+ * aktif yang disegarkan, dan template baru (mis. leafthrough) ikut masuk.
+ */
+async function syncTemplateCatalog() {
+  requireProductCloudflareEnvConfirmed('sync template catalog');
+
+  for (const template of TEMPLATES) {
+    await queryD1(
+      `INSERT INTO portfolio_templates (id, name, description, price, is_active, created_at, updated_at)
+       VALUES (?, ?, ?, 0, 1, datetime('now'), datetime('now'))
+       ON CONFLICT(id) DO UPDATE SET
+         name = excluded.name,
+         description = excluded.description,
+         is_active = 1,
+         updated_at = datetime('now')`,
+      [template.id, template.name, template.description]
+    );
+  }
+
+  console.log(`Template catalog synced: ${TEMPLATES.map((template) => template.id).join(', ')}`);
 }
 
 async function seedDemoData() {
@@ -277,6 +302,7 @@ async function main() {
   if (args.has('--apply-schema')) {
     requireProductCloudflareEnvConfirmed('apply D1 schema');
     await bootstrapD1Schema();
+    await syncTemplateCatalog();
     console.log('D1 product schema is ready.');
   }
 

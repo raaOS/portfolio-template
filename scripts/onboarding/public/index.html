@@ -1078,6 +1078,11 @@
               <span class="template-desc">Galeri 3D spasial dengan curved grid, orbital artwork, dan detail interaktif.</span>
               <span class="template-badge">3D Spasial</span>
             </div>
+            <div class="template-card" data-template="leafthrough" id="card-leafthrough">
+              <span class="template-name">LeafThrough</span>
+              <span class="template-desc">Majalah portofolio 3D dengan editor halaman bebas: teks, gambar, karya, dan kontak.</span>
+              <span class="template-badge">Majalah 3D</span>
+            </div>
           </div>
         </div>
 
@@ -1572,31 +1577,13 @@
     switchTab(tabBtnUpdate, viewUpdate, loadUpdateView);
   });
 
-  // Template card click
-  const cardOs = document.getElementById('card-os');
-  const cardCanvas = document.getElementById('card-canvas');
-  const cardSpatial = document.getElementById('card-spatial');
-
-  cardOs.addEventListener('click', () => {
-    selectedTemplate = 'os-desktop';
-    cardOs.classList.add('active');
-    cardCanvas.classList.remove('active');
-    if (cardSpatial) cardSpatial.classList.remove('active');
-  });
-
-  cardCanvas.addEventListener('click', () => {
-    selectedTemplate = 'infinite-canvas';
-    cardCanvas.classList.add('active');
-    cardOs.classList.remove('active');
-    if (cardSpatial) cardSpatial.classList.remove('active');
-  });
-
-  if (cardSpatial) {
-    cardSpatial.addEventListener('click', () => {
-      selectedTemplate = 'spatial-gallery';
-      cardSpatial.classList.add('active');
-      cardOs.classList.remove('active');
-      cardCanvas.classList.remove('active');
+  // Template card click — generik supaya kartu baru di registry langsung jalan.
+  const templateCards = Array.from(document.querySelectorAll('.template-card'));
+  for (const card of templateCards) {
+    card.addEventListener('click', () => {
+      selectedTemplate = card.getAttribute('data-template') || 'os-desktop';
+      for (const other of templateCards) other.classList.remove('active');
+      card.classList.add('active');
     });
   }
 
@@ -2336,6 +2323,7 @@ Website bisa dibuka di https://${data.domain} (aktif dalam 5-15 menit). 🚀`;
   function templateLabel(key) {
     if (key === 'infinite-canvas') return 'Infinite Canvas';
     if (key === 'spatial-gallery') return '3D Spatial Gallery';
+    if (key === 'leafthrough') return 'LeafThrough (Majalah 3D)';
     return 'macOS Desktop';
   }
 
@@ -2459,6 +2447,14 @@ Website bisa dibuka di https://${data.domain} (aktif dalam 5-15 menit). 🚀`;
       return {
         level: 'warn',
         message: 'Versi deployment tidak terbaca — cek Status Board sebelum mengganti template.',
+      };
+    }
+    // Gate minBuild per template (sumber: registry di server).
+    const minBuild = thresholds && thresholds.minBuild && thresholds.minBuild[targetKey];
+    if (minBuild && compareVersions(version, minBuild) < 0) {
+      return {
+        level: 'block',
+        message: 'Template ini butuh build ≥ v' + minBuild + '; deployment masih v' + version + '. Deploy update dulu.',
       };
     }
     if (targetKey === 'os-desktop') return { level: 'ok', message: '' };
@@ -2981,6 +2977,7 @@ Website bisa dibuka di https://${data.domain} (aktif dalam 5-15 menit). 🚀`;
     'os-desktop': '',
     'infinite-canvas': '',
     'spatial-gallery': '',
+    'leafthrough': '',
     'general': ''
   };
 
@@ -2989,6 +2986,7 @@ Website bisa dibuka di https://${data.domain} (aktif dalam 5-15 menit). 🚀`;
     'os-desktop': 'macOS Desktop',
     'infinite-canvas': 'Infinite Canvas',
     'spatial-gallery': 'Spatial Gallery',
+    'leafthrough': 'LeafThrough',
   };
   let updateTemplateFilter = 'all';
   let updateVersions = {
@@ -3045,7 +3043,7 @@ Website bisa dibuka di https://${data.domain} (aktif dalam 5-15 menit). 🚀`;
 
   function renderUpdateFilterChips() {
     if (!updateFilterRow) return;
-    const counts = { all: archivedClients.length, 'os-desktop': 0, 'infinite-canvas': 0, 'spatial-gallery': 0 };
+    const counts = { all: archivedClients.length, 'os-desktop': 0, 'infinite-canvas': 0, 'spatial-gallery': 0, 'leafthrough': 0 };
     for (const c of archivedClients) {
       const key = c.templateKey || 'os-desktop';
       if (counts[key] === undefined) counts[key] = 0;
@@ -3057,6 +3055,7 @@ Website bisa dibuka di https://${data.domain} (aktif dalam 5-15 menit). 🚀`;
       { key: 'os-desktop', label: 'macOS', count: counts['os-desktop'] },
       { key: 'infinite-canvas', label: 'Canvas', count: counts['infinite-canvas'] },
       { key: 'spatial-gallery', label: 'Spatial', count: counts['spatial-gallery'] },
+      { key: 'leafthrough', label: 'Majalah', count: counts['leafthrough'] },
     ];
 
     updateFilterRow.innerHTML = chips

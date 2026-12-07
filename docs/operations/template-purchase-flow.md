@@ -140,8 +140,12 @@ bukan dianggap gagal.
 | < v1.3.88 | Aktivasi ke `infinite-canvas`/`spatial-gallery` **diblokir** (konten canvas/spatial belum lengkap) |
 | v1.3.88–v1.3.89 | Diizinkan dengan **peringatan** (menu admin belum disaring per template) |
 | ≥ v1.3.90 | Tanpa peringatan |
+| < v1.4.0 | Aktivasi ke `leafthrough` **diblokir** (`minBuild` di registry; build lama belum punya editor majalah) |
+| ≥ v1.4.0 | `leafthrough` lolos tanpa peringatan |
 
 Versi dibaca dari `/api/health` klien. Template `os-desktop` tidak diblokir (default semua build).
+`minBuild` per template dibaca dari `src/lib/templates/registry.ts`; portal menampilkan alasannya
+di kartu template ("butuh build ≥ v…").
 
 ---
 
@@ -246,3 +250,24 @@ mengumumkan fitur) agar tabel/kolom baru pasti ada.
 - `src/lib/services/checkoutPricing.test.ts` — 26 test (bundel, best-of, batas bawah, alokasi item,
   validasi kupon, generator kode).
 - `src/lib/services/couponService.test.ts` — 15 test (validasi, status, evaluasi, reservasi atomik).
+
+---
+
+## 12. Template LeafThrough (v1.4.0)
+
+LeafThrough dijual dengan harga yang sama seperti template lain (panel **Harga Jual**), tetapi
+punya gerbang versi sendiri:
+
+- `TemplateMeta.minBuild = '1.4.0'` di `src/lib/templates/registry.ts`.
+- Portal **menolak** aktivasi ke LeafThrough bila build klien < v1.4.0 (`checkTemplateVersionGate`
+  dan cerminnya di `scripts/onboarding/public/index.html`).
+- Build v1.4.0+ memuat editor majalah (`/admin` app **Majalah**) dan renderer publik
+  (`LeafThroughSite`) yang membaca dokumen `published` dari `site_settings`.
+- Sebelum klien menyusun majalah, homepage LeafThrough menampilkan scaffold 4 halaman
+  (cover, 2 halaman kosong, back cover) — bukan halaman putih dan bukan auto-fill data pribadi.
+- Batas 24 halaman berlaku saat publish; jumlah halaman harus genap. Cover di kanan, back cover
+  di kiri, halaman dalam berpasangan.
+- Katalog owner disinkronkan oleh `npm run cf:bootstrap` (`--apply-schema` memanggil
+  `syncTemplateCatalog`), dan onboarding klien baru meng-upsert katalog dari registry.
+- Jangan set `orderable: true` di landing sebelum build rilis 1.4.0 terpasang; jangan deploy
+  storefront tanpa perintah owner.

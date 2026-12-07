@@ -66,6 +66,15 @@ describe('filterZonesByTemplate', () => {
     expect(result[0].apps.map((a) => a.id)).toEqual(['projects', 'appearance']);
   });
 
+  it('template leafthrough: app tanpa scope + Majalah lolos, app macOS tersaring', () => {
+    const zones = makeZones().map((zone) => ({
+      ...zone,
+      apps: [...zone.apps, makeApp('magazine', ['leafthrough'])],
+    }));
+    const result = filterZonesByTemplate(zones, 'leafthrough');
+    expect(result[0].apps.map((a) => a.id)).toEqual(['projects', 'magazine']);
+  });
+
   it('zona yang kehabisan app ikut hilang', () => {
     const zones = makeZones().map((z) => ({
       ...z,
@@ -87,8 +96,19 @@ describe('getTemplateScopeLabel', () => {
     expect(getTemplateScopeLabel(undefined)).toBe('Semua template');
     expect(getTemplateScopeLabel([])).toBe('Semua template');
     expect(
-      getTemplateScopeLabel(['os-desktop', 'infinite-canvas', 'spatial-gallery'])
+      getTemplateScopeLabel([
+        'os-desktop',
+        'infinite-canvas',
+        'spatial-gallery',
+        'leafthrough',
+      ])
     ).toBe('Semua template');
+  });
+
+  it('tiga template = bukan semua lagi sejak LeafThrough ada', () => {
+    expect(
+      getTemplateScopeLabel(['os-desktop', 'infinite-canvas', 'spatial-gallery'])
+    ).toBe('macOS + Canvas + Spatial saja');
   });
 
   it('label singkat per kombinasi', () => {

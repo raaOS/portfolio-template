@@ -121,7 +121,7 @@ function runCommandStreaming(
 interface ProvisionPayload {
   clientName: string;
   clientSlug: string;
-  templateKey: 'os-desktop' | 'infinite-canvas' | 'spatial-gallery';
+  templateKey: 'os-desktop' | 'infinite-canvas' | 'spatial-gallery' | 'leafthrough';
   accountId: string;
   apiToken: string;
   adminEmail: string;
@@ -473,6 +473,8 @@ async function provisionClient(
     `Mengatur template: ${
       templateKey === 'spatial-gallery'
         ? '3D Spatial Gallery'
+        : templateKey === 'leafthrough'
+        ? 'LeafThrough (Majalah 3D)'
         : templateKey === 'os-desktop'
         ? 'macOS Desktop'
         : 'Infinite Canvas'
@@ -839,7 +841,7 @@ async function provisionClient(
     `         SURAT SERAH TERIMA PORTOFOLIO WEBSITE (RESMI)`,
     `==================================================================`,
     `Nama Klien        : ${clientName}`,
-    `Template Dipilih  : ${templateKey === 'os-desktop' ? 'macOS Desktop OS Simulator' : templateKey === 'spatial-gallery' ? '3D Spatial Gallery' : 'Infinite Canvas (Interactive Gallery)'}`,
+    `Template Dipilih  : ${templateKey === 'os-desktop' ? 'macOS Desktop OS Simulator' : templateKey === 'leafthrough' ? 'LeafThrough (Majalah 3D)' : templateKey === 'spatial-gallery' ? '3D Spatial Gallery' : 'Infinite Canvas (Interactive Gallery)'}`,
     `Tanggal Aktivasi  : ${new Date().toLocaleDateString('id-ID', { dateStyle: 'full' })}`,
     ``,
     `ALAMAT WEBSITE & LOGIN:`,
@@ -1296,6 +1298,12 @@ const server = http.createServer(async (req, res) => {
         versionGate: {
           contentParity: TEMPLATE_CONTENT_PARITY_VERSION,
           adminFilter: TEMPLATE_ADMIN_FILTER_VERSION,
+          minBuild: Object.fromEntries(
+            TEMPLATES.filter((template) => template.minBuild).map((template) => [
+              template.id,
+              template.minBuild,
+            ])
+          ) as Record<string, string>,
         },
       });
     } catch (err) {
@@ -2040,6 +2048,7 @@ const server = http.createServer(async (req, res) => {
         'os-desktop': createWaMessage('macOS Desktop', waDesktopPoints),
         'infinite-canvas': createWaMessage('Infinite Canvas', waCanvasPoints),
         'spatial-gallery': createWaMessage('3D Spatial Gallery', waSpatialPoints),
+        'leafthrough': createWaMessage('LeafThrough (Majalah 3D)', systemPoints),
         'general': createWaMessage('', allPoints),
       };
 

@@ -43,7 +43,6 @@ export function filterZonesByTemplate(
 export function getTemplateScopeLabel(scope: TemplateScope[] | undefined): string {
   if (!scope || scope.length === 0) return 'Semua template';
   if (scope.length >= 4) return 'Semua template';
-  if (scope.length === 3 && !scope.includes('leafthrough')) return 'Semua template';
 
   const names: Record<TemplateScope, string> = {
     'os-desktop': 'macOS',

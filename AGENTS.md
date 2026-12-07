@@ -660,11 +660,24 @@ npx wrangler deploy --config .open-next/wrangler.client.<slug>.jsonc
 - **Rincian harga wajib tampil** di checkout & halaman order: subtotal, diskon (bundel/kupon), kode unik QRIS (≤Rp999), total transfer — mencegah sengketa "kenapa nominalnya beda".
 - **Backfill order lama:** `npx tsx scripts/cloudflare/backfill-order-items.ts` (dry-run default, `--apply`, `--limit N`).
 
+### Template LeafThrough — Editor Majalah (v1.4.0)
+
+> Detail tracker: `docs/tracker/logs/fitur_leafthrough_editor_majalah_2026_12_06.md`.
+
+- **Dokumen** `MagazineDoc` disimpan di tabel `site_settings` (key draft/published/version), **bukan** tabel D1 baru. Draft & published dipisah; publish wajib lolos skema Zod ketat (`src/lib/magazine/schema.ts`).
+- **Halaman** 744×1024 (portrait), maksimal **24 halaman** saat publish dan jumlah harus **genap**. Cover sendiri di kanan, back cover di kiri, halaman dalam berpasangan.
+- **Blok MVP:** text, heading, image, project, quote, contact, divider/shape. Posisi absolut + smart guides/resize; tidak ada auto-fill dari D1 saat mulai (scaffold 4 halaman tanpa data pribadi).
+- **Bindings:** blok `project` dan `contact` membaca data CRUD runtime (`projects`, `about`, `contact`) lewat `src/lib/magazine/bindings.ts`; jangan menyalin isi konten ke JSON layout.
+- **Render publik** `LeafThroughSite` (client, library `leafthrough@0.1.8`) + wrapper server `LeafThroughRenderer`. Homepage deployment dengan `active_template_key='leafthrough'` **tidak** memakai `LayoutClient`/dock/loader OS.
+- **Admin** app `magazine` (`templateScope: ['leafthrough']`) + panel `MagazineEditorPanel`; route API `/api/admin/leafthrough` (GET/PUT draft, `publish`, `reset`) memakai auth admin + CSRF.
+- **Gate versi** `TemplateMeta.minBuild='1.4.0'`; portal menolak aktivasi template ini di build < 1.4.0. Jangan set `orderable: true` di landing sebelum build rilis siap; jangan deploy storefront tanpa perintah owner.
+- **Setelah `npm run cf:bootstrap`**, katalog owner ikut disinkronkan dari registry (`syncTemplateCatalog`) sehingga baris `leafthrough` tersedia tanpa SQL manual.
+
 ### Admin UI Zones (4 Zones)
 
 | Zone | Apps |
 |---|---|
-| **Konten & Berkas** | Projects, Profile, Experience, Skills, Archive, Labels, Explorer, Event Pages |
+| **Konten & Berkas** | Projects, Profile, Experience, Skills, Archive, Labels, Explorer, Event Pages, Majalah (leafthrough) |
 | **Sistem** | AI, Analytics, Activity Log, Backup, Harga Jual, Orders |
 | **Tampilan** | Appearance, Dock, Widgets, Loader |
 | **Komunikasi** | Notifications, Feedback, Contacts |

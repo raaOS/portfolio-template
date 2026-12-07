@@ -36,7 +36,6 @@ export const HERO_VIDEO_SLOTS = [
   'os-desktop',
   'infinite-canvas',
   'spatial-gallery',
-  // v1.3.104 — demo pameran LeafThrough (tidak dijual, tapi punya slot rekaman).
   'leafthrough',
 ] as const;
 export type HeroVideoSlot = (typeof HERO_VIDEO_SLOTS)[number];

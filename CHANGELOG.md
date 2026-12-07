@@ -3,6 +3,16 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.4.0] - 2026-12-07
+
+### LeafThrough: Template Majalah 3D yang Bisa Diedit & Dijual
+
+- **Editor majalah freeform di panel admin:** halaman portrait 744×1024 dengan drag, resize, smart guides, layer list, riwayat undo, dan autosave. Blok MVP: teks, heading, gambar, project, kutipan, kontak, dan divider/shape. Draft dan published dipisah; publish memvalidasi skema dan batas **maksimal 24 halaman (genap)**.
+- **Pembaca publik 3D:** `LeafThroughSite` membalik halaman seperti kertas, dengan hotspot project non-blocking, navigasi keyboard, tombol halaman, mode baca teks, dan layout mobile. Deployment dengan template aktif `leafthrough` merender majalah langsung sebagai homepage tanpa dock/loader OS.
+- **Template dijual:** LeafThrough masuk registry, katalog checkout, dan portal onboarding. `minBuild` v1.4.0 membuat portal menolak aktivasi di build lama dengan pesan yang jelas. Harga tetap mengikuti panel **Harga Jual** (default Rp199.000).
+- **Katalog owner:** `npm run cf:bootstrap` kini menyinkronkan `portfolio_templates` dari registry (metadata + status aktif; harga lama tidak ditimpa), jadi baris `leafthrough` tidak perlu SQL manual.
+- **Scaffold aman:** site LeafThrough baru menampilkan 4 halaman awal (cover, 2 halaman kosong, back cover) tanpa auto-fill data pribadi; klien mengisi sendiri lewat editor.
+
 ## [1.3.104] - 2026-12-03
 
 ### Hero Storefront: LeafThrough Masuk Tumpukan + Slot Video Hero Sendiri

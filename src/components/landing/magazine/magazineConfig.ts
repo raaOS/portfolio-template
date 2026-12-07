@@ -65,8 +65,9 @@ export type MagazineImage = {
    */
   previewVideo?: string;
   /**
-   * v1.3.104 — `false` = demo pameran (LeafThrough): tampil di koridor hero
-   * tetapi bukan produk, jadi tombol "Pesan" di overlay live disembunyikan.
+   * `false` = demo pameran: tampil di koridor hero tetapi tombol "Pesan" di
+   * overlay live disembunyikan. Sejak v1.4.0 semua template dijual, jadi
+   * flag ini hanya untuk demo yang belum masuk registry checkout.
    */
   orderable?: boolean;
 };

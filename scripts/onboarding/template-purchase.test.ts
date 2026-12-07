@@ -118,6 +118,23 @@ describe('checkTemplateVersionGate', () => {
     expect(checkTemplateVersionGate('1.3.80', 'os-desktop').level).toBe('ok');
     expect(checkTemplateVersionGate(null, 'os-desktop').level).toBe('warn');
   });
+
+  it('memblokir LeafThrough di build < 1.4.0 (butuh editor majalah)', () => {
+    const gate = checkTemplateVersionGate('1.3.104', 'leafthrough');
+    expect(gate.level).toBe('block');
+    expect(gate.message).toContain('1.4.0');
+  });
+
+  it('meloloskan LeafThrough sejak build 1.4.0', () => {
+    expect(checkTemplateVersionGate('1.4.0', 'leafthrough').level).toBe('ok');
+    expect(checkTemplateVersionGate('1.4.1', 'leafthrough').level).toBe('ok');
+  });
+
+  it('katalog registry memuat LeafThrough dengan minBuild', () => {
+    const entry = TEMPLATES.find((template) => template.id === 'leafthrough');
+    expect(entry).toBeTruthy();
+    expect(entry?.minBuild).toBe('1.4.0');
+  });
 });
 
 describe('decideTemplateAction', () => {

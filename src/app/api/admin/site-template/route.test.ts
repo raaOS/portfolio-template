@@ -55,6 +55,15 @@ describe('GET /api/admin/site-template', () => {
     );
   });
 
+  it('meneruskan leafthrough sebagai template aktif yang dikenal', async () => {
+    validateAdminRequestMock.mockResolvedValue(true);
+    queryD1Mock.mockResolvedValue([{ active_template_key: 'leafthrough' }]);
+
+    const res = await GET(buildRequest());
+    const json = await res.json();
+    expect(json.activeTemplateKey).toBe('leafthrough');
+  });
+
   it('nilai asing dari D1 dinetralkan ke null (bukan crash)', async () => {
     validateAdminRequestMock.mockResolvedValue(true);
     queryD1Mock.mockResolvedValue([{ active_template_key: 'template-racun' }]);

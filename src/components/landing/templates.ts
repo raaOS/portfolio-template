@@ -67,19 +67,18 @@ export const TEMPLATES_DATA: TemplateItem[] = [
   {
     id: 'leafthrough',
     name: 'LeafThrough',
-    subtitle: '3D Flipbook Magazine',
+    subtitle: '3D Magazine Portfolio + Editor',
     badge: 'Majalah 3D',
     description:
-      'Portofolio berbentuk majalah 3D: setiap halaman bisa ditarik dan dibalik seperti kertas sungguhan, lengkap dengan tekstur kertas, bayangan, dan lengkungan halaman.',
+      'Portofolio berbentuk majalah 3D dengan editor halaman bebas. Susun teks, gambar, karya, dan kontak di halaman 744×1024, lalu pengunjung membalik halaman seperti kertas sungguhan.',
     features: [
-      'Flipbook 3D dengan balik halaman fisik',
-      'Grain kertas, bayangan & curl realistis',
-      'Navigasi gestur, tombol, dan keyboard',
-      'Tata letak single / spread otomatis',
+      'Editor halaman bebas (drag, resize, snap guides)',
+      'Hingga 24 halaman + pratinjau 3D langsung',
+      'Blok teks, gambar, karya project & kontak',
+      'Flipbook 3D + mode baca teks & mobile',
     ],
     previewUrl: '/preview/leafthrough',
     screenshot: '/landing/leafthrough.webp',
-    // Demo pameran — bukan template yang dijual (belum ada di registry checkout).
-    orderable: false,
+    orderable: true,
   },
 ];

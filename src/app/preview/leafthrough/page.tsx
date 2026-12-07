@@ -10,8 +10,8 @@ export const revalidate = 300;
 const LeafThroughDemo = dynamic(() => import('@/components/templates/leafthrough/LeafThroughDemo'));
 
 export const metadata: Metadata = {
-  title: 'LeafThrough — Interactive Flipbook Demo',
-  description: 'Explore a 3D magazine flipbook inspired by LeafThrough.',
+  title: 'LeafThrough — Demo Majalah Portofolio 3D',
+  description: 'Portofolio majalah 3D dengan halaman yang bisa dibalik dan mode baca teks.',
   robots: { index: false, follow: false },
 };
 
