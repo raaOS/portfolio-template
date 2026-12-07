@@ -883,8 +883,8 @@ Kustomisasi per-section template `landing-bento` (Pro-only): kontrak settings zo
       - _Status:_ 🗄️ Dibatalkan & diarsipkan 2026-12-06. Kode ada di branch `archive/leafthrough-d1`.
       - _Isi:_ Arsip masonry 3 kolom + hotspot + drawer; tidak dipakai di `main`.
 
-207.  **[LeafThrough: Editor Majalah Freeform + Upgrade Template (rencana, target v1.4.0, 2026-12-06)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/fitur_leafthrough_editor_majalah_2026_12_06.md)** ⬅️ **TERBARU**
-      - _Status:_ 🟡 Fase 0 selesai (arsip/revert) — mulai Fase 1. Editor majalah freeform 744×1024 (maks 24 halaman, publish wajib genap, blok teks/gambar/project/kontak, pratinjau 3D, mode teks) + upgrade LeafThrough menjadi template yang dijual dengan gate build.
+207.  **[LeafThrough: Editor Majalah Freeform + Upgrade Template (target v1.4.0, 2026-12-06)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/fitur_leafthrough_editor_majalah_2026_12_06.md)** ⬅️ **TERBARU**
+      - _Status:_ 🟡 Fase 0 & Fase 1 selesai — lanjut Fase 2. Fondasi dokumen `MagazineDoc` (`744×1024`), validasi Zod + normalisasi, scaffold 4 halaman, service `site_settings`, 3 API admin, renderer `.lt-sheet`, halaman uji `/admin/debug/leafthrough`, dan 6 file / 28 test PASS + rasterisasi WebP terverifikasi.
       - _Isi:_ Sumber kebenaran 6 fase (arsip/revert → fondasi dokumen → editor → publik 3D → upgrade template → rilis), arsitektur `site_settings` draft/published, aturan spread, keamanan, gate test, protokol dokumentasi tiap fase, serta handoff/token-habis agar agent lain bisa melanjutkan tanpa mengulang dari nol. **Wajib dibaca agent berikutnya sebelum menyentuh LeafThrough.**
 
 

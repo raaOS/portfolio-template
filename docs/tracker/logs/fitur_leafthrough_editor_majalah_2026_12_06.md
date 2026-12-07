@@ -4,9 +4,9 @@
 > Bukan kode. Jangan menganggap commit lama sebagai status terbaru.
 > Setiap agent yang melanjutkan **wajib membaca Bab 0**, lalu memperbarui dokumen ini setelah selesai satu fase.
 
-**Status keseluruhan:** 🟡 **FASE 0 SELESAI, FASE 1 BERIKUTNYA** — arsip + revert total sudah dijalankan 2026-12-06.
+**Status keseluruhan:** 🟡 **FASE 1 SELESAI, FASE 2 BERIKUTNYA** — fondasi dokumen, API admin, renderer `.lt-sheet`, halaman uji, dan test Fase 1 lulus 2026-12-07.
 **Repo kerja:** `C:\Users\USER\Documents\tamplate-portofolio`
-**Branch:** `main` · **HEAD sekarang:** `a95ca36` (v1.3.104) · **arsip:** `archive/leafthrough-d1` (`e85dfb9`)
+**Branch:** `main` · **HEAD sebelum Fase 1:** `eba588a` (v1.3.104) · **arsip:** `archive/leafthrough-d1` (`e85dfb9`)
 **Rilis target:** `1.4.0` (belum di-deploy)
 **Pemilik keputusan:** owner. Agent tidak boleh mengubah keputusan terkunci tanpa izin eksplisit.
 
@@ -64,15 +64,15 @@ Agent berikutnya **dilarang mulai dari nol**. Baca handoff, cek git, lanjutkan d
 | Fase | Nama | Status | Commit | Terakhir diperbarui |
 |---|---|---|---|---|
 | 0 | Arsip & revert total ke artwork statis | 🟢 Selesai | `a95ca36` + `925eef6` | 2026-12-06 |
-| 1 | Fondasi dokumen + renderer halaman | ⬜ Belum | — | — |
+| 1 | Fondasi dokumen + renderer halaman | 🟢 Selesai | `fase-1` (lihat git log) | 2026-12-07 |
 | 2 | Editor majalah freeform (MVP) | ⬜ Belum | — | — |
 | 3 | Publik 3D, hotspot, aksesibilitas, mobile | ⬜ Belum | — | — |
 | 4 | Upgrade LeafThrough menjadi template yang dijual | ⬜ Belum | — | — |
 | 5 | Hardening, test penuh, dokumentasi, rilis | ⬜ Belum | — | — |
 
-**Fase berjalan:** — (belum mulai Fase 1)
-**Fase terakhir selesai:** Fase 0 (arsip + revert) — 2026-12-06
-**Next action:** jalankan Fase 1 (lihat Bab 7).
+**Fase berjalan:** — (siap mulai Fase 2)
+**Fase terakhir selesai:** Fase 1 (fondasi dokumen + API + renderer) — 2026-12-07
+**Next action:** jalankan Fase 2 (lihat Bab 8).
 
 ---
 
@@ -410,35 +410,35 @@ Saat LeafThrough dijual:
 
 ### Task
 
-- [ ] 1.1 `src/types/magazine.ts` — tipe `MagazineDoc`, `MagazinePage`, `MagazineBlock`, konstanta `PAGE_WIDTH=744`, `PAGE_HEIGHT=1024`.
-- [ ] 1.2 `src/lib/magazine/schema.ts` — Zod strict + validasi batas + normalisasi (id unik, clamp koordinat, buang field asing).
-- [ ] 1.3 `src/lib/magazine/scaffold.ts` — `createScaffoldDoc({ siteName, contact })`: 4 halaman (cover, 2 inner kosong, back kontak).
-- [ ] 1.4 `src/lib/services/magazineLayoutService.ts` — baca/tulis `site_settings` draft/published/version; buat scaffold saat GET pertama.
-- [ ] 1.5 API:
+- [x] 1.1 `src/types/magazine.ts` — tipe `MagazineDoc`, `MagazinePage`, `MagazineBlock`, konstanta `PAGE_WIDTH=744`, `PAGE_HEIGHT=1024`.
+- [x] 1.2 `src/lib/magazine/schema.ts` — Zod strict + validasi batas + normalisasi (id unik, clamp koordinat, tolak field asing, validasi `pageBackgroundSchema`, cegah `//` & CSS breakout).
+- [x] 1.3 `src/lib/magazine/scaffold.ts` — `createScaffoldDoc({ siteName, contact })`: 4 halaman (cover, 2 inner kosong, back kontak).
+- [x] 1.4 `src/lib/services/magazineLayoutService.ts` — baca/tulis `site_settings` draft/published/version; buat scaffold saat GET pertama; guard media kepemilikan site.
+- [x] 1.5 API:
   - `src/app/api/admin/leafthrough/route.ts` (GET/PUT),
   - `src/app/api/admin/leafthrough/publish/route.ts`,
   - `src/app/api/admin/leafthrough/reset/route.ts`,
-  - test route dengan mock auth/CSRF.
-- [ ] 1.6 Komponen render:
+  - test route dengan mock auth/CSRF (`src/app/api/admin/leafthrough/__tests__/route.test.ts`).
+- [x] 1.6 Komponen render:
   - `src/components/templates/leafthrough/MagazineSheet.tsx` — satu halaman dari `MagazinePage`;
-  - `src/components/templates/leafthrough/MagazineBlock.tsx` — semua tipe blok;
-  - `src/components/templates/leafthrough/MagazineDocument.tsx` — daftar `.lt-sheet` tersembunyi;
+  - `src/components/templates/leafthrough/MagazineBlock.tsx` — semua tipe blok (mode `editor` & `public`);
+  - `src/components/templates/leafthrough/MagazineDocument.tsx` — daftar `.lt-sheet` tersembunyi/terlihat;
   - data binding project/kontak dilakukan di server/loader, bukan fetch di dalam sheet.
-- [ ] 1.7 Halaman uji sementara di admin (boleh read-only): tampilkan scaffold dan tombol simpan untuk memastikan round-trip.
-- [ ] 1.8 Test:
-  - `schema.test.ts` — valid/invalid, batas, URL, duplikat id;
-  - `scaffold.test.ts` — 4 halaman, role, kontak;
-  - `magazineLayoutService.test.ts` — draft/published/version;
-  - `MagazineSheet.test.tsx` — semua tipe blok + binding.
+- [x] 1.7 Halaman uji sementara di admin (`src/app/admin/debug/leafthrough/page.tsx`): tampilkan scaffold, simpan draft, publish, reset, dan uji rasterisasi halaman 1.
+- [x] 1.8 Test:
+  - `src/lib/magazine/__tests__/schema.test.ts` — valid/invalid, batas, URL, duplikat id;
+  - `src/lib/magazine/__tests__/scaffold.test.ts` — 4 halaman, role, kontak;
+  - `src/lib/services/__tests__/magazineLayoutService.test.ts` — draft/published/version;
+  - `src/components/templates/leafthrough/__tests__/MagazineSheet.test.tsx` — semua tipe blok + binding.
 
 ### Acceptance
 
-- [ ] GET membuat scaffold 4 halaman jika kosong; GET kedua tidak menimpa.
-- [ ] PUT menyimpan draft; reload mengembalikan dokumen yang sama.
-- [ ] Publish menolak halaman ganjil, >24, blok >40, teks >2.000, URL `javascript:`.
-- [ ] `npx tsc --noEmit` 0 error; eslint bersih; test baru PASS.
-- [ ] `.lt-sheet` yang dirender berukuran 744×1024 dan bisa dirasterisasi (uji manual satu halaman).
-- [ ] Update tracker + INDEX + handoff.
+- [x] GET membuat scaffold 4 halaman jika kosong; GET kedua tidak menimpa.
+- [x] PUT menyimpan draft; reload mengembalikan dokumen yang sama.
+- [x] Publish menolak halaman ganjil, >24, blok >40, teks >2.000, URL `javascript:`.
+- [x] `npx tsc --noEmit` 0 error; eslint bersih; test baru PASS (6 file, 28 test).
+- [x] `.lt-sheet` yang dirender berukuran 744×1024 dan bisa dirasterisasi (terverifikasi Chromium + `html-to-image` `toCanvas` → `744×1024`, WebP blob `7.324` B).
+- [x] Update tracker + INDEX + handoff.
 
 ### Catatan
 
@@ -785,8 +785,7 @@ Setelah satu fase selesai, lakukan **semua** ini:
 |---|---|---|---|---|---|---|---|
 | 2026-12-06 | — | agent | 📝 Dokumen | Tracker fase dibuat; log 205/206 disalin ke `arsip/`; belum ada kode diubah | `docs/tracker/logs/fitur_leafthrough_editor_majalah_2026_12_06.md`, `docs/tracker/logs/arsip/` | Baca ulang dokumen | Jalankan Fase 0 |
 | 2026-12-06 | 0 | agent | 🟢 Selesai | Branch `archive/leafthrough-d1` dibuat di `e85dfb9`, lalu `git reset --hard 9599a88^` → `a95ca36` (v1.3.104). Baseline terverifikasi: 12 PNG, `artwork.ts` ada, `pages.tsx`/`useSheetCanvases.ts`/`WorkDrawer.tsx` hilang, versi `1.3.104`. INDEX 205/206/207 ditambahkan | `docs/tracker/INDEX_TRACKER.md`, dokumen ini, `docs/tracker/logs/arsip/` | `vitest leafthrough` 3/3 PASS; `/preview/leafthrough` HTTP 200 | Fase 1 |
-|  | 1 |  |  |  |  |  |  |
-|  | 1 |  |  |  |  |  |  |
+| 2026-12-07 | 1 | agent | 🟢 Selesai | Audit + perbaiki WIP Fase 1 (`schema.ts` validasi background/URL/unique ID/clamp, `magazineLayoutService.ts` guard media site, `MagazineBlock`/`Sheet`/`Document` mode `editor`/`public` + bersih eslint), tambah `/admin/debug/leafthrough` dan 5 suite test baru | `src/types/magazine.ts`, `src/lib/magazine/*`, `src/lib/services/magazineLayoutService.ts`, `src/app/api/admin/leafthrough/*`, `src/app/admin/debug/leafthrough/page.tsx`, `src/components/templates/leafthrough/*`, tracker + INDEX | `tsc` 0; `eslint` 0 error/0 warning; `vitest` 6 file / 28 test PASS; Chromium rasterisasi `744×1024` WebP `7.324` B | Fase 2 |
 |  | 2 |  |  |  |  |  |  |
 |  | 3 |  |  |  |  |  |  |
 |  | 4 |  |  |  |  |  |  |
@@ -798,33 +797,42 @@ Setelah satu fase selesai, lakukan **semua** ini:
 
 > Diisi ulang setiap sesi berhenti. Jangan hapus riwayat Log Eksekusi.
 
-**Tanggal:** 2026-12-06
-**Fase:** 0 selesai — berikutnya Fase 1
-**Status:** Baseline v1.3.104 (artwork statis) sudah pulih; belum ada kode editor.
+**Tanggal:** 2026-12-07
+**Fase:** 1 selesai — berikutnya Fase 2
+**Status:** Fondasi dokumen `MagazineDoc`, validasi Zod + normalisasi, scaffold 4 halaman, service `site_settings`, 3 API admin, komponen renderer `.lt-sheet` (`744×1024`), halaman uji `/admin/debug/leafthrough`, dan seluruh test Fase 1 sudah selesai dan lulus.
 
 **Yang sudah selesai:**
-- Keputusan owner dikunci (revert total, freeform, 744×1024, maks 24, template dijual, kosong, blok statis + project/kontak).
-- Rencana 6 fase dan arsitektur ditulis lengkap.
-- Log v1.3.105 & v1.3.106 disalin ke `docs/tracker/logs/arsip/` **dan** aman di branch `archive/leafthrough-d1`.
-- Fase 0 tuntas: `git reset --hard 9599a88^` → HEAD `a95ca36` (v1.3.104). 12 PNG artwork + `artwork.ts` kembali; `pages.tsx`, `useSheetCanvases.ts`, `WorkDrawer.tsx`, `WorkListDialog.tsx` hilang dari `main`.
-- INDEX 205/206 (diarsipkan) + 207 (rencana editor) ditambahkan.
+- Fase 0 (arsip `archive/leafthrough-d1` di `e85dfb9` + revert ke `a95ca36`).
+- Fase 1.1–1.8:
+  - `src/types/magazine.ts` (ekspor `PAGE_WIDTH=744`, `PAGE_HEIGHT=1024`, `MAGAZINE_PAGE_WIDTH`, `MAGAZINE_PAGE_HEIGHT`, dan kontrak tipe).
+  - `src/lib/magazine/schema.ts` (Zod strict, validasi `pageBackgroundSchema`, guard `//` & CSS breakout di `mediaUrlSchema`, `allocateUniqueId` bebas tabrakan, clamp koordinat `x+w <= 744`, `checkPublishable`).
+  - `src/lib/magazine/scaffold.ts` (4 halaman: cover, 2 inner kosong `work`/`about`, back `contact`).
+  - `src/lib/services/magazineLayoutService.ts` (draft/published/version di `site_settings`, guard media lintas site).
+  - `src/app/api/admin/leafthrough/{route,publish/route,reset/route}.ts` + `__tests__/route.test.ts`.
+  - `src/components/templates/leafthrough/{MagazineBlock,MagazineSheet,MagazineDocument}.tsx` + `leafthrough.css` (mode `editor`/`public`).
+  - `src/app/admin/debug/leafthrough/page.tsx` (halaman uji round-trip + rasterisasi).
+  - Test baru: `schema.test.ts`, `scaffold.test.ts`, `magazineLayoutService.test.ts`, `MagazineSheet.test.tsx`, `route.test.ts`.
 
 **Yang belum:**
-- Fase 1 belum dimulai: belum ada `src/types/magazine.ts`, schema Zod, scaffold, service, API.
-- Verifikasi visual detail `/preview/leafthrough` (12 halaman, 0 console error) belum direkam dengan screenshot — HTTP 200 sudah dicek.
+- Fase 2 (Editor majalah freeform MVP di `src/components/admin/magazine-editor/*` + registrasi app `Majalah` di desktop admin) dan Fase 3–5.
+- Catatan dari uji dev `/preview/leafthrough`: route HTTP 200, namun dev server memunculkan hydration warning React pada `<div hidden={true}>` di halaman preview existing (bukan bagian Fase 1; perlu dicek saat menyentuh preview publik di Fase 3).
 
-**Perintah terakhir:** `npx vitest run src/components/templates/leafthrough` → 3/3 PASS.
+**Perintah terakhir:**
+- `npx tsc --noEmit` → 0 error
+- `npx eslint src/types/magazine.ts src/lib/magazine src/lib/services/magazineLayoutService.ts src/lib/services/__tests__/magazineLayoutService.test.ts src/app/api/admin/leafthrough src/app/admin/debug/leafthrough src/components/templates/leafthrough` → 0 error, 0 warning
+- `npx vitest run src/lib/magazine src/lib/services/__tests__/magazineLayoutService.test.ts src/app/api/admin/leafthrough src/components/templates/leafthrough` → 6 file, 28 test PASS
+- Uji rasterisasi Chromium (`html-to-image` `toCanvas`) → `.lt-sheet` terukur `744×1024`, `canvas` `744×1024`, WebP blob `7.324` B.
 
 **Peringatan untuk agent berikutnya:**
 1. Baca Bab 0 sebelum menyentuh apa pun.
-2. `archive/leafthrough-d1` = satu-satunya sumber `pages.tsx`/`WorkDrawer.tsx`/masonry. Jangan dihapus. Jangan cherry-pick `pages.tsx` (masonry) ke `main`.
-3. `git status` saat ini bersih; dokumen tracker sudah di-commit (`925eef6`). Jangan `git clean -fd` tanpa alasan.
-4. Jangan deploy, jangan set `orderable: true` sebelum Fase 4.
+2. `archive/leafthrough-d1` = sumber `WorkDrawer.tsx` & `useSheetCanvases.ts` untuk Fase 3; jangan cherry-pick `pages.tsx` (masonry).
+3. Jangan deploy dan jangan set `orderable: true` sebelum Fase 4 lulus.
+4. Halaman uji `/admin/debug/leafthrough` boleh dihapus/dipertahankan saat editor Fase 2 siap.
 
 **3 langkah berikutnya:**
-1. Mulai Fase 1: `src/types/magazine.ts` (tipe + `PAGE_WIDTH=744`, `PAGE_HEIGHT=1024`).
-2. Lanjut `src/lib/magazine/schema.ts` (Zod strict + clamp) dan `scaffold.ts` (4 halaman).
-3. Lanjut `magazineLayoutService.ts` + API admin + `MagazineSheet.tsx`, lalu test (Bab 7).
+1. Mulai Fase 2.1: daftarkan app `Majalah` (`templateScope: ['leafthrough']`) di `src/app/admin/desktop/registry.ts`, `WindowContentRenderer.tsx`, dan `panels/MagazineEditorPanel.tsx`.
+2. Bangun komponen editor di `src/components/admin/magazine-editor/` (`MagazineEditor`, `PageStrip`, `EditorCanvas`, `BlockPalette`, `Inspector`, `LayerList`, hooks drag/history/autosave).
+3. Tulis test komponen editor + jalankan gate `tsc`/`eslint`/`vitest` untuk Fase 2.
 
 ---
 

@@ -1,0 +1,201 @@
+import { describe, expect, it } from 'vitest';
+import {
+  MAGAZINE_MAX_BLOCKS_PER_PAGE,
+  MAGAZINE_MAX_PAGES,
+  MAGAZINE_MAX_TEXT_LENGTH,
+  MAGAZINE_MIN_BLOCK_SIZE,
+  MAGAZINE_PAGE_HEIGHT,
+  MAGAZINE_PAGE_WIDTH,
+  type MagazineDoc,
+} from '@/types/magazine';
+import {
+  checkPublishable,
+  normalizeMagazineDoc,
+  parseMagazineDoc,
+  safeParseMagazineDoc,
+} from '../schema';
+import { createScaffoldDoc } from '../scaffold';
+
+function validDoc(overrides: Partial<MagazineDoc> = {}): MagazineDoc {
+  return {
+    ...createScaffoldDoc({ siteName: 'Studio Uji', year: 2026 }),
+    ...overrides,
+  };
+}
+
+describe('magazine/schema', () => {
+  it('menerima scaffold valid dan mempertahankan ukuran halaman 744x1024', () => {
+    const doc = validDoc();
+    const parsed = parseMagazineDoc(doc);
+    expect(parsed.format).toBe('portrait-744x1024');
+    expect(parsed.pages).toHaveLength(4);
+  });
+
+  it('menolak field tak dikenal (Zod strict)', () => {
+    const doc = validDoc() as unknown as Record<string, unknown>;
+    doc.extraField = 'tidak-boleh';
+    const result = safeParseMagazineDoc(doc);
+    expect(result.ok).toBe(false);
+  });
+
+  it('menolak teks melebihi 2.000 karakter', () => {
+    const doc = validDoc();
+    doc.pages[0].blocks[0].content.text = 'a'.repeat(MAGAZINE_MAX_TEXT_LENGTH + 1);
+    const result = safeParseMagazineDoc(doc);
+    expect(result.ok).toBe(false);
+  });
+
+  it('menolak halaman > 24 dan blok > 40 per halaman', () => {
+    const docTooManyPages = validDoc({
+      pages: Array.from({ length: MAGAZINE_MAX_PAGES + 1 }, (_, i) => ({
+        id: `p-${i}`,
+        role: i === 0 ? 'cover' : i === MAGAZINE_MAX_PAGES ? 'back' : 'inner',
+        blocks: [],
+      })),
+    });
+    expect(safeParseMagazineDoc(docTooManyPages).ok).toBe(false);
+
+    const docTooManyBlocks = validDoc();
+    docTooManyBlocks.pages[1].blocks = Array.from(
+      { length: MAGAZINE_MAX_BLOCKS_PER_PAGE + 1 },
+      (_, i) => ({
+        id: `b-${i}`,
+        type: 'shape',
+        x: 10,
+        y: 10,
+        w: 20,
+        h: 20,
+        z: 1,
+        style: {},
+        content: {},
+      })
+    );
+    expect(safeParseMagazineDoc(docTooManyBlocks).ok).toBe(false);
+  });
+
+  it('menolak URL aksi berbahaya (javascript:, data:) dan menerima http/https/email', () => {
+    const badJs = validDoc();
+    badJs.pages[0].blocks[0].action = { kind: 'url', value: 'javascript:alert(1)' };
+    expect(safeParseMagazineDoc(badJs).ok).toBe(false);
+
+    const badData = validDoc();
+    badData.pages[0].blocks[0].action = { kind: 'url', value: 'data:text/html,<script>' };
+    expect(safeParseMagazineDoc(badData).ok).toBe(false);
+
+    const goodHttps = validDoc();
+    goodHttps.pages[0].blocks[0].action = { kind: 'url', value: 'https://example.com/work' };
+    expect(safeParseMagazineDoc(goodHttps).ok).toBe(true);
+
+    const goodEmail = validDoc();
+    goodEmail.pages[0].blocks[0].action = { kind: 'email', value: 'halo@studio.id' };
+    expect(safeParseMagazineDoc(goodEmail).ok).toBe(true);
+  });
+
+  it('menolak URL media atau latar tidak aman (protocol-relative, CSS breakout)', () => {
+    const protocolRelative = validDoc();
+    protocolRelative.pages[1].blocks.push({
+      id: 'img-1',
+      type: 'image',
+      x: 10,
+      y: 10,
+      w: 100,
+      h: 100,
+      z: 1,
+      style: {},
+      content: { mediaUrl: '//evil.com/x.png' },
+    });
+    expect(safeParseMagazineDoc(protocolRelative).ok).toBe(false);
+
+    const bgInjection = validDoc();
+    bgInjection.pages[1].background = {
+      kind: 'image',
+      value: 'https://example.com/a.jpg");background:url(x',
+    };
+    expect(safeParseMagazineDoc(bgInjection).ok).toBe(false);
+
+    const badSolid = validDoc();
+    badSolid.pages[1].background = { kind: 'solid', value: 'expression(alert(1))' };
+    expect(safeParseMagazineDoc(badSolid).ok).toBe(false);
+  });
+
+  it('meng-clamp koordinat ke batas 744x1024 dan memperbaiki id duplikat tanpa tabrakan', () => {
+    const doc = validDoc();
+    doc.pages[1].id = 'page-1';
+    doc.pages[2].id = 'page-1';
+    doc.pages[1].blocks = [
+      {
+        id: 'block-1',
+        type: 'shape',
+        x: -40,
+        y: 2000,
+        w: 900,
+        h: 2,
+        z: 1,
+        style: {},
+        content: {},
+      },
+      {
+        id: 'block-1',
+        type: 'shape',
+        x: 900,
+        y: -10,
+        w: 200,
+        h: 200,
+        z: 2,
+        style: {},
+        content: {},
+      },
+      {
+        id: '   ',
+        type: 'shape',
+        x: 10,
+        y: 10,
+        w: 20,
+        h: 20,
+        z: 3,
+        style: {},
+        content: {},
+      },
+    ];
+
+    const normalized = normalizeMagazineDoc(doc);
+    const pageIds = normalized.pages.map((p) => p.id);
+    expect(new Set(pageIds).size).toBe(pageIds.length);
+
+    const blockIds = normalized.pages[1].blocks.map((b) => b.id);
+    expect(new Set(blockIds).size).toBe(blockIds.length);
+
+    const [first, second] = normalized.pages[1].blocks;
+    expect(first.x).toBe(0);
+    expect(first.w).toBe(MAGAZINE_PAGE_WIDTH);
+    expect(first.y).toBe(MAGAZINE_PAGE_HEIGHT - MAGAZINE_MIN_BLOCK_SIZE);
+    expect(first.h).toBe(MAGAZINE_MIN_BLOCK_SIZE);
+    expect(second.x + second.w).toBeLessThanOrEqual(MAGAZINE_PAGE_WIDTH);
+  });
+
+  it('checkPublishable menolak halaman ganjil dan blok project kosong, menerima scaffold genap', () => {
+    const evenDoc = validDoc();
+    expect(checkPublishable(evenDoc).ok).toBe(true);
+
+    const oddDoc = validDoc({ pages: evenDoc.pages.slice(0, 3) });
+    const oddCheck = checkPublishable(oddDoc);
+    expect(oddCheck.ok).toBe(false);
+    expect(oddCheck.issues.some((issue) => issue.includes('genap'))).toBe(true);
+
+    const missingProjectDoc = validDoc();
+    missingProjectDoc.pages[1].blocks.push({
+      id: 'proj-empty',
+      type: 'project',
+      x: 68,
+      y: 68,
+      w: 200,
+      h: 240,
+      z: 1,
+      style: {},
+      content: {},
+    });
+    const projectCheck = checkPublishable(missingProjectDoc);
+    expect(projectCheck.ok).toBe(false);
+    expect(projectCheck.issues.some((issue) => issue.includes('project'))).toBe(true);
+  });
+});

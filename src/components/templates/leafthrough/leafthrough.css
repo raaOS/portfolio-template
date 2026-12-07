@@ -120,3 +120,121 @@
 @media (prefers-reduced-motion: reduce) {
   .leafthrough-demo *, .leafthrough-demo *::before, .leafthrough-demo *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+/* ==========================================================================
+   Magazine document (editor + renderer) - v1.4.0
+   Satu halaman = .lt-sheet 744x1024 dengan blok absolut. Dipakai editor
+   datar, renderer publik, dan pratinjau 3D sebelum rasterisasi.
+   ========================================================================== */
+
+.lt-sheet {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  color: var(--lt-ink, #1c1a17);
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  isolation: isolate;
+}
+
+.lt-sheet *,
+.lt-sheet *::before,
+.lt-sheet *::after {
+  box-sizing: border-box;
+}
+
+.lt-block {
+  overflow: hidden;
+}
+
+.lt-block-heading,
+.lt-block-text,
+.lt-block-quote {
+  overflow-wrap: anywhere;
+}
+
+.lt-block-quote {
+  margin: 0;
+  padding-left: 18px;
+  border-left: 3px solid currentColor;
+  font-style: italic;
+}
+
+.lt-block-image {
+  user-select: none;
+}
+
+.lt-block-placeholder {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed rgb(28 26 23 / 32%);
+  border-radius: 6px;
+  background: rgb(28 26 23 / 4%);
+  color: rgb(28 26 23 / 52%);
+  font-size: 12px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.lt-project-card {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgb(28 26 23 / 5%);
+}
+
+.lt-project-cover {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  object-fit: cover;
+}
+
+.lt-project-cover--empty {
+  background: linear-gradient(135deg, rgb(28 26 23 / 10%), rgb(28 26 23 / 3%));
+}
+
+.lt-project-body {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+}
+
+.lt-project-title {
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.lt-project-meta {
+  color: rgb(28 26 23 / 62%);
+  font-size: 11px;
+  letter-spacing: .04em;
+}
+
+.lt-contact-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lt-contact-list li + li {
+  margin-top: .35em;
+}
+
+.lt-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
