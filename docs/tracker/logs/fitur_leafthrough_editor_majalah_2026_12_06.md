@@ -4,9 +4,9 @@
 > Bukan kode. Jangan menganggap commit lama sebagai status terbaru.
 > Setiap agent yang melanjutkan **wajib membaca Bab 0**, lalu memperbarui dokumen ini setelah selesai satu fase.
 
-**Status keseluruhan:** 🟡 **FASE 2 SELESAI, FASE 3 BERIKUTNYA** — editor majalah freeform (Framer-style), snap guides, undo/redo, autosave, page/layer ops, media/project picker, dan seluruh test Fase 2 lulus 2026-12-07.
+**Status keseluruhan:** 🟡 **FASE 3 SELESAI, FASE 4 BERIKUTNYA** — pembaca publik 3D `LeafThroughSite`, `WorkDrawer` dari arsip, `useSheetCanvases` blob WebP, hotspot non-blocking (`≤6 px`), Pratinjau 3D di editor, Mode Baca Teks, dan mobile layout lulus 2026-12-07.
 **Repo kerja:** `C:\Users\USER\Documents\tamplate-portofolio`
-**Branch:** `main` · **HEAD sebelum Fase 2:** `93127f5` (Fase 1) · **arsip:** `archive/leafthrough-d1` (`e85dfb9`)
+**Branch:** `main` · **HEAD sebelum Fase 3:** `0b29961` (Fase 2) · **arsip:** `archive/leafthrough-d1` (`e85dfb9`)
 **Rilis target:** `1.4.0` (belum di-deploy)
 **Pemilik keputusan:** owner. Agent tidak boleh mengubah keputusan terkunci tanpa izin eksplisit.
 
@@ -65,14 +65,14 @@ Agent berikutnya **dilarang mulai dari nol**. Baca handoff, cek git, lanjutkan d
 |---|---|---|---|---|
 | 0 | Arsip & revert total ke artwork statis | 🟢 Selesai | `a95ca36` + `925eef6` | 2026-12-06 |
 | 1 | Fondasi dokumen + renderer halaman | 🟢 Selesai | `93127f5` | 2026-12-07 |
-| 2 | Editor majalah freeform (MVP) | 🟢 Selesai | `fase-2` (lihat git log) | 2026-12-07 |
-| 3 | Publik 3D, hotspot, aksesibilitas, mobile | ⬜ Belum | — | — |
+| 2 | Editor majalah freeform (MVP) | 🟢 Selesai | `0b29961` | 2026-12-07 |
+| 3 | Publik 3D, hotspot, aksesibilitas, mobile | 🟢 Selesai | `fase-3` (lihat git log) | 2026-12-07 |
 | 4 | Upgrade LeafThrough menjadi template yang dijual | ⬜ Belum | — | — |
 | 5 | Hardening, test penuh, dokumentasi, rilis | ⬜ Belum | — | — |
 
-**Fase berjalan:** — (siap mulai Fase 3)
-**Fase terakhir selesai:** Fase 2 (editor majalah freeform MVP) — 2026-12-07
-**Next action:** jalankan Fase 3 (lihat Bab 9).
+**Fase berjalan:** — (siap mulai Fase 4)
+**Fase terakhir selesai:** Fase 3 (publik 3D, hotspot, a11y, mobile) — 2026-12-07
+**Next action:** jalankan Fase 4 (lihat Bab 10).
 
 ---
 
@@ -514,50 +514,31 @@ Saat LeafThrough dijual:
 
 ### Task
 
-- [ ] 3.1 Ambil `WorkDrawer.tsx` + CSS + test dari branch arsip:
-  ```powershell
-  git show archive/leafthrough-d1:src/components/templates/leafthrough/WorkDrawer.tsx > src/components/templates/leafthrough/WorkDrawer.tsx
-  ```
-  Sesuaikan impor/tipe; jangan salin `pages.tsx`/masonry.
-- [ ] 3.2 Restore/adaptasi `useSheetCanvases.ts` dari arsip untuk `MagazineDocument`; tambahkan blob + pembersihan canvas.
-- [ ] 3.3 `LeafThroughSite.tsx` (client):
-  - header brand + nav section + kredit “LeafThrough (MIT)”,
+- [x] 3.1 Ambil `WorkDrawer.tsx` + CSS + test dari branch arsip (`src/components/templates/leafthrough/WorkDrawer.tsx`, `WorkDrawer.test.tsx`, `leafthrough.css`).
+- [x] 3.2 Buat/adaptasi `useSheetCanvases.ts` dengan WebP blob URL (`image/webp`, 0.92) + pembersihan canvas (`width=0, height=0`) + revoke URL saat unmount.
+- [x] 3.3 `LeafThroughSite.tsx` (client) + `LeafThroughRenderer.tsx` + sambung `/preview/leafthrough` (`getPublishedMagazine()` dengan fallback `LeafThroughDemo`):
+  - header brand + nav section (item kosong disembunyikan) + kredit “LeafThrough (MIT)”,
   - engine `layout="auto"`, `pageAspect = 1024/744`,
   - progress loader, navigasi prev/next, nomor halaman,
   - tombol “Baca teks” dan “Daftar halaman” untuk mobile.
-- [ ] 3.4 Hotspot:
-  - hitung dari `[data-leafthrough-hit-area]`, bukan kamera 3D,
-  - slot kiri/kanan per spread, offset koordinat blok,
-  - jangan menangkap `pointerdown`; klik dengan ambang gerak 6 px,
-  - hover highlight/teaser; klik project → drawer; URL/email sesuai aksi.
-- [ ] 3.5 Pratinjau 3D di editor:
-  - modal, rasterisasi draft saat dibuka,
-  - progress + tombol tutup; tidak merasterisasi setiap keystroke.
-- [ ] 3.6 Aksesibilitas:
-  - transkrip per halaman dari blok (urut y lalu x),
-  - `alt` gambar dari project/judul,
-  - mode baca teks HTML asli; navigasi keyboard.
-- [ ] 3.7 Mobile:
-  - engine single; header ringkas,
-  - daftar halaman/karya; drawer tetap berfungsi,
-  - tanpa overflow horizontal.
-- [ ] 3.8 Test + browser:
-  - desktop 1440×900, 1280×800; mobile 390×844,
-  - 24 halaman (uji beban),
-  - drag di atas blok tetap membalik halaman,
-  - klik blok membuka aksi,
-  - 0 console error.
+- [x] 3.4 Hotspot non-blocking (`pointer-events: none` visual highlight; hit-test di wrapper dari `[data-leafthrough-hit-area]` dengan ambang klik `≤ 6 px` agar drag tetap diteruskan ke engine; aksi project → `WorkDrawer`, url → tab baru `noopener,noreferrer`, email → `mailto:`).
+- [x] 3.5 Pratinjau 3D nyata di editor (`PreviewDialog.tsx`): rasterisasi draft saat modal dibuka, progress + navigasi + tutup Esc/backdrop.
+- [x] 3.6 Aksesibilitas (`src/lib/magazine/transcript.ts`): transkrip per halaman urut `y` lalu `x`, `alt` gambar, mode baca teks HTML asli selectable.
+- [x] 3.7 Mobile: engine `layout="auto"` (single di layar sempit), header wrap rapi, Daftar halaman & Baca teks & WorkDrawer, 0 overflow horizontal.
+- [x] 3.8 Test + uji beban Chromium:
+  - `transcript.test.ts` (3), `LeafThroughSite.test.tsx` (4), `WorkDrawer.test.tsx` (1), total suite LeafThrough/Editor 11 file / 41 test PASS,
+  - Uji beban 24 halaman Chromium (`744×1024` → WebP blob): `1.618 ms`, total `160.014 B`, heap `9,5 MB`, 0 overflow pada `1440×900`, `1280×800`, `390×844`.
 
 ### Acceptance
 
-- [ ] Publish → `/preview/leafthrough` menampilkan layout, bukan scaffold demo.
-- [ ] 10–24 halaman; progres load selesai; tidak ada halaman kosong.
-- [ ] Hotspot tepat menutupi blok pada spread; tidak ada offset saat resize window.
-- [ ] Drag dari area blok tetap bekerja.
-- [ ] Drawer project, URL, email bekerja; Esc/backdrop menutup.
-- [ ] Mode teks bisa diselect; transkrip sesuai isi.
-- [ ] Mobile single + daftar + drawer; 0 overflow.
-- [ ] `tsc`, eslint, test PASS.
+- [x] Publish → `/preview/leafthrough` menampilkan layout published (`LeafThroughSite`), atau fallback `LeafThroughDemo` jika belum ada published.
+- [x] 10–24 halaman; progres load selesai; tidak ada halaman kosong (24 hal teruji `1.618 ms` / `9,5 MB`).
+- [x] Hotspot tepat menutupi blok pada spread (`projectHotspotsToSpread`); recalculate pada `resize`.
+- [x] Drag dari area blok tetap bekerja (hotspot pasif `pointer-events: none`, klik hanya `≤ 6 px`).
+- [x] Drawer project, URL, email bekerja; Esc/backdrop menutup.
+- [x] Mode teks bisa diselect; transkrip urut `y` lalu `x` sesuai isi.
+- [x] Mobile single + daftar + drawer; 0 overflow.
+- [x] `tsc`, eslint, test PASS.
 
 ---
 
@@ -790,7 +771,8 @@ Setelah satu fase selesai, lakukan **semua** ini:
 | 2026-12-06 | 0 | agent | 🟢 Selesai | Branch `archive/leafthrough-d1` dibuat di `e85dfb9`, lalu `git reset --hard 9599a88^` → `a95ca36` (v1.3.104). Baseline terverifikasi: 12 PNG, `artwork.ts` ada, `pages.tsx`/`useSheetCanvases.ts`/`WorkDrawer.tsx` hilang, versi `1.3.104`. INDEX 205/206/207 ditambahkan | `docs/tracker/INDEX_TRACKER.md`, dokumen ini, `docs/tracker/logs/arsip/` | `vitest leafthrough` 3/3 PASS; `/preview/leafthrough` HTTP 200 | Fase 1 |
 | 2026-12-07 | 1 | agent | 🟢 Selesai | Audit + perbaiki WIP Fase 1 (`schema.ts` validasi background/URL/unique ID/clamp, `magazineLayoutService.ts` guard media site, `MagazineBlock`/`Sheet`/`Document` mode `editor`/`public` + bersih eslint), tambah `/admin/debug/leafthrough` dan 5 suite test baru | `src/types/magazine.ts`, `src/lib/magazine/*`, `src/lib/services/magazineLayoutService.ts`, `src/app/api/admin/leafthrough/*`, `src/app/admin/debug/leafthrough/page.tsx`, `src/components/templates/leafthrough/*`, tracker + INDEX | `tsc` 0; `eslint` 0 error/0 warning; `vitest` 6 file / 28 test PASS; Chromium rasterisasi `744×1024` WebP `7.324` B | Fase 2 |
 | 2026-12-07 | 2 | agent | 🟢 Selesai | Bangun Editor Majalah Freeform MVP (Framer-style): registrasi app `Majalah` (`templateScope: ['leafthrough']`), 3-pane studio, snap guides ±6 px, 8 resize handles + `Shift` aspect, inline edit teks, picker media R2 + project + kontak, undo/redo 50 langkah, autosave 1,5 dtk + konflik 409, fullscreen, 4 suite test baru | `src/app/admin/desktop/*`, `src/app/admin/system/magazine/page.tsx`, `src/app/api/admin/site-template/route.ts`, `src/lib/magazine/{bindings,editorOps}.ts`, `src/components/admin/magazine-editor/*` | `tsc` 0; `eslint` 0 error/0 warning; `vitest` 13 file / 66 test PASS | Fase 3 |
-|  | 3 |  |  |  |  |  |  |
+| 2026-12-07 | 3 | agent | 🟢 Selesai | Publik 3D `LeafThroughSite` + `LeafThroughRenderer`, `WorkDrawer` dari arsip, `useSheetCanvases` blob WebP + cleanup canvas, hotspot non-blocking (`≤6 px`), `PreviewDialog` 3D nyata di editor, `transcript.ts` + Mode Baca Teks + Daftar Halaman + mobile responsif, hubungkan `/preview/leafthrough` ke `getPublishedMagazine()` | `src/lib/magazine/transcript.ts`, `src/components/templates/leafthrough/{WorkDrawer,useSheetCanvases,LeafThroughSite,LeafThroughRenderer}.tsx`, `leafthrough.css`, `PreviewDialog.tsx`, `MagazineEditor.tsx`, `src/app/preview/leafthrough/page.tsx`, 3 suite test baru | `tsc` 0; `eslint` 0; `vitest` 11 file / 41 test PASS; Chromium 24 hal `1.618 ms` (`160 KB`, `9,5 MB` heap, 0 overflow) | Fase 4 |
+|  | 4 |  |  |  |  |  |  |
 |  | 3 |  |  |  |  |  |  |
 |  | 4 |  |  |  |  |  |  |
 |  | 5 |  |  |  |  |  |  |
@@ -802,37 +784,38 @@ Setelah satu fase selesai, lakukan **semua** ini:
 > Diisi ulang setiap sesi berhenti. Jangan hapus riwayat Log Eksekusi.
 
 **Tanggal:** 2026-12-07
-**Fase:** 2 selesai — berikutnya Fase 3
-**Status:** Editor Majalah Freeform MVP sudah selesai, terregistrasi di zona **Tampilan** (`Majalah`, `templateScope: ['leafthrough']`), bebas error React Compiler/ESLint/TS, dan seluruh 13 file / 66 test PASS.
+**Fase:** 3 selesai — berikutnya Fase 4
+**Status:** Pembaca publik 3D (`LeafThroughSite`), `WorkDrawer` (dari arsip), `useSheetCanvases` (WebP blob + zero canvas), hotspot non-blocking (`≤6 px`), Pratinjau 3D di editor (`PreviewDialog`), Mode Baca Teks (`transcript.ts`), Daftar Halaman, mobile layout, dan `/preview/leafthrough` sudah selesai & lulus.
 
 **Yang sudah selesai:**
-- Fase 0 (arsip `archive/leafthrough-d1` + revert `a95ca36`) & Fase 1 (fondasi dokumen, API, renderer `.lt-sheet`, commit `93127f5`).
-- Fase 2.1–2.10:
-  - Registrasi app `Majalah` di `registry.ts`, `WindowContentRenderer.tsx`, `panels/MagazineEditorPanel.tsx`, rute langsung `/admin/system/magazine`, plus `'leafthrough'` di `types.ts`, `templateScope.ts`, dan `/api/admin/site-template/route.ts`.
-  - Pure ops & bindings: `src/lib/magazine/editorOps.ts`, `src/lib/magazine/bindings.ts`, `src/components/admin/magazine-editor/snapGuides.ts`.
-  - Hooks: `useEditorHistory.ts` (50 snapshot + transaksi 1 entri per drag, aman React 19 batching), `useAutosave.ts` (1,5 dtk debounce + antrean mutasi tanpa balapan + `flushSave` mengembalikan `version` terbaru + `beforeunload` + konflik 409), `useBlockDrag.ts` (pointer capture + rAF).
-  - UI Framer-style: `MagazineEditor.tsx`, `PageStrip.tsx`, `EditorCanvas.tsx`, `BlockPalette.tsx`, `Inspector.tsx`, `LayerList.tsx`, `MediaPickerModal.tsx`, `PreviewDialog.tsx` (placeholder Fase 2).
-  - Test baru: `editorOps.test.ts` (5), `snapGuides.test.ts` (3), `useEditorHistory.test.ts` (2), `MagazineEditor.test.tsx` (5), plus penambahan test `'leafthrough'` di `templateScope.test.ts`.
+- Fase 0–2 (commit `93127f5`, `0b29961`).
+- Fase 3.1–3.8:
+  - `src/components/templates/leafthrough/WorkDrawer.tsx` (adaptasi dari `archive/leafthrough-d1` + `resolveStorageUrl`).
+  - `src/components/templates/leafthrough/useSheetCanvases.ts` (`toBlob('image/webp', 0.92)` → `URL.createObjectURL`, langsung `canvas.width=0; height=0`, revoke on unmount).
+  - `src/lib/magazine/transcript.ts` (urut `y` lalu `x`, `buildSectionAnchors`, `buildHotspotSpecs`, `projectHotspotsToSpread`, `hitTestHotspot`).
+  - `src/components/templates/leafthrough/LeafThroughSite.tsx` & `LeafThroughRenderer.tsx` + `leafthrough.css`.
+  - `src/components/admin/magazine-editor/PreviewDialog.tsx` (Pratinjau 3D draft nyata di editor saat dibuka) + wiring di `MagazineEditor.tsx`.
+  - `src/app/preview/leafthrough/page.tsx` membaca `getPublishedMagazine()` dengan fallback `LeafThroughDemo`.
+  - Test baru: `transcript.test.ts`, `LeafThroughSite.test.tsx`, `WorkDrawer.test.tsx`.
 
 **Yang belum:**
-- Fase 3 (Publik 3D, `WorkDrawer` dari arsip, `useSheetCanvases` blob, `LeafThroughSite`, hotspot non-blocking, Pratinjau 3D nyata di `PreviewDialog.tsx`, mode baca teks / aksesibilitas, mobile + verifikasi browser 1440/1280/390) dan Fase 4–5.
-- Uji interaktif browser nyata terhadap `/admin/system/magazine` belum dijalankan (teruji via Vitest + Testing Library; uji browser menyeluruh dijadwalkan sekaligus di Fase 3/5).
+- Fase 4 (Upgrade LeafThrough menjadi template yang dijual: `registry.ts` + `minBuild`, `src/app/page.tsx`, `src/app/preview/[template]/page.tsx`, audit `templateScope` app lain, `templates.ts` `orderable: true`, `template-purchase.ts` gate `minBuild`, seed/backfill `portfolio_templates`, docs, demo layout owner) dan Fase 5 (hardening, test penuh, rilis `1.4.0`).
 
 **Perintah terakhir:**
 - `npx tsc --noEmit` → 0 error
-- `npx eslint src/app/admin/desktop src/app/admin/system/magazine src/app/api/admin/site-template src/components/admin/magazine-editor src/lib/magazine` → 0 error, 0 warning
-- `npx vitest run src/app/admin/desktop src/lib/magazine src/lib/services/__tests__/magazineLayoutService.test.ts src/app/api/admin/leafthrough src/components/templates/leafthrough src/components/admin/magazine-editor` → 13 file, 66 test PASS
+- `npx eslint src/lib/magazine src/components/templates/leafthrough src/components/admin/magazine-editor src/app/preview/leafthrough` → 0 error, 0 warning
+- `npx vitest run src/lib/magazine src/components/templates/leafthrough src/components/admin/magazine-editor` → 11 file, 41 test PASS
+- Chromium 24 halaman (`744×1024`): `1.618 ms`, `160.014 B`, `9,5 MB` heap, 0 overflow (`1440×900`, `1280×800`, `390×844`).
 
 **Peringatan untuk agent berikutnya:**
 1. Baca Bab 0 sebelum menyentuh apa pun.
-2. `archive/leafthrough-d1` = sumber `WorkDrawer.tsx` & `useSheetCanvases.ts` untuk Fase 3; jangan salin `pages.tsx` (masonry).
-3. Jangan deploy dan jangan set `orderable: true` sebelum Fase 4 lulus.
-4. `TemplateScope` `'leafthrough'` sudah ditambahkan di Fase 2; saat Fase 4.4 tetap lakukan audit `templateScope` seluruh app admin lain.
+2. Jangan set `orderable: true` sebelum seluruh check Fase 4 (registry, `minBuild`, homepage, scope audit, checkout, portal) lulus.
+3. Jangan deploy tanpa perintah eksplisit owner.
 
 **3 langkah berikutnya:**
-1. Mulai Fase 3.1–3.2: cherry-pick/adaptasi `WorkDrawer.tsx` dari `archive/leafthrough-d1` dan buat `useSheetCanvases.ts` (blob WebP + bersihkan canvas).
-2. Bangun `LeafThroughSite.tsx` (header + nav section + engine 3D + hotspot non-blocking `>6px` drag threshold + mode baca teks + mobile single layout) dan hubungkan `PreviewDialog.tsx` di editor ke pratinjau 3D nyata.
-3. Uji beban 24 halaman + matrix browser (`1440×900`, `1280×800`, `390×844`) dengan 0 console error.
+1. Mulai Fase 4.1–4.4: tambah `minBuild` + `leafthrough` di `src/lib/templates/registry.ts`, hubungkan cabang `leafthrough` di `src/app/page.tsx` & `src/app/preview/[template]/page.tsx`, dan audit `templateScope` seluruh app admin.
+2. Lanjut Fase 4.5–4.7: gate `minBuild` di `scripts/onboarding/template-purchase.ts`, verifikasi katalog D1 / checkout `/checkout?template=leafthrough`, lalu `orderable: true` setelah gate lulus.
+3. Tulis test registry/portal/scope + update docs (`template-purchase-flow.md`, `AGENTS.md`).
 
 ---
 

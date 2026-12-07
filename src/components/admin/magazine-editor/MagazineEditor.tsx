@@ -863,6 +863,8 @@ export default function MagazineEditor() {
       <PreviewDialog
         open={previewOpen}
         doc={doc}
+        projectMap={projectMap}
+        contact={contactBinding}
         onClose={() => setPreviewOpen(false)}
       />
     </div>
