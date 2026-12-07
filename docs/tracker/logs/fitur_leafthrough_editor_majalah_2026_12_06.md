@@ -6,7 +6,7 @@
 
 **Status keseluruhan:** 🟡 **FASE 0–5.6 SELESAI; MENUNGGU OWNER (4.9 + DEPLOY)** — LeafThrough sudah dijual di kode (`orderable: true`, `minBuild=1.4.0`), homepage/preview/checkout/portal/admin tersambung, keamanan & beban 24 halaman diaudit, regression penuh lulus, versi `1.4.0`. Dua hal tersisa dan **hanya owner** yang bisa: (1) menyusun demo layout layak jual lalu publish + ganti `public/landing/leafthrough.webp` (4.9), (2) memberi perintah eksplisit untuk deploy 5.7–5.8. **Belum di-deploy.**
 **Repo kerja:** `C:\Users\USER\Documents\tamplate-portofolio`
-**Branch:** `main` · **HEAD Fase 4:** `691442d` + `4031da6` (import dinamis renderer) · **arsip:** `archive/leafthrough-d1` (`e85dfb9`)
+**Branch:** `main` · **HEAD Fase 5:** `d027b41` · **HEAD Fase 4:** `691442d` + `4031da6` (import dinamis renderer) · **arsip:** `archive/leafthrough-d1` (`e85dfb9`)
 **Rilis target:** `1.4.0` (versi kode sudah 1.4.0; belum di-deploy)
 **Pemilik keputusan:** owner. Agent tidak boleh mengubah keputusan terkunci tanpa izin eksplisit.
 
