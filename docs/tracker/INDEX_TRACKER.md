@@ -883,8 +883,8 @@ Kustomisasi per-section template `landing-bento` (Pro-only): kontrak settings zo
       - _Status:_ 🗄️ Dibatalkan & diarsipkan 2026-12-06. Kode ada di branch `archive/leafthrough-d1`.
       - _Isi:_ Arsip masonry 3 kolom + hotspot + drawer; tidak dipakai di `main`.
 
-207.  **[LeafThrough: Editor Majalah Freeform + Upgrade Template (target v1.4.0, 2026-12-06)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/fitur_leafthrough_editor_majalah_2026_12_06.md)** ⬅️ **TERBARU**
-      - _Status:_ 🟡 Fase 0–3 selesai — lanjut Fase 4. Fondasi `MagazineDoc`, Editor Majalah Freeform MVP, serta Pembaca Publik 3D (`LeafThroughSite`, `WorkDrawer`, `useSheetCanvases` WebP blob, hotspot non-blocking `≤6 px`, Pratinjau 3D di editor, Mode Baca Teks, mobile, & `/preview/leafthrough`) selesai & lulus (`tsc` 0, `eslint` 0, 11 file / 41 test PASS, Chromium 24 hal `1.618 ms`).
+207.  **[LeafThrough: Editor Majalah Freeform + Upgrade Template (v1.4.0, 2026-12-06)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/fitur_leafthrough_editor_majalah_2026_12_06.md)** ⬅️ **TERBARU**
+      - _Status:_ 🟡 Fase 0–4 selesai (kode, commit `691442d`), **Fase 5 berjalan** — versi `1.4.0`, belum deploy. LeafThrough sudah masuk registry/checkout, homepage + preview merender majalah, gate `minBuild=1.4.0`, admin scope, katalog owner sync, `orderable: true`; 22 file / 155 test PASS, `npm run build` OK, smoke `/preview/leafthrough` & `/checkout?template=leafthrough` 200. Sisa owner: demo layout 4.9 + screenshot; sisa agent: hardening Fase 5.
       - _Isi:_ Sumber kebenaran 6 fase (arsip/revert → fondasi dokumen → editor → publik 3D → upgrade template → rilis), arsitektur `site_settings` draft/published, aturan spread, keamanan, gate test, protokol dokumentasi tiap fase, serta handoff/token-habis agar agent lain bisa melanjutkan tanpa mengulang dari nol. **Wajib dibaca agent berikutnya sebelum menyentuh LeafThrough.**
 
 
