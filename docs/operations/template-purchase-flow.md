@@ -269,7 +269,7 @@ punya gerbang versi sendiri:
   di kiri, halaman dalam berpasangan.
 - Katalog owner disinkronkan oleh `npm run cf:bootstrap` (`--apply-schema` memanggil
   `syncTemplateCatalog`), dan onboarding klien baru meng-upsert katalog dari registry.
-- `orderable: true` sudah ada di kode v1.4.0 (siap jual), tetapi **deploy storefront masih
-  menunggu perintah eksplisit owner** setelah demo layout 4.9 dan smoke test Fase 5 selesai.
+- `orderable: true` sudah ada di kode v1.4.0 dan **sudah live di produksi sejak 2026-12-08**
+  (health `1.4.0`, Worker `15b98633`). Jangan deploy ulang tanpa perintah eksplisit owner.
   Untuk membatalkan penjualan, ubah `orderable` menjadi `false` lalu build+deploy ulang
   (nilai ini build-time, bukan sakelar runtime).
