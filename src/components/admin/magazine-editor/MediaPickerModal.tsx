@@ -185,32 +185,32 @@ export default function MediaPickerModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-gray-200 bg-white text-gray-900 shadow-2xl"
+        className="flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-black/10 bg-white text-[#1d1d1f] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-gray-200 px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-black/10 px-5 py-3.5">
           <div className="flex items-center gap-2">
-            <ImageIcon className="h-4 w-4 text-blue-600" />
+            <ImageIcon className="h-4 w-4 text-[#0071e3]" />
             <h2 className="text-sm font-semibold">Pilih Media Situs</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-[#6e6e73] transition-colors hover:text-[#1d1d1f]"
             aria-label="Tutup pemilih media"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex border-b border-gray-200 px-5">
+        <div className="flex border-b border-black/10 px-5">
           <button
             type="button"
             onClick={() => setTab('library')}
             className={`border-b-2 px-3 py-2 text-xs font-semibold ${
               tab === 'library'
-                ? 'border-blue-600 text-blue-600'
-                : 'border-transparent text-gray-500 hover:text-gray-800'
+                ? 'border-[#0071e3] text-[#0071e3]'
+                : 'border-transparent text-[#86868b] hover:text-[#1d1d1f]'
             }`}
           >
             Aset Situs ({candidates.length})
@@ -220,8 +220,8 @@ export default function MediaPickerModal({
             onClick={() => setTab('upload')}
             className={`border-b-2 px-3 py-2 text-xs font-semibold ${
               tab === 'upload'
-                ? 'border-blue-600 text-blue-600'
-                : 'border-transparent text-gray-500 hover:text-gray-800'
+                ? 'border-[#0071e3] text-[#0071e3]'
+                : 'border-transparent text-[#86868b] hover:text-[#1d1d1f]'
             }`}
           >
             Unggah Baru ke R2
@@ -230,22 +230,22 @@ export default function MediaPickerModal({
 
         {tab === 'library' ? (
           <div className="flex flex-1 flex-col overflow-hidden">
-            <div className="border-b border-gray-100 p-3">
+            <div className="border-b border-black/[0.06] p-3">
               <div className="relative">
-                <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-gray-400" />
+                <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-[#a1a1aa]" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Cari nama karya atau sumber gambar..."
-                  className="w-full rounded-md border border-gray-300 py-1.5 pr-3 pl-8 text-xs focus:border-blue-500 focus:outline-none"
+                  className="w-full rounded-md border border-black/15 py-1.5 pr-3 pl-8 text-xs focus:border-[#0071e3] focus:outline-none"
                 />
               </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-4">
               {candidates.length === 0 ? (
-                <div className="py-12 text-center text-xs text-gray-500">
+                <div className="py-12 text-center text-xs text-[#86868b]">
                   Belum ada gambar yang cocok. Gunakan tab <strong>Unggah Baru ke R2</strong>.
                 </div>
               ) : (
@@ -258,9 +258,9 @@ export default function MediaPickerModal({
                         onSelect(item.url, item.label);
                         onClose();
                       }}
-                      className="group overflow-hidden rounded-lg border border-gray-200 bg-gray-50 text-left transition hover:border-blue-500 hover:ring-2 hover:ring-blue-500/20"
+                      className="group overflow-hidden rounded-lg border border-black/10 bg-black/[0.03] text-left transition hover:border-[#0071e3] hover:ring-2 hover:ring-[#0071e3]/20"
                     >
-                      <div className="aspect-square overflow-hidden bg-gray-100">
+                      <div className="aspect-square overflow-hidden bg-black/[0.05]">
                         <img
                           src={item.url}
                           alt={item.label}
@@ -268,10 +268,10 @@ export default function MediaPickerModal({
                         />
                       </div>
                       <div className="p-1.5">
-                        <p className="truncate text-[11px] font-medium text-gray-800">
+                        <p className="truncate text-[11px] font-medium text-[#1d1d1f]">
                           {item.label}
                         </p>
-                        <p className="truncate text-[10px] text-gray-500">{item.source}</p>
+                        <p className="truncate text-[10px] text-[#86868b]">{item.source}</p>
                       </div>
                     </button>
                   ))}
@@ -281,18 +281,18 @@ export default function MediaPickerModal({
           </div>
         ) : (
           <div className="p-6">
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-10 text-center transition hover:border-blue-500 hover:bg-blue-50/40">
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-black/15 bg-black/[0.03] p-10 text-center transition hover:border-[#0071e3] hover:bg-[#0071e3]/[0.04]">
               {uploading ? (
-                <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+                <Loader2 className="h-8 w-8 animate-spin text-[#0071e3]" />
               ) : (
-                <Upload className="h-8 w-8 text-gray-400" />
+                <Upload className="h-8 w-8 text-[#a1a1aa]" />
               )}
-              <span className="mt-2 text-sm font-medium text-gray-800">
+              <span className="mt-2 text-sm font-medium text-[#1d1d1f]">
                 {uploading
                   ? `Mengunggah ke R2 (${uploadProgress}%)...`
                   : 'Pilih gambar untuk diunggah ke R2 situs'}
               </span>
-              <span className="mt-1 text-xs text-gray-500">
+              <span className="mt-1 text-xs text-[#86868b]">
                 JPEG, PNG, WebP, GIF, atau AVIF (SVG dinonaktifkan demi keamanan).
               </span>
               <input

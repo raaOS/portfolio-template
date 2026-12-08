@@ -15,6 +15,7 @@ import {
   type MagazineBlock,
   type MagazineBlockAction,
   type MagazineBlockAlign,
+  type MagazineBlockType,
   type MagazineContactBinding,
   type MagazineDoc,
   type MagazinePage,
@@ -56,6 +57,17 @@ const SECTION_OPTIONS: Array<{ value: '' | MagazineSection; label: string }> = [
   { value: 'contact', label: 'Contact (#contact)' },
 ];
 
+const BLOCK_LABELS: Record<MagazineBlockType, string> = {
+  text: 'Teks',
+  heading: 'Judul',
+  image: 'Gambar',
+  project: 'Karya',
+  quote: 'Kutipan',
+  contact: 'Kontak',
+  divider: 'Garis',
+  shape: 'Bentuk',
+};
+
 function parseNumericInput(raw: string, fallback: number): number {
   const trimmed = raw.trim();
   if (!trimmed) return fallback;
@@ -84,7 +96,7 @@ function HexColorControl({
           setDraft(null);
           onCommit(e.target.value);
         }}
-        className="h-7 w-9 cursor-pointer rounded border border-gray-300"
+        className="h-8 w-9 cursor-pointer rounded-md border border-black/10"
       />
       <input
         type="text"
@@ -97,7 +109,7 @@ function HexColorControl({
           }
         }}
         onBlur={() => setDraft(null)}
-        className="w-24 rounded border border-gray-300 px-2 py-1 font-mono text-[11px]"
+        className="w-24 rounded-md border border-black/10 px-2 py-1 font-mono text-[11px]"
       />
     </div>
   );
@@ -143,14 +155,14 @@ export default function Inspector({
   ].filter((line): line is string => Boolean(line && line.trim()));
 
   const renderPageInspector = () => (
-    <div className="space-y-5 p-3 text-xs">
+    <div className="space-y-5 px-4 py-4 text-[12px]">
       <div>
         <div className="flex items-center justify-between">
-          <span className="font-semibold tracking-wide text-gray-500 uppercase">
+          <span className="text-[11px] font-semibold tracking-[0.08em] text-[#86868b] uppercase">
             Pengaturan Halaman
           </span>
           {page.role !== 'inner' ? (
-            <span className="inline-flex items-center gap-1 rounded bg-gray-900 px-1.5 py-0.5 text-[10px] font-medium text-white">
+            <span className="inline-flex items-center gap-1 rounded-md bg-[#1d1d1f] px-1.5 py-0.5 text-[10px] font-medium text-white">
               <Lock className="h-2.5 w-2.5" />
               {page.role === 'cover' ? 'Cover' : 'Back Cover'}
             </span>
@@ -158,7 +170,7 @@ export default function Inspector({
         </div>
 
         <label className="mt-3 block">
-          <span className="font-medium text-gray-700">Target Navigasi Header (Section)</span>
+          <span className="font-medium text-[#424245]">Target Navigasi Header (Section)</span>
           <select
             value={page.section || ''}
             onChange={(e) => {
@@ -168,7 +180,7 @@ export default function Inspector({
                 section: val || undefined,
               }));
             }}
-            className="mt-1 w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs focus:border-blue-500 focus:outline-none"
+            className="mt-1 w-full rounded-md border border-black/10 bg-white px-2.5 py-1.5 text-[12px] focus:border-[#0071e3] focus:outline-none"
           >
             {SECTION_OPTIONS.map((opt) => (
               <option key={opt.value || 'none'} value={opt.value}>
@@ -176,14 +188,14 @@ export default function Inspector({
               </option>
             ))}
           </select>
-          <p className="mt-1 text-[11px] text-gray-500">
+          <p className="mt-1 text-[11px] text-[#86868b]">
             Menu navigasi publik melompat ke halaman pertama yang memakai section ini.
           </p>
         </label>
       </div>
 
-      <div className="border-t border-gray-200 pt-4">
-        <span className="font-semibold tracking-wide text-gray-500 uppercase">
+      <div className="border-t border-black/[0.06] pt-4">
+        <span className="text-[11px] font-semibold tracking-[0.08em] text-[#86868b] uppercase">
           Latar Halaman
         </span>
 
@@ -211,8 +223,8 @@ export default function Inspector({
                 }
                 className={`rounded-md border px-2 py-1.5 text-[11px] font-medium capitalize ${
                   active
-                    ? 'border-blue-600 bg-blue-50 text-blue-700'
-                    : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                    ? 'border-[#0071e3] bg-[#e8f2ff] text-[#0071e3]'
+                    : 'border-black/[0.06] bg-white text-[#424245] hover:bg-black/[0.03]'
                 }`}
               >
                 {kind === 'paper' ? 'Kertas' : kind === 'solid' ? 'Solid' : 'Gambar'}
@@ -223,7 +235,7 @@ export default function Inspector({
 
         {page.background?.kind === 'solid' ? (
           <label className="mt-3 flex items-center justify-between gap-2">
-            <span className="text-gray-700">Warna Latar</span>
+            <span className="text-[#424245]">Warna Latar</span>
             <HexColorControl
               value={page.background.value || '#f4f0e6'}
               onCommit={(hex) =>
@@ -241,13 +253,13 @@ export default function Inspector({
             <button
               type="button"
               onClick={() => setMediaTarget('page-bg')}
-              className="flex w-full items-center justify-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-50"
+              className="flex w-full items-center justify-center gap-1.5 rounded-md border border-black/10 bg-white h-8 px-3 font-medium text-[#424245] hover:bg-black/[0.03]"
             >
               <ImageIcon className="h-3.5 w-3.5" />
               {page.background.value ? 'Ganti Gambar Latar' : 'Pilih / Unggah Gambar'}
             </button>
             {page.background.value ? (
-              <p className="truncate font-mono text-[10px] text-gray-500">
+              <p className="truncate font-mono text-[10px] text-[#86868b]">
                 {page.background.value}
               </p>
             ) : null}
@@ -255,14 +267,14 @@ export default function Inspector({
         ) : null}
       </div>
 
-      <div className="border-t border-gray-200 pt-4">
-        <span className="font-semibold tracking-wide text-gray-500 uppercase">
+      <div className="border-t border-black/[0.06] pt-4">
+        <span className="text-[11px] font-semibold tracking-[0.08em] text-[#86868b] uppercase">
           Tema Majalah
         </span>
         <div className="mt-2 space-y-2">
           {(['ink', 'paper', 'accent'] as const).map((token) => (
             <label key={token} className="flex items-center justify-between">
-              <span className="capitalize text-gray-700">
+              <span className="capitalize text-[#424245]">
                 {token === 'ink' ? 'Tinta' : token === 'paper' ? 'Kertas' : 'Aksen'}
               </span>
               <div className="flex items-center gap-1.5">
@@ -270,9 +282,9 @@ export default function Inspector({
                   type="color"
                   value={doc.theme[token]}
                   onChange={(e) => onUpdateTheme({ [token]: e.target.value })}
-                  className="h-6 w-8 cursor-pointer rounded border border-gray-300"
+                  className="h-6 w-8 cursor-pointer rounded-md border border-black/10"
                 />
-                <span className="w-16 font-mono text-[11px] text-gray-600">
+                <span className="w-16 font-mono text-[11px] text-[#6e6e73]">
                   {doc.theme[token]}
                 </span>
               </div>
@@ -316,18 +328,18 @@ export default function Inspector({
           : null;
 
     return (
-      <div className="space-y-4 p-3 text-xs">
-        <div className="flex items-center justify-between border-b border-gray-200 pb-2.5">
+      <div className="space-y-4 px-4 py-4 text-[12px]">
+        <div className="flex items-center justify-between border-b border-black/[0.06] pb-2.5">
           <div>
-            <span className="font-semibold tracking-wide text-gray-500 uppercase">
-              Blok: {block.type}
+            <span className="text-[11px] font-semibold tracking-[0.08em] text-[#86868b] uppercase">
+              Blok: {BLOCK_LABELS[block.type]}
             </span>
           </div>
           <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => onDuplicateBlock(block.id)}
-              className="rounded border border-gray-200 p-1 text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+              className="flex h-7 w-7 items-center justify-center rounded-md text-[#6e6e73] transition-colors hover:text-[#1d1d1f]"
               title="Duplikat blok (Ctrl+D)"
               aria-label="Duplikat blok"
             >
@@ -336,7 +348,7 @@ export default function Inspector({
             <button
               type="button"
               onClick={() => onDeleteBlock(block.id)}
-              className="rounded border border-red-200 p-1 text-red-600 hover:bg-red-50"
+              className="flex h-7 w-7 items-center justify-center rounded-md text-[#ff3b30] transition-colors hover:text-[#d70015]"
               title="Hapus blok (Del)"
               aria-label="Hapus blok"
             >
@@ -347,7 +359,7 @@ export default function Inspector({
 
         {/* Koordinat & ukuran */}
         <div>
-          <span className="font-semibold tracking-wide text-gray-500 uppercase">
+          <span className="text-[11px] font-semibold tracking-[0.08em] text-[#86868b] uppercase">
             Posisi & Ukuran
           </span>
           <div className="mt-2 grid grid-cols-2 gap-2">
@@ -359,8 +371,8 @@ export default function Inspector({
                 ['h', 'H'],
               ] as const
             ).map(([key, label]) => (
-              <label key={key} className="flex items-center gap-1.5 rounded border border-gray-200 bg-gray-50 px-2 py-1">
-                <span className="w-4 font-mono text-[10px] font-semibold text-gray-500">
+              <label key={key} className="flex items-center gap-1.5 h-8 rounded-md border border-black/10 bg-white px-2">
+                <span className="w-4 font-mono text-[10px] font-semibold text-[#86868b]">
                   {label}
                 </span>
                 <input
@@ -371,7 +383,7 @@ export default function Inspector({
                     const val = Math.round(parseNumericInput(e.target.value, block[key]));
                     onUpdateBlock(block.id, (prev) => clampBlockBounds({ ...prev, [key]: val }));
                   }}
-                  className="w-full bg-transparent font-mono text-xs text-gray-900 focus:outline-none"
+                  className="w-full bg-transparent font-mono text-[12px] text-[#1d1d1f] focus:outline-none"
                 />
               </label>
             ))}
@@ -380,12 +392,12 @@ export default function Inspector({
 
         {/* Konten spesifik tipe */}
         {(block.type === 'text' || block.type === 'heading' || block.type === 'quote') && (
-          <div className="border-t border-gray-200 pt-3">
+          <div className="border-t border-black/[0.06] pt-3">
             <div className="flex items-center justify-between">
-              <span className="font-semibold tracking-wide text-gray-500 uppercase">
+              <span className="text-[11px] font-semibold tracking-[0.08em] text-[#86868b] uppercase">
                 Isi Teks
               </span>
-              <span className="font-mono text-[10px] text-gray-400">
+              <span className="font-mono text-[10px] text-[#a1a1aa]">
                 {(block.content.text || '').length}/{MAGAZINE_MAX_TEXT_LENGTH}
               </span>
             </div>
@@ -395,18 +407,18 @@ export default function Inspector({
               value={block.content.text || ''}
               onChange={(e) => patchContent({ text: e.target.value })}
               placeholder="Ketik plain text (double-click di kanvas juga bisa)..."
-              className="mt-1.5 w-full rounded-md border border-gray-300 p-2 text-xs focus:border-blue-500 focus:outline-none"
+              className="mt-1.5 w-full rounded-md border border-black/10 p-2 text-[12px] focus:border-[#0071e3] focus:outline-none"
             />
           </div>
         )}
 
         {block.type === 'image' && (
-          <div className="space-y-2.5 border-t border-gray-200 pt-3">
-            <span className="font-semibold tracking-wide text-gray-500 uppercase">
+          <div className="space-y-2.5 border-t border-black/[0.06] pt-3">
+            <span className="text-[11px] font-semibold tracking-[0.08em] text-[#86868b] uppercase">
               Gambar
             </span>
             {block.content.mediaUrl ? (
-              <div className="overflow-hidden rounded-md border border-gray-200 bg-gray-50">
+              <div className="overflow-hidden rounded-md border border-black/[0.06] bg-black/[0.03]">
                 <img
                   src={block.content.mediaUrl}
                   alt={block.content.alt || ''}
@@ -418,26 +430,26 @@ export default function Inspector({
             <button
               type="button"
               onClick={() => setMediaTarget('block')}
-              className="flex w-full items-center justify-center gap-1.5 rounded-md bg-gray-900 px-3 py-1.5 font-medium text-white hover:bg-gray-800"
+              className="flex w-full items-center justify-center gap-1.5 rounded-md bg-[#1d1d1f] h-8 px-3 font-medium text-white hover:bg-black"
             >
               <ImageIcon className="h-3.5 w-3.5" />
               {block.content.mediaUrl ? 'Ganti / Unggah Gambar' : 'Pilih / Unggah Gambar'}
             </button>
 
             <label className="block">
-              <span className="text-gray-700">Alt Text (Aksesibilitas)</span>
+              <span className="text-[#424245]">Alt Text (Aksesibilitas)</span>
               <input
                 type="text"
                 maxLength={300}
                 value={block.content.alt || ''}
                 onChange={(e) => patchContent({ alt: e.target.value })}
                 placeholder="Deskripsi singkat gambar..."
-                className="mt-1 w-full rounded border border-gray-300 px-2 py-1 text-xs"
+                className="mt-1 w-full rounded-md border border-black/10 h-8 px-2 text-[12px]"
               />
             </label>
 
             <div>
-              <span className="text-gray-700">Penyesuaian Gambar</span>
+              <span className="text-[#424245]">Penyesuaian Gambar</span>
               <div className="mt-1 grid grid-cols-2 gap-1.5">
                 {(['contain', 'cover'] as const).map((fit) => {
                   const active = (block.style.fit || 'contain') === fit;
@@ -446,10 +458,10 @@ export default function Inspector({
                       key={fit}
                       type="button"
                       onClick={() => patchStyle({ fit })}
-                      className={`rounded border px-2 py-1 text-[11px] font-medium ${
+                      className={`h-8 rounded-md border px-2 text-[11px] font-medium transition-colors ${
                         active
-                          ? 'border-blue-600 bg-blue-50 text-blue-700'
-                          : 'border-gray-200 bg-white text-gray-700'
+                          ? 'border-[#0071e3] bg-[#e8f2ff] text-[#0071e3]'
+                          : 'border-black/[0.06] bg-white text-[#424245]'
                       }`}
                     >
                       {fit === 'contain' ? 'Contain (Utuh)' : 'Cover (Potong)'}
@@ -458,7 +470,7 @@ export default function Inspector({
                 })}
               </div>
               {block.style.fit === 'cover' ? (
-                <p className="mt-1.5 flex items-start gap-1.5 rounded bg-amber-50 p-2 text-[11px] text-amber-800">
+                <p className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-amber-50 p-2 text-[11px] text-amber-800">
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
                   <span>
                     Mode Cover memotong tepi gambar agar memenuhi kotak. Pilih Contain jika
@@ -471,37 +483,37 @@ export default function Inspector({
         )}
 
         {block.type === 'project' && (
-          <div className="space-y-2.5 border-t border-gray-200 pt-3">
-            <span className="font-semibold tracking-wide text-gray-500 uppercase">
+          <div className="space-y-2.5 border-t border-black/[0.06] pt-3">
+            <span className="text-[11px] font-semibold tracking-[0.08em] text-[#86868b] uppercase">
               Binding Karya (CRUD Projects)
             </span>
             {boundProject ? (
-              <div className="rounded-md border border-blue-200 bg-blue-50/70 p-2">
-                <p className="font-semibold text-gray-900">{boundProject.title}</p>
-                <p className="text-[11px] text-gray-600">
+              <div className="rounded-md border border-[#0071e3]/20 bg-[#e8f2ff] p-2">
+                <p className="font-semibold text-[#1d1d1f]">{boundProject.title}</p>
+                <p className="text-[11px] text-[#6e6e73]">
                   {[boundProject.client, boundProject.year].filter(Boolean).join(' · ')}
                 </p>
               </div>
             ) : (
-              <p className="rounded bg-amber-50 p-2 text-[11px] text-amber-800">
+              <p className="rounded-lg bg-amber-50 p-2 text-[11px] text-amber-800">
                 Belum memilih karya — publish ditolak sampai karya dipilih.
               </p>
             )}
 
             <div className="relative">
-              <Search className="pointer-events-none absolute top-2 left-2 h-3.5 w-3.5 text-gray-400" />
+              <Search className="pointer-events-none absolute top-2 left-2 h-3.5 w-3.5 text-[#a1a1aa]" />
               <input
                 type="text"
                 value={projectSearch}
                 onChange={(e) => setProjectSearch(e.target.value)}
                 placeholder="Cari judul karya..."
-                className="w-full rounded border border-gray-300 py-1 pr-2 pl-7 text-xs"
+                className="w-full rounded-md border border-black/10 py-1 pr-2 pl-7 text-[12px]"
               />
             </div>
 
-            <div className="max-h-44 space-y-1 overflow-y-auto rounded border border-gray-200 p-1">
+            <div className="max-h-44 space-y-1 overflow-y-auto rounded-lg border border-black/[0.06] p-1">
               {filteredProjects.length === 0 ? (
-                <p className="p-2 text-center text-[11px] text-gray-500">
+                <p className="p-2 text-center text-[11px] text-[#86868b]">
                   Tidak ada karya yang cocok.
                 </p>
               ) : (
@@ -523,14 +535,14 @@ export default function Inspector({
                       }
                       className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[11px] ${
                         active
-                          ? 'bg-blue-600 text-white'
-                          : 'text-gray-700 hover:bg-gray-100'
+                          ? 'bg-[#0071e3] text-white'
+                          : 'text-[#424245] hover:bg-black/[0.04]'
                       }`}
                     >
                       <span className="flex-1 truncate font-medium">{proj.title}</span>
                       <span
                         className={`shrink-0 text-[10px] ${
-                          active ? 'text-blue-100' : 'text-gray-400'
+                          active ? 'text-white/80' : 'text-[#a1a1aa]'
                         }`}
                       >
                         {proj.year}
@@ -544,12 +556,12 @@ export default function Inspector({
         )}
 
         {block.type === 'contact' && (
-          <div className="space-y-2 border-t border-gray-200 pt-3">
-            <span className="font-semibold tracking-wide text-gray-500 uppercase">
+          <div className="space-y-2 border-t border-black/[0.06] pt-3">
+            <span className="text-[11px] font-semibold tracking-[0.08em] text-[#86868b] uppercase">
               Data Kontak Terikat
             </span>
             {contactLines.length > 0 ? (
-              <ul className="space-y-1 rounded border border-gray-200 bg-gray-50 p-2 text-[11px] text-gray-700">
+              <ul className="space-y-1 rounded-lg border border-black/[0.06] bg-black/[0.03] p-2 text-[11px] text-[#424245]">
                 {contactLines.map((line) => (
                   <li key={line} className="truncate">
                     {line}
@@ -557,7 +569,7 @@ export default function Inspector({
                 ))}
               </ul>
             ) : (
-              <p className="rounded bg-amber-50 p-2 text-[11px] text-amber-800">
+              <p className="rounded-lg bg-amber-50 p-2 text-[11px] text-amber-800">
                 Data kontak masih kosong. Isi melalui app <strong>Info Kontak</strong> agar
                 tampil di sini.
               </p>
@@ -567,15 +579,15 @@ export default function Inspector({
 
         {/* Tipografi */}
         {showTypography ? (
-          <div className="space-y-2.5 border-t border-gray-200 pt-3">
-            <span className="font-semibold tracking-wide text-gray-500 uppercase">
+          <div className="space-y-2.5 border-t border-black/[0.06] pt-3">
+            <span className="text-[11px] font-semibold tracking-[0.08em] text-[#86868b] uppercase">
               Tipografi
             </span>
 
             <select
               value={block.style.fontFamily || FONT_OPTIONS[1].value}
               onChange={(e) => patchStyle({ fontFamily: e.target.value })}
-              className="w-full rounded border border-gray-300 bg-white px-2 py-1 text-xs"
+              className="w-full rounded-md border border-black/10 bg-white h-8 px-2 text-[12px]"
             >
               {FONT_OPTIONS.map((font) => (
                 <option key={font.value} value={font.value}>
@@ -586,7 +598,7 @@ export default function Inspector({
 
             <div className="grid grid-cols-2 gap-2">
               <label className="flex flex-col gap-0.5">
-                <span className="text-[11px] text-gray-500">Ukuran (px)</span>
+                <span className="text-[11px] text-[#86868b]">Ukuran (px)</span>
                 <input
                   type="number"
                   min={4}
@@ -597,11 +609,11 @@ export default function Inspector({
                       fontSize: Math.min(400, Math.max(4, parseNumericInput(e.target.value, 16))),
                     })
                   }
-                  className="rounded border border-gray-300 px-2 py-1 font-mono text-xs"
+                  className="rounded-md border border-black/10 h-8 px-2 font-mono text-[11px] tabular-nums"
                 />
               </label>
               <label className="flex flex-col gap-0.5">
-                <span className="text-[11px] text-gray-500">Line Height</span>
+                <span className="text-[11px] text-[#86868b]">Line Height</span>
                 <input
                   type="number"
                   step={0.05}
@@ -613,15 +625,15 @@ export default function Inspector({
                       lineHeight: Math.min(5, Math.max(0.5, parseNumericInput(e.target.value, 1.4))),
                     })
                   }
-                  className="rounded border border-gray-300 px-2 py-1 font-mono text-xs"
+                  className="rounded-md border border-black/10 h-8 px-2 font-mono text-[11px] tabular-nums"
                 />
               </label>
               <label className="flex flex-col gap-0.5">
-                <span className="text-[11px] text-gray-500">Bobot</span>
+                <span className="text-[11px] text-[#86868b]">Bobot</span>
                 <select
                   value={block.style.fontWeight ?? 400}
                   onChange={(e) => patchStyle({ fontWeight: Number(e.target.value) })}
-                  className="rounded border border-gray-300 bg-white px-2 py-1 text-xs"
+                  className="rounded-md border border-black/10 bg-white h-8 px-2 text-[12px]"
                 >
                   <option value={400}>Regular (400)</option>
                   <option value={500}>Medium (500)</option>
@@ -630,7 +642,7 @@ export default function Inspector({
                 </select>
               </label>
               <label className="flex flex-col gap-0.5">
-                <span className="text-[11px] text-gray-500">Spasi Huruf</span>
+                <span className="text-[11px] text-[#86868b]">Spasi Huruf</span>
                 <input
                   type="number"
                   step={0.5}
@@ -645,22 +657,22 @@ export default function Inspector({
                       ),
                     })
                   }
-                  className="rounded border border-gray-300 px-2 py-1 font-mono text-xs"
+                  className="rounded-md border border-black/10 h-8 px-2 font-mono text-[11px] tabular-nums"
                 />
               </label>
             </div>
 
             <div className="flex items-center justify-between gap-2">
-              <div className="flex overflow-hidden rounded border border-gray-300">
+              <div className="flex overflow-hidden rounded-md border border-black/10">
                 {(['left', 'center', 'right'] as MagazineBlockAlign[]).map((align) => (
                   <button
                     key={align}
                     type="button"
                     onClick={() => patchStyle({ align })}
-                    className={`px-2 py-1 text-[11px] uppercase ${
+                    className={`h-8 px-2.5 text-[11px] uppercase transition-colors ${
                       (block.style.align || 'left') === align
-                        ? 'bg-gray-900 text-white'
-                        : 'bg-white text-gray-600 hover:bg-gray-100'
+                        ? 'bg-[#1d1d1f] text-white'
+                        : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
                     }`}
                   >
                     {align[0]}
@@ -670,10 +682,10 @@ export default function Inspector({
               <button
                 type="button"
                 onClick={() => patchStyle({ uppercase: !block.style.uppercase })}
-                className={`rounded border px-2 py-1 text-[11px] font-medium ${
+                className={`h-8 rounded-md border px-2.5 text-[11px] font-medium transition-colors ${
                   block.style.uppercase
-                    ? 'border-gray-900 bg-gray-900 text-white'
-                    : 'border-gray-300 bg-white text-gray-600'
+                    ? 'border-[#1d1d1f] bg-[#1d1d1f] text-white'
+                    : 'border-black/10 bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
                 }`}
               >
                 AA
@@ -683,7 +695,7 @@ export default function Inspector({
                 aria-label="Warna teks"
                 value={block.style.color || '#1c1a17'}
                 onChange={(e) => patchStyle({ color: e.target.value })}
-                className="h-7 w-9 cursor-pointer rounded border border-gray-300"
+                className="h-8 w-9 cursor-pointer rounded-md border border-black/10"
               />
             </div>
           </div>
@@ -691,24 +703,24 @@ export default function Inspector({
 
         {/* Gaya / Warna / Radius */}
         {(block.type === 'shape' || block.type === 'divider' || block.type === 'image') && (
-          <div className="space-y-2 border-t border-gray-200 pt-3">
-            <span className="font-semibold tracking-wide text-gray-500 uppercase">
+          <div className="space-y-2 border-t border-black/[0.06] pt-3">
+            <span className="text-[11px] font-semibold tracking-[0.08em] text-[#86868b] uppercase">
               Tampilan Blok
             </span>
             {block.type !== 'image' ? (
               <label className="flex items-center justify-between">
-                <span className="text-gray-700">Warna Isi</span>
+                <span className="text-[#424245]">Warna Isi</span>
                 <input
                   type="color"
                   value={block.style.background || '#a9b79a'}
                   onChange={(e) => patchStyle({ background: e.target.value })}
-                  className="h-7 w-9 cursor-pointer rounded border border-gray-300"
+                  className="h-8 w-9 cursor-pointer rounded-md border border-black/10"
                 />
               </label>
             ) : null}
             {block.type !== 'divider' ? (
               <label className="flex items-center justify-between">
-                <span className="text-gray-700">Radius Sudut</span>
+                <span className="text-[#424245]">Radius Sudut</span>
                 <input
                   type="number"
                   min={0}
@@ -719,7 +731,7 @@ export default function Inspector({
                       radius: Math.min(999, Math.max(0, parseNumericInput(e.target.value, 0))),
                     })
                   }
-                  className="w-20 rounded border border-gray-300 px-2 py-1 font-mono text-xs"
+                  className="w-20 rounded-md border border-black/10 h-8 px-2 font-mono text-[11px] tabular-nums"
                 />
               </label>
             ) : null}
@@ -728,8 +740,8 @@ export default function Inspector({
 
         {/* Aksi klik / hotspot */}
         {block.type !== 'divider' ? (
-          <div className="space-y-2 border-t border-gray-200 pt-3">
-            <span className="font-semibold tracking-wide text-gray-500 uppercase">
+          <div className="space-y-2 border-t border-black/[0.06] pt-3">
+            <span className="text-[11px] font-semibold tracking-[0.08em] text-[#86868b] uppercase">
               Aksi Klik (Hotspot)
             </span>
             <select
@@ -752,7 +764,7 @@ export default function Inspector({
                   });
                 }
               }}
-              className="w-full rounded border border-gray-300 bg-white px-2 py-1 text-xs"
+              className="w-full rounded-md border border-black/10 bg-white h-8 px-2 text-[12px]"
             >
               <option value="">Tidak ada aksi</option>
               <option value="project">Buka Karya (Drawer)</option>
@@ -764,7 +776,7 @@ export default function Inspector({
               <select
                 value={block.action.value || ''}
                 onChange={(e) => setAction({ kind: 'project', value: e.target.value })}
-                className="w-full rounded border border-gray-300 bg-white px-2 py-1 text-xs"
+                className="w-full rounded-md border border-black/10 bg-white h-8 px-2 text-[12px]"
               >
                 <option value="">Pilih karya target...</option>
                 {projects.map((p) => (
@@ -783,7 +795,7 @@ export default function Inspector({
                   setAction({ kind: 'url', value: normalizeActionUrl(e.target.value) })
                 }
                 placeholder="https://example.com"
-                className="w-full rounded border border-gray-300 px-2 py-1 font-mono text-xs"
+                className="w-full rounded-md border border-black/10 h-8 px-2 font-mono text-[11px] tabular-nums"
               />
             ) : null}
 
@@ -795,11 +807,11 @@ export default function Inspector({
                   setAction({ kind: 'email', value: normalizeActionUrl(e.target.value) })
                 }
                 placeholder="nama@domain.com"
-                className="w-full rounded border border-gray-300 px-2 py-1 font-mono text-xs"
+                className="w-full rounded-md border border-black/10 h-8 px-2 font-mono text-[11px] tabular-nums"
               />
             ) : null}
 
-            {actionError ? <p className="text-[11px] text-red-600">{actionError}</p> : null}
+            {actionError ? <p className="text-[11px] text-[#ff3b30]">{actionError}</p> : null}
           </div>
         ) : null}
       </div>
@@ -808,7 +820,7 @@ export default function Inspector({
 
   return (
     <>
-      <div className="h-full overflow-y-auto">
+      <div className="magazine-panel-scroll h-full overflow-y-auto">
         {selectedBlock ? renderBlockInspector(selectedBlock) : renderPageInspector()}
       </div>
 

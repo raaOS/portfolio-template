@@ -216,16 +216,18 @@
   background: transparent;
   border: 1px solid transparent;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: none;
 }
 
+/* Sesuai permintaan owner: tidak ada background/border/scale saat hover atau
+   klik. Umpan balik hanya perubahan kecerahan ikon. */
 .admin-folder-app:hover {
   background: transparent;
-  border-color: rgba(0, 0, 0, 0.12);
+  border-color: transparent;
 }
 
 .admin-folder-app:active {
-  transform: scale(0.96);
+  transform: none;
 }
 
 .admin-folder-app-icon {
@@ -235,11 +237,18 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.2s ease;
 }
 
-.admin-folder-app:hover .admin-folder-app-icon {
-  transform: scale(1.1);
+.admin-folder-app-icon svg {
+  transition: opacity 0.15s ease;
+}
+
+.admin-folder-app:hover .admin-folder-app-icon svg {
+  opacity: 0.72;
+}
+
+.admin-folder-app:active .admin-folder-app-icon svg {
+  opacity: 0.55;
 }
 
 .admin-folder-app-label {
@@ -593,4 +602,33 @@
   .admin-folder-app-label {
     font-size: 10.5px;
   }
+}
+
+/* Scrollbar tipis ala macOS untuk panel editor majalah (Chrome Windows masih
+   memakai scrollbar tebal default). Track transparan, thumb netral. */
+.magazine-panel-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
+}
+
+.magazine-panel-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.magazine-panel-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.magazine-panel-scroll::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.16);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: content-box;
+}
+
+.magazine-panel-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.28);
+  border: 2px solid transparent;
+  background-clip: content-box;
 }

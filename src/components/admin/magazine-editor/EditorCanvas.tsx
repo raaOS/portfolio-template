@@ -113,11 +113,11 @@ export default function EditorCanvas({
 
   return (
     <div
-      className="relative flex min-h-full min-w-full items-start justify-center p-8"
+      className="relative flex min-h-full min-w-full items-start justify-center p-10"
       style={{
-        backgroundImage: 'radial-gradient(#cbd5e1 1px, transparent 1px)',
-        backgroundSize: '20px 20px',
-        backgroundColor: '#eef1f5',
+        backgroundImage: 'radial-gradient(rgba(0,0,0,0.07) 1px, transparent 1px)',
+        backgroundSize: '24px 24px',
+        backgroundColor: '#f5f5f7',
       }}
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) {
@@ -126,8 +126,12 @@ export default function EditorCanvas({
       }}
     >
       <div
-        className="relative shrink-0 shadow-2xl ring-1 ring-black/10"
-        style={{ width: scaledW, height: scaledH }}
+        className="relative shrink-0 ring-1 ring-black/[0.06]"
+        style={{
+          width: scaledW,
+          height: scaledH,
+          boxShadow: '0 1px 2px rgba(0,0,0,0.06), 0 18px 48px rgba(0,0,0,0.14)',
+        }}
       >
         <div
           style={{
@@ -156,7 +160,7 @@ export default function EditorCanvas({
                   top: MAGAZINE_MARGIN,
                   right: MAGAZINE_MARGIN,
                   bottom: MAGAZINE_MARGIN,
-                  border: '1px dashed rgba(37, 99, 235, 0.35)',
+                  border: '1px dashed rgba(0, 113, 227, 0.35)',
                 }}
               />
               <div
@@ -166,7 +170,7 @@ export default function EditorCanvas({
                   top: 0,
                   bottom: 0,
                   width: 1,
-                  background: 'rgba(37, 99, 235, 0.14)',
+                  background: 'rgba(0, 113, 227, 0.16)',
                 }}
               />
               <div
@@ -176,7 +180,7 @@ export default function EditorCanvas({
                   left: 0,
                   right: 0,
                   height: 1,
-                  background: 'rgba(37, 99, 235, 0.14)',
+                  background: 'rgba(0, 113, 227, 0.16)',
                 }}
               />
             </div>
@@ -221,11 +225,11 @@ export default function EditorCanvas({
                     zIndex: isSelected ? 900 : block.z + 100,
                     cursor: isEditing ? 'text' : isDragging ? 'grabbing' : 'grab',
                     outline: isSelected
-                      ? '2px solid #2563eb'
+                      ? '2px solid #0071e3'
                       : '1px solid transparent',
                     outlineOffset: 0,
                   }}
-                  className={isSelected ? '' : 'hover:!outline-blue-400/70'}
+                  className={isSelected ? '' : 'hover:!outline-blue-500/40'}
                 >
                   {isEditing ? (
                     <textarea
@@ -278,12 +282,12 @@ export default function EditorCanvas({
                           }}
                           style={{
                             position: 'absolute',
-                            width: 10,
-                            height: 10,
-                            borderRadius: 2,
+                            width: 9,
+                            height: 9,
+                            borderRadius: 9999,
                             background: '#ffffff',
-                            border: '1.5px solid #2563eb',
-                            boxShadow: '0 1px 2px rgba(0,0,0,0.2)',
+                            border: '1.5px solid #0071e3',
+                            boxShadow: '0 1px 2px rgba(0,0,0,0.18)',
                             cursor: handle.cursor,
                             ...handle.style,
                           }}
@@ -300,7 +304,7 @@ export default function EditorCanvas({
                         pointerEvents: 'none',
                         whiteSpace: 'nowrap',
                       }}
-                      className="rounded bg-blue-600 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white shadow"
+                      className="rounded-md bg-[#1d1d1f] px-1.5 py-0.5 font-mono text-[10px] font-medium text-white shadow-lg"
                     >
                       {block.x}, {block.y} · {block.w}×{block.h}
                     </div>

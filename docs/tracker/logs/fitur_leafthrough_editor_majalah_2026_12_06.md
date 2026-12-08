@@ -4,7 +4,7 @@
 > Bukan kode. Jangan menganggap commit lama sebagai status terbaru.
 > Setiap agent yang melanjutkan **wajib membaca Bab 0**, lalu memperbarui dokumen ini setelah selesai satu fase.
 
-**Status keseluruhan:** 🟢 **FASE 0–5.8 SELESAI; RILIS 1.4.0 LIVE; PATCH 1.4.1 LOKAL (BELUM DEPLOY)** — LeafThrough sudah dijual (`orderable: true`, `minBuild=1.4.0`), produksi `makeitbetter.my.id` melaporkan `1.4.0`. Patch `1.4.1` menambahkan `ownerVisible` agar app Majalah tetap terlihat di panel admin owner saat template aktif masih `os-desktop`; belum di-deploy. Sisa satu item owner: **4.9** demo layout + screenshot.
+**Status keseluruhan:** 🟢 **FASE 0-5.8 SELESAI; RILIS 1.4.0 LIVE; PATCH 1.4.1 LOKAL (BELUM DEPLOY)** — LeafThrough sudah dijual (`orderable: true`, `minBuild=1.4.0`), produksi `makeitbetter.my.id` melaporkan `1.4.0`. Patch `1.4.1` menambahkan `ownerVisible` agar app Majalah tetap terlihat di panel admin owner saat template aktif masih `os-desktop`, plus poles UI editor gaya Apple & penghapusan background hover ikon; belum di-deploy. Sisa satu item owner: **4.9** demo layout + screenshot.
 **Repo kerja:** `C:\Users\USER\Documents\tamplate-portofolio`
 **Branch:** `main` · **HEAD Fase 5:** `d027b41` · **HEAD Fase 4:** `691442d` + `4031da6` (import dinamis renderer) · **arsip:** `archive/leafthrough-d1` (`e85dfb9`)
 **Rilis target:** `1.4.0` (versi kode sudah 1.4.0; belum di-deploy)
@@ -71,7 +71,7 @@ Agent berikutnya **dilarang mulai dari nol**. Baca handoff, cek git, lanjutkan d
 | 5 | Hardening, test penuh, dokumentasi, rilis | 🟢 5.1–5.7 selesai & live; 5.8 dilewati owner | `d027b41` + deploy Worker `15b98633` | 2026-12-08 |
 
 **Fase berjalan:** — (semua fase agent selesai; 5.8 dilewati owner; 4.9 milik owner)
-**Fase terakhir selesai:** Patch 1.4.1 (ownerVisible app Majalah) — 2026-12-08
+**Fase terakhir selesai:** Patch 1.4.1 (ownerVisible app Majalah + poles UI editor) — 2026-12-08
 **Next action:** owner memakai app Majalah di panel admin lokal untuk menyusun demo 4.9; deploy patch 1.4.1 hanya jika owner memerintahkan.
 
 ---
@@ -828,10 +828,13 @@ Setelah satu fase selesai, lakukan **semua** ini:
 - **5.7 Deploy produksi (perintah owner 2026-12-08):** backup D1 owner `backups/d1/2026-12-08T05-01-37-077Z/d1-backup.json` (18 tabel, 89 baris) → `npm run deploy` sukses (Worker `portfolio-os-template`, Version ID `15b98633-f289-485d-8e10-34979468ece0`) → `npm run cf:bootstrap` sukses (katalog: os-desktop, infinite-canvas, spatial-gallery, leafthrough) → smoke produksi.
 - **5.8 (keputusan owner 2026-12-08):** verifikasi site uji gladi **dilewati**. Gladi tetap v1.3.90 + `os-desktop`; tidak ada deploy, entitlement, atau order uji yang dibuat. Checkout & auth produksi sudah tercakup di 5.7.
 - **Patch 1.4.1 (2026-12-08):** owner melaporkan app Majalah tidak terlihat di panel admin lokal karena site owner masih `active_template_key='os-desktop'`. Ditambahkan flag `ownerVisible` + parameter `ownerMode` pada filter template; app Majalah kini tampil di deployment owner untuk semua template, klien tetap tersaring. Test 3 file / 28 PASS; `tsc`/`eslint` 0. Belum deploy.
+- **Poles UI editor (2026-12-08, masih 1.4.1):** toolbar jadi satu baris 48 px (judul + nomor halaman, grup undo/redo/zoom, Guides, status autosave, Pratinjau, Publish, layar penuh, menu Aksi lain); panel kiri 236 px dengan segmented control Halaman/Layer; panel kanan **300 px** (mengganti kelas tidak valid `w-76`) berisi palet 4 kolom + inspector; kanvas `#f5f5f7` bertitik dengan bayangan halaman berlapis dan handle biru Apple. Semua tombol ikon tidak lagi memakai background hover/aktif — hanya warna/opasitas ikon. Ikon folder app admin juga hanya meredupkan glyph (tile pastel tetap). Aksi halaman/layer muncul saat hover atau dipilih; scrollbar panel dibuat tipis. Dialog pratinjau & pemilih media diselaraskan. Kontrak test (nama aksesibel/teks) tidak berubah: 6 file / **38 test** PASS, `tsc`/`eslint` 0.
 - **Kebersihan rilis:** route debug `/admin/debug/leafthrough` dihapus; panel pengaturan & dialog kode demo LeafThrough bisa ditutup dengan Esc (+ test).
 
 **Bukti verifikasi (lokal + produksi):**
 - `npx tsc --noEmit` → 0 error; `npx eslint` path terdampak → 0 error/0 warning.
+- Targeted desktop+editor (2026-12-08): **6 file / 38 test PASS** (kontrak `Halaman (4/24)`, tombol blok, `Publish`, `Konflik — Muat Ulang`, label section, `#experience`).
+- **Verifikasi visual (2026-12-08, Chrome owner 1920×911):** app Majalah terbuka dari desktop admin; toolbar/panel/kanvas tampil sesuai desain; layer terpilih menampilkan inspector blok; hover ikon folder app **tanpa** background/border (hanya glyph meredup). `npm run build` tidak dijalankan karena dev server owner aktif di port 3000 (hindari tabrakan `.next`).
 - `npm test` → **173 file / 1.447 test PASS**; `npm run build` sukses.
 - **Produksi sebelum deploy:** `/api/health` = `1.3.101`; **sesudah** = `1.4.0` (D1 connected).
 - **Produksi HTTP:** `/` 200 (27.986 B), `/preview/leafthrough` 200 (24.458 B), `/checkout?template=leafthrough` 200 (25.242 B, memuat “LeafThrough”), `/admin/login` 200, `/admin/desktop` **307** → login, `/preview/os-desktop|infinite-canvas|spatial-gallery` 200, `/projects` 200.

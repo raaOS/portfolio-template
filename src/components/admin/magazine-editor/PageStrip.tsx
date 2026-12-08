@@ -56,19 +56,19 @@ export default function PageStrip({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="border-b border-gray-200 p-3">
+      <div className="px-4 pt-4 pb-3">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold tracking-wide text-gray-500 uppercase">
+          <span className="text-[12px] font-semibold tracking-[-0.01em] text-[#1d1d1f]">
             Halaman ({total}/{MAGAZINE_MAX_PAGES})
           </span>
         </div>
 
-        <div className="mt-2 grid grid-cols-2 gap-1.5">
+        <div className="mt-2.5 grid grid-cols-2 gap-1.5">
           <button
             type="button"
             disabled={total + 2 > MAGAZINE_MAX_PAGES}
             onClick={() => onInsertSpread(activeIndex)}
-            className="flex items-center justify-center gap-1 rounded-md bg-gray-900 px-2 py-1.5 text-xs font-medium text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-7 items-center justify-center gap-1 rounded-md bg-[#1d1d1f] text-[11px] font-medium text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:opacity-30"
             title="Tambah 2 halaman isi (1 spread)"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -78,7 +78,7 @@ export default function PageStrip({
             type="button"
             disabled={total + 1 > MAGAZINE_MAX_PAGES}
             onClick={() => onInsertSingle(activeIndex)}
-            className="flex items-center justify-center gap-1 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-xs font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-7 items-center justify-center gap-1 rounded-md border border-black/10 bg-white text-[11px] font-medium text-[#1d1d1f] transition-colors hover:border-black/20 disabled:cursor-not-allowed disabled:opacity-30"
             title="Sisipkan 1 halaman isi"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -87,16 +87,16 @@ export default function PageStrip({
         </div>
 
         {isOdd ? (
-          <div className="mt-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-[11px] text-amber-900">
+          <div className="mt-2.5 rounded-lg bg-[#fff7e6] px-2.5 py-2 text-[11px] leading-relaxed text-[#8a5a00]">
             <div className="flex items-start gap-1.5">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <div className="flex-1">
                 <p className="font-medium">Jumlah halaman ganjil</p>
-                <p className="text-amber-800/90">Publish wajib genap.</p>
+                <p className="text-[#8a5a00]/80">Publish wajib genap.</p>
                 <button
                   type="button"
                   onClick={onTidyOddPages}
-                  className="mt-1.5 inline-flex items-center gap-1 rounded bg-amber-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-amber-700"
+                  className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#8a5a00] underline-offset-2 hover:underline"
                 >
                   <Sparkles className="h-3 w-3" />
                   Rapikan
@@ -107,7 +107,7 @@ export default function PageStrip({
         ) : null}
       </div>
 
-      <div className="flex-1 space-y-1.5 overflow-y-auto p-2">
+      <div className="magazine-panel-scroll min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-3">
         {doc.pages.map((page, index) => {
           const isActive = page.id === activePageId;
           const isLocked = page.role !== 'inner';
@@ -116,56 +116,64 @@ export default function PageStrip({
           return (
             <div
               key={page.id}
-              className={`group rounded-lg border p-2 transition ${
-                isActive
-                  ? 'border-blue-600 bg-blue-50/70 ring-1 ring-blue-600/20'
-                  : 'border-gray-200 bg-white hover:border-gray-300'
+              className={`group rounded-lg transition-colors ${
+                isActive ? 'bg-[#e8f2ff]' : 'hover:bg-black/[0.03]'
               }`}
             >
               <button
                 type="button"
                 onClick={() => onSelectPage(page.id)}
-                className="flex w-full items-center justify-between text-left"
+                className="flex w-full items-start gap-2.5 px-2.5 py-2 text-left"
               >
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-semibold text-gray-900">
-                      Hal. {index + 1}
-                    </span>
+                <span
+                  className={`mt-0.5 w-4 shrink-0 text-right text-[11px] font-medium tabular-nums ${
+                    isActive ? 'text-[#0071e3]' : 'text-[#86868b]'
+                  }`}
+                >
+                  {index + 1}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5">
                     <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                        page.role === 'cover' || page.role === 'back'
-                          ? 'bg-gray-900 text-white'
-                          : 'bg-gray-100 text-gray-700'
+                      className={`text-[12px] font-medium ${
+                        isActive ? 'text-[#0071e3]' : 'text-[#1d1d1f]'
                       }`}
                     >
-                      {badge}
+                      Hal. {index + 1}
                     </span>
-                  </div>
-                  <div className="mt-0.5 flex items-center gap-2 text-[11px] text-gray-500">
+                    <span className="text-[10px] text-[#86868b]">{badge}</span>
+                  </span>
+                  <span className="mt-0.5 flex items-center gap-1.5 text-[10px] text-[#86868b]">
                     <span>{page.blocks.length} blok</span>
                     {page.section ? (
-                      <span className="rounded bg-emerald-50 px-1 text-[10px] font-medium text-emerald-700">
-                        #{page.section}
-                      </span>
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="truncate">#{page.section}</span>
+                      </>
                     ) : null}
-                  </div>
-                </div>
+                  </span>
+                </span>
                 {isLocked ? (
                   <Lock
-                    className="h-3.5 w-3.5 text-gray-400"
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#a1a1aa]"
                     aria-label="Posisi halaman terkunci"
                   />
                 ) : null}
               </button>
 
               {!isLocked ? (
-                <div className="mt-2 flex items-center justify-end gap-1 border-t border-gray-100 pt-1.5">
+                <div
+                  className={`flex items-center justify-end gap-0.5 px-2 pb-1.5 transition-opacity ${
+                    isActive
+                      ? 'opacity-100'
+                      : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
+                  }`}
+                >
                   <button
                     type="button"
                     disabled={index <= 1}
                     onClick={() => onMovePage(index, index - 1)}
-                    className="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-900 disabled:opacity-30"
+                    className="flex h-6 w-6 items-center justify-center rounded text-[#86868b] transition-colors hover:text-[#1d1d1f] disabled:opacity-25"
                     title="Pindah ke atas"
                     aria-label={`Pindahkan halaman ${index + 1} ke atas`}
                   >
@@ -175,7 +183,7 @@ export default function PageStrip({
                     type="button"
                     disabled={index >= total - 2}
                     onClick={() => onMovePage(index, index + 1)}
-                    className="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-900 disabled:opacity-30"
+                    className="flex h-6 w-6 items-center justify-center rounded text-[#86868b] transition-colors hover:text-[#1d1d1f] disabled:opacity-25"
                     title="Pindah ke bawah"
                     aria-label={`Pindahkan halaman ${index + 1} ke bawah`}
                   >
@@ -185,7 +193,7 @@ export default function PageStrip({
                     type="button"
                     disabled={total + 1 > MAGAZINE_MAX_PAGES}
                     onClick={() => onDuplicatePage(index)}
-                    className="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-900 disabled:opacity-30"
+                    className="flex h-6 w-6 items-center justify-center rounded text-[#86868b] transition-colors hover:text-[#1d1d1f] disabled:opacity-25"
                     title="Duplikat halaman"
                     aria-label={`Duplikat halaman ${index + 1}`}
                   >
@@ -195,7 +203,7 @@ export default function PageStrip({
                     type="button"
                     disabled={total <= MAGAZINE_MIN_PAGES}
                     onClick={() => onDeletePage(index)}
-                    className="rounded p-1 text-red-500 hover:bg-red-50 hover:text-red-700 disabled:opacity-30"
+                    className="flex h-6 w-6 items-center justify-center rounded text-[#ff3b30] transition-colors hover:text-[#d70015] disabled:opacity-25"
                     title="Hapus halaman"
                     aria-label={`Hapus halaman ${index + 1}`}
                   >

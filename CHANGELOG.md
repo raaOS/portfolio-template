@@ -10,6 +10,14 @@ Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **U
 - App **Majalah** kini memakai flag `ownerVisible`: di deployment owner app tetap tampil di desktop admin meskipun `sites.active_template_key` masih template lain (mis. `os-desktop`), sehingga owner bisa menyiapkan demo LeafThrough tanpa mengganti homepage. Di site klien perilakunya tidak berubah — app tetap hanya muncul saat template aktif `leafthrough`.
 - Filter `templateScope` menerima mode owner (fail-closed untuk klien) + test registry/filter desktop admin diperbarui.
 
+### Editor Majalah: Poles UI Gaya Apple
+
+- **Toolbar satu baris yang tenang:** judul 13 px + nomor halaman, grup undo/redo dan zoom dipisah hairline, tombol ikon tanpa background hover/klik (hanya warna ikon berubah), satu tombol primer **Publish**, serta menu **Aksi lain** untuk reset Published/Scaffold.
+- **Panel kiri & kanan dirapikan:** segmented control Halaman/Layer, baris halaman dengan badge spread dan aksi yang muncul saat dipilih, palet blok 4 kolom, inspector dengan tipografi dan kontrol 32 px yang konsisten. Lebar panel kanan yang sebelumnya memakai kelas tidak valid `w-76` kini **300 px**.
+- **Kanvas:** latar `#f5f5f7` + titik halus, bayangan halaman berlapis, seleksi & handle resize biru Apple, dan label ukuran netral. Dialog pratinjau/pemilih media ikut memakai palet netral yang sama.
+- **Ikon folder app admin:** hover/klik tidak lagi memunculkan border, background, atau scale — hanya glyph ikon yang meredup. Aksen pastel tile tetap dipertahankan.
+- Verifikasi: `tsc` 0, `eslint` 0, 6 file / **38 test** desktop+editor PASS. Belum deploy; produksi tetap 1.4.0.
+
 ## [1.4.0] - 2026-12-07
 
 ### LeafThrough: Template Majalah 3D yang Bisa Diedit & Dijual

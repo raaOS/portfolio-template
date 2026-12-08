@@ -4,12 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
-  Check,
   Eye,
   Grid,
   Loader2,
   Maximize2,
   Minimize2,
+  MoreHorizontal,
   Redo2,
   RotateCcw,
   Save,
@@ -135,6 +135,7 @@ export default function MagazineEditor() {
 
   const dragBaselineRef = useRef<MagazineDoc | null>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDetailsElement>(null);
 
   const applyLoadedState = useCallback(
     (state: MagazineState) => {
@@ -456,8 +457,8 @@ export default function MagazineEditor() {
 
   if (loading) {
     return (
-      <div className="flex h-full min-h-[480px] items-center justify-center bg-gray-50 text-sm text-gray-600">
-        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+      <div className="flex h-full min-h-[480px] items-center justify-center gap-2 bg-[#f5f5f7] text-[12px] text-[#86868b]">
+        <Loader2 className="h-4 w-4 animate-spin" />
         Memuat Editor Majalah...
       </div>
     );
@@ -465,12 +466,12 @@ export default function MagazineEditor() {
 
   if (loadError) {
     return (
-      <div className="flex h-full min-h-[480px] flex-col items-center justify-center gap-3 bg-gray-50 p-6 text-center">
-        <p className="text-sm font-medium text-red-700">{loadError}</p>
+      <div className="flex h-full min-h-[480px] flex-col items-center justify-center gap-3 bg-[#f5f5f7] p-6 text-center">
+        <p className="text-[12px] font-medium text-[#ff3b30]">{loadError}</p>
         <button
           type="button"
           onClick={() => void loadFromServer()}
-          className="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-medium text-white"
+          className="h-8 rounded-md bg-[#0071e3] px-3 text-[11px] font-medium text-white transition-colors hover:bg-[#0077ed]"
         >
           Coba Lagi
         </button>
@@ -484,29 +485,29 @@ export default function MagazineEditor() {
     <div
       className={
         isFullscreen
-          ? 'fixed inset-0 z-[9500] flex flex-col bg-white text-gray-900'
-          : 'flex h-full min-h-[640px] flex-col bg-white text-gray-900'
+          ? 'fixed inset-0 z-[9500] flex flex-col bg-[#f5f5f7] text-[#1d1d1f]'
+          : 'flex h-full min-h-[560px] flex-col bg-[#f5f5f7] text-[#1d1d1f]'
       }
     >
-      {/* Top Framer-style Studio Toolbar */}
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-white px-3 py-2">
-        <div className="flex items-center gap-2">
-          <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
-            Majalah
-          </span>
-          <span className="text-xs text-gray-500">
+      {/* Toolbar */}
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-black/[0.07] bg-white px-4">
+        <div className="flex items-baseline gap-2">
+          <h1 className="text-[13px] font-semibold tracking-[-0.01em]">Majalah</h1>
+          <span className="text-[11px] tabular-nums text-[#86868b]">
             Hal. {activePageIndex + 1}/{doc.pages.length}
           </span>
+        </div>
 
-          <div className="mx-1 h-4 w-px bg-gray-200" />
+        <div className="mx-1 h-4 w-px bg-black/[0.08]" />
 
+        <div className="flex items-center gap-1">
           <button
             type="button"
             disabled={!history.canUndo}
             onClick={() => {
               if (undo()) setDirtyRevision((rev) => rev + 1);
             }}
-            className="rounded p-1.5 text-gray-600 hover:bg-gray-100 disabled:opacity-30"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-[#6e6e73] transition-colors hover:text-[#1d1d1f] disabled:opacity-25"
             title="Undo (Ctrl+Z)"
             aria-label="Undo"
           >
@@ -518,20 +519,20 @@ export default function MagazineEditor() {
             onClick={() => {
               if (redo()) setDirtyRevision((rev) => rev + 1);
             }}
-            className="rounded p-1.5 text-gray-600 hover:bg-gray-100 disabled:opacity-30"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-[#6e6e73] transition-colors hover:text-[#1d1d1f] disabled:opacity-25"
             title="Redo (Ctrl+Shift+Z)"
             aria-label="Redo"
           >
             <Redo2 className="h-4 w-4" />
           </button>
 
-          <div className="mx-1 h-4 w-px bg-gray-200" />
+          <div className="mx-1 h-4 w-px bg-black/[0.08]" />
 
           <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => setZoom((z) => Math.max(0.35, Math.round((z - 0.1) * 100) / 100))}
-              className="rounded p-1 text-gray-600 hover:bg-gray-100"
+              className="flex h-7 w-7 items-center justify-center rounded-md text-[#6e6e73] transition-colors hover:text-[#1d1d1f]"
               aria-label="Perkecil kanvas"
             >
               <ZoomOut className="h-3.5 w-3.5" />
@@ -543,7 +544,7 @@ export default function MagazineEditor() {
                 if (e.target.value === 'fit') handleFitZoom();
                 else setZoom(Number(e.target.value));
               }}
-              className="rounded border border-gray-200 bg-gray-50 px-1.5 py-0.5 text-xs font-medium"
+              className="h-7 rounded-md bg-transparent px-1 text-[11px] font-medium tabular-nums text-[#6e6e73] transition-colors hover:text-[#1d1d1f] focus:outline-none"
             >
               <option value="fit">Fit</option>
               {!ZOOM_PRESETS.includes(zoom as (typeof ZOOM_PRESETS)[number]) ? (
@@ -558,7 +559,7 @@ export default function MagazineEditor() {
             <button
               type="button"
               onClick={() => setZoom((z) => Math.min(1.5, Math.round((z + 0.1) * 100) / 100))}
-              className="rounded p-1 text-gray-600 hover:bg-gray-100"
+              className="flex h-7 w-7 items-center justify-center rounded-md text-[#6e6e73] transition-colors hover:text-[#1d1d1f]"
               aria-label="Perbesar kanvas"
             >
               <ZoomIn className="h-3.5 w-3.5" />
@@ -568,10 +569,10 @@ export default function MagazineEditor() {
           <button
             type="button"
             onClick={() => setShowGuides((g) => !g)}
-            className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium ${
+            className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[11px] font-medium transition-colors ${
               showGuides
-                ? 'bg-blue-50 text-blue-700'
-                : 'text-gray-600 hover:bg-gray-100'
+                ? 'text-[#0071e3]'
+                : 'text-[#6e6e73] hover:text-[#1d1d1f]'
             }`}
             title="Tampilkan margin 68px & garis tengah"
           >
@@ -580,35 +581,35 @@ export default function MagazineEditor() {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex items-center gap-1.5">
           {isOdd ? (
             <button
               type="button"
               onClick={() => commitDoc(tidyOddPages(doc))}
-              className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100"
+              className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-[#8a5a00] transition-colors hover:text-[#6b4600]"
             >
-              <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+              <Sparkles className="h-3.5 w-3.5" />
               Ganjil — Rapikan
             </button>
           ) : null}
 
           {/* Autosave status */}
-          <div className="flex items-center gap-1.5 text-xs">
+          <div className="flex items-center text-[11px]">
             {autosave.status === 'saving' ? (
-              <span className="inline-flex items-center gap-1 text-gray-500">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <span className="inline-flex items-center gap-1.5 text-[#86868b]">
+                <Loader2 className="h-3 w-3 animate-spin" />
                 Menyimpan...
               </span>
             ) : autosave.status === 'saved' || autosave.status === 'idle' ? (
-              <span className="inline-flex items-center gap-1 text-emerald-700">
-                <Check className="h-3.5 w-3.5" />
+              <span className="inline-flex items-center gap-1.5 text-[#86868b]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#30d158]" />
                 Tersimpan
               </span>
             ) : autosave.status === 'dirty' ? (
               <button
                 type="button"
                 onClick={() => void autosave.flushSave()}
-                className="inline-flex items-center gap-1 rounded border border-gray-300 px-2 py-0.5 text-gray-700 hover:bg-gray-100"
+                className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 font-medium text-[#0071e3] transition-colors hover:text-[#0077ed]"
               >
                 <Save className="h-3 w-3" />
                 Simpan
@@ -617,7 +618,7 @@ export default function MagazineEditor() {
               <button
                 type="button"
                 onClick={() => void loadFromServer()}
-                className="inline-flex items-center gap-1 rounded bg-red-600 px-2 py-1 font-medium text-white hover:bg-red-700"
+                className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 font-medium text-[#ff3b30] transition-colors hover:text-[#d70015]"
               >
                 <AlertTriangle className="h-3.5 w-3.5" />
                 Konflik — Muat Ulang
@@ -626,7 +627,7 @@ export default function MagazineEditor() {
               <button
                 type="button"
                 onClick={() => void autosave.flushSave()}
-                className="inline-flex items-center gap-1 rounded bg-red-50 px-2 py-1 font-medium text-red-700 hover:bg-red-100"
+                className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 font-medium text-[#ff3b30] transition-colors hover:text-[#d70015]"
                 title={autosave.errorMessage || undefined}
               >
                 <AlertTriangle className="h-3.5 w-3.5" />
@@ -638,7 +639,7 @@ export default function MagazineEditor() {
           <button
             type="button"
             onClick={() => setPreviewOpen(true)}
-            className="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+            className="inline-flex h-7 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-[11px] font-medium text-[#1d1d1f] transition-colors hover:border-black/25 hover:text-black"
           >
             <Eye className="h-3.5 w-3.5" />
             Pratinjau 3D
@@ -646,29 +647,9 @@ export default function MagazineEditor() {
 
           <button
             type="button"
-            disabled={!publishedDoc}
-            onClick={() => void handleReset('published')}
-            className="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40"
-            title="Reset draft ke versi published terakhir"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Published
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void handleReset('scaffold')}
-            className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
-            title="Reset draft ke scaffold awal"
-          >
-            Scaffold
-          </button>
-
-          <button
-            type="button"
             disabled={publishing || isOdd}
             onClick={() => void handlePublish()}
-            className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex h-7 items-center gap-1.5 rounded-md bg-[#0071e3] px-3 text-[11px] font-semibold text-white transition-colors hover:bg-[#0077ed] disabled:cursor-not-allowed disabled:opacity-40"
             title={isOdd ? 'Publish wajib jumlah halaman genap' : 'Terbitkan draft ke situs publik'}
           >
             {publishing ? (
@@ -682,7 +663,7 @@ export default function MagazineEditor() {
           <button
             type="button"
             onClick={() => setIsFullscreen((fs) => !fs)}
-            className="rounded-md border border-gray-300 bg-white p-1.5 text-gray-700 hover:bg-gray-50"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-[#6e6e73] transition-colors hover:text-[#1d1d1f]"
             title={isFullscreen ? 'Keluar layar penuh' : 'Layar penuh'}
             aria-label={isFullscreen ? 'Keluar layar penuh' : 'Layar penuh'}
           >
@@ -692,39 +673,76 @@ export default function MagazineEditor() {
               <Maximize2 className="h-3.5 w-3.5" />
             )}
           </button>
+
+          <details ref={menuRef} className="relative">
+            <summary
+              className="flex h-7 w-7 cursor-pointer list-none items-center justify-center rounded-md text-[#6e6e73] transition-colors hover:text-[#1d1d1f] focus-visible:ring-2 focus-visible:ring-[#0071e3]/30 focus-visible:outline-none [&::-webkit-details-marker]:hidden"
+              title="Aksi lain"
+              aria-label="Aksi lain"
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </summary>
+            <div className="absolute top-full right-0 z-20 mt-1 w-52 rounded-lg border border-black/10 bg-white p-1 shadow-[0_12px_32px_rgba(0,0,0,0.12)]">
+              <button
+                type="button"
+                disabled={!publishedDoc}
+                onClick={() => {
+                  menuRef.current?.removeAttribute('open');
+                  void handleReset('published');
+                }}
+                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[11px] text-[#1d1d1f] transition-colors hover:bg-black/[0.04] disabled:opacity-40"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Muat Published
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  menuRef.current?.removeAttribute('open');
+                  void handleReset('scaffold');
+                }}
+                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[11px] text-[#1d1d1f] transition-colors hover:bg-black/[0.04]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Scaffold Awal
+              </button>
+            </div>
+          </details>
         </div>
       </header>
 
       {/* Main 3-Pane Studio */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Left Sidebar: Pages & Layers */}
-        <aside className="flex w-60 shrink-0 flex-col border-r border-gray-200 bg-white">
-          <div className="grid grid-cols-2 border-b border-gray-200">
-            <button
-              type="button"
-              onClick={() => setLeftTab('pages')}
-              className={`border-b-2 py-2 text-xs font-semibold ${
-                leftTab === 'pages'
-                  ? 'border-gray-900 text-gray-900'
-                  : 'border-transparent text-gray-500 hover:text-gray-800'
-              }`}
-            >
-              Halaman
-            </button>
-            <button
-              type="button"
-              onClick={() => setLeftTab('layers')}
-              className={`border-b-2 py-2 text-xs font-semibold ${
-                leftTab === 'layers'
-                  ? 'border-gray-900 text-gray-900'
-                  : 'border-transparent text-gray-500 hover:text-gray-800'
-              }`}
-            >
-              Layer ({activePage.blocks.length})
-            </button>
+        <aside className="flex w-[236px] shrink-0 flex-col border-r border-black/[0.06] bg-[#fbfbfd]">
+          <div className="p-3 pb-2">
+            <div className="flex rounded-lg bg-black/[0.04] p-0.5">
+              <button
+                type="button"
+                onClick={() => setLeftTab('pages')}
+                className={`h-7 flex-1 rounded-[7px] text-[11px] font-medium transition-colors ${
+                  leftTab === 'pages'
+                    ? 'bg-white text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
+                    : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                }`}
+              >
+                Halaman
+              </button>
+              <button
+                type="button"
+                onClick={() => setLeftTab('layers')}
+                className={`h-7 flex-1 rounded-[7px] text-[11px] font-medium transition-colors ${
+                  leftTab === 'layers'
+                    ? 'bg-white text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
+                    : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                }`}
+              >
+                Layer ({activePage.blocks.length})
+              </button>
+            </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="magazine-panel-scroll min-h-0 flex-1 overflow-y-auto">
             {leftTab === 'pages' ? (
               <PageStrip
                 doc={doc}
@@ -794,7 +812,7 @@ export default function MagazineEditor() {
         </aside>
 
         {/* Center Canvas Workspace */}
-        <main ref={workspaceRef} className="min-w-0 flex-1 overflow-auto">
+        <main ref={workspaceRef} className="magazine-panel-scroll relative min-w-0 flex-1 overflow-auto bg-[#f5f5f7]">
           <EditorCanvas
             key={activePage.id}
             page={activePage}
@@ -820,7 +838,7 @@ export default function MagazineEditor() {
         </main>
 
         {/* Right Sidebar: Block Palette + Contextual Inspector */}
-        <aside className="flex w-76 shrink-0 flex-col border-l border-gray-200 bg-white">
+        <aside className="flex w-[300px] shrink-0 flex-col border-l border-black/[0.06] bg-[#fbfbfd]">
           <BlockPalette
             blockCount={activePage.blocks.length}
             onAddBlock={handleAddBlock}

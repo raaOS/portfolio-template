@@ -76,14 +76,14 @@ export default function LayerList({
 
   if (ordered.length === 0) {
     return (
-      <div className="p-4 text-center text-xs text-gray-500">
+      <div className="px-4 py-6 text-center text-[11px] leading-relaxed text-[#86868b]">
         Halaman ini masih kosong. Tambahkan blok dari palet kanan.
       </div>
     );
   }
 
   return (
-    <div className="space-y-1 p-2">
+    <div className="space-y-0.5 p-2">
       {ordered.map((block, idx) => {
         const Icon = BLOCK_ICONS[block.type];
         const isSelected = block.id === selectedBlockId;
@@ -93,31 +93,37 @@ export default function LayerList({
         return (
           <div
             key={block.id}
-            className={`rounded-md border px-2 py-1.5 text-xs transition ${
-              isSelected
-                ? 'border-blue-600 bg-blue-50 text-blue-950'
-                : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
+            className={`rounded-lg transition-colors ${
+              isSelected ? 'bg-[#e8f2ff]' : 'hover:bg-black/[0.03]'
             }`}
           >
             <button
               type="button"
               onClick={() => onSelectBlock(block.id)}
-              className="flex w-full items-center gap-2 text-left"
+              className="flex w-full items-center gap-2 px-2.5 py-2 text-left"
             >
-              <Icon className="h-3.5 w-3.5 shrink-0 text-gray-500" />
-              <span className="flex-1 truncate font-medium">
+              <Icon
+                className={`h-3.5 w-3.5 shrink-0 ${
+                  isSelected ? 'text-[#0071e3]' : 'text-[#86868b]'
+                }`}
+              />
+              <span
+                className={`flex-1 truncate text-[12px] ${
+                  isSelected ? 'font-medium text-[#0071e3]' : 'text-[#1d1d1f]'
+                }`}
+              >
                 {describeBlock(block, projectMap)}
               </span>
-              <span className="font-mono text-[10px] text-gray-400">z{block.z}</span>
+              <span className="font-mono text-[10px] text-[#a1a1aa]">z{block.z}</span>
             </button>
 
             {isSelected ? (
-              <div className="mt-1.5 flex items-center justify-end gap-0.5 border-t border-blue-200/70 pt-1">
+              <div className="flex items-center justify-end gap-0.5 px-2 pb-1.5">
                 <button
                   type="button"
                   disabled={isTop}
                   onClick={() => onReorderLayer(block.id, 'front')}
-                  className="rounded p-1 hover:bg-blue-100 disabled:opacity-30"
+                  className="flex h-6 w-6 items-center justify-center rounded text-[#6e6e73] transition-colors hover:text-[#0071e3] disabled:opacity-25"
                   title="Paling atas"
                   aria-label="Layer paling atas"
                 >
@@ -127,7 +133,7 @@ export default function LayerList({
                   type="button"
                   disabled={isTop}
                   onClick={() => onReorderLayer(block.id, 'up')}
-                  className="rounded p-1 hover:bg-blue-100 disabled:opacity-30"
+                  className="flex h-6 w-6 items-center justify-center rounded text-[#6e6e73] transition-colors hover:text-[#0071e3] disabled:opacity-25"
                   title="Naikkan 1 layer"
                   aria-label="Naikkan layer"
                 >
@@ -137,7 +143,7 @@ export default function LayerList({
                   type="button"
                   disabled={isBottom}
                   onClick={() => onReorderLayer(block.id, 'down')}
-                  className="rounded p-1 hover:bg-blue-100 disabled:opacity-30"
+                  className="flex h-6 w-6 items-center justify-center rounded text-[#6e6e73] transition-colors hover:text-[#0071e3] disabled:opacity-25"
                   title="Turunkan 1 layer"
                   aria-label="Turunkan layer"
                 >
@@ -147,7 +153,7 @@ export default function LayerList({
                   type="button"
                   disabled={isBottom}
                   onClick={() => onReorderLayer(block.id, 'back')}
-                  className="rounded p-1 hover:bg-blue-100 disabled:opacity-30"
+                  className="flex h-6 w-6 items-center justify-center rounded text-[#6e6e73] transition-colors hover:text-[#0071e3] disabled:opacity-25"
                   title="Paling bawah"
                   aria-label="Layer paling bawah"
                 >
@@ -156,7 +162,7 @@ export default function LayerList({
                 <button
                   type="button"
                   onClick={() => onDeleteBlock(block.id)}
-                  className="rounded p-1 text-red-600 hover:bg-red-100"
+                  className="flex h-6 w-6 items-center justify-center rounded text-[#ff3b30] transition-colors hover:text-[#d70015]"
                   title="Hapus blok"
                   aria-label="Hapus blok"
                 >

@@ -103,7 +103,7 @@ export default function PreviewDialog({
       }}
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-gray-200 bg-[#f5f1e8] text-gray-900 shadow-2xl"
+        className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-black/10 bg-[#f5f1e8] text-[#1d1d1f] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ded8ca] bg-[#fffdf8] px-5 py-3">
@@ -113,7 +113,7 @@ export default function PreviewDialog({
             </div>
             <div>
               <h2 className="text-sm font-semibold">Pratinjau 3D Draft Majalah</h2>
-              <p className="text-[11px] text-gray-500">
+              <p className="text-[11px] text-[#86868b]">
                 {doc.pages.length} halaman · {doc.format}
               </p>
             </div>
@@ -135,7 +135,7 @@ export default function PreviewDialog({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+              className="flex h-7 w-7 items-center justify-center rounded-md text-[#6e6e73] transition-colors hover:text-[#1d1d1f]"
               aria-label="Tutup pratinjau"
             >
               <X className="h-4 w-4" />
@@ -164,7 +164,7 @@ export default function PreviewDialog({
             />
           ) : (
             <div className="flex w-full max-w-sm flex-col items-center gap-2 text-center">
-              <p className="text-xs font-medium uppercase tracking-widest text-gray-600">
+              <p className="text-xs font-medium uppercase tracking-widest text-[#6e6e73]">
                 Merasterisasi draft...
               </p>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#e2dbcb]">
@@ -173,7 +173,7 @@ export default function PreviewDialog({
                   style={{ width: `${pct}%` }}
                 />
               </div>
-              <span className="text-[11px] text-gray-500">
+              <span className="text-[11px] text-[#86868b]">
                 {progress.done} / {progress.total || doc.pages.length} halaman
               </span>
             </div>
@@ -184,19 +184,19 @@ export default function PreviewDialog({
               type="button"
               disabled={!ready || view.page <= 0}
               onClick={() => readerRef.current?.prev()}
-              className="rounded-full border border-[#ded8ca] bg-white p-2 text-gray-700 hover:bg-gray-50 disabled:opacity-40"
+              className="rounded-full border border-[#ded8ca] bg-white p-2 text-[#6e6e73] transition-colors hover:border-[#1d1d1f]/30 hover:text-[#1d1d1f] disabled:opacity-40"
               aria-label="Halaman sebelumnya"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
-            <span className="min-w-[80px] text-center font-mono text-xs text-gray-700">
+            <span className="min-w-[80px] text-center font-mono text-xs text-[#424245]">
               {ready ? pageLabel : '—'}
             </span>
             <button
               type="button"
               disabled={!ready || lastPage >= doc.pages.length}
               onClick={() => readerRef.current?.next()}
-              className="rounded-full border border-[#ded8ca] bg-white p-2 text-gray-700 hover:bg-gray-50 disabled:opacity-40"
+              className="rounded-full border border-[#ded8ca] bg-white p-2 text-[#6e6e73] transition-colors hover:border-[#1d1d1f]/30 hover:text-[#1d1d1f] disabled:opacity-40"
               aria-label="Halaman berikutnya"
             >
               <ArrowRight className="h-4 w-4" />
