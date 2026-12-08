@@ -10,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { clampBlockBounds } from '@/lib/magazine/editorOps';
+import { resolveStorageUrl } from '@/lib/urlResolver';
 import {
   MAGAZINE_MAX_TEXT_LENGTH,
   type MagazineBlock,
@@ -250,16 +251,48 @@ export default function Inspector({
 
         {page.background?.kind === 'image' ? (
           <div className="mt-3 space-y-2">
-            <button
-              type="button"
-              onClick={() => setMediaTarget('page-bg')}
-              className="flex w-full items-center justify-center gap-1.5 rounded-md border border-black/10 bg-white h-8 px-3 font-medium text-[#424245] hover:bg-black/[0.03]"
-            >
-              <ImageIcon className="h-3.5 w-3.5" />
-              {page.background.value ? 'Ganti Gambar Latar' : 'Pilih / Unggah Gambar'}
-            </button>
             {page.background.value ? (
-              <p className="truncate font-mono text-[10px] text-[#86868b]">
+              <div className="overflow-hidden rounded-lg border border-black/[0.08] bg-black/[0.03]">
+                <img
+                  src={resolveStorageUrl(page.background.value)}
+                  alt="Pratinjau latar belakang halaman"
+                  className="h-28 w-full object-cover"
+                />
+              </div>
+            ) : null}
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setMediaTarget('page-bg')}
+                className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md border border-black/10 bg-white px-2 font-medium text-[#424245] transition-colors hover:border-black/25 hover:text-black"
+              >
+                <ImageIcon className="h-3.5 w-3.5" />
+                {page.background.value ? 'Ganti Gambar Latar' : 'Pilih / Unggah Gambar'}
+              </button>
+              {page.background.value ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdatePage((prev) => ({
+                      ...prev,
+                      background: { kind: 'paper' },
+                    }))
+                  }
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#ff3b30]/20 text-[#ff3b30] transition-colors hover:border-[#ff3b30]/40 hover:text-[#d70015]"
+                  title="Hapus gambar latar"
+                  aria-label="Hapus gambar latar"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+            </div>
+
+            {page.background.value ? (
+              <p
+                className="truncate font-mono text-[10px] text-[#86868b]"
+                title={page.background.value}
+              >
                 {page.background.value}
               </p>
             ) : null}

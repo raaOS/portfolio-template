@@ -13,10 +13,11 @@ Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **U
 ### Editor Majalah: Poles UI Gaya Apple
 
 - **Toolbar satu baris yang tenang:** judul 13 px + nomor halaman, grup undo/redo dan zoom dipisah hairline, tombol ikon tanpa background hover/klik (hanya warna ikon berubah), satu tombol primer **Publish**, serta menu **Aksi lain** untuk reset Published/Scaffold.
-- **Panel kiri & kanan dirapikan:** segmented control Halaman/Layer, baris halaman dengan badge spread dan aksi yang muncul saat dipilih, palet blok 4 kolom, inspector dengan tipografi dan kontrol 32 px yang konsisten. Lebar panel kanan yang sebelumnya memakai kelas tidak valid `w-76` kini **300 px**.
+- **Panel kiri & kanan dirapikan:** segmented control Halaman/Layer, baris halaman dengan badge spread dan aksi yang muncul saat hover/dipilih, palet blok 4 kolom, inspector dengan tipografi dan kontrol 32 px yang konsisten. Lebar panel kanan yang sebelumnya memakai kelas tidak valid `w-76` kini **300 px**.
+- **Latar halaman gambar:** setelah unggah, inspector menampilkan **thumbnail** gambar latar (bukan hanya URL), tombol **Ganti Gambar Latar**, dan tombol hapus yang mengembalikan halaman ke kertas. URL lengkap tetap tersedia sebagai tooltip.
 - **Kanvas:** latar `#f5f5f7` + titik halus, bayangan halaman berlapis, seleksi & handle resize biru Apple, dan label ukuran netral. Dialog pratinjau/pemilih media ikut memakai palet netral yang sama.
 - **Ikon folder app admin:** hover/klik tidak lagi memunculkan border, background, atau scale — hanya glyph ikon yang meredup. Aksen pastel tile tetap dipertahankan.
-- Verifikasi: `tsc` 0, `eslint` 0, 6 file / **38 test** desktop+editor PASS. Belum deploy; produksi tetap 1.4.0.
+- Verifikasi: `tsc` 0, `eslint` 0, 7 file / **39 test** desktop+editor PASS. Belum deploy; produksi tetap 1.4.0.
 
 ## [1.4.0] - 2026-12-07
 
