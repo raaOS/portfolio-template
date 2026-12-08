@@ -90,6 +90,7 @@ Agent berikutnya **dilarang mulai dari nol**. Baca handoff, cek git, lanjutkan d
 | Status produk | **Upgrade menjadi template yang dijual** | Registry, entitlement, gate versi, homepage, marketing |
 | Harga | **Rp199.000** mengikuti aturan yang sudah terkunci | Perubahan harga = keputusan owner terpisah |
 | Versi rilis | **1.4.0** | Perubahan arsitektur template, bukan patch |
+| Deploy 2026-12-08 | **Tunda deploy** sampai demo 4.9 (layout + screenshot) selesai | Kode `1.4.0` tetap di `main` lokal, belum terpasang di produksi; deploy menunggu perintah owner berikutnya |
 
 ### Default yang dipakai jika owner tidak menentukan lain
 
@@ -806,7 +807,7 @@ Setelah satu fase selesai, lakukan **semua** ini:
 
 **Tanggal:** 2026-12-08
 **Fase:** 5.1–5.6 selesai — menunggu owner untuk 4.9 + deploy 5.7–5.8
-**Status:** Seluruh pekerjaan agent untuk rilis 1.4.0 **selesai dan lulus gate**. LeafThrough siap dijual di kode (`orderable: true`, `minBuild=1.4.0`), versi `1.4.0`. **Belum di-deploy** dan demo layout 4.9 belum dibuat.
+**Status:** Seluruh pekerjaan agent untuk rilis 1.4.0 **selesai dan lulus gate**. LeafThrough siap dijual di kode (`orderable: true`, `minBuild=1.4.0`), versi `1.4.0`. **Belum di-deploy** dan demo layout 4.9 belum dibuat. Owner memutuskan (2026-12-08) **menunda deploy** sampai demo 4.9 selesai.
 
 **Yang selesai di Fase 5 (2026-12-08):**
 - **5.1 Audit keamanan:** tidak ada `dangerouslySetInnerHTML`/`innerHTML`/`eval`/`new Function`/`document.write` di jalur majalah; teks plain-text React, skema Zod ketat (`strictObject`, teks ≤2.000, warna regex), URL hanya `http(s)`/root-relative/email, `isSafeBackgroundImageUrl` menolak kutip/backslash/newline sebelum CSS `url()`. Guard media menolak `/sites/<site-lain>/…`; bug percent-encoding rusak (`/sites/%/…`) yang bisa `URIError` → 500 **diperbaiki jadi 400** + test regresi. Payload 256 KB (413 sebelum parse), maks 24 halaman × 40 blok, auth sesi admin (401), CSRF global middleware, query D1 parameterized, audit log tanpa data sensitif. Risiko residual diterima: CAS versi `baseVersion` bukan atomik (dua PUT benar-benar simultan bisa last-write-wins; dampak rendah untuk 1 admin).
