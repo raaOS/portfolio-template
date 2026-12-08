@@ -632,13 +632,13 @@ Saat LeafThrough dijual:
   - **Checkout** `/checkout?template=leafthrough`: HTTP 200, judul “Checkout”, memuat “LeafThrough”, 0 error, tanpa overflow.
   - **Auth:** `GET /api/admin/leafthrough` tanpa sesi → **401**; `/admin/desktop` → **307** ke login.
   - **Editor & publish:** interaksi drag/undo/autosave/409/publish/route API ditutup unit/component test (bukan browser karena butuh login + D1 nyata); lihat 5.3. Tombol keyboard demo upstream baru aktif setelah mode “global” dipilih — produk memakai `keyboard: 'global'` sejak awal.
-- [ ] 5.5 Dokumentasi final:
-  - tracker ini (status 🟢 semua),
-  - INDEX,
-  - CHANGELOG v1.4.0,
-  - AGENTS,
-  - operations/template-purchase-flow,
-  - catatan deploy + rollback.
+- [x] 5.5 Dokumentasi final: **selesai 2026-12-08**.
+  - tracker ini (status 🟢 semua fase agent),
+  - INDEX 207,
+  - CHANGELOG v1.4.0 (baris hardening),
+  - AGENTS (bagian LeafThrough diperbarui),
+  - operations/template-purchase-flow (§12),
+  - catatan deploy + rollback (subseksi di atas).
 - [x] 5.6 Version bump `src/lib/constants.ts` → `1.4.0` (dikerjakan lebih awal di Fase 4 agar gate build konsisten; CHANGELOG v1.4.0 sudah ada).
 - [ ] 5.7 Deploy **hanya dengan perintah eksplisit owner**:
   - cek `/api/health` produksi sebelum & sesudah,
