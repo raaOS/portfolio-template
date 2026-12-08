@@ -142,4 +142,14 @@ describe('templateScope registry (audit konten CRUD 2026-11-15)', () => {
       expect(app!.templateScope, appId).toBeUndefined();
     }
   });
+
+  it('app Majalah ber-scope leafthrough + ownerVisible agar owner bisa menyiapkan demo', async () => {
+    vi.stubEnv('NEXT_PUBLIC_OWNER_MODE', 'true');
+    const zones = await loadZones();
+
+    const magazine = findApp(zones, 'magazine');
+    expect(magazine).toBeDefined();
+    expect(magazine!.templateScope).toEqual(['leafthrough']);
+    expect(magazine!.ownerVisible).toBe(true);
+  });
 });

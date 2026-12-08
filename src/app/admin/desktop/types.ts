@@ -48,6 +48,14 @@ export interface AdminApp {
    * dan dashboard otomatis menyesuaikan template yang aktif.
    */
   templateScope?: TemplateScope[];
+  /**
+   * Khusus app yang perlu dipakai owner untuk MENYIAPKAN konten template lain
+   * (mis. editor Majalah sebelum `active_template_key` diganti). Bila `true`,
+   * app tetap tampil di desktop admin deployment owner meskipun template
+   * aktifnya tidak ada di `templateScope`. Di site klien flag ini tidak
+   * berpengaruh (ownerMode=false), jadi perilaku klien tidak berubah.
+   */
+  ownerVisible?: boolean;
 }
 
 // ─── Zone (folder) definition ───

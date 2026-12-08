@@ -35,6 +35,9 @@ import type { AdminZone } from './types';
  */
 const IS_OWNER_DEPLOYMENT = process.env.NEXT_PUBLIC_OWNER_MODE === 'true';
 
+/** Dipakai juga oleh filter `templateScope` untuk app `ownerVisible`. */
+export const OWNER_DEPLOYMENT = IS_OWNER_DEPLOYMENT;
+
 const ALL_ADMIN_ZONES: AdminZone[] = [
   {
     id: 'content',
@@ -130,6 +133,9 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         defaultWidth: 1280,
         defaultHeight: 800,
         templateScope: ['leafthrough'],
+        // Owner perlu menyiapkan demo LeafThrough sebelum template aktif
+        // diganti; klien tetap hanya melihatnya saat template leafthrough.
+        ownerVisible: true,
       },
     ],
   },

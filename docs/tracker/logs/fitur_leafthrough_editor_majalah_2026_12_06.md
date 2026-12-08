@@ -4,7 +4,7 @@
 > Bukan kode. Jangan menganggap commit lama sebagai status terbaru.
 > Setiap agent yang melanjutkan **wajib membaca Bab 0**, lalu memperbarui dokumen ini setelah selesai satu fase.
 
-**Status keseluruhan:** 🟢 **FASE 0–5.7 SELESAI, 5.8 DILEWATI OWNER, RILIS 1.4.0 LIVE (2026-12-08)** — LeafThrough sudah dijual (`orderable: true`, `minBuild=1.4.0`), homepage/preview/checkout/portal/admin tersambung, keamanan & beban 24 halaman diaudit, regression penuh lulus, katalog owner tersinkron, produksi `makeitbetter.my.id` melaporkan versi `1.4.0`. Sisa satu item owner: **4.9** demo layout + screenshot.
+**Status keseluruhan:** 🟢 **FASE 0–5.8 SELESAI; RILIS 1.4.0 LIVE; PATCH 1.4.1 LOKAL (BELUM DEPLOY)** — LeafThrough sudah dijual (`orderable: true`, `minBuild=1.4.0`), produksi `makeitbetter.my.id` melaporkan `1.4.0`. Patch `1.4.1` menambahkan `ownerVisible` agar app Majalah tetap terlihat di panel admin owner saat template aktif masih `os-desktop`; belum di-deploy. Sisa satu item owner: **4.9** demo layout + screenshot.
 **Repo kerja:** `C:\Users\USER\Documents\tamplate-portofolio`
 **Branch:** `main` · **HEAD Fase 5:** `d027b41` · **HEAD Fase 4:** `691442d` + `4031da6` (import dinamis renderer) · **arsip:** `archive/leafthrough-d1` (`e85dfb9`)
 **Rilis target:** `1.4.0` (versi kode sudah 1.4.0; belum di-deploy)
@@ -71,8 +71,8 @@ Agent berikutnya **dilarang mulai dari nol**. Baca handoff, cek git, lanjutkan d
 | 5 | Hardening, test penuh, dokumentasi, rilis | 🟢 5.1–5.7 selesai & live; 5.8 dilewati owner | `d027b41` + deploy Worker `15b98633` | 2026-12-08 |
 
 **Fase berjalan:** — (semua fase agent selesai; 5.8 dilewati owner; 4.9 milik owner)
-**Fase terakhir selesai:** Fase 5.7 (deploy produksi 1.4.0 + bootstrap + smoke) — 2026-12-08
-**Next action:** owner mengerjakan 4.9 (demo layout + `public/landing/leafthrough.webp`); tidak ada deploy ulang tanpa perintah baru.
+**Fase terakhir selesai:** Patch 1.4.1 (ownerVisible app Majalah) — 2026-12-08
+**Next action:** owner memakai app Majalah di panel admin lokal untuk menyusun demo 4.9; deploy patch 1.4.1 hanya jika owner memerintahkan.
 
 ---
 
@@ -806,6 +806,7 @@ Setelah satu fase selesai, lakukan **semua** ini:
 | 2026-12-08 | 5 | agent | 🟢 Selesai (5.1–5.6) | Audit keamanan (XSS/URL/media/payload/auth/CSRF/concurrency) + fix `URIError` percent-encoding → 400 + test regresi; benchmark 24 halaman (desktop 1.848 ms / mobile CPU 4× 4.525 ms, heap ~1,6 MB, 0 overflow); regression penuh `tsc`/`eslint`/`npm test` 173 file 1.447 test/build; browser matrix publik/produk/checkout/auth + fix Esc panel demo + test Esc; hapus route debug `/admin/debug/leafthrough`; dokumentasi final (tracker/INDEX/CHANGELOG/AGENTS/operations). 5.7–5.8 menunggu perintah deploy owner | `src/lib/services/magazineLayoutService.ts`, `LeafThroughDemo.tsx`, test baru, `src/app/admin/debug/leafthrough/` dihapus, CHANGELOG/AGENTS/operations/tracker | `tsc` 0; `eslint` 0; `vitest` 173 file / 1.447 test PASS; `npm run build` sukses (route debug hilang, `/preview/leafthrough` statis); browser matrix 0 error/0 overflow; auth 401/307 | 4.9 owner + deploy 5.7–5.8 |
 | 2026-12-08 | 5.7 | agent | 🟢 Deployed | Perintah owner: backup D1 (18 tabel, 89 baris) → `npm run deploy` sukses (Worker `15b98633-f289-485d-8e10-34979468ece0`) → `npm run cf:bootstrap` (katalog + leafthrough) → smoke produksi. Health 1.3.101 → **1.4.0**. Semua route 200; browser desktop/mobile 0 error/0 overflow | `backups/d1/2026-12-08T05-01-37-077Z/`, worker `portfolio-os-template`, tracker + INDEX | `/api/health` 1.4.0; `/` 27.986 B; `/preview/leafthrough` 24.458 B; checkout 25.242 B; `/admin/desktop` 307; 3 preview lain 200 | 5.8 site uji (keputusan owner) + 4.9 owner |
 | 2026-12-08 | 5.8 | agent | 🟢 Dilewati (owner) | Owner memilih melewati verifikasi site uji gladi: gladi tetap v1.3.90 + `os-desktop`; tidak ada deploy gladi, entitlement, atau order uji. Checkout & auth produksi sudah diverifikasi di 5.7 | tracker + INDEX | Keputusan owner dicatat | 4.9 owner (demo + screenshot) |
+| 2026-12-08 | 1.4.1 | agent | 🟢 Selesai (lokal) | Owner tidak melihat app Majalah di panel admin lokal karena `sites.active_template_key='os-desktop'` dan `templateScope: ['leafthrough']`. Tambah flag `ownerVisible` + mode owner pada filter; app Majalah kini terlihat di deployment owner semua template, klien tidak berubah. Versi `1.4.1` + CHANGELOG | `src/app/admin/desktop/{types,templateScope,registry,useAdminDesktop,WindowContentRenderer}.ts(x)`, 2 test, `CHANGELOG.md`, `src/lib/constants.ts`, AGENTS, tracker | `vitest` 4 file / 34 test PASS; `tsc` 0; `eslint` 0; `npm run build` belum dijalankan (dev server owner aktif di port 3000, guard build menolak) | deploy 1.4.1 menunggu perintah owner |
 
 ---
 
@@ -814,8 +815,8 @@ Setelah satu fase selesai, lakukan **semua** ini:
 > Diisi ulang setiap sesi berhenti. Jangan hapus riwayat Log Eksekusi.
 
 **Tanggal:** 2026-12-08
-**Fase:** 5.1–5.7 selesai & **rilis 1.4.0 sudah di-deploy ke produksi**; 5.8 **dilewati atas keputusan owner**. Sisa: 4.9 demo (owner).
-**Status:** Produksi `https://makeitbetter.my.id` melaporkan versi **1.4.0**; health, homepage, preview, checkout, login, dan tiga preview template lain 200. `orderable: true` aktif di storefront. Gladi tetap v1.3.90 + `os-desktop` (tidak diubah).
+**Fase:** 5.1–5.7 selesai & **rilis 1.4.0 sudah di-deploy ke produksi**; 5.8 **dilewati atas keputusan owner**. Patch **1.4.1** (ownerVisible app Majalah) selesai di lokal, belum deploy. Sisa: 4.9 demo (owner).
+**Status:** Produksi `https://makeitbetter.my.id` melaporkan versi **1.4.0**; health, homepage, preview, checkout, login, dan tiga preview template lain 200. `orderable: true` aktif di storefront. Gladi tetap v1.3.90 + `os-desktop` (tidak diubah). Kode lokal = `1.4.1`.
 
 **Yang selesai di Fase 5 (2026-12-08):**
 - **5.1 Audit keamanan:** tidak ada `dangerouslySetInnerHTML`/`innerHTML`/`eval`/`new Function`/`document.write` di jalur majalah; teks plain-text React, skema Zod ketat (`strictObject`, teks ≤2.000, warna regex), URL hanya `http(s)`/root-relative/email, `isSafeBackgroundImageUrl` menolak kutip/backslash/newline sebelum CSS `url()`. Guard media menolak `/sites/<site-lain>/…`; bug percent-encoding rusak (`/sites/%/…`) yang bisa `URIError` → 500 **diperbaiki jadi 400** + test regresi. Payload 256 KB (413 sebelum parse), maks 24 halaman × 40 blok, auth sesi admin (401), CSRF global middleware, query D1 parameterized, audit log tanpa data sensitif. Risiko residual diterima: CAS versi `baseVersion` bukan atomik (dua PUT benar-benar simultan bisa last-write-wins; dampak rendah untuk 1 admin).
@@ -826,6 +827,7 @@ Setelah satu fase selesai, lakukan **semua** ini:
 - **5.6 Versi:** `src/lib/constants.ts` dan CHANGELOG `1.4.0`.
 - **5.7 Deploy produksi (perintah owner 2026-12-08):** backup D1 owner `backups/d1/2026-12-08T05-01-37-077Z/d1-backup.json` (18 tabel, 89 baris) → `npm run deploy` sukses (Worker `portfolio-os-template`, Version ID `15b98633-f289-485d-8e10-34979468ece0`) → `npm run cf:bootstrap` sukses (katalog: os-desktop, infinite-canvas, spatial-gallery, leafthrough) → smoke produksi.
 - **5.8 (keputusan owner 2026-12-08):** verifikasi site uji gladi **dilewati**. Gladi tetap v1.3.90 + `os-desktop`; tidak ada deploy, entitlement, atau order uji yang dibuat. Checkout & auth produksi sudah tercakup di 5.7.
+- **Patch 1.4.1 (2026-12-08):** owner melaporkan app Majalah tidak terlihat di panel admin lokal karena site owner masih `active_template_key='os-desktop'`. Ditambahkan flag `ownerVisible` + parameter `ownerMode` pada filter template; app Majalah kini tampil di deployment owner untuk semua template, klien tetap tersaring. Test 3 file / 28 PASS; `tsc`/`eslint` 0. Belum deploy.
 - **Kebersihan rilis:** route debug `/admin/debug/leafthrough` dihapus; panel pengaturan & dialog kode demo LeafThrough bisa ditutup dengan Esc (+ test).
 
 **Bukti verifikasi (lokal + produksi):**
@@ -837,20 +839,21 @@ Setelah satu fase selesai, lakukan **semua** ini:
 
 **Yang belum / sisa:**
 - **4.9 (owner):** susun demo layout majalah layak jual di editor admin, publish, lalu ganti `public/landing/leafthrough.webp`. Agent tidak menulis konten ke D1 owner tanpa izin. Landing saat ini masih memakai screenshot artwork lama.
+- **Deploy 1.4.1 (owner):** patch `ownerVisible` sudah di lokal; produksi masih `1.4.0`. Deploy hanya setelah owner memerintahkan.
 - **5.8:** dilewati atas keputusan owner; tidak ada tindakan lanjutan. Jika kelak ingin diuji, perlu deploy gladi 1.4.0 + entitlement lewat portal (membuat order uji) — jangan `--force`/SQL manual.
 
 **Peringatan untuk agent berikutnya:**
 1. Baca Bab 0; jangan mulai dari nol.
-2. Rilis 1.4.0 **sudah live**; jangan deploy ulang tanpa perintah owner.
+2. Rilis 1.4.0 **sudah live**; kode lokal `1.4.1` belum deploy. Jangan deploy tanpa perintah owner.
 3. Jangan mengubah D1 owner produksi untuk 4.9 tanpa izin; gunakan site uji/gladi.
 4. Jangan hapus branch `archive/leafthrough-d1`; jangan cherry-pick masonry `pages.tsx`.
 5. Jika menambah kolom/tabel bersama, sinkronkan `SHARED_SCHEMA_QUERIES` dan `D1_SCHEMA_QUERIES`.
 6. Rollback aplikasi = deploy ulang commit v1.3.104; data `site_settings` draft/published/version tidak dihapus dan diabaikan build lama.
 
 **3 langkah berikutnya:**
-1. Owner menyelesaikan 4.9 (demo layout + screenshot baru).
-2. Tidak ada deploy ulang tanpa perintah baru; rilis 1.4.0 sudah live.
-3. Jika owner ingin uji klien: deploy gladi 1.4.0 + catat entitlement lewat portal (order uji), lalu verifikasi homepage/editornya.
+1. Owner menyelesaikan 4.9 (demo layout + screenshot baru) memakai app Majalah yang kini terlihat di panel owner.
+2. Jika owner setuju, deploy patch `1.4.1` agar `ownerVisible` juga aktif di produksi.
+3. Jika owner ingin uji klien: deploy gladi 1.4.1 + catat entitlement lewat portal (order uji), lalu verifikasi homepage/editornya.
 
 ---
 

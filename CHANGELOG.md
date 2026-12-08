@@ -3,6 +3,13 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.4.1] - 2026-12-08
+
+### Panel Admin Owner: Editor Majalah Selalu Terlihat
+
+- App **Majalah** kini memakai flag `ownerVisible`: di deployment owner app tetap tampil di desktop admin meskipun `sites.active_template_key` masih template lain (mis. `os-desktop`), sehingga owner bisa menyiapkan demo LeafThrough tanpa mengganti homepage. Di site klien perilakunya tidak berubah — app tetap hanya muncul saat template aktif `leafthrough`.
+- Filter `templateScope` menerima mode owner (fail-closed untuk klien) + test registry/filter desktop admin diperbarui.
+
 ## [1.4.0] - 2026-12-07
 
 ### LeafThrough: Template Majalah 3D yang Bisa Diedit & Dijual

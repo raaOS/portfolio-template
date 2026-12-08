@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import type { AdminWindowState, AdminDesktopActions } from './types';
-import { ADMIN_ZONES } from './registry';
+import { ADMIN_ZONES, OWNER_DEPLOYMENT } from './registry';
 import { filterZonesByTemplate } from './templateScope';
 import { useActiveTemplate } from './useActiveTemplate';
 
@@ -51,7 +51,7 @@ export function useAdminDesktop() {
   // tidak ditampilkan template aktif disaring keluar sebelum desktop dibentuk.
   const { activeTemplate, isLoaded: isTemplateLoaded } = useActiveTemplate();
   const zones = useMemo(
-    () => filterZonesByTemplate(ADMIN_ZONES, activeTemplate),
+    () => filterZonesByTemplate(ADMIN_ZONES, activeTemplate, OWNER_DEPLOYMENT),
     [activeTemplate]
   );
 

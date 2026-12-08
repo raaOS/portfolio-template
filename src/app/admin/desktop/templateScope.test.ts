@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AdminApp, AdminZone, TemplateScope } from './types';
 import { filterZonesByTemplate, getTemplateScopeLabel } from './templateScope';
 
-function makeApp(id: string, templateScope?: TemplateScope[]): AdminApp {
+function makeApp(id: string, templateScope?: TemplateScope[], ownerVisible?: boolean): AdminApp {
   return {
     id,
     label: id,
@@ -12,6 +12,7 @@ function makeApp(id: string, templateScope?: TemplateScope[]): AdminApp {
     defaultWidth: 800,
     defaultHeight: 600,
     ...(templateScope ? { templateScope } : {}),
+    ...(ownerVisible ? { ownerVisible } : {}),
   };
 }
 
@@ -73,6 +74,28 @@ describe('filterZonesByTemplate', () => {
     }));
     const result = filterZonesByTemplate(zones, 'leafthrough');
     expect(result[0].apps.map((a) => a.id)).toEqual(['projects', 'magazine']);
+  });
+
+  it('owner mode: app ownerVisible tetap tampil walau template aktif lain', () => {
+    const zones = makeZones().map((zone) => ({
+      ...zone,
+      apps: [...zone.apps, makeApp('magazine', ['leafthrough'], true)],
+    }));
+
+    const owner = filterZonesByTemplate(zones, 'os-desktop', true);
+    expect(owner[0].apps.map((a) => a.id)).toContain('magazine');
+
+    const client = filterZonesByTemplate(zones, 'os-desktop', false);
+    expect(client[0].apps.map((a) => a.id)).not.toContain('magazine');
+  });
+
+  it('owner mode tidak menggandakan app saat template aktifnya cocok', () => {
+    const zones = makeZones().map((zone) => ({
+      ...zone,
+      apps: [...zone.apps, makeApp('magazine', ['leafthrough'], true)],
+    }));
+    const result = filterZonesByTemplate(zones, 'leafthrough', true);
+    expect(result[0].apps.filter((a) => a.id === 'magazine')).toHaveLength(1);
   });
 
   it('zona yang kehabisan app ikut hilang', () => {

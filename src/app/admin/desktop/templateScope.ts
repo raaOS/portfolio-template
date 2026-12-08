@@ -22,10 +22,16 @@ export type ActiveTemplateKey = TemplateScope;
  * Saring zona + app berdasarkan template aktif deployment.
  * App tanpa `templateScope` dianggap "semua template" (selalu lolos).
  * Zona yang kehabisan app ikut hilang (pola sama dengan filter ownerOnly).
+ *
+ * `ownerMode` hanya `true` di deployment owner. Di mode itu app dengan
+ * `ownerVisible: true` tetap tampil walau template aktifnya lain — dipakai
+ * owner untuk menyiapkan konten template sebelum mengganti template aktif.
+ * Di site klien `ownerMode=false`, jadi filter tetap ketat seperti biasa.
  */
 export function filterZonesByTemplate(
   zones: AdminZone[],
-  activeTemplate: ActiveTemplateKey | null | undefined
+  activeTemplate: ActiveTemplateKey | null | undefined,
+  ownerMode = false
 ): AdminZone[] {
   if (!activeTemplate) return zones;
 
@@ -33,7 +39,10 @@ export function filterZonesByTemplate(
     .map((zone) => ({
       ...zone,
       apps: zone.apps.filter(
-        (app) => !app.templateScope || app.templateScope.includes(activeTemplate)
+        (app) =>
+          !app.templateScope ||
+          app.templateScope.includes(activeTemplate) ||
+          (ownerMode && app.ownerVisible === true)
       ),
     }))
     .filter((zone) => zone.apps.length > 0);

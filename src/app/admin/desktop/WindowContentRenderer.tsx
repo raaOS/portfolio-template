@@ -3,7 +3,7 @@
 import React, { Suspense } from 'react';
 import dynamic from 'next/dynamic';
 import AdminLoading from '@/components/admin/AdminLoading';
-import { ADMIN_ZONES } from './registry';
+import { ADMIN_ZONES, OWNER_DEPLOYMENT } from './registry';
 import { filterZonesByTemplate, getTemplateScopeLabel } from './templateScope';
 import { useActiveTemplate } from './useActiveTemplate';
 import type { AdminDesktopActions } from './types';
@@ -185,7 +185,7 @@ export default function WindowContentRenderer({
   if (appId.startsWith('folder-')) {
     const zoneId = appId.replace('folder-', '');
     // Zona disaring runtime per template aktif (sinkron dengan ubin desktop)
-    const zone = filterZonesByTemplate(ADMIN_ZONES, activeTemplate).find(
+    const zone = filterZonesByTemplate(ADMIN_ZONES, activeTemplate, OWNER_DEPLOYMENT).find(
       (z) => z.id === zoneId
     );
     if (!zone) {
