@@ -264,7 +264,7 @@ export default function MediaPickerModal({
                         <img
                           src={item.url}
                           alt={item.label}
-                          className="h-full w-full object-cover transition group-hover:scale-105"
+                          className="h-full w-full object-cover transition"
                         />
                       </div>
                       <div className="p-1.5">

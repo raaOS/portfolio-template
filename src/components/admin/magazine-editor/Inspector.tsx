@@ -26,6 +26,8 @@ import {
 import type { AboutData } from '@/types/about';
 import type { Project } from '@/types/projects';
 import MediaPickerModal from './MediaPickerModal';
+import SlidingSegmented from './SlidingSegmented';
+import SmoothSelect from './SmoothSelect';
 
 interface InspectorProps {
   doc: MagazineDoc;
@@ -57,6 +59,20 @@ const SECTION_OPTIONS: Array<{ value: '' | MagazineSection; label: string }> = [
   { value: 'experience', label: 'Experience (#experience)' },
   { value: 'contact', label: 'Contact (#contact)' },
 ];
+
+const BACKGROUND_OPTIONS = [
+  { value: 'paper', label: 'Kertas' },
+  { value: 'solid', label: 'Solid' },
+  { value: 'image', label: 'Gambar' },
+] as const;
+
+const THEME_TOKENS = ['ink', 'paper', 'accent'] as const;
+
+const THEME_LABELS: Record<(typeof THEME_TOKENS)[number], string> = {
+  ink: 'Tinta',
+  paper: 'Kertas',
+  accent: 'Aksen',
+};
 
 const BLOCK_LABELS: Record<MagazineBlockType, string> = {
   text: 'Teks',
@@ -170,29 +186,20 @@ export default function Inspector({
           ) : null}
         </div>
 
-        <label className="mt-3 block">
-          <span className="font-medium text-[#424245]">Target Navigasi Header (Section)</span>
-          <select
+        <div className="mt-3">
+          <SmoothSelect
+            label="Target Navigasi Header (Section)"
             value={page.section || ''}
-            onChange={(e) => {
-              const val = e.target.value as '' | MagazineSection;
+            options={SECTION_OPTIONS}
+            onChange={(val) =>
               onUpdatePage((prev) => ({
                 ...prev,
                 section: val || undefined,
-              }));
-            }}
-            className="mt-1 w-full rounded-md border border-black/10 bg-white px-2.5 py-1.5 text-[12px] focus:border-[#0071e3] focus:outline-none"
-          >
-            {SECTION_OPTIONS.map((opt) => (
-              <option key={opt.value || 'none'} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          <p className="mt-1 text-[11px] text-[#86868b]">
-            Menu navigasi publik melompat ke halaman pertama yang memakai section ini.
-          </p>
-        </label>
+              }))
+            }
+            hint="Menu navigasi publik melompat ke halaman pertama yang memakai section ini."
+          />
+        </div>
       </div>
 
       <div className="border-t border-black/[0.06] pt-4">
@@ -200,39 +207,28 @@ export default function Inspector({
           Latar Halaman
         </span>
 
-        <div className="mt-2 grid grid-cols-3 gap-1">
-          {(['paper', 'solid', 'image'] as const).map((kind) => {
-            const active = (page.background?.kind || 'paper') === kind;
-            return (
-              <button
-                key={kind}
-                type="button"
-                onClick={() =>
-                  onUpdatePage((prev) => ({
-                    ...prev,
-                    background:
-                      kind === 'solid'
-                        ? { kind: 'solid', value: prev.background?.value || doc.theme.paper }
-                        : kind === 'image'
-                          ? {
-                              kind: 'image',
-                              value:
-                                prev.background?.kind === 'image' ? prev.background.value : '',
-                            }
-                          : { kind: 'paper' },
-                  }))
-                }
-                className={`rounded-md border px-2 py-1.5 text-[11px] font-medium capitalize ${
-                  active
-                    ? 'border-[#0071e3] bg-[#e8f2ff] text-[#0071e3]'
-                    : 'border-black/[0.06] bg-white text-[#424245] hover:bg-black/[0.03]'
-                }`}
-              >
-                {kind === 'paper' ? 'Kertas' : kind === 'solid' ? 'Solid' : 'Gambar'}
-              </button>
-            );
-          })}
-        </div>
+        <SlidingSegmented
+          ariaLabel="Latar halaman"
+          variant="chips"
+          value={page.background?.kind || 'paper'}
+          options={BACKGROUND_OPTIONS}
+          onChange={(kind) =>
+            onUpdatePage((prev) => ({
+              ...prev,
+              background:
+                kind === 'solid'
+                  ? { kind: 'solid', value: prev.background?.value || doc.theme.paper }
+                  : kind === 'image'
+                    ? {
+                        kind: 'image',
+                        value:
+                          prev.background?.kind === 'image' ? prev.background.value : '',
+                      }
+                    : { kind: 'paper' },
+            }))
+          }
+          className="mt-2"
+        />
 
         {page.background?.kind === 'solid' ? (
           <label className="mt-3 flex items-center justify-between gap-2">
@@ -304,25 +300,42 @@ export default function Inspector({
         <span className="text-[11px] font-semibold tracking-[0.08em] text-[#86868b] uppercase">
           Tema Majalah
         </span>
-        <div className="mt-2 space-y-2">
-          {(['ink', 'paper', 'accent'] as const).map((token) => (
-            <label key={token} className="flex items-center justify-between">
-              <span className="capitalize text-[#424245]">
-                {token === 'ink' ? 'Tinta' : token === 'paper' ? 'Kertas' : 'Aksen'}
-              </span>
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="color"
-                  value={doc.theme[token]}
-                  onChange={(e) => onUpdateTheme({ [token]: e.target.value })}
-                  className="h-6 w-8 cursor-pointer rounded-md border border-black/10"
-                />
-                <span className="w-16 font-mono text-[11px] text-[#6e6e73]">
-                  {doc.theme[token]}
+        <div className="mt-2 overflow-hidden rounded-lg border border-black/[0.06] bg-white">
+          {THEME_TOKENS.map((token, index) => {
+            const hex = VALID_HEX_COLOR.test(doc.theme[token])
+              ? doc.theme[token]
+              : '#000000';
+            return (
+              <label
+                key={token}
+                className={`flex items-center justify-between gap-3 px-2.5 py-2 ${
+                  index > 0 ? 'border-t border-black/[0.06]' : ''
+                }`}
+              >
+                <span className="text-[#424245]">{THEME_LABELS[token]}</span>
+                <span className="flex items-center gap-2">
+                  <span
+                    className="relative block h-6 w-8 overflow-hidden rounded-[6px] border border-black/10 shadow-[0_1px_1px_rgba(0,0,0,0.04)]"
+                    style={{ backgroundColor: hex }}
+                  >
+                    <input
+                      type="color"
+                      value={hex}
+                      onChange={(e) => onUpdateTheme({ [token]: e.target.value })}
+                      aria-label={`Warna ${THEME_LABELS[token]}`}
+                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                    />
+                  </span>
+                  <span
+                    className="w-[64px] text-right font-mono text-[11px] tabular-nums text-[#86868b]"
+                    title={hex}
+                  >
+                    {hex}
+                  </span>
                 </span>
-              </div>
-            </label>
-          ))}
+              </label>
+            );
+          })}
         </div>
       </div>
     </div>
@@ -416,7 +429,7 @@ export default function Inspector({
                     const val = Math.round(parseNumericInput(e.target.value, block[key]));
                     onUpdateBlock(block.id, (prev) => clampBlockBounds({ ...prev, [key]: val }));
                   }}
-                  className="w-full bg-transparent font-mono text-[12px] text-[#1d1d1f] focus:outline-none"
+                  className="w-full bg-transparent font-mono text-[12px] text-[#1d1d1f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50"
                 />
               </label>
             ))}
@@ -438,6 +451,7 @@ export default function Inspector({
               rows={4}
               maxLength={MAGAZINE_MAX_TEXT_LENGTH}
               value={block.content.text || ''}
+              aria-label="Isi teks blok"
               onChange={(e) => patchContent({ text: e.target.value })}
               placeholder="Ketik plain text (double-click di kanvas juga bisa)..."
               className="mt-1.5 w-full rounded-md border border-black/10 p-2 text-[12px] focus:border-[#0071e3] focus:outline-none"
@@ -538,6 +552,7 @@ export default function Inspector({
               <input
                 type="text"
                 value={projectSearch}
+                aria-label="Cari karya"
                 onChange={(e) => setProjectSearch(e.target.value)}
                 placeholder="Cari judul karya..."
                 className="w-full rounded-md border border-black/10 py-1 pr-2 pl-7 text-[12px]"
@@ -828,6 +843,7 @@ export default function Inspector({
                   setAction({ kind: 'url', value: normalizeActionUrl(e.target.value) })
                 }
                 placeholder="https://example.com"
+                aria-label="URL tautan"
                 className="w-full rounded-md border border-black/10 h-8 px-2 font-mono text-[11px] tabular-nums"
               />
             ) : null}
@@ -840,6 +856,7 @@ export default function Inspector({
                   setAction({ kind: 'email', value: normalizeActionUrl(e.target.value) })
                 }
                 placeholder="nama@domain.com"
+                aria-label="Alamat email tautan"
                 className="w-full rounded-md border border-black/10 h-8 px-2 font-mono text-[11px] tabular-nums"
               />
             ) : null}

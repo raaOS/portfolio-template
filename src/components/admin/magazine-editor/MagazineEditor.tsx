@@ -65,6 +65,7 @@ import Inspector from './Inspector';
 import LayerList from './LayerList';
 import PageStrip from './PageStrip';
 import PreviewDialog from './PreviewDialog';
+import SlidingSegmented from './SlidingSegmented';
 import { useAutosave } from './hooks/useAutosave';
 import { useEditorHistory } from './hooks/useEditorHistory';
 import type { BlockBox } from './snapGuides';
@@ -544,7 +545,7 @@ export default function MagazineEditor() {
                 if (e.target.value === 'fit') handleFitZoom();
                 else setZoom(Number(e.target.value));
               }}
-              className="h-7 rounded-md bg-transparent px-1 text-[11px] font-medium tabular-nums text-[#6e6e73] transition-colors hover:text-[#1d1d1f] focus:outline-none"
+              className="h-7 rounded-md bg-transparent px-1 text-[11px] font-medium tabular-nums text-[#6e6e73] transition-colors hover:text-[#1d1d1f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50"
             >
               <option value="fit">Fit</option>
               {!ZOOM_PRESETS.includes(zoom as (typeof ZOOM_PRESETS)[number]) ? (
@@ -716,30 +717,15 @@ export default function MagazineEditor() {
         {/* Left Sidebar: Pages & Layers */}
         <aside className="flex w-[236px] shrink-0 flex-col border-r border-black/[0.06] bg-[#fbfbfd]">
           <div className="p-3 pb-2">
-            <div className="flex rounded-lg bg-black/[0.04] p-0.5">
-              <button
-                type="button"
-                onClick={() => setLeftTab('pages')}
-                className={`h-7 flex-1 rounded-[7px] text-[11px] font-medium transition-colors ${
-                  leftTab === 'pages'
-                    ? 'bg-white text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
-                    : 'text-[#6e6e73] hover:text-[#1d1d1f]'
-                }`}
-              >
-                Halaman
-              </button>
-              <button
-                type="button"
-                onClick={() => setLeftTab('layers')}
-                className={`h-7 flex-1 rounded-[7px] text-[11px] font-medium transition-colors ${
-                  leftTab === 'layers'
-                    ? 'bg-white text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
-                    : 'text-[#6e6e73] hover:text-[#1d1d1f]'
-                }`}
-              >
-                Layer ({activePage.blocks.length})
-              </button>
-            </div>
+            <SlidingSegmented
+              ariaLabel="Panel halaman dan layer"
+              value={leftTab}
+              onChange={setLeftTab}
+              options={[
+                { value: 'pages', label: 'Halaman' },
+                { value: 'layers', label: `Layer (${activePage.blocks.length})` },
+              ]}
+            />
           </div>
 
           <div className="magazine-panel-scroll min-h-0 flex-1 overflow-y-auto">

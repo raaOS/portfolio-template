@@ -108,7 +108,7 @@ export default function PreviewDialog({
       >
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ded8ca] bg-[#fffdf8] px-5 py-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 text-amber-800">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg text-amber-800">
               <BookOpen className="h-4 w-4" />
             </div>
             <div>
@@ -169,7 +169,7 @@ export default function PreviewDialog({
               </p>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#e2dbcb]">
                 <div
-                  className="h-full bg-[#77826a] transition-all"
+                  className="h-full bg-[#77826a] transition-[width]"
                   style={{ width: `${pct}%` }}
                 />
               </div>
@@ -184,7 +184,7 @@ export default function PreviewDialog({
               type="button"
               disabled={!ready || view.page <= 0}
               onClick={() => readerRef.current?.prev()}
-              className="rounded-full border border-[#ded8ca] bg-white p-2 text-[#6e6e73] transition-colors hover:border-[#1d1d1f]/30 hover:text-[#1d1d1f] disabled:opacity-40"
+              className="flex h-9 w-9 items-center justify-center text-[#6e6e73] transition-colors hover:text-[#1d1d1f] disabled:opacity-30"
               aria-label="Halaman sebelumnya"
             >
               <ArrowLeft className="h-4 w-4" />
@@ -196,7 +196,7 @@ export default function PreviewDialog({
               type="button"
               disabled={!ready || lastPage >= doc.pages.length}
               onClick={() => readerRef.current?.next()}
-              className="rounded-full border border-[#ded8ca] bg-white p-2 text-[#6e6e73] transition-colors hover:border-[#1d1d1f]/30 hover:text-[#1d1d1f] disabled:opacity-40"
+              className="flex h-9 w-9 items-center justify-center text-[#6e6e73] transition-colors hover:text-[#1d1d1f] disabled:opacity-30"
               aria-label="Halaman berikutnya"
             >
               <ArrowRight className="h-4 w-4" />

@@ -175,9 +175,13 @@ describe('MagazineEditor (MVP)', () => {
     });
 
     // Pilih section halaman di inspector (saat tidak ada blok terpilih)
-    const sectionSelect = screen.getByLabelText(/Target Navigasi Header/i);
-    fireEvent.change(sectionSelect, { target: { value: 'experience' } });
-    expect(screen.getByText('#experience')).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('combobox', { name: /Target Navigasi Header/i })
+    );
+    fireEvent.click(
+      await screen.findByRole('option', { name: /Experience \(#experience\)/i })
+    );
+    expect(await screen.findByText('#experience')).toBeInTheDocument();
 
     // Tambah blok Karya lalu pilih karya dari picker
     fireEvent.click(screen.getByRole('button', { name: 'Karya' }));
