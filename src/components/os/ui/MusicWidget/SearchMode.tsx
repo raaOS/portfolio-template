@@ -62,7 +62,7 @@ export default function SearchMode({
         <input
           type="text"
           placeholder="Cari lagu di YouTube..."
-          value={searchQuery}
+          value={searchQuery} aria-label="Cari lagu di YouTube"
           onChange={onSearchChange}
           className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-black/5 dark:bg-white/10 pl-9 pr-9 text-[11px] font-semibold text-black dark:text-white outline-none placeholder:text-black/45 dark:placeholder:text-white/45 focus:border-zinc-300 dark:focus:border-zinc-700 focus:bg-black/8 dark:focus:bg-white/15"
         />

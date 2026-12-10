@@ -59,7 +59,20 @@ export function CanvasCardInner({
     <div
       ref={(element) => registerCardRef(item.key, element)}
       data-canvas-card={item.key}
-      className="group pointer-events-auto absolute left-1/2 top-1/2 cursor-pointer"
+      role="button"
+      tabIndex={0}
+      aria-label={item.project.title}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          if (onSelectProject) {
+            onSelectProject(item.project);
+          } else {
+            router.push(buildTenantProjectDetailHref(pathname, item.project.slug));
+          }
+        }
+      }}
+      className="group pointer-events-auto absolute left-1/2 top-1/2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
       style={{
         width: CARD_WIDTH,
         height: CARD_WIDTH / aspectRatio,

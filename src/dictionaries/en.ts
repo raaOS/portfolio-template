@@ -3,7 +3,7 @@ import type { Dictionary } from './id';
 export const en: Dictionary = {
   common: {
     loading: 'Loading...',
-    error: 'Something went wrong',
+    error: 'Action failed',
     retry: 'Retry',
     close: 'Close',
     minimize: 'Minimize',

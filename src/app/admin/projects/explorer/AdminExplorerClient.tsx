@@ -405,7 +405,7 @@ export default function AdminExplorerClient() {
                 type="text"
                 placeholder="Cari folder atau file..."
                 className="w-full rounded-lg border border-gray-100 bg-gray-50 py-2 pl-10 pr-4 text-sm transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:w-64"
-                value={searchQuery}
+                value={searchQuery} aria-label="Cari folder atau file"
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
@@ -534,8 +534,20 @@ export default function AdminExplorerClient() {
                     <tr key={node.id} className="group transition-colors hover:bg-gray-50">
                       <td className="whitespace-nowrap px-6 py-4">
                         <div
-                          className="flex cursor-pointer items-center gap-3 transition-colors group-hover:text-blue-600"
+                          role="button"
+                          tabIndex={node.type === 'folder' ? 0 : -1}
+                          aria-disabled={node.type !== 'folder'}
+                          className="flex cursor-pointer items-center gap-3 transition-colors group-hover:text-blue-600 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-600"
                           onClick={() => node.type === 'folder' && navigateTo(node.id)}
+                          onKeyDown={(event) => {
+                            if (
+                              (event.key === 'Enter' || event.key === ' ') &&
+                              node.type === 'folder'
+                            ) {
+                              event.preventDefault();
+                              navigateTo(node.id);
+                            }
+                          }}
                         >
                           <div
                             className={`rounded-lg p-2 ${node.type === 'folder' ? 'bg-blue-50 text-blue-500' : 'bg-gray-50 text-gray-500'}`}

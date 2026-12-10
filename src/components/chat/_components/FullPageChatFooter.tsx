@@ -62,8 +62,8 @@ export default function FullPageChatFooter({
           ref={inputRef}
           type="text"
           placeholder={t.chat.inputPlaceholder}
-          className="w-full border-none bg-transparent text-[14.5px] text-[#111b21] outline-none placeholder:text-[#8696a0] focus:outline-none dark:text-[#e9edef]"
-          value={inputValue}
+          className="w-full border-none bg-transparent text-[14.5px] text-[#111b21] outline-none placeholder:text-[#8696a0] focus-visible:ring-2 focus-visible:ring-[#00a884] dark:text-[#e9edef]"
+          value={inputValue} aria-label={t.chat.inputPlaceholder}
           onChange={(e) => {
             setInputValue(e.target.value);
           }}

@@ -42,7 +42,7 @@ describe('ErrorBoundary components', () => {
     );
 
     fireEvent.click(screen.getByText('Refresh Page'));
-    expect(screen.getByText('Something went wrong')).toBeInTheDocument();
+    expect(screen.getByText('This page failed to load')).toBeInTheDocument();
     expect(reloadSpy).toHaveBeenCalled();
     consoleErrorSpy.mockRestore();
   });

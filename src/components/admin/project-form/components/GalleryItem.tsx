@@ -18,13 +18,23 @@ export default function GalleryItem({ item, onRemove, onToggleActive }: GalleryI
 
   return (
     <div
-      className={`group relative overflow-hidden rounded border bg-slate-950 transition-all ${
+      className={`group relative overflow-hidden rounded border bg-slate-950 transition-colors ${
         item.isActive === false ? 'border-slate-200 opacity-40 grayscale' : 'border-slate-800'
       }`}
     >
       <div
-        className="relative flex aspect-square cursor-pointer items-center justify-center"
+        role="button"
+        tabIndex={0}
+        aria-pressed={item.isActive !== false}
+        aria-label={isVideo ? 'Aktifkan atau nonaktifkan video galeri' : 'Aktifkan atau nonaktifkan gambar galeri'}
+        className="relative flex aspect-square cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
         onClick={onToggleActive}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onToggleActive();
+          }
+        }}
       >
         {isVideo ? (
           <video src={item.src} className="h-full w-full object-cover" muted />

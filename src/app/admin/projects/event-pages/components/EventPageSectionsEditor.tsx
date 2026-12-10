@@ -63,13 +63,13 @@ export default function EventPageSectionsEditor({
 
               <div className="grid gap-3 lg:grid-cols-2">
                 <input
-                  value={section.title}
+                  value={section.title} aria-label="Judul section"
                   onChange={(event) => onUpdateSection(section.id, 'title', event.target.value)}
                   className="rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                   placeholder="Judul section"
                 />
                 <textarea
-                  value={section.body}
+                  value={section.body} aria-label="Isi section"
                   onChange={(event) => onUpdateSection(section.id, 'body', event.target.value)}
                   rows={3}
                   className="rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"

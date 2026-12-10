@@ -37,7 +37,7 @@ export function CommentForm({
           <div className="flex gap-2">
             <input
               type="text"
-              value={tempGuestName}
+              value={tempGuestName} aria-label="Nama tamu"
               onChange={(e) => setTempGuestName(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
@@ -52,7 +52,7 @@ export function CommentForm({
               type="button"
               onClick={handleSaveName}
               disabled={!tempGuestName.trim()}
-              className="rounded-full border-none bg-[#E60023] px-6 py-2.5 text-sm font-bold text-white shadow-sm outline-none transition-colors hover:bg-[#ad001b] disabled:opacity-50"
+              className="rounded-full border-none bg-[#E60023] px-6 py-2.5 text-sm font-bold text-white shadow-sm outline-none transition-colors hover:bg-[#ad001b] focus-visible:ring-2 focus-visible:ring-[#E60023] focus-visible:ring-offset-2 disabled:opacity-50"
             >
               Simpan
             </button>
@@ -78,7 +78,7 @@ export function CommentForm({
           <div className="relative">
             <input
               type="text"
-              value={commentText}
+              value={commentText} aria-label="Tulis komentar"
               onChange={(e) => setCommentText(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {

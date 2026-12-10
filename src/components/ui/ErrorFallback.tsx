@@ -15,8 +15,8 @@ interface ErrorFallbackProps {
 export function ErrorFallback({
   error,
   resetError,
-  title = 'Something went wrong',
-  description = 'An unexpected error occurred. Please try again.',
+  title = 'This screen did not finish loading',
+  description = 'Reload the page to try again. If it keeps failing, copy the error details and contact support.',
   showDetails = process.env.NODE_ENV === 'development',
   variant = 'page',
 }: ErrorFallbackProps) {
@@ -197,8 +197,8 @@ export function InlineErrorFallback({
     <ErrorFallback
       error={error}
       resetError={resetError}
-      title="Error"
-      description="Something went wrong."
+      title="This part failed to load"
+      description="Retry, or reload the page if it keeps failing."
       variant="inline"
       showDetails={false}
     />

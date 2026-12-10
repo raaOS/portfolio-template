@@ -150,7 +150,7 @@ export default function ProjectNarrative({ formData, updateField, errors }: Proj
                   {isCommercial ? 'Konteks / Tantangan' : 'Konsep / Filosofi'}
                 </label>
                 <textarea
-                  value={isCommercial ? formData.narrative.challenge : formData.narrative.concept}
+                  value={isCommercial ? formData.narrative.challenge : formData.narrative.concept} aria-label={isCommercial ? 'Konteks atau tantangan' : 'Konsep atau filosofi'}
                   onChange={(e) =>
                     isCommercial
                       ? handleNarrativeChange('challenge', e.target.value)
@@ -179,7 +179,7 @@ export default function ProjectNarrative({ formData, updateField, errors }: Proj
                   {isCommercial ? 'Solusi / Strategi' : 'Proses / Teknik'}
                 </label>
                 <textarea
-                  value={isCommercial ? formData.narrative.solution : formData.narrative.process}
+                  value={isCommercial ? formData.narrative.solution : formData.narrative.process} aria-label={isCommercial ? 'Solusi atau strategi' : 'Proses atau teknik'}
                   onChange={(e) =>
                     isCommercial
                       ? handleNarrativeChange('solution', e.target.value)
@@ -208,7 +208,7 @@ export default function ProjectNarrative({ formData, updateField, errors }: Proj
                   {isCommercial ? 'Dampak / Hasil' : 'Detail / Resepsi'}
                 </label>
                 <textarea
-                  value={isCommercial ? formData.narrative.impact : formData.narrative.detail}
+                  value={isCommercial ? formData.narrative.impact : formData.narrative.detail} aria-label={isCommercial ? 'Dampak atau hasil' : 'Detail atau resepsi'}
                   onChange={(e) =>
                     isCommercial
                       ? handleNarrativeChange('impact', e.target.value)

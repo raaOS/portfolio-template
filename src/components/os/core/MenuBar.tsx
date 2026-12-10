@@ -147,8 +147,16 @@ export default function MenuBar({
           </div>
         </div>
         <div
-          className="hidden max-w-[clamp(5rem,22vw,12rem)] cursor-pointer truncate whitespace-nowrap rounded px-2 py-1 font-bold transition-colors hover:bg-black/5 sm:block"
+          role="button"
+          tabIndex={0}
+          className="hidden max-w-[clamp(5rem,22vw,12rem)] cursor-pointer truncate whitespace-nowrap rounded px-2 py-1 font-bold transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black sm:block"
           onClick={onAbout}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              onAbout?.();
+            }
+          }}
           title={localizedActiveWindow}
         >
           {localizedActiveWindow}
@@ -163,8 +171,19 @@ export default function MenuBar({
           </div>
           <div
             ref={viewMenuRef}
-            className="relative"
+            role="button"
+            tabIndex={0}
+            aria-haspopup="menu"
+            aria-expanded={viewMenuOpen}
+            aria-label={t.menuBar.view}
+            className="relative rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
             onClick={() => setViewMenuOpen(!viewMenuOpen)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                setViewMenuOpen((open) => !open);
+              }
+            }}
           >
             <div className="flex cursor-default items-center gap-1 rounded px-2 py-1 transition-colors hover:bg-black/5 xl:px-3">
               {t.menuBar.view}
@@ -173,10 +192,20 @@ export default function MenuBar({
             {viewMenuOpen && (
               <div className="absolute left-0 top-full z-[1000] mt-1 min-w-[140px] rounded border border-gray-200 bg-white py-1 shadow-lg">
                 <div
-                  className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm transition-colors hover:bg-black/5"
+                  role="menuitemcheckbox"
+                  tabIndex={0}
+                  aria-checked={showGhostCursors}
+                  className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-black"
                   onClick={(e) => {
                     e.stopPropagation();
                     toggleGhostCursors();
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      toggleGhostCursors();
+                    }
                   }}
                 >
                   <Users
@@ -257,8 +286,17 @@ export default function MenuBar({
 
         {/* Icons */}
         <div
-          className="flex cursor-pointer items-center gap-2 sm:gap-3"
+          role="button"
+          tabIndex={0}
+          aria-label="Buka Control Center"
+          className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black sm:gap-3"
           onClick={onToggleControlCenter}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              onToggleControlCenter?.();
+            }
+          }}
         >
           <Search
             size={18}
@@ -291,10 +329,21 @@ export default function MenuBar({
 
         {/* Clock */}
         <div
-          className="flex cursor-pointer items-center gap-1 rounded px-1.5 py-1 font-medium transition-colors hover:bg-black/5 sm:gap-2 sm:px-2"
+          role="button"
+          tabIndex={0}
+          aria-label="Buka kalender"
+          aria-expanded={showCalendar}
+          className="flex cursor-pointer items-center gap-1 rounded px-1.5 py-1 font-medium transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black sm:gap-2 sm:px-2"
           onClick={(e) => {
             e.stopPropagation();
             setShowCalendar(!showCalendar);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              event.stopPropagation();
+              setShowCalendar(!showCalendar);
+            }
           }}
         >
           <span className="hidden lg:inline">{formattedDate}</span>

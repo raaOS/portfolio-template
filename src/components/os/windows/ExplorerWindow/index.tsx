@@ -489,7 +489,7 @@ export default function ExplorerWindow({
               <input
                 type="text"
                 placeholder="Search..."
-                value={searchQuery}
+                value={searchQuery} aria-label="Cari di folder"
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-32 rounded-md border border-transparent bg-black/5 py-1 pl-8 pr-3 text-xs outline-none transition-all focus:w-48 focus:border-black/20 dark:bg-white/5 dark:focus:border-white/20"
               />

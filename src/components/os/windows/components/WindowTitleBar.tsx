@@ -88,7 +88,7 @@ export function WindowTitleBar({
           }}
           onPointerDown={handleActionFocus}
           onDoubleClick={(e) => e.stopPropagation()}
-          className="relative flex h-6 min-h-[24px] w-6 min-w-[24px] items-center justify-center rounded-full p-0 outline-none transition-colors focus:outline-none focus:ring-0 active:outline-none"
+          className="relative flex h-6 min-h-[24px] w-6 min-w-[24px] items-center justify-center rounded-full p-0 outline-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/90 focus-visible:ring-offset-2 active:outline-none"
           aria-label="Close window"
         >
           <div className="relative flex h-3 w-3 items-center justify-center rounded-full border border-[#E0443E] bg-[#FF5F57] transition-all hover:brightness-95 active:brightness-90">
@@ -110,7 +110,7 @@ export function WindowTitleBar({
           }}
           onPointerDown={handleActionFocus}
           onDoubleClick={(e) => e.stopPropagation()}
-          className="relative flex h-6 min-h-[24px] w-6 min-w-[24px] items-center justify-center rounded-full p-0 outline-none transition-colors focus:outline-none focus:ring-0 active:outline-none"
+          className="relative flex h-6 min-h-[24px] w-6 min-w-[24px] items-center justify-center rounded-full p-0 outline-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/90 focus-visible:ring-offset-2 active:outline-none"
           aria-label="Minimize window"
         >
           <div className="relative flex h-3 w-3 items-center justify-center rounded-full border border-[#DDA335] bg-[#FEBC2E] transition-all hover:brightness-95 active:brightness-90">
@@ -137,7 +137,7 @@ export function WindowTitleBar({
             }}
             onPointerDown={handleActionFocus}
             onDoubleClick={(e) => e.stopPropagation()}
-            className="relative flex h-6 min-h-[24px] w-6 min-w-[24px] items-center justify-center rounded-full p-0 outline-none transition-colors focus:outline-none focus:ring-0 active:outline-none"
+            className="relative flex h-6 min-h-[24px] w-6 min-w-[24px] items-center justify-center rounded-full p-0 outline-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/90 focus-visible:ring-offset-2 active:outline-none"
             aria-label="Maximize window"
           >
             <div className="relative flex h-3 w-3 items-center justify-center rounded-full border border-[#22AA32] bg-[#28C840] transition-all hover:brightness-95 active:brightness-90">
@@ -234,7 +234,7 @@ export function WindowTitleBar({
             }}
             onPointerDown={handleActionFocus}
             onDoubleClick={(e) => e.stopPropagation()}
-            className={`rounded p-1 outline-none transition-colors focus:outline-none focus:ring-0 ${isPinned ? 'text-orange-600' : 'text-gray-400'}`}
+            className={`rounded p-1 outline-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/90 focus-visible:ring-offset-2 ${isPinned ? 'text-orange-600' : 'text-gray-400'}`}
             title={isPinned ? 'Unlock Position' : 'Pin/Lock Position'}
           >
             {isPinned ? <Lock size={12} /> : <Pin size={12} />}

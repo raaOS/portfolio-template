@@ -481,12 +481,12 @@ export default function Dock({
                         prefetch={true}
                         data-dock-focusable="true"
                         aria-label={item.label}
-                        className="flex items-end rounded-[18px] no-underline focus-visible:outline-none"
+                        className="flex items-end rounded-[18px] no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2"
                       >
                         {dockItem}
                       </Link>
                     ) : (
-                      <div className="flex items-end rounded-[18px] focus-visible:outline-none">
+                      <div className="flex items-end rounded-[18px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2">
                         {dockItem}
                       </div>
                     );

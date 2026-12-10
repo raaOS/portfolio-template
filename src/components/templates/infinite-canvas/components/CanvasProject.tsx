@@ -196,6 +196,8 @@ export function CanvasProject({
   return (
     <div
       data-testid={`canvas-project-${project.id}`}
+      role="button"
+      tabIndex={0}
       aria-label={project.title}
       title={project.title}
       className={`absolute group select-none -translate-x-1/2 -translate-y-1/2 transition-[z-index] duration-200 ${
@@ -207,6 +209,12 @@ export function CanvasProject({
       }`}
       style={style}
       onClick={handleClick}
+      onKeyDown={(event) => {
+        if ((event.key === 'Enter' || event.key === ' ') && !isAdminMode) {
+          event.preventDefault();
+          onSelect?.(project);
+        }
+      }}
       onPointerDown={handlePointerDown}
       onPointerEnter={() => {
         if (isVideo) setVideoActive(true);

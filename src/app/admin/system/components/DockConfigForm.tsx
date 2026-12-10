@@ -162,7 +162,7 @@ export default function DockConfigForm({ data, onUpdate }: DockConfigFormProps) 
                   <div className="w-full space-y-1">
                     <input
                       type="text"
-                      value={label}
+                      value={label} aria-label="Label item dock"
                       onChange={(e) => handleUpdateItem(item.id, { label: e.target.value })}
                       className="w-full cursor-text border-none bg-transparent p-0 text-center text-sm font-semibold placeholder-gray-300 transition-colors hover:text-blue-600 focus:ring-0"
                       placeholder="Label"

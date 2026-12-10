@@ -163,7 +163,7 @@ export default function IconPickerModal({
                 <input
                   type="text"
                   placeholder="Cari ikon..."
-                  value={searchQuery}
+                  value={searchQuery} aria-label="Cari ikon"
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-10 pr-4 text-sm transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                 />
@@ -188,12 +188,23 @@ export default function IconPickerModal({
                   return (
                     <div
                       key={idx}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Pilih ikon ${idx + 1}`}
+                      aria-pressed={isActive}
                       onClick={() => handleIconClick(iconUrl)}
-                      className={`group relative flex aspect-square cursor-pointer items-center justify-center rounded-xl border-2 p-2 transition-all ${isActive ? 'border-emerald-500 bg-emerald-50/20' : 'border-gray-100 bg-white hover:border-emerald-200 hover:shadow-md'} ${isSelected ? 'scale-95 ring-4 ring-emerald-500/20' : ''} ${selectedUrl ? 'pointer-events-none opacity-50' : ''} `}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          handleIconClick(iconUrl);
+                        }
+                      }}
+                      className={`group relative flex aspect-square cursor-pointer items-center justify-center rounded-xl border-2 p-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${isActive ? 'border-emerald-500 bg-emerald-50/20' : 'border-gray-100 bg-white hover:border-emerald-200 hover:shadow-md'} ${isSelected ? 'scale-95 ring-4 ring-emerald-500/20' : ''} ${selectedUrl ? 'pointer-events-none opacity-50' : ''} `}
                     >
                       <img
                         src={iconUrl}
-                        alt="icon"
+                        alt=""
+                        aria-hidden="true"
                         className="h-full w-full object-contain drop-shadow-sm transition-transform group-hover:scale-110"
                       />
                       {isActive && (

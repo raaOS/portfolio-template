@@ -311,10 +311,20 @@ const MediaVideo = forwardRef<HTMLVideoElement, MediaVideoProps>(
 
         {((autoplayBlocked && !hasError) || ((isMobile as boolean) && !shouldLoad)) && (
           <div
-            className="group absolute inset-0 z-20 flex cursor-pointer items-center justify-center bg-black/40 transition-colors hover:bg-black/50"
+            role="button"
+            tabIndex={0}
+            aria-label="Putar video"
+            className="group absolute inset-0 z-20 flex cursor-pointer items-center justify-center bg-black/40 transition-colors hover:bg-black/50 focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white"
             onClick={(e) => {
               e.stopPropagation();
               handleManualPlay();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                e.stopPropagation();
+                handleManualPlay();
+              }
             }}
           >
             <div

@@ -160,7 +160,19 @@ const MacFolder = ({
     <div className={`flex flex-col items-center gap-6 ${className}`}>
       <div style={scaleStyle} className="mt-4">
         {/* Stable Wrapper (Group) - The static hit area */}
-        <div className="group relative cursor-pointer" onClick={handleClick}>
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={`Buka folder ${label || ''}`.trim()}
+          className="group relative cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600"
+          onClick={handleClick}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              handleClick();
+            }
+          }}
+        >
           {/* Visual Folder Component - Moves on group hover */}
           <div
             className="relative transition-transform duration-300 ease-in-out"

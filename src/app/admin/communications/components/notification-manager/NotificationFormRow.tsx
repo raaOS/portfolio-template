@@ -38,7 +38,7 @@ export function NotificationFormRow({
           </label>
           <input
             type="text"
-            value={notif.name}
+            value={notif.name} aria-label="Nama pengirim"
             onChange={(e) => handleUpdate(notif.id, { name: e.target.value })}
             className="w-full rounded-lg border border-indigo-100 bg-white px-4 py-3 text-sm font-bold shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-indigo-400"
             placeholder="Misal: Rini (HRD)"
@@ -50,7 +50,7 @@ export function NotificationFormRow({
           </label>
           <input
             type="text"
-            value={notif.avatar}
+            value={notif.avatar} aria-label="URL avatar pengirim"
             onChange={(e) => handleUpdate(notif.id, { avatar: e.target.value })}
             className="w-full rounded-lg border border-indigo-100 bg-white px-4 py-3 font-mono text-[10px] shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-indigo-400"
             placeholder="https://..."
@@ -76,7 +76,7 @@ export function NotificationFormRow({
           </div>
           <input
             type="text"
-            value={notif.message}
+            value={notif.message} aria-label="Isi pesan notifikasi"
             onChange={(e) => handleUpdate(notif.id, { message: e.target.value })}
             className="w-full rounded-lg border border-indigo-100 bg-white px-4 py-3 text-sm font-bold shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-indigo-400"
             placeholder="Isi pesan di Island..."

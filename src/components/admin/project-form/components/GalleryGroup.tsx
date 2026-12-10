@@ -33,10 +33,10 @@ export default function GalleryGroup({
           <Type size={12} className="text-slate-400 dark:text-slate-500" />
           <input
             type="text"
-            value={group.name}
+            value={group.name} aria-label="Nama grup galeri"
             onChange={(e) => onUpdateName(group.id, e.target.value)}
             placeholder="Nama Grup (e.g. Logo Concepts)"
-            className="w-full border-none bg-transparent p-0 text-xs font-semibold text-slate-800 placeholder-slate-300 focus:outline-none focus:ring-0 dark:text-slate-200 dark:placeholder-slate-700"
+            className="w-full border-none bg-transparent p-0 text-xs font-semibold text-slate-800 placeholder-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:text-slate-200 dark:placeholder-slate-700"
           />
         </div>
 

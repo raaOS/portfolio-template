@@ -49,7 +49,7 @@ const AutoResizeTextarea = ({
   return (
     <textarea
       ref={textareaRef}
-      value={value}
+      value={value} aria-label={placeholder}
       onChange={onChange}
       className={className}
       placeholder={placeholder}
@@ -239,7 +239,7 @@ export default function ChatEditor({ messages, onChange, projects, projectId }: 
                         <select
                           value={msg.projectId || ''}
                           onChange={(e) => updateMessage(index, { projectId: e.target.value })}
-                          className="w-full cursor-pointer appearance-none rounded-lg border border-black/10 bg-white/70 py-2.5 pl-3 pr-10 text-sm outline-none"
+                          className="w-full cursor-pointer appearance-none rounded-lg border border-black/10 bg-white/70 py-2.5 pl-3 pr-10 text-sm outline-none focus-visible:ring-2 focus-visible:ring-black/20"
                         >
                           <option value="">-- Pilih Project --</option>
                           {projects.map((p) => (
@@ -368,7 +368,7 @@ export default function ChatEditor({ messages, onChange, projects, projectId }: 
                               const p = getProjectById(e.target.value);
                               if (p) updateMessage(index, { imageSrc: p.cover });
                             }}
-                            className="w-full cursor-pointer appearance-none rounded-lg border border-black/10 bg-white/70 py-2.5 pl-3 pr-10 text-sm outline-none"
+                            className="w-full cursor-pointer appearance-none rounded-lg border border-black/10 bg-white/70 py-2.5 pl-3 pr-10 text-sm outline-none focus-visible:ring-2 focus-visible:ring-black/20"
                           >
                             <option value="">-- Pilih Project (Auto-fill URL) --</option>
                             {projects.map((p) => (

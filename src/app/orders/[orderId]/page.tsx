@@ -914,7 +914,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                 <input
                   type="url"
                   placeholder="URL bukti transfer (mis. link gambar)"
-                  value={proofUrl}
+                  value={proofUrl} aria-label="URL bukti transfer"
                   onChange={(e) => setProofUrl(e.target.value)}
                   className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:outline-none"
                 />

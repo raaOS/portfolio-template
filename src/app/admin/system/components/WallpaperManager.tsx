@@ -801,6 +801,9 @@ export default function WallpaperManager({
 
               {/* Clean Upload Area */}
               <div
+                role="button"
+                tabIndex={0}
+                aria-label="Unggah wallpaper dengan memilih file atau menyeretnya ke sini"
                 onDragOver={(e) => {
                   e.preventDefault();
                   setIsDragOver(true);
@@ -815,7 +818,13 @@ export default function WallpaperManager({
                   if (e.dataTransfer.files) handleFileDrop(e.dataTransfer.files);
                 }}
                 onClick={() => fileInputRef.current?.click()}
-                className={`border-3 relative aspect-video cursor-pointer rounded-xl border-dashed ${
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }}
+                className={`border-3 relative aspect-video cursor-pointer rounded-xl border-dashed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                   hasActiveUploads
                     ? 'border-amber-400 bg-amber-50/20'
                     : isDragOver

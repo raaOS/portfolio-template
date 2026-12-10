@@ -111,10 +111,18 @@ export default function AboutContent({
     >
       {/* Sidebar (Left) */}
       <div
+        role="button"
+        tabIndex={0}
+        aria-label={sidebarCollapsed ? 'Buka sidebar About' : 'Sidebar About'}
         onClick={() => sidebarCollapsed && setSidebarCollapsed(false)}
+        onKeyDown={(event) => {
+          if (sidebarCollapsed && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault();
+            setSidebarCollapsed(false);
+          }
+        }}
         data-no-window-drag
-        aria-label={sidebarCollapsed ? 'Open About sidebar' : 'About sidebar'}
-        className={`about-sidebar ${sidebarCollapsed ? 'collapsed cursor-pointer hover:bg-black/5' : 'expanded'} relative z-20 flex shrink-0 flex-col gap-1 overflow-hidden border-r border-[#D1D1D1] bg-[#E3E3E3]/50 p-3 pt-4`}
+        className={`about-sidebar ${sidebarCollapsed ? 'collapsed cursor-pointer hover:bg-black/5' : 'expanded'} relative z-20 flex shrink-0 flex-col gap-1 overflow-hidden border-r border-[#D1D1D1] bg-[#E3E3E3]/50 p-3 pt-4 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-sky-600`}
       >
         <div
           className={`about-sidebar-header mb-1 overflow-hidden whitespace-nowrap px-3 text-[10px] font-bold uppercase tracking-wider text-gray-500 transition-all duration-300 ${sidebarCollapsed ? 'w-0 opacity-0' : 'w-auto opacity-100'}`}

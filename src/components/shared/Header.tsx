@@ -148,45 +148,52 @@ const Header: React.FC = () => {
       </div>
 
       {/* Right Side */}
-      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         <LanguageSwitch className="hidden sm:inline-grid" />
-        <div
-          className="flex cursor-pointer items-center gap-3 text-black/80"
-          onClick={() => setShowControlCenter(true)}
-        >
+        <div className="flex items-center gap-3 text-black/80">
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               trackEvent('header_search_click', { page: pathname });
             }}
             aria-label={t.header.search}
+            className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
           >
             <Search size={14} className="transition-colors hover:text-black" />
           </button>
-          <Wifi size={14} />
-
-          {/* Custom Battery 100% Green - Matching OS Style */}
-          <span
-            className="flex items-center gap-[1px]"
-            title={t.menuBar.batteryFull}
-            role="img"
-            aria-label={t.menuBar.batteryFull}
+          <button
+            type="button"
+            onClick={() => setShowControlCenter(true)}
+            aria-label="Buka Control Center"
+            className="flex items-center gap-3 rounded px-1 py-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
           >
-            <div className="flex h-[11px] w-[22px] items-center justify-center rounded-[2.5px] border border-[#16a34a] bg-[#22c55e]">
-              <span
-                className="pt-[0.5px] text-[7px] font-bold leading-none text-black"
-                aria-hidden="true"
-              >
-                100
-              </span>
-            </div>
-            <div className="h-[3.5px] w-[1.5px] rounded-r-[1px] bg-[#16a34a] opacity-80" />
-          </span>
+            <Wifi size={14} />
 
-          <Volume2 size={14} />
+            {/* Custom Battery 100% Green - Matching OS Style */}
+            <span
+              className="flex items-center gap-[1px]"
+              title={t.menuBar.batteryFull}
+              role="img"
+              aria-label={t.menuBar.batteryFull}
+            >
+              <div className="flex h-[11px] w-[22px] items-center justify-center rounded-[2.5px] border border-[#16a34a] bg-[#22c55e]">
+                <span
+                  className="pt-[0.5px] text-[7px] font-bold leading-none text-black"
+                  aria-hidden="true"
+                >
+                  100
+                </span>
+              </div>
+              <div className="h-[3.5px] w-[1.5px] rounded-r-[1px] bg-[#16a34a] opacity-80" />
+            </span>
+
+            <Volume2 size={14} />
+          </button>
         </div>
-        <div
-          className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 font-medium transition-colors hover:bg-black/5"
+        <button
+          type="button"
+          className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 font-medium transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
           onClick={(e) => {
             e.stopPropagation();
             setShowCalendar(!showCalendar);
@@ -198,7 +205,7 @@ const Header: React.FC = () => {
               <span className="w-[60px] text-right">{formatTime(currentTime)}</span>
             </>
           )}
-        </div>
+        </button>
       </div>
     </header>
   );

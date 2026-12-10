@@ -243,7 +243,7 @@ export function useToastAsync() {
       const {
         loadingMessage = 'Loading...',
         successMessage = 'Operation completed successfully',
-        errorMessage = 'An error occurred',
+        errorMessage = 'The action did not finish. Try again.',
         showSuccess = true,
       } = options;
 

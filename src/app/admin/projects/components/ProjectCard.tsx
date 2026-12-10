@@ -87,9 +87,17 @@ export const ProjectCard = ({
         <div className="mb-4">
           <div className="mb-1 flex items-center justify-between gap-2">
             <h3
-              className="line-clamp-1 flex-1 cursor-pointer text-lg font-bold text-gray-900 hover:text-violet-600"
+              role="button"
+              tabIndex={0}
+              className="line-clamp-1 flex-1 cursor-pointer rounded-sm text-lg font-bold text-gray-900 hover:text-violet-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
               title={project.title}
               onClick={() => toggleProjectSelection(project.id)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  toggleProjectSelection(project.id);
+                }
+              }}
             >
               {project.title}
             </h3>

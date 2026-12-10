@@ -67,10 +67,20 @@ export default function WallpaperCard({
 
   return (
     <div
+      role="button"
+      tabIndex={0}
+      aria-pressed={isActive}
+      aria-label={`Pilih wallpaper ${wp.name || 'tanpa nama'}`}
       onClick={onSelect}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onSelect();
+        }
+      }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
-      className={`group relative aspect-video cursor-pointer overflow-hidden rounded-xl transition-all duration-300 ${
+      className={`group relative aspect-video cursor-pointer overflow-hidden rounded-xl transition-[transform,box-shadow] duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
         isActive
           ? 'scale-[1.02] shadow-2xl shadow-blue-500/20 ring-4 ring-blue-500'
           : 'ring-1 ring-gray-200 hover:-translate-y-1 hover:shadow-xl'
@@ -146,7 +156,7 @@ export default function WallpaperCard({
             <input
               ref={renameInputRef}
               type="text"
-              value={renameDraft}
+              value={renameDraft} aria-label="Nama wallpaper"
               maxLength={200}
               onChange={(e) => onRenameDraftChange(e.target.value)}
               onKeyDown={(e) => {
@@ -170,7 +180,7 @@ export default function WallpaperCard({
                   type="number"
                   min="0"
                   max="250"
-                  value={startTimeDraft}
+                  value={startTimeDraft} aria-label="Waktu mulai preview dalam detik"
                   onChange={(e) => onStartTimeDraftChange(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {

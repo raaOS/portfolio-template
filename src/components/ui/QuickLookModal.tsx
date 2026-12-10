@@ -268,8 +268,17 @@ function QuickLookModalBody({
 
             {type === 'video' && (
               <div
-                className="flex h-full w-full cursor-pointer items-center justify-center"
+                role="button"
+                tabIndex={0}
+                aria-label="Putar atau jeda video"
+                className="flex h-full w-full cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white"
                 onClick={togglePlay}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    togglePlay();
+                  }
+                }}
               >
                 <video
                   ref={videoRef}

@@ -147,7 +147,7 @@ export function AIViralSection({
           <button
             type="button"
             onClick={handleRandomizeViralStats}
-            className="flex h-[26px] w-[26px] flex-shrink-0 items-center justify-center text-slate-400 transition-colors hover:text-indigo-600 focus:outline-none active:scale-90 active:text-indigo-800 dark:text-slate-500 dark:hover:text-indigo-400 dark:active:text-indigo-300"
+            className="flex h-[26px] w-[26px] flex-shrink-0 items-center justify-center text-slate-400 transition-colors hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 active:scale-90 active:text-indigo-800 dark:text-slate-500 dark:hover:text-indigo-400 dark:active:text-indigo-300"
             title="Randomize Stats"
             aria-label="Randomize Stats"
           >

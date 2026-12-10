@@ -133,7 +133,7 @@ export default function ProjectTagEditor({ formData, updateField }: ProjectTagEd
               >
                 <input
                   type="text"
-                  value={newTagValue}
+                  value={newTagValue} aria-label="Tag baru"
                   onChange={(e) => setNewTagValue(e.target.value)}
                   onBlur={() => {
                     const val = newTagValue.trim();

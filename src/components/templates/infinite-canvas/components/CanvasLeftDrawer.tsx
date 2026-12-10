@@ -261,7 +261,7 @@ export function CanvasLeftDrawer({
                   onClick={onClose}
                   aria-label="Tutup panel"
                   style={{ width: 12, height: 12, minWidth: 12, minHeight: 12, maxWidth: 12, maxHeight: 12 }}
-                  className="relative p-0 m-0 border-0 rounded-full bg-[#FF5F57] hover:brightness-95 active:brightness-90 flex items-center justify-center cursor-pointer outline-none ring-1 ring-black/15 shrink-0"
+                  className="relative p-0 m-0 border-0 rounded-full bg-[#FF5F57] hover:brightness-95 active:brightness-90 flex items-center justify-center cursor-pointer outline-none ring-1 ring-black/15 focus-visible:ring-2 focus-visible:ring-black/60 focus-visible:ring-offset-1 shrink-0"
                 >
                   <X className="w-2 h-2 text-black/60 opacity-0 group-hover/traffic:opacity-100 transition-opacity stroke-[3]" />
                 </button>
@@ -270,7 +270,7 @@ export function CanvasLeftDrawer({
                   onClick={onClose}
                   aria-label="Tutup panel"
                   style={{ width: 12, height: 12, minWidth: 12, minHeight: 12, maxWidth: 12, maxHeight: 12 }}
-                  className="relative p-0 m-0 border-0 rounded-full bg-[#FEBC2E] hover:brightness-95 active:brightness-90 flex items-center justify-center cursor-pointer outline-none ring-1 ring-black/15 shrink-0"
+                  className="relative p-0 m-0 border-0 rounded-full bg-[#FEBC2E] hover:brightness-95 active:brightness-90 flex items-center justify-center cursor-pointer outline-none ring-1 ring-black/15 focus-visible:ring-2 focus-visible:ring-black/60 focus-visible:ring-offset-1 shrink-0"
                 >
                   <Minus className="w-2 h-2 text-black/60 opacity-0 group-hover/traffic:opacity-100 transition-opacity stroke-[3]" />
                 </button>
@@ -279,7 +279,7 @@ export function CanvasLeftDrawer({
                   onClick={onClose}
                   aria-label="Tutup panel"
                   style={{ width: 12, height: 12, minWidth: 12, minHeight: 12, maxWidth: 12, maxHeight: 12 }}
-                  className="relative p-0 m-0 border-0 rounded-full bg-[#28C840] hover:brightness-95 active:brightness-90 flex items-center justify-center cursor-pointer outline-none ring-1 ring-black/15 shrink-0"
+                  className="relative p-0 m-0 border-0 rounded-full bg-[#28C840] hover:brightness-95 active:brightness-90 flex items-center justify-center cursor-pointer outline-none ring-1 ring-black/15 focus-visible:ring-2 focus-visible:ring-black/60 focus-visible:ring-offset-1 shrink-0"
                 >
                   <Plus className="w-2 h-2 text-black/60 opacity-0 group-hover/traffic:opacity-100 transition-opacity stroke-[3]" />
                 </button>
@@ -648,7 +648,7 @@ export function CanvasLeftDrawer({
                     <textarea
                       placeholder="Tulis memo atau catatan pengingat di sini..."
                       rows={3}
-                      value={newNoteText}
+                      value={newNoteText} aria-label="Catatan cepat"
                       onChange={(e) => setNewNoteText(e.target.value)}
                       className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white resize-none"
                     />

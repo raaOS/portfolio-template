@@ -119,7 +119,7 @@ export const ProjectToolbar = ({
 
           <button
             onClick={() => setShowSecurityModal(true)}
-            className="inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-sm font-medium text-gray-400 transition-all hover:border-gray-300 hover:text-gray-600 focus:outline-none"
+            className="inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-sm font-medium text-gray-400 transition-colors hover:border-gray-300 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-2"
             title="Pengaturan Moderasi"
           >
             <Shield className="h-5 w-5" />
@@ -141,7 +141,7 @@ export const ProjectToolbar = ({
 
           <button
             onClick={() => setShowCreateForm(true)}
-            className="inline-flex h-10 flex-shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-transparent bg-violet-600 px-6 text-sm font-bold text-white transition-all hover:bg-violet-700 focus:outline-none"
+            className="inline-flex h-10 flex-shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-transparent bg-violet-600 px-6 text-sm font-bold text-white transition-colors hover:bg-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-2"
           >
             <Plus className="-ml-1 mr-2 h-5 w-5" />
             Tambah Project

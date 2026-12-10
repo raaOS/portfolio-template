@@ -152,7 +152,7 @@ export default function SecuritySettingsModal({ onClose }: SecuritySettingsModal
         <div className="flex gap-2">
           <input
             type="text"
-            value={newWord}
+            value={newWord} aria-label="Kata yang diblokir"
             onChange={(e) => setNewWord(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
             className="flex-1 rounded-md border border-gray-300 px-3 py-2"

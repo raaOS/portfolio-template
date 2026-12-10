@@ -235,7 +235,7 @@ export default function MediaPickerModal({
                 <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-[#a1a1aa]" />
                 <input
                   type="text"
-                  value={search}
+                  value={search} aria-label="Cari media"
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Cari nama karya atau sumber gambar..."
                   className="w-full rounded-md border border-black/15 py-1.5 pr-3 pl-8 text-xs focus:border-[#0071e3] focus:outline-none"

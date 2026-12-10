@@ -212,7 +212,7 @@ export default function Spotlight({
             aria-label={t.spotlight.searchApplications}
             aria-autocomplete="list"
             aria-controls="spotlight-results"
-            className="flex-1 border-none bg-transparent text-lg text-black outline-none placeholder:text-black/40 dark:text-white dark:placeholder:text-white/40"
+            className="flex-1 rounded-md border-none bg-transparent text-lg text-black outline-none placeholder:text-black/40 focus-visible:ring-2 focus-visible:ring-black/20 dark:text-white dark:placeholder:text-white/40 dark:focus-visible:ring-white/30"
           />
           <div className="flex items-center gap-1 rounded bg-black/5 px-2 py-1 text-[10px] font-medium text-black/40 dark:bg-white/10 dark:text-white/40">
             <Command size={10} />
@@ -226,6 +226,7 @@ export default function Spotlight({
               <div
                 key={result.id}
                 role="option"
+                tabIndex={index === safeSelectedIndex ? 0 : -1}
                 aria-selected={index === safeSelectedIndex}
                 className={`flex cursor-pointer items-center gap-3 px-4 py-2.5 transition-colors ${
                   index === safeSelectedIndex

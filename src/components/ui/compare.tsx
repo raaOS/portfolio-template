@@ -254,7 +254,7 @@ export const Compare = ({
       {/* Slider Handle Line */}
       <AnimatePresence initial={false}>
         <motion.div
-          className="absolute top-0 z-30 m-auto h-full w-px bg-gradient-to-b from-transparent from-[5%] via-indigo-500 to-transparent to-[95%]"
+          className="absolute top-0 z-30 m-auto h-full w-px bg-neutral-400/70"
           style={{
             left: leftPosition, // USE SPRING for handle
           }}

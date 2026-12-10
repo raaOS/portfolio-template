@@ -83,12 +83,27 @@ export default function AdminTable<T extends Record<string, unknown> = Record<st
               {columns.map((column) => (
                 <th
                   key={column.key}
-                  className={`px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 ${
-                    column.sortable ? 'cursor-pointer hover:bg-gray-100' : ''
-                  } ${column.className || ''}`}
-                  onClick={column.sortable ? () => handleSort(column.key) : undefined}
+                  scope="col"
+                  aria-sort={
+                    column.sortable
+                      ? sortKey === column.key
+                        ? sortDirection === 'asc'
+                          ? 'ascending'
+                          : 'descending'
+                        : 'none'
+                      : undefined
+                  }
+                  className={`relative px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 ${column.className || ''}`}
                 >
-                  <div className="flex items-center space-x-1">
+                  {column.sortable && (
+                    <button
+                      type="button"
+                      onClick={() => handleSort(column.key)}
+                      aria-label={`Urutkan berdasarkan ${column.label}`}
+                      className="absolute inset-0 h-full w-full cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-gray-500 hover:bg-gray-100"
+                    />
+                  )}
+                  <div className="pointer-events-none relative flex items-center space-x-1">
                     <span>{column.label}</span>
                     {column.sortable && (
                       <div className="flex flex-col">

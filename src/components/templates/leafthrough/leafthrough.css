@@ -37,6 +37,7 @@
 .leafthrough-reader-wrap { display: flex; width: min(100%, 1120px); min-height: 0; flex: 0 1 auto; align-items: center; justify-content: center; }
 .leafthrough-reader { display: block; width: 100%; max-width: 1120px; overflow: visible; }
 .leafthrough-reader [data-leafthrough] { outline: none; }
+.leafthrough-reader [data-leafthrough]:focus-visible { outline: 2px solid var(--lt-ink); outline-offset: 2px; }
 .leafthrough-navigation { display: flex; height: 44px; align-items: center; gap: 12px; margin-top: clamp(20px, 4vh, 42px); color: var(--lt-muted); }
 .leafthrough-navigation button { display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid transparent; border-radius: 50%; background: transparent; cursor: pointer; }
 .leafthrough-navigation button:hover:not(:disabled) { border-color: var(--lt-line); background: rgb(255 253 248 / 78%); color: var(--lt-ink); }

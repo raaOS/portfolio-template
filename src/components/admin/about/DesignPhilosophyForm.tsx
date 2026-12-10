@@ -476,7 +476,7 @@ export default function DesignPhilosophyForm() {
                                   <div className="grid flex-1 grid-cols-1 gap-3 md:grid-cols-2">
                                     <input
                                       type="text"
-                                      value={subStep.title || ''}
+                                      value={subStep.title || ''} aria-label="Judul sub-langkah"
                                       onChange={(e) =>
                                         handleSubStepChange(
                                           phaseIndex,
@@ -490,7 +490,7 @@ export default function DesignPhilosophyForm() {
                                     />
                                     <input
                                       type="text"
-                                      value={subStep.description || ''}
+                                      value={subStep.description || ''} aria-label="Deskripsi sub-langkah"
                                       onChange={(e) =>
                                         handleSubStepChange(
                                           phaseIndex,

@@ -33,7 +33,7 @@ export default function AIGenerator({ onGenerate, isLoading }: AIGeneratorProps)
         <div className="flex flex-col gap-3 md:flex-row">
           <input
             type="text"
-            value={topic}
+            value={topic} aria-label="Topik notifikasi"
             onChange={(e) => setTopic(e.target.value)}
             className="flex-1 rounded-lg border border-green-200 bg-white px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-green-500"
             placeholder="Contoh: Desain Banner Ads / Manipulasi Produk"

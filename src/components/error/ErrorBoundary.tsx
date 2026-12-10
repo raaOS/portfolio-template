@@ -45,9 +45,10 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div className="flex min-h-screen items-center justify-center bg-gray-900 p-8 text-white">
           <div className="max-w-md text-center">
-            <h2 className="mb-4 text-2xl font-bold">Something went wrong</h2>
+            <h2 className="mb-4 text-2xl font-bold">This page failed to load</h2>
             <p className="mb-6 text-gray-400">
-              We apologize for the inconvenience. Please refresh the page or try again later.
+              Reload the page to try again. If it keeps failing, copy the error details below and
+              send them to support.
             </p>
             <button
               onClick={() => window.location.reload()}
