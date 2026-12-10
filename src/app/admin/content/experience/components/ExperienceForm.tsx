@@ -42,7 +42,7 @@ export default function ExperienceForm({ work, onSave, onCancel }: ExperienceFor
   };
 
   return (
-    <div className="animate-in fade-in rounded-lg border border-gray-200 bg-gray-50 p-6 shadow-sm duration-200">
+    <div className="animate-in motion-reduce:animate-none fade-in rounded-lg border border-gray-200 bg-gray-50 p-6 shadow-sm duration-200">
       <div className="mb-4 flex items-center justify-between">
         <h4 className="text-md font-semibold text-gray-800">
           {work ? 'Edit Position' : 'Add New Position'}

@@ -48,7 +48,7 @@ export default function GalleryGroupCard({
           )}
         </div>
 
-        <div className="ml-[-8px] flex-shrink-0 transition-all duration-300 active:scale-[0.98] group-hover:scale-[1.02]">
+        <div className="ml-[-8px] flex-shrink-0 transition duration-300 active:scale-[0.98]">
           <MacFolder size={0.9} isStatic={true} count={validItems.length} />
         </div>
       </div>

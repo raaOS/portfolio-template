@@ -21,7 +21,7 @@ export default function StatsSection({ statistics, onUpdate }: StatsSectionProps
 
   if (editing) {
     return (
-      <div className="animate-in fade-in rounded-lg border border-gray-200 bg-gray-50 p-6 shadow-sm duration-200">
+      <div className="animate-in motion-reduce:animate-none fade-in rounded-lg border border-gray-200 bg-gray-50 p-6 shadow-sm duration-200">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {Object.keys(statistics).map((key) => (
             <div key={key}>

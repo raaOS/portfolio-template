@@ -492,7 +492,7 @@ export default function AdminFileUpload({
         ) : variant === 'button' ? (
           <button
             type="button"
-            className={`text-slate-550 dark:hover:bg-slate-850 hover:border-slate-350 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white transition-all hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-slate-700 ${
+            className={`text-slate-550 dark:hover:bg-slate-850 hover:border-slate-350 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-slate-700 ${
               disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
             }`}
             onClick={handleClick}

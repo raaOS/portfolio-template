@@ -165,7 +165,7 @@ export default function VideoTrimmer({ file, onConfirm, onCancel }: VideoTrimmer
   ];
 
   return (
-    <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-90 p-4 duration-200">
+    <div className="animate-in motion-reduce:animate-none fade-in fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-90 p-4 duration-200">
       <div className="flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg bg-white">
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between border-b p-4">

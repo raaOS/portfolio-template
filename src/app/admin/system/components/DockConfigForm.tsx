@@ -101,7 +101,7 @@ export default function DockConfigForm({ data, onUpdate }: DockConfigFormProps) 
             return (
               <div
                 key={item.id}
-                className={`group relative rounded-xl border p-4 transition-all duration-200 ${
+                className={`group relative rounded-xl border p-4 transition duration-200 ${
                   isHidden
                     ? 'border-gray-100 bg-gray-50 opacity-60 grayscale-[0.5]'
                     : 'border-gray-200 bg-white shadow-sm hover:border-blue-200 hover:shadow-md'
@@ -110,7 +110,7 @@ export default function DockConfigForm({ data, onUpdate }: DockConfigFormProps) 
                 {/* Visibility Toggle (Top Right) */}
                 <button
                   onClick={() => handleUpdateItem(item.id, { isHidden: !isHidden })}
-                  className={`absolute right-3 top-3 z-10 rounded-full p-1.5 transition-all ${
+                  className={`absolute right-3 top-3 z-10 rounded-full p-1.5 transition ${
                     isHidden
                       ? 'bg-gray-100 text-gray-400 hover:text-gray-600'
                       : 'text-gray-300 opacity-0 hover:bg-gray-50 hover:text-blue-500 group-hover:opacity-100'
@@ -133,7 +133,7 @@ export default function DockConfigForm({ data, onUpdate }: DockConfigFormProps) 
                         <img
                           src={config.iconUrl}
                           alt={label}
-                          className="h-full w-full object-contain drop-shadow-sm transition-transform group-hover/icon:scale-110"
+                          className="h-full w-full object-contain drop-shadow-sm transition-transform"
                         />
                       ) : (
                         <div className="flex flex-col items-center gap-1 text-gray-500 opacity-20">
@@ -146,14 +146,14 @@ export default function DockConfigForm({ data, onUpdate }: DockConfigFormProps) 
                     </div>
 
                     {/* Edit Overlay */}
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 backdrop-blur-[2px] transition-all duration-200 group-hover/icon:opacity-100">
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 backdrop-blur-[2px] transition duration-200 group-hover/icon:opacity-100">
                       <Pencil
                         size={20}
                         className="scale-90 text-white drop-shadow-md transition-transform group-hover/icon:scale-100"
                       />
                     </div>
 
-                    <span className="pointer-events-none absolute bottom-1.5 right-1.5 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg ring-2 ring-white transition-all duration-200 group-hover/icon:scale-95 group-hover/icon:opacity-0">
+                    <span className="pointer-events-none absolute bottom-1.5 right-1.5 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg ring-2 ring-white transition duration-200 group-hover/icon:scale-95 group-hover/icon:opacity-0">
                       <Pencil size={12} strokeWidth={2.5} />
                     </span>
                   </button>

@@ -113,7 +113,7 @@ function GalleryItem({
         width={1200}
         height={item.height && item.width ? Math.round(1200 / (item.width / item.height)) : 800}
         lazy={true}
-        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+        className="h-full w-full object-cover transition-transform duration-500"
         autoplay={true}
         muted={true}
         loop={true}

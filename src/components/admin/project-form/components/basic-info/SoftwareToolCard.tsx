@@ -37,12 +37,12 @@ export default function SoftwareToolCard({
   const iconNode = getIconMap(iconClass)[tool] || getFallbackIcon(tool, variant);
   const cardClass =
     variant === 'summary'
-      ? `flex flex-col items-center justify-center p-2 rounded-lg border transition-all w-[94px] h-[90px] flex-shrink-0 ${
+      ? `flex flex-col items-center justify-center p-2 rounded-lg border transition w-[94px] h-[90px] flex-shrink-0 ${
           isSelected
             ? 'border-slate-300 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/40 opacity-100 scale-102 font-semibold shadow-xs'
             : 'border-slate-200/60 bg-white/40 dark:border-slate-900/20 dark:bg-transparent opacity-65 hover:opacity-95 hover:border-slate-300'
         }`
-      : `flex flex-col items-center justify-center p-2 rounded-lg border text-center transition-all h-[80px] w-full ${
+      : `flex flex-col items-center justify-center p-2 rounded-lg border text-center transition h-[80px] w-full ${
           isSelected
             ? 'border-emerald-500 bg-emerald-50/20 text-slate-900 shadow-xs scale-102 font-semibold'
             : 'border-slate-200/60 bg-white text-slate-500 hover:border-slate-300 hover:bg-slate-50/30'

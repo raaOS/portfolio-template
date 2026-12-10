@@ -48,7 +48,7 @@ export default function SkillListItem({
         </button>
       </div>
 
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-50 p-2">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg p-2">
         {skill.iconUrl && skill.iconUrl !== 'No Icon' ? (
           <Image
             src={skill.iconUrl}

@@ -138,7 +138,7 @@ export default function ProjectEditorPanel({
                 setCreationMode('manual');
                 setHasGeneratedContent(true);
               }}
-              className="group flex items-start gap-4 rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-left transition-all hover:border-indigo-500 hover:bg-indigo-50/5 dark:border-slate-800 dark:bg-slate-900/10 dark:hover:border-indigo-500/50"
+              className="group flex items-start gap-4 rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-left transition hover:border-indigo-500 hover:bg-indigo-50/5 dark:border-slate-800 dark:bg-slate-900/10 dark:hover:border-indigo-500/50"
             >
               <div className="rounded-lg bg-slate-200/60 p-2.5 text-slate-600 transition-colors group-hover:bg-indigo-100 group-hover:text-indigo-600 dark:bg-slate-800 dark:text-slate-400 dark:group-hover:bg-indigo-950/40">
                 <BookOpen className="h-5 w-5" />
@@ -159,7 +159,7 @@ export default function ProjectEditorPanel({
               onClick={() => {
                 setCreationMode('auto');
               }}
-              className="group flex items-start gap-4 rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-left transition-all hover:border-indigo-500 hover:bg-indigo-50/5 dark:border-slate-800 dark:bg-slate-900/10 dark:hover:border-indigo-500/50"
+              className="group flex items-start gap-4 rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-left transition hover:border-indigo-500 hover:bg-indigo-50/5 dark:border-slate-800 dark:bg-slate-900/10 dark:hover:border-indigo-500/50"
             >
               <div className="rounded-lg bg-slate-200/60 p-2.5 text-slate-600 transition-colors group-hover:bg-indigo-100 group-hover:text-indigo-600 dark:bg-slate-800 dark:text-slate-400 dark:group-hover:bg-indigo-950/40">
                 <Sparkles className="h-5 w-5" />
@@ -189,7 +189,7 @@ export default function ProjectEditorPanel({
                 setCreationMode('undecided');
                 setHasGeneratedContent(false);
               }}
-              className="group flex items-center gap-1.5 rounded-full bg-slate-100/50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 transition-all hover:bg-slate-200 hover:text-slate-800 dark:bg-slate-900/50 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              className="group flex items-center gap-1.5 rounded-full bg-slate-100/50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 dark:bg-slate-900/50 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >
               <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
               Pilih Metode Lain
@@ -249,14 +249,14 @@ export default function ProjectEditorPanel({
           {(creationMode === 'manual' || hasGeneratedContent) && (
             <div className="space-y-6">
               {creationMode === 'auto' && (
-                <div className="overflow-hidden rounded-2xl border border-indigo-100 bg-indigo-50/5 shadow-sm transition-all dark:border-indigo-950/40">
+                <div className="overflow-hidden rounded-2xl border border-indigo-100 bg-indigo-50/5 shadow-sm transition dark:border-indigo-950/40">
                   <button
                     type="button"
                     onClick={() => setIsAIHelperExpanded(!isAIHelperExpanded)}
                     className="flex w-full items-center justify-between bg-indigo-50/20 px-4 py-3 text-left text-xs font-bold text-indigo-600 hover:bg-indigo-50/40 dark:bg-indigo-950/10 dark:text-indigo-400"
                   >
                     <span className="flex items-center gap-2">
-                      <Sparkles className="h-4 w-4 animate-pulse text-indigo-500" />
+                      <Sparkles className="h-4 w-4 text-indigo-500" />
                       <span className="font-mono text-[10px] uppercase tracking-wider">
                         AI Assistant
                       </span>
@@ -412,7 +412,7 @@ export default function ProjectEditorPanel({
                           )}
                           {hasError && (
                             <span className="absolute right-2 top-2 flex h-2 w-2">
-                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75"></span>
+                              <span className="absolute inline-flex h-full w-full rounded-full bg-red-400/60"></span>
                               <span className="relative inline-flex h-2 w-2 rounded-full bg-red-500"></span>
                             </span>
                           )}
@@ -433,7 +433,7 @@ export default function ProjectEditorPanel({
                           ref={descriptionRef}
                           value={formData.description || ''} aria-label="Deskripsi singkat proyek"
                           onChange={(event) => updateField('description', event.target.value)}
-                          className="dark:placeholder-slate-650 min-h-[95px] w-full resize-none overflow-hidden rounded-md border border-slate-200 bg-white px-3 py-2 text-xs leading-relaxed text-slate-800 placeholder-slate-400 transition-all hover:border-slate-300 focus:border-slate-800 focus:outline-none focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-300"
+                          className="dark:placeholder-slate-650 min-h-[95px] w-full resize-none overflow-hidden rounded-md border border-slate-200 bg-white px-3 py-2 text-xs leading-relaxed text-slate-800 placeholder-slate-400 transition hover:border-slate-300 focus:border-slate-800 focus:outline-none focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-300"
                           placeholder="Deskripsi ringkas proyek..."
                         />
                         {errors.description && (

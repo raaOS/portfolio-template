@@ -147,7 +147,7 @@ export default function LabelsManager({
                       type="text"
                       value={label.name} aria-label="Nama label"
                       onChange={(e) => handleLabelChange(index, 'name', e.target.value)}
-                      className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                      className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                       placeholder="Misal: UI/UX Design"
                       required
                     />
@@ -181,7 +181,7 @@ export default function LabelsManager({
                     type="text"
                     value={label.slug} aria-label="Slug label"
                     onChange={(e) => handleLabelChange(index, 'slug', e.target.value)}
-                    className="w-full rounded-lg border border-transparent bg-gray-100 px-3 py-2.5 font-mono text-xs text-gray-600 outline-none transition-all focus:border-gray-200 focus:bg-white"
+                    className="w-full rounded-lg border border-transparent bg-gray-100 px-3 py-2.5 font-mono text-xs text-gray-600 outline-none transition focus:border-gray-200 focus:bg-white"
                     placeholder="ui-ux-design"
                     required
                   />
@@ -205,7 +205,7 @@ export default function LabelsManager({
           <button
             type="button"
             onClick={handleAddLabel}
-            className="flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-200 p-4 text-gray-400 transition-all hover:border-blue-300 hover:bg-blue-50 hover:text-blue-500"
+            className="flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-200 p-4 text-gray-400 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-500"
           >
             <Plus className="h-6 w-6" />
             <span className="text-sm font-medium">Tambah Label Baru</span>
@@ -221,7 +221,7 @@ export default function LabelsManager({
           <button
             type="submit"
             disabled={isSaving}
-            className="flex items-center gap-2 rounded-lg bg-blue-600 px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-blue-500/20 transition-all hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex items-center gap-2 rounded-lg bg-blue-600 px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isSaving ? (
               <div className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />

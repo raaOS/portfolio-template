@@ -124,7 +124,7 @@ export function ClearCacheProgressModal({
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-zinc-100">
             <div
-              className={`h-full rounded-full transition-all duration-300 ${
+              className={`h-full rounded-full transition duration-300 ${
                 hasError && allFinished ? 'bg-rose-500' : 'bg-emerald-500'
               }`}
               style={{ width: `${progress}%` }}

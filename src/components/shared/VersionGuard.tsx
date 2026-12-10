@@ -40,7 +40,7 @@ export default function VersionGuard() {
         setHasUpdate(true);
 
         const id = showInfo(
-          '🛡️ Pembaruan Sistem Tersedia! Klik di sini untuk memuat ulang dan menerapkan fitur terbaru.',
+            'Pembaruan Sistem Tersedia! Klik di sini untuk memuat ulang dan menerapkan fitur terbaru.',
           0 // Persistent
         );
 

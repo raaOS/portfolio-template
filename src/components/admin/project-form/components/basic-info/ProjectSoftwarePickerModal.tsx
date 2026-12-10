@@ -97,7 +97,7 @@ export default function ProjectSoftwarePickerModal({
   };
 
   return (
-    <div className="backdrop-blur-xs animate-in fade-in fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4 duration-200">
+    <div className="backdrop-blur-xs animate-in motion-reduce:animate-none fade-in fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4 duration-200">
       <div className="animate-in zoom-in-95 relative flex max-h-[85vh] w-full max-w-lg flex-col rounded-xl border border-slate-100 bg-white p-5 shadow-2xl duration-150">
         <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
           <div>
@@ -137,7 +137,7 @@ export default function ProjectSoftwarePickerModal({
                   key={category.title}
                   type="button"
                   onClick={() => onActiveCategoryChange(category.title)}
-                  className={`flex-shrink-0 cursor-pointer rounded-md border px-3 py-1.5 font-mono text-[9px] font-bold uppercase tracking-wider transition-all ${
+                  className={`flex-shrink-0 cursor-pointer rounded-md border px-3 py-1.5 font-mono text-[9px] font-bold uppercase tracking-wider transition ${
                     isActive
                       ? 'shadow-xs border-slate-900 bg-slate-900 text-white'
                       : 'border-slate-200 bg-slate-50/50 text-slate-500 hover:bg-slate-100 hover:text-slate-800'
@@ -156,7 +156,7 @@ export default function ProjectSoftwarePickerModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md bg-slate-900 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-white transition-all hover:bg-slate-800"
+            className="rounded-md bg-slate-900 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-slate-800"
           >
             Selesai
           </button>

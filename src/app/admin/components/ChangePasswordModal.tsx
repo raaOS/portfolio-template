@@ -123,12 +123,12 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
   const modalContent = (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
       <div
-        className="animate-in fade-in zoom-in-95 w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/5 duration-200"
+        className="animate-in motion-reduce:animate-none fade-in zoom-in-95 w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/5 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-gray-100 bg-gray-50/50 px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-100 text-blue-600">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg text-blue-600">
               <ShieldCheck size={18} />
             </div>
             <h2 className="text-lg font-semibold text-gray-800">Keamanan</h2>
@@ -233,15 +233,15 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
                     <div className="animate-in fade-in slide-in-from-top-1 mt-2">
                       <div className="flex h-1.5 w-full gap-1 overflow-hidden rounded-full bg-gray-100">
                         <div
-                          className={`h-full transition-all duration-300 ${strength.score >= 1 ? strength.color : 'bg-transparent'}`}
+                          className={`h-full transition-[width] duration-300 ${strength.score >= 1 ? strength.color : 'bg-transparent'}`}
                           style={{ width: '33.33%' }}
                         />
                         <div
-                          className={`h-full transition-all duration-300 ${strength.score >= 2 ? strength.color : 'bg-transparent'}`}
+                          className={`h-full transition-[width] duration-300 ${strength.score >= 2 ? strength.color : 'bg-transparent'}`}
                           style={{ width: '33.33%' }}
                         />
                         <div
-                          className={`h-full transition-all duration-300 ${strength.score >= 3 ? strength.color : 'bg-transparent'}`}
+                          className={`h-full transition-[width] duration-300 ${strength.score >= 3 ? strength.color : 'bg-transparent'}`}
                           style={{ width: '33.33%' }}
                         />
                       </div>
@@ -296,7 +296,7 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
                   <button
                     type="submit"
                     disabled={isLoading || !oldPassword || !newPassword || !confirmPassword || strength.score < 1}
-                    className="flex w-full items-center justify-center rounded-lg bg-blue-600 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-blue-700 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
+                    className="flex w-full items-center justify-center rounded-lg bg-blue-600 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
                   >
                     {isLoading ? 'Menyimpan...' : 'Simpan Password Baru'}
                   </button>

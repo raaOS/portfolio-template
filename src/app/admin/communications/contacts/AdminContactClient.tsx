@@ -115,7 +115,7 @@ export default function AdminContactClient() {
                     onClick={() =>
                       setActiveTab(tab.id as 'content' | 'info' | 'socials' | 'labels')
                     }
-                    className={`flex items-center rounded-lg px-4 py-2 text-sm font-medium transition-all duration-200 ${
+                    className={`flex items-center rounded-lg px-4 py-2 text-sm font-medium transition duration-200 ${
                       activeTab === tab.id
                         ? 'bg-amber-100 text-amber-800 shadow-sm'
                         : 'text-gray-600 hover:bg-gray-100'
@@ -205,7 +205,7 @@ function ContactLabelsForm({ labels, onUpdate }: ContactLabelsFormProps) {
         <label className="mb-2 block text-sm font-semibold text-gray-700">Chat Button Text</label>
         <input
           type="text"
-          className="w-full rounded-lg border border-gray-300 px-4 py-2.5 transition-all focus:border-amber-500 focus:ring-2 focus:ring-amber-500"
+          className="w-full rounded-lg border border-gray-300 px-4 py-2.5 transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500"
           placeholder="Chat Langsung"
           value={form.chatButtonText || ''}
           onChange={(e) => setForm({ ...form, chatButtonText: e.target.value })}
@@ -250,7 +250,7 @@ function ContactContentForm({ data, onUpdate }: ContactContentFormProps) {
         <textarea
           required
           rows={3}
-          className="w-full rounded-lg border border-gray-300 px-4 py-3 font-mono text-sm transition-all focus:border-amber-500 focus:ring-2 focus:ring-amber-500"
+          className="w-full rounded-lg border border-gray-300 px-4 py-3 font-mono text-sm transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500"
           placeholder="Let's Create..."
           value={form.headline}
           onChange={(e) => setForm({ ...form, headline: e.target.value })}
@@ -264,7 +264,7 @@ function ContactContentForm({ data, onUpdate }: ContactContentFormProps) {
         <textarea
           required
           rows={3}
-          className="w-full rounded-lg border border-gray-300 px-4 py-3 transition-all focus:border-amber-500 focus:ring-2 focus:ring-amber-500"
+          className="w-full rounded-lg border border-gray-300 px-4 py-3 transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500"
           placeholder="We build digital experiences..."
           value={form.subtext}
           onChange={(e) => setForm({ ...form, subtext: e.target.value })}
@@ -349,7 +349,7 @@ function ContactInfoForm({ info, onUpdate }: ContactInfoFormProps) {
           <input
             type={f.type}
             autoComplete="off"
-            className="w-full rounded-lg border border-gray-300 px-4 py-2.5 transition-all focus:border-amber-500 focus:ring-2 focus:ring-amber-500"
+            className="w-full rounded-lg border border-gray-300 px-4 py-2.5 transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500"
             placeholder={f.placeholder}
             value={f.value} aria-label={f.label}
             onChange={(e) => f.onChange(e.target.value)}
@@ -401,7 +401,7 @@ function SocialMediaForm({ data, onUpdate }: SocialMediaFormProps) {
           </label>
           <input
             type="text"
-            className="w-full rounded-lg border border-gray-300 px-4 py-2.5 transition-all focus:border-amber-500 focus:ring-2 focus:ring-amber-500"
+            className="w-full rounded-lg border border-gray-300 px-4 py-2.5 transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500"
             placeholder={p.placeholder}
             value={form[p.key] || ''}
             onChange={(e) => setForm({ ...form, [p.key]: e.target.value })}

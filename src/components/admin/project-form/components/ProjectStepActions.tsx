@@ -24,11 +24,11 @@ export default function ProjectStepActions({
   onSubmit,
 }: ProjectStepActionsProps) {
   const secondaryBtnClass =
-    'rounded border border-slate-200 bg-white px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 shadow-sm transition-all hover:border-slate-800 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400 dark:hover:border-slate-600 dark:hover:text-slate-200';
+    'rounded border border-slate-200 bg-white px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 shadow-sm transition hover:border-slate-800 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400 dark:hover:border-slate-600 dark:hover:text-slate-200';
 
   const getPrimaryBtnClass = () => {
     const base =
-      'rounded px-4 py-1.5 text-xs font-bold uppercase tracking-wider shadow-sm transition-all duration-300 flex items-center justify-center gap-1.5 min-w-[100px] relative overflow-hidden select-none';
+      'rounded px-4 py-1.5 text-xs font-bold uppercase tracking-wider shadow-sm transition duration-300 flex items-center justify-center gap-1.5 min-w-[100px] relative overflow-hidden select-none';
     if (isSuccess) {
       return `${base} bg-emerald-600 text-white`;
     }
@@ -67,7 +67,7 @@ export default function ProjectStepActions({
               </div>
               <div className="h-0.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                 <div
-                  className="h-full rounded-full bg-slate-800 transition-all duration-200 dark:bg-slate-300"
+                  className="h-full rounded-full bg-slate-800 transition-[width] duration-200 dark:bg-slate-300"
                   style={{ width: `${uploadProgress}%` }}
                 />
               </div>

@@ -67,7 +67,7 @@ export default function FullPageChat({ contactInfo, embedded = false }: FullPage
       >
         <FullPageChatHeader />
         {syncError && !isWhatsAppBridge && (
-          <div className="animate-pulse border-b border-red-500/20 bg-red-500/10 px-4 py-1 text-center text-[10px] text-red-500">
+          <div className=" border-b border-red-500/20 bg-red-500/10 px-4 py-1 text-center text-[10px] text-red-500">
             {t.chat.connectionInterrupted}
           </div>
         )}

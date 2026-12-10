@@ -99,7 +99,7 @@ export default function ProjectTagEditor({ formData, updateField }: ProjectTagEd
                   onAnimationComplete={() => {
                     if (isMorphing) setMorphingTag(null);
                   }}
-                  className="flex h-8 items-center gap-2.5 rounded-full border border-slate-200 bg-white pl-4 pr-2.5 text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all"
+                  className="flex h-8 items-center gap-2.5 rounded-full border border-slate-200 bg-white pl-4 pr-2.5 text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition"
                 >
                   <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-slate-600">
                     {tag}

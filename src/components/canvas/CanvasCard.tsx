@@ -145,14 +145,14 @@ export function CanvasCardInner({
             loop
             playsInline
             preload="none"
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-transform duration-500"
           />
         ) : (
           <Image
             src={coverUrl}
             alt={item.project.title}
             fill
-            className="pointer-events-none absolute inset-0 object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            className="pointer-events-none absolute inset-0 object-cover transition-transform duration-500"
             sizes="(max-width: 768px) 100vw, 700px"
             priority={isPriority}
             loading={isPriority ? 'eager' : 'lazy'}
@@ -161,7 +161,7 @@ export function CanvasCardInner({
         )}
 
         <div className="pointer-events-none absolute inset-0 bg-black/[0.02] transition-colors duration-300 group-hover:bg-black/[0.06]" />
-        <div className="ring-white/12 pointer-events-none absolute inset-0 ring-1 ring-inset transition-all duration-300 group-hover:shadow-[0_0_0_1px_rgba(255,255,255,0.2),0_16px_40px_rgba(0,0,0,0.12)] group-hover:ring-white/45" />
+        <div className="ring-white/12 pointer-events-none absolute inset-0 ring-1 ring-inset transition duration-300 group-hover:shadow-[0_0_0_1px_rgba(255,255,255,0.2),0_16px_40px_rgba(0,0,0,0.12)] group-hover:ring-white/45" />
       </div>
     </div>
   );

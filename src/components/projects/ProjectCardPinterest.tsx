@@ -101,7 +101,7 @@ export default function ProjectCardPinterest({
       {/* Outer: scale saja (tanpa overflow-hidden agar rounded tidak hilang saat hover)
                 Inner: overflow-hidden + rounded untuk clip gambar */}
       <div
-        className={`backface-hidden relative transform-gpu transition-transform duration-300 ${isInteractive ? 'hover:scale-[1.02]' : ''}`}
+        className={`backface-hidden relative transform-gpu transition-transform duration-300 ${isInteractive ? '' : ''}`}
         style={{ aspectRatio: ratio }}
         onContextMenu={handleContextMenu}
       >

@@ -85,13 +85,13 @@ export function ActivityLogModal({ isOpen, onClose }: ActivityLogModalProps) {
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
       <div
-        className="animate-in fade-in zoom-in-95 flex max-h-[min(76dvh,680px)] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/5 duration-200"
+        className="animate-in motion-reduce:animate-none fade-in zoom-in-95 flex max-h-[min(76dvh,680px)] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/5 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between border-b border-gray-100 bg-gray-50/50 px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg text-indigo-600">
               <List size={18} />
             </div>
             <h2 className="text-lg font-semibold text-gray-800">Log Aktivitas</h2>
@@ -108,7 +108,7 @@ export function ActivityLogModal({ isOpen, onClose }: ActivityLogModalProps) {
         <div className="min-h-0 overflow-y-auto bg-gray-50/30 p-6">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-10">
-              <Activity className="mb-4 h-8 w-8 animate-pulse text-indigo-400" />
+              <Activity className="mb-4 h-8 w-8 text-indigo-400" />
               <p className="text-sm text-gray-500">Memuat log aktivitas...</p>
             </div>
           ) : logs.length === 0 ? (
@@ -121,7 +121,7 @@ export function ActivityLogModal({ isOpen, onClose }: ActivityLogModalProps) {
               {logs.map((log, index) => (
                 <div key={log.id} className="relative flex gap-4">
                   <div className="flex flex-col items-center">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-indigo-100 bg-indigo-50">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gray-200">
                       <div className="h-2 w-2 rounded-full bg-indigo-500" />
                     </div>
                     {/* Hide line for the last item */}
@@ -173,7 +173,7 @@ export function ActivityLogModal({ isOpen, onClose }: ActivityLogModalProps) {
                     </div>
                     {formatMetadata(log.metadata).length > 0 && (
                       <div
-                        className={`grid transition-all duration-300 ease-in-out ${
+                        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out ${
                           expandedLogs[log.id]
                             ? 'grid-rows-[1fr] opacity-100 mt-3'
                             : 'grid-rows-[0fr] opacity-0 mt-0'

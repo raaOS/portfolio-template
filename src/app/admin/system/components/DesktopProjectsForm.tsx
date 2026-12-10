@@ -73,7 +73,7 @@ export default function DesktopProjectsForm({
           <div className="flex items-center rounded-lg bg-gray-100 p-1">
             <button
               onClick={() => updatePrefs({ layout: 'grid' })}
-              className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-bold transition-all ${
+              className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-bold transition ${
                 preferences.layout === 'grid'
                   ? 'bg-white text-blue-600 shadow-sm'
                   : 'text-gray-500 hover:text-gray-700'
@@ -84,7 +84,7 @@ export default function DesktopProjectsForm({
             </button>
             <button
               onClick={() => updatePrefs({ layout: 'scattered' })}
-              className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-bold transition-all ${
+              className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-bold transition ${
                 preferences.layout === 'scattered'
                   ? 'bg-white text-blue-600 shadow-sm'
                   : 'text-gray-500 hover:text-gray-700'
@@ -125,17 +125,17 @@ export default function DesktopProjectsForm({
               key={p.id}
               onClick={() => toggleProject(p.id)}
               disabled={isDisabled}
-              className={`group relative flex aspect-square flex-col items-center justify-center gap-4 rounded-xl border-2 border-transparent p-4 transition-all duration-200 ${
+              className={`group relative flex aspect-square flex-col items-center justify-center gap-4 rounded-xl border-2 border-transparent p-4 transition duration-200 ${
                 isSelected
                   ? 'scale-[1.02]'
                   : isDisabled
                     ? 'cursor-not-allowed opacity-50 grayscale'
-                    : 'hover:-translate-y-1'
+                    : ''
               } `}
             >
               {/* Selected Badge */}
               {isSelected && (
-                <div className="animate-in zoom-in absolute right-4 top-4 z-10 rounded-full bg-blue-500 p-1.5 text-white shadow-lg duration-200">
+                <div className="animate-in motion-reduce:animate-none zoom-in absolute right-4 top-4 z-10 rounded-full bg-blue-500 p-1.5 text-white shadow-lg duration-200">
                   <Check size={14} strokeWidth={4} />
                 </div>
               )}

@@ -68,7 +68,7 @@ export const CvWebHeader = ({ displayName, headline, onPrint }: CvWebHeaderProps
       <div className="flex gap-3">
         <button
           onClick={onPrint}
-          className="flex items-center gap-2 rounded-full bg-black px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-lg transition-all hover:scale-105 hover:bg-red-600 active:scale-95"
+          className="flex items-center gap-2 rounded-full bg-black px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-lg transition hover:bg-red-600 active:scale-95"
         >
           <Printer size={14} />
           {locale === 'en' ? 'Print / Save PDF' : 'Cetak / Simpan PDF'}

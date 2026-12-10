@@ -169,7 +169,7 @@ export default function GalleryManager({ projects }: GalleryManagerProps) {
               {isVideo ? (
                 <video
                   src={project.cover + '#t=0.1'}
-                  className={`h-full w-full object-cover transition-all duration-300 ${isSelected ? 'brightness-100' : 'brightness-90 group-hover:brightness-100'}`}
+                  className={`h-full w-full object-cover transition duration-300 ${isSelected ? 'brightness-100' : 'brightness-90 group-hover:brightness-100'}`}
                   muted
                   loop
                   playsInline
@@ -186,7 +186,7 @@ export default function GalleryManager({ projects }: GalleryManagerProps) {
                   alt={project.title}
                   fill
                   sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-                  className={`object-cover transition-all duration-300 ${isSelected ? 'brightness-100' : 'brightness-90 group-hover:brightness-100'}`}
+                  className={`object-cover transition duration-300 ${isSelected ? 'brightness-100' : 'brightness-90 group-hover:brightness-100'}`}
                 />
               )}
 

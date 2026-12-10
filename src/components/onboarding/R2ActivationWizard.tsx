@@ -60,7 +60,7 @@ export default function R2ActivationWizard() {
   if (state.status === 'selesai') {
     return (
       <div className="fixed bottom-4 right-4 z-[100001] max-w-xs rounded-xl border border-emerald-200 bg-white p-4 shadow-xl">
-        <p className="text-sm font-semibold text-emerald-700">✅ Media aktif</p>
+          <p className="text-sm font-semibold text-emerald-700">Media aktif</p>
         <p className="mt-1 text-xs text-slate-600">
           Aktivasi media untuk situs ini sudah selesai. Silakan upload foto &amp; video di ruang
           admin.
@@ -110,7 +110,7 @@ export default function R2ActivationWizard() {
               rel="noreferrer"
               className="mt-2 inline-block rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-700"
             >
-              Buka dasbor Cloudflare →
+                Buka dasbor Cloudflare
             </a>
           </li>
           <li className="rounded-lg bg-slate-50 p-3">
@@ -134,7 +134,7 @@ export default function R2ActivationWizard() {
                 rel="noreferrer"
                 className="mt-2 inline-block rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
               >
-                💬 Kabari via WhatsApp
+                  Kabari via WhatsApp
               </a>
             ) : (
               <p className="mt-2 text-xs text-slate-500">

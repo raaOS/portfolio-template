@@ -175,7 +175,7 @@ export default function DesignPhilosophyForm() {
 
       if (res.ok) {
         queryClient.setQueryData(ADMIN_QUERY_KEYS.aboutPhilosophy, formData);
-        setMessage({ type: 'success', text: 'Perubahan berhasil disimpan! ✨' });
+          setMessage({ type: 'success', text: 'Perubahan berhasil disimpan!' });
         setTimeout(() => setMessage(null), 3000);
       } else {
         throw new Error('Failed to save');
@@ -233,7 +233,7 @@ export default function DesignPhilosophyForm() {
         <button
           type="submit"
           disabled={isSaving}
-          className="flex items-center gap-2 rounded-full bg-black px-6 py-2.5 text-sm font-bold text-white transition-all hover:opacity-90 disabled:opacity-50 dark:bg-white dark:text-black"
+          className="flex items-center gap-2 rounded-full bg-black px-6 py-2.5 text-sm font-bold text-white transition hover:opacity-90 disabled:opacity-50 dark:bg-white dark:text-black"
         >
           {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           {isSaving ? 'Menyimpan...' : 'Simpan Perubahan'}
@@ -264,7 +264,7 @@ export default function DesignPhilosophyForm() {
             type="text"
             value={formData.heading}
             onChange={(e) => handleChange('heading', e.target.value)}
-            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-zinc-700 dark:bg-zinc-800/50"
+            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-zinc-700 dark:bg-zinc-800/50"
           />
         </div>
         <div className="space-y-2">
@@ -275,7 +275,7 @@ export default function DesignPhilosophyForm() {
             type="text"
             value={formData.subheading}
             onChange={(e) => handleChange('subheading', e.target.value)}
-            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-zinc-700 dark:bg-zinc-800/50"
+            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-zinc-700 dark:bg-zinc-800/50"
           />
         </div>
       </div>
@@ -437,7 +437,7 @@ export default function DesignPhilosophyForm() {
                                   key={targetPhase.id}
                                   type="button"
                                   onClick={() => handleLoopTargetToggle(phaseIndex, targetPhase.id)}
-                                  className={`rounded-full px-3 py-1 text-xs font-medium transition-all ${
+                                  className={`rounded-full px-3 py-1 text-xs font-medium transition ${
                                     loopTargets.includes(targetPhase.id)
                                       ? 'bg-black text-white'
                                       : 'bg-white/50 text-gray-600 hover:bg-white'

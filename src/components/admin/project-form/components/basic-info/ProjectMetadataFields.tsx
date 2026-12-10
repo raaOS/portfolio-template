@@ -31,7 +31,7 @@ export default function ProjectMetadataFields({
             type="text"
             value={formData.client} aria-label="Nama klien"
             onChange={(e) => updateField('client', e.target.value)}
-            className={`w-full rounded-md border px-3 py-2 text-xs placeholder-slate-400 transition-all focus:outline-none focus:ring-0 dark:placeholder-slate-600 ${
+            className={`w-full rounded-md border px-3 py-2 text-xs placeholder-slate-400 transition focus:outline-none focus:ring-0 dark:placeholder-slate-600 ${
               errors.client
                 ? 'border-red-300 bg-red-50/10 text-red-900 focus:border-red-500 dark:border-red-800/50 dark:bg-red-950/10 dark:text-red-200'
                 : 'border-slate-200 bg-white text-slate-800 hover:border-slate-300 focus:border-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-300'
@@ -59,7 +59,7 @@ export default function ProjectMetadataFields({
                 if (!isNaN(num)) updateField('year', num);
               }
             }}
-            className={`w-full rounded-md border px-3 py-2 font-mono text-xs placeholder-slate-400 transition-all focus:outline-none focus:ring-0 dark:placeholder-slate-600 ${
+            className={`w-full rounded-md border px-3 py-2 font-mono text-xs placeholder-slate-400 transition focus:outline-none focus:ring-0 dark:placeholder-slate-600 ${
               errors.year
                 ? 'border-red-300 bg-red-50/10 text-red-900 focus:border-red-500 dark:border-red-800/50 dark:bg-red-950/10 dark:text-red-200'
                 : 'border-slate-200 bg-white text-slate-800 hover:border-slate-300 focus:border-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-300'
@@ -82,7 +82,7 @@ export default function ProjectMetadataFields({
             type="text"
             value={formData.role || ''} aria-label="Peran"
             onChange={(e) => updateField('role', e.target.value)}
-            className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder-slate-400 transition-all hover:border-slate-300 focus:border-slate-800 focus:outline-none focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-600 dark:hover:border-slate-700 dark:focus:border-slate-300"
+            className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder-slate-400 transition hover:border-slate-300 focus:border-slate-800 focus:outline-none focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-600 dark:hover:border-slate-700 dark:focus:border-slate-300"
             placeholder="e.g. Lead Designer"
           />
         </div>
@@ -95,7 +95,7 @@ export default function ProjectMetadataFields({
             type="text"
             value={formData.timeline || ''} aria-label="Timeline"
             onChange={(e) => updateField('timeline', e.target.value)}
-            className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder-slate-400 transition-all hover:border-slate-300 focus:border-slate-800 focus:outline-none focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-600 dark:hover:border-slate-700 dark:focus:border-slate-300"
+            className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder-slate-400 transition hover:border-slate-300 focus:border-slate-800 focus:outline-none focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-600 dark:hover:border-slate-700 dark:focus:border-slate-300"
             placeholder="e.g. 2 Weeks"
           />
         </div>
@@ -108,7 +108,7 @@ export default function ProjectMetadataFields({
             type="text"
             value={formData.team || ''} aria-label="Tim"
             onChange={(e) => updateField('team', e.target.value)}
-            className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder-slate-400 transition-all hover:border-slate-300 focus:border-slate-800 focus:outline-none focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-600 dark:hover:border-slate-700 dark:focus:border-slate-300"
+            className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder-slate-400 transition hover:border-slate-300 focus:border-slate-800 focus:outline-none focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-600 dark:hover:border-slate-700 dark:focus:border-slate-300"
             placeholder="e.g. Solo"
           />
         </div>

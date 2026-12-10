@@ -53,7 +53,7 @@ function SkillsClientContent() {
         <div className="flex border-b border-gray-200">
           <button
             onClick={() => setActiveSubTab('soft')}
-            className={`flex items-center gap-2 border-b-2 px-6 py-3 text-sm font-semibold transition-all ${
+            className={`flex items-center gap-2 border-b-2 px-6 py-3 text-sm font-semibold transition ${
               activeSubTab === 'soft'
                 ? 'border-violet-600 text-violet-600'
                 : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
@@ -64,7 +64,7 @@ function SkillsClientContent() {
           </button>
           <button
             onClick={() => setActiveSubTab('hard')}
-            className={`flex items-center gap-2 border-b-2 px-6 py-3 text-sm font-semibold transition-all ${
+            className={`flex items-center gap-2 border-b-2 px-6 py-3 text-sm font-semibold transition ${
               activeSubTab === 'hard'
                 ? 'border-violet-600 text-violet-600'
                 : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'

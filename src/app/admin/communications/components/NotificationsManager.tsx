@@ -170,7 +170,7 @@ export default function NotificationsManager({
           <button
             onClick={handleSave}
             disabled={saving}
-            className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-lg shadow-indigo-200 transition-colors hover:bg-indigo-700 disabled:opacity-50"
+            className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:opacity-50"
           >
             <Save size={16} /> {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
           </button>
@@ -211,7 +211,7 @@ export default function NotificationsManager({
                 <div className="flex justify-center">
                   <button
                     onClick={() => handleUpdate(notif.id, { isActive: !notif.isActive })}
-                    className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-[10px] font-black uppercase tracking-wider transition-all ${
+                    className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-[10px] font-black uppercase tracking-wider transition ${
                       notif.isActive ? 'text-green-600' : 'text-gray-400'
                     }`}
                   >
@@ -233,7 +233,7 @@ export default function NotificationsManager({
                     onClick={() =>
                       setSelectedNotifId(selectedNotifId === notif.id ? null : notif.id)
                     }
-                    className={`rounded-lg p-2 transition-all ${
+                    className={`rounded-lg p-2 transition ${
                       selectedNotifId === notif.id
                         ? 'bg-amber-100 text-amber-600'
                         : 'text-indigo-600 hover:bg-indigo-50 active:bg-indigo-100'
@@ -253,7 +253,7 @@ export default function NotificationsManager({
               </div>
 
               {selectedNotifId === notif.id && (
-                <div className="animate-in fade-in slide-in-from-top-4 mt-6 border-t border-gray-100 pb-4 pt-8 duration-500 ease-out">
+                <div className="animate-in motion-reduce:animate-none fade-in slide-in-from-top-4 mt-6 border-t border-gray-100 pb-4 pt-8 duration-500 ease-out">
                   <div className="space-y-10">
                     <NotificationFormRow
                       notif={notif}
@@ -285,7 +285,7 @@ export default function NotificationsManager({
             </p>
             <button
               onClick={handleAdd}
-              className="mt-6 rounded-lg bg-indigo-600 px-6 py-2.5 text-xs font-bold text-white shadow-lg shadow-indigo-100 transition-all hover:bg-indigo-700"
+              className="mt-6 rounded-lg bg-indigo-600 px-6 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700"
             >
               Tambah Sekarang
             </button>

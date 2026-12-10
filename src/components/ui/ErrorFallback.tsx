@@ -59,7 +59,7 @@ export function ErrorFallback({
     <div className={getVariantClasses()}>
       <div className="w-full max-w-md rounded-lg bg-white p-6 text-center shadow-lg dark:bg-gray-800">
         {/* Error Icon */}
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/20">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full dark:bg-red-900/20">
           <svg
             className="h-6 w-6 text-red-600 dark:text-red-400"
             fill="none"

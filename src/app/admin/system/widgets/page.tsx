@@ -52,7 +52,7 @@ function WidgetsClientContent() {
         <div className="flex border-b border-gray-200">
           <button
             onClick={() => setActiveSubTab('sticky')}
-            className={`flex items-center gap-2 border-b-2 px-6 py-3 text-sm font-semibold transition-all ${
+            className={`flex items-center gap-2 border-b-2 px-6 py-3 text-sm font-semibold transition ${
               activeSubTab === 'sticky'
                 ? 'border-yellow-600 text-yellow-600'
                 : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'

@@ -267,7 +267,7 @@ export default function ProjectMediaStage({
       <div className="relative mx-auto w-full max-w-[460px] sm:flex sm:max-w-[520px] sm:flex-row sm:items-center sm:justify-start">
         <div className="flex w-full max-w-[440px] flex-shrink-0 flex-col">
           <div
-            className={`relative aspect-[4/5] w-full overflow-hidden rounded-[22px] border-2 bg-slate-100 shadow-sm transition-all duration-300 dark:bg-slate-950 ${errors.cover ? 'animate-pulse border-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)]' : 'border-slate-200 dark:border-slate-800'}`}
+            className={`relative aspect-[4/5] w-full overflow-hidden rounded-[22px] border-2 bg-slate-100 shadow-sm transition duration-300 dark:bg-slate-950 ${errors.cover ? ' border-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)]' : 'border-slate-200 dark:border-slate-800'}`}
           >
             {mediaFormat === 'comparison' ? (
               <>

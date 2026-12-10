@@ -113,7 +113,7 @@ export default function CvPageClient({ aboutData, experienceData, hardSkillsData
             ref={cvRef}
             className="cv-section relative overflow-hidden rounded-3xl border-2 border-black/5 bg-white p-6 shadow-xl md:border-black/5 md:p-10"
           >
-            <div className="no-print pointer-events-none absolute right-0 top-0 -mr-16 -mt-16 h-32 w-32 rounded-full bg-red-50/50 blur-3xl" />
+              
 
             <div className="relative z-10 space-y-10">
               <CvSection

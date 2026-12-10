@@ -85,7 +85,7 @@ export const FlowchartProcess = ({ workflowSteps }: FlowchartProcessProps) => {
                 className="flowchart-step-card group flex cursor-pointer flex-col items-center gap-3 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black"
               >
                 {/* DOCX Icon Design */}
-                <div className="relative flex h-20 w-16 flex-col items-center justify-center transition-all group-hover:scale-105 group-active:scale-95 sm:h-24 sm:w-20">
+                <div className="relative flex h-20 w-16 flex-col items-center justify-center transition group-active:scale-95 sm:h-24 sm:w-20">
                   <FileText
                     className="flowchart-icon mb-2 text-blue-600 opacity-80 drop-shadow-sm transition-opacity group-hover:opacity-100 dark:text-blue-500"
                     strokeWidth={1.5}
@@ -119,7 +119,7 @@ export const FlowchartProcess = ({ workflowSteps }: FlowchartProcessProps) => {
                 {/* Close Button */}
                 <button
                   onClick={() => setActiveStepId(null)}
-                  className="absolute right-4 top-4 z-[60] flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-white transition-all hover:bg-white/20 sm:right-8 sm:top-8"
+                  className="absolute right-4 top-4 z-[60] flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 sm:right-8 sm:top-8"
                 >
                   <X size={24} />
                 </button>
@@ -131,7 +131,7 @@ export const FlowchartProcess = ({ workflowSteps }: FlowchartProcessProps) => {
                       e.stopPropagation();
                       navigate('prev');
                     }}
-                    className="absolute left-2 top-1/2 z-[60] flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white transition-all hover:scale-110 hover:bg-white/20 active:scale-95 sm:left-8 sm:h-16 sm:w-16"
+                    className="absolute left-2 top-1/2 z-[60] flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white transition hover:bg-white/20 active:scale-95 sm:left-8 sm:h-16 sm:w-16"
                   >
                     <ChevronLeft size={32} />
                   </button>
@@ -144,7 +144,7 @@ export const FlowchartProcess = ({ workflowSteps }: FlowchartProcessProps) => {
                       e.stopPropagation();
                       navigate('next');
                     }}
-                    className="absolute right-2 top-1/2 z-[60] flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white transition-all hover:scale-110 hover:bg-white/20 active:scale-95 sm:right-8 sm:h-16 sm:w-16"
+                    className="absolute right-2 top-1/2 z-[60] flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white transition hover:bg-white/20 active:scale-95 sm:right-8 sm:h-16 sm:w-16"
                   >
                     <ChevronRight size={32} />
                   </button>
@@ -227,10 +227,10 @@ export const FlowchartProcess = ({ workflowSteps }: FlowchartProcessProps) => {
                             setActiveStepId(step.id);
                           }
                         }}
-                        className={`flex w-16 flex-shrink-0 cursor-pointer flex-col items-center justify-center rounded transition-[transform,opacity] duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black sm:w-20 ${isActive ? 'scale-110 opacity-100' : 'opacity-50 hover:scale-105 hover:opacity-100'}`}
+                        className={`flex w-16 flex-shrink-0 cursor-pointer flex-col items-center justify-center rounded transition-[transform,opacity] duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black sm:w-20 ${isActive ? 'scale-110 opacity-100' : 'opacity-50 hover:opacity-100'}`}
                       >
                         <div
-                          className={`mb-2 flex h-12 w-12 items-center justify-center rounded-2xl transition-all duration-300 sm:h-14 sm:w-14 ${isActive ? 'border border-blue-500/50 bg-blue-500/20 text-blue-400 shadow-[0_0_15px_rgba(59,130,246,0.4)]' : 'border border-white/10 bg-white/5 text-white/60 hover:border-white/20 hover:bg-white/10'}`}
+                          className={`mb-2 flex h-12 w-12 items-center justify-center rounded-2xl transition duration-300 sm:h-14 sm:w-14 ${isActive ? 'border border-blue-500/50 bg-blue-500/20 text-blue-400 shadow-[0_0_15px_rgba(59,130,246,0.4)]' : 'border border-white/10 bg-white/5 text-white/60 hover:border-white/20 hover:bg-white/10'}`}
                         >
                           <FileText
                             className="h-5 w-5 sm:h-6 sm:w-6"

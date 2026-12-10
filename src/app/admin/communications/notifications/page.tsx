@@ -29,7 +29,7 @@ function NotificationsClientContent() {
         <div className="flex border-b border-gray-200">
           <button
             onClick={() => setActiveSubTab('whatsapp')}
-            className={`flex items-center gap-2 border-b-2 px-6 py-3 text-sm font-semibold transition-all ${
+            className={`flex items-center gap-2 border-b-2 px-6 py-3 text-sm font-semibold transition ${
               activeSubTab === 'whatsapp'
                 ? 'border-green-600 text-green-600'
                 : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
@@ -40,7 +40,7 @@ function NotificationsClientContent() {
           </button>
           <button
             onClick={() => setActiveSubTab('island')}
-            className={`flex items-center gap-2 border-b-2 px-6 py-3 text-sm font-semibold transition-all ${
+            className={`flex items-center gap-2 border-b-2 px-6 py-3 text-sm font-semibold transition ${
               activeSubTab === 'island'
                 ? 'border-green-600 text-green-600'
                 : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'

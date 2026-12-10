@@ -154,7 +154,7 @@ function QuickLookModalBody({
           <div className="flex items-center gap-4">
             <button
               onClick={onClose}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/5 text-white/70 transition-all hover:bg-white/10 hover:text-white active:scale-95"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/5 text-white/70 transition hover:bg-white/10 hover:text-white active:scale-95"
             >
               <X size={20} />
             </button>
@@ -177,7 +177,7 @@ function QuickLookModalBody({
                   e.stopPropagation();
                   onGoToDetail();
                 }}
-                className="h-9 rounded-full border border-white/10 bg-white/10 px-4 text-xs font-semibold tracking-wide text-white transition-all hover:bg-white/20 active:scale-95"
+                className="h-9 rounded-full border border-white/10 bg-white/10 px-4 text-xs font-semibold tracking-wide text-white transition hover:bg-white/20 active:scale-95"
               >
                 Open
               </button>
@@ -224,7 +224,7 @@ function QuickLookModalBody({
                 e.stopPropagation();
                 onPrev();
               }}
-              className="group/nav absolute left-4 z-[60] flex h-12 w-12 items-center justify-center rounded-full border border-white/5 bg-white/5 text-white backdrop-blur-sm transition-all hover:scale-110 hover:bg-white/20 active:scale-95"
+              className="group/nav absolute left-4 z-[60] flex h-12 w-12 items-center justify-center rounded-full border border-white/5 bg-white/5 text-white backdrop-blur-sm transition hover:bg-white/20 active:scale-95"
             >
               <ChevronLeft
                 size={24}
@@ -238,7 +238,7 @@ function QuickLookModalBody({
                 e.stopPropagation();
                 onNext();
               }}
-              className="group/nav absolute right-4 z-[60] flex h-12 w-12 items-center justify-center rounded-full border border-white/5 bg-white/5 text-white backdrop-blur-sm transition-all hover:scale-110 hover:bg-white/20 active:scale-95"
+              className="group/nav absolute right-4 z-[60] flex h-12 w-12 items-center justify-center rounded-full border border-white/5 bg-white/5 text-white backdrop-blur-sm transition hover:bg-white/20 active:scale-95"
             >
               <ChevronRight
                 size={24}
@@ -260,7 +260,7 @@ function QuickLookModalBody({
               <img
                 src={url}
                 alt={title}
-                className={`max-h-full max-w-full object-contain transition-all duration-300 ${scale > 1 ? 'scale-100 cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'}`}
+                className={`max-h-full max-w-full object-contain transition duration-300 ${scale > 1 ? 'scale-100 cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'}`}
                 onLoad={() => setIsLoading(false)}
                 draggable={false}
               />

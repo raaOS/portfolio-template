@@ -156,7 +156,7 @@ export default function ProjectNarrative({ formData, updateField, errors }: Proj
                       ? handleNarrativeChange('challenge', e.target.value)
                       : handleNarrativeChange('concept', e.target.value)
                   }
-                  className="min-h-[110px] w-full resize-y rounded-md border border-slate-200/80 bg-white px-3 py-2 text-xs leading-relaxed text-slate-800 placeholder-slate-400 transition-all hover:border-slate-300 focus:border-slate-800 focus:outline-none focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-600 dark:hover:border-slate-700 dark:focus:border-slate-300"
+                  className="min-h-[110px] w-full resize-y rounded-md border border-slate-200/80 bg-white px-3 py-2 text-xs leading-relaxed text-slate-800 placeholder-slate-400 transition hover:border-slate-300 focus:border-slate-800 focus:outline-none focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-600 dark:hover:border-slate-700 dark:focus:border-slate-300"
                   placeholder={tabStyles.challenge.placeholder}
                 />
                 {isCommercial
@@ -185,7 +185,7 @@ export default function ProjectNarrative({ formData, updateField, errors }: Proj
                       ? handleNarrativeChange('solution', e.target.value)
                       : handleNarrativeChange('process', e.target.value)
                   }
-                  className="min-h-[110px] w-full resize-y rounded-md border border-slate-200/80 bg-white px-3 py-2 text-xs leading-relaxed text-slate-800 placeholder-slate-400 transition-all hover:border-slate-300 focus:border-slate-800 focus:outline-none focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-600 dark:hover:border-slate-700 dark:focus:border-slate-300"
+                  className="min-h-[110px] w-full resize-y rounded-md border border-slate-200/80 bg-white px-3 py-2 text-xs leading-relaxed text-slate-800 placeholder-slate-400 transition hover:border-slate-300 focus:border-slate-800 focus:outline-none focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-600 dark:hover:border-slate-700 dark:focus:border-slate-300"
                   placeholder={tabStyles.solution.placeholder}
                 />
                 {isCommercial
@@ -214,7 +214,7 @@ export default function ProjectNarrative({ formData, updateField, errors }: Proj
                       ? handleNarrativeChange('impact', e.target.value)
                       : handleNarrativeChange('detail', e.target.value)
                   }
-                  className="min-h-[110px] w-full resize-y rounded-md border border-slate-200/80 bg-white px-3 py-2 text-xs leading-relaxed text-slate-800 placeholder-slate-400 transition-all hover:border-slate-300 focus:border-slate-800 focus:outline-none focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-600 dark:hover:border-slate-700 dark:focus:border-slate-300"
+                  className="min-h-[110px] w-full resize-y rounded-md border border-slate-200/80 bg-white px-3 py-2 text-xs leading-relaxed text-slate-800 placeholder-slate-400 transition hover:border-slate-300 focus:border-slate-800 focus:outline-none focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-600 dark:hover:border-slate-700 dark:focus:border-slate-300"
                   placeholder={tabStyles.impact.placeholder}
                 />
                 {isCommercial

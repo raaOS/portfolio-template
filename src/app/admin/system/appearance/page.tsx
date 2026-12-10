@@ -64,7 +64,7 @@ function AppearanceClientContent() {
         <div className="flex border-b border-gray-200">
           <button
             onClick={() => setActiveSubTab('wallpaper')}
-            className={`flex items-center gap-2 border-b-2 px-6 py-3 text-sm font-semibold transition-all ${
+            className={`flex items-center gap-2 border-b-2 px-6 py-3 text-sm font-semibold transition ${
               activeSubTab === 'wallpaper'
                 ? 'border-cyan-600 text-cyan-600'
                 : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
@@ -75,7 +75,7 @@ function AppearanceClientContent() {
           </button>
           <button
             onClick={() => setActiveSubTab('desktop')}
-            className={`flex items-center gap-2 border-b-2 px-6 py-3 text-sm font-semibold transition-all ${
+            className={`flex items-center gap-2 border-b-2 px-6 py-3 text-sm font-semibold transition ${
               activeSubTab === 'desktop'
                 ? 'border-cyan-600 text-cyan-600'
                 : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
@@ -86,7 +86,7 @@ function AppearanceClientContent() {
           </button>
           <button
             onClick={() => setActiveSubTab('spatial')}
-            className={`flex items-center gap-2 border-b-2 px-6 py-3 text-sm font-semibold transition-all ${
+            className={`flex items-center gap-2 border-b-2 px-6 py-3 text-sm font-semibold transition ${
               activeSubTab === 'spatial'
                 ? 'border-purple-600 text-purple-600'
                 : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'

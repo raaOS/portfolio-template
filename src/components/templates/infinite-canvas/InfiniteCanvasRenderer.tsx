@@ -328,7 +328,7 @@ export default function InfiniteCanvasRenderer({
       {/* Top Right Floating Language Switcher (ID / EN) — Identik macOS Template */}
       <div
         data-testid="canvas-language-switch"
-        className="fixed top-4 sm:top-5 right-12 sm:right-14 z-20 flex items-center gap-1.5 p-1 rounded-full bg-white/95 dark:bg-neutral-900/90 backdrop-blur-md border border-neutral-250 dark:border-white/10 select-none transition-all duration-300"
+        className="fixed top-4 sm:top-5 right-12 sm:right-14 z-20 flex items-center gap-1.5 p-1 rounded-full bg-white/95 dark:bg-neutral-900/90 backdrop-blur-md border border-neutral-250 dark:border-white/10 select-none transition duration-300"
       >
         <div className="pl-1.5 pr-0.5 text-neutral-500 dark:text-neutral-400">
           <Languages className="w-3.5 h-3.5" />

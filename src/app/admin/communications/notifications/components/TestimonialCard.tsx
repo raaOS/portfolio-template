@@ -20,7 +20,7 @@ export default function TestimonialCard({
   onToggleStatus,
 }: TestimonialCardProps) {
   return (
-    <div className="group relative rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition-all hover:border-violet-200 hover:shadow-xl">
+    <div className="group relative rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition hover:border-violet-200 hover:shadow-xl">
       <div className="mb-4 flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-3">
           <div
@@ -51,14 +51,14 @@ export default function TestimonialCard({
       <div className="flex items-center justify-end gap-2 border-t border-gray-50 pt-4">
         <button
           onClick={onEdit}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition-all hover:bg-violet-50 hover:text-violet-600"
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition hover:bg-violet-50 hover:text-violet-600"
           title="Edit Testimonial"
         >
           <Pencil size={16} />
         </button>
         <button
           onClick={onDelete}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition-all hover:bg-red-50 hover:text-red-500"
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition hover:bg-red-50 hover:text-red-500"
           title="Hapus Testimonial"
         >
           <Trash2 size={16} />

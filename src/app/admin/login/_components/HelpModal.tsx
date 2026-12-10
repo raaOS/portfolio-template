@@ -21,7 +21,7 @@ export function HelpModal({ isOpen, onClose }: HelpModalProps) {
         </div>
         <div className="space-y-4 text-sm text-gray-600">
           <div className="rounded border border-red-200 bg-red-50 p-3">
-            <p className="font-medium text-red-800">⚠️ Masalah Umum di Localhost</p>
+              <p className="font-medium text-red-800">Masalah Umum di Localhost</p>
             <p className="mt-1 text-red-700">
               Chrome kadang memblokir geolocation di localhost meski sudah di-allow. Solusi:{' '}
               <strong>Refresh halaman (F5)</strong> atau klik tombol &quot;Coba Lagi&quot; setelah

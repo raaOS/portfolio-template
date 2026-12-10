@@ -77,10 +77,9 @@ export function CanvasDock({
           key={item.id}
           type="button"
           onClick={item.onClick}
-          whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
           transition={{ type: 'spring', stiffness: 500, damping: 25 }}
-          className={`relative px-3 py-1.5 sm:px-4 sm:py-2 rounded-full text-xs sm:text-[13px] font-semibold tracking-tight transition-all duration-200 cursor-pointer ${
+          className={`relative px-3 py-1.5 sm:px-4 sm:py-2 rounded-full text-xs sm:text-[13px] font-semibold tracking-tight transition duration-200 cursor-pointer ${
             item.isActive
               ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 ring-1 ring-black/10 dark:ring-white/20'
               : 'text-neutral-600 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800'

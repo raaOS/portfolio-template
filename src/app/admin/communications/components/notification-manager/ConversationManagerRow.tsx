@@ -57,7 +57,7 @@ export function ConversationManagerRow({
           <button
             onClick={() => handleAiGenerate(notif)}
             disabled={generatingAiId === notif.id}
-            className="flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-[10px] font-black uppercase tracking-wider text-white shadow-lg shadow-violet-200 transition-all hover:bg-violet-700 disabled:opacity-50"
+            className="flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-[10px] font-black uppercase tracking-wider text-white shadow-sm transition hover:bg-violet-700 disabled:opacity-50"
           >
             {generatingAiId === notif.id ? (
               <>
@@ -113,7 +113,7 @@ export function ConversationManagerRow({
               };
               handleUpdate(notif.id, { conversation: [...(notif.conversation || []), newMsg] });
             }}
-            className="flex items-center gap-2 rounded-lg bg-indigo-600 px-6 py-2.5 text-xs font-black uppercase tracking-tighter text-white shadow-md transition-all hover:bg-indigo-700"
+            className="flex items-center gap-2 rounded-lg bg-indigo-600 px-6 py-2.5 text-xs font-black uppercase tracking-tighter text-white shadow-md transition hover:bg-indigo-700"
           >
             <Plus size={16} /> Tambah Balon Chat
           </button>
@@ -128,7 +128,7 @@ export function ConversationManagerRow({
           {(notif.conversation || []).map((msg: ChatMessage, idx: number) => (
             <div
               key={msg.id}
-              className={`group/msg flex items-start gap-4 ${msg.isMe ? 'flex-row-reverse' : 'flex-row'} animate-in zoom-in-95 duration-300`}
+              className={`group/msg flex items-start gap-4 ${msg.isMe ? 'flex-row-reverse' : 'flex-row'} animate-in motion-reduce:animate-none zoom-in-95 duration-300`}
             >
               {/* Avatar icon in chat for Them */}
               {!msg.isMe && (
@@ -138,7 +138,7 @@ export function ConversationManagerRow({
               )}
 
               <div
-                className={`max-w-[100%] flex-1 rounded-xl border px-4 pb-3 pt-3 transition-all ${msg.isMe ? 'rounded-tr-none border-[#beddb0] bg-[#DCF8C6] text-gray-800' : 'rounded-tl-none border-black/10 bg-white text-gray-800'}`}
+                className={`max-w-[100%] flex-1 rounded-xl border px-4 pb-3 pt-3 transition ${msg.isMe ? 'rounded-tr-none border-[#beddb0] bg-[#DCF8C6] text-gray-800' : 'rounded-tl-none border-black/10 bg-white text-gray-800'}`}
               >
                 <div className="flex flex-col gap-2">
                   {/* Participant Label at the TOP */}
@@ -217,7 +217,7 @@ export function ConversationManagerRow({
                     handleUpdate(notif.id, { conversation: newConv });
                   }
                 }}
-                className="shrink-0 self-center rounded-xl p-3 text-gray-200 opacity-0 transition-all hover:bg-red-50 hover:text-red-500 group-hover/msg:opacity-100"
+                className="shrink-0 self-center rounded-xl p-3 text-gray-200 opacity-0 transition hover:bg-red-50 hover:text-red-500 group-hover/msg:opacity-100"
               >
                 <Trash2 size={20} />
               </button>

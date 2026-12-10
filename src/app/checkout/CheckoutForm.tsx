@@ -416,7 +416,8 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
                         color: desiredSlug === sug ? '#bfdbfe' : '#94a3b8',
                         fontWeight: desiredSlug === sug ? 600 : 500,
                         cursor: 'pointer',
-                        transition: 'all 0.15s ease',
+                        transition:
+                          'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease',
                       }}
                     >
                       {sug}

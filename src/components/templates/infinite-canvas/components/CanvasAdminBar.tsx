@@ -32,7 +32,7 @@ export function CanvasAdminBar({
   return (
     <div
       aria-label="Admin Mode Controls"
-      className="fixed top-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full bg-neutral-900/90 dark:bg-black/90 backdrop-blur-xl border border-white/15 text-white select-none transition-all duration-200"
+      className="fixed top-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full bg-neutral-900/90 dark:bg-black/90 backdrop-blur-xl border border-white/15 text-white select-none transition duration-200"
     >
       {/* Admin Mode Badge */}
       <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/10 text-[11px] font-mono">
@@ -40,7 +40,7 @@ export function CanvasAdminBar({
           className={`h-2 w-2 rounded-full ${
             isVisitorPreview
               ? 'bg-neutral-400'
-              : 'bg-amber-400 animate-pulse ring-2 ring-amber-400/30'
+              : 'bg-amber-400 ring-2 ring-amber-400/30'
           }`}
         />
         <span className="font-semibold tracking-wide">
@@ -65,9 +65,9 @@ export function CanvasAdminBar({
           type="button"
           onClick={onSavePositions}
           disabled={isSaving}
-          className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+          className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
             hasUnsavedChanges
-              ? 'bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold animate-bounce-short'
+              ? 'bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold'
               : isSaved
               ? 'bg-emerald-600/80 text-white hover:bg-emerald-600'
               : 'bg-white/15 hover:bg-white/25 text-white'

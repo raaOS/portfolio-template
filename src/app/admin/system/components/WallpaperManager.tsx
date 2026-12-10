@@ -655,7 +655,7 @@ export default function WallpaperManager({
             {Array.from({ length: 4 }).map((_, i) => (
               <div
                 key={`skeleton-${i}`}
-                className="aspect-video animate-pulse rounded-xl bg-gradient-to-br from-gray-100 to-gray-200 ring-1 ring-gray-200"
+                className="aspect-video rounded-xl bg-gradient-to-br from-gray-100 to-gray-200 ring-1 ring-gray-200"
               />
             ))}
           </div>
@@ -750,7 +750,7 @@ export default function WallpaperManager({
                       disabled={hasActiveUploads}
                       onClick={() => handleProfileChange(opt.value)}
                       title={opt.hint}
-                      className={`flex flex-col items-start gap-0.5 rounded-md border px-3 py-2 text-left transition-all ${
+                      className={`flex flex-col items-start gap-0.5 rounded-md border px-3 py-2 text-left transition ${
                         isSelected
                           ? 'border-blue-500 bg-blue-50 text-blue-700 shadow-sm ring-1 ring-blue-200'
                           : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50'
@@ -830,7 +830,7 @@ export default function WallpaperManager({
                     : isDragOver
                       ? 'border-blue-500 bg-blue-50/20'
                       : 'border-gray-200 bg-gray-50/50 hover:border-blue-400 hover:bg-blue-50/10'
-                } group flex flex-col items-center justify-center gap-4 overflow-hidden transition-all`}
+                } group flex flex-col items-center justify-center gap-4 overflow-hidden transition`}
               >
                 <input
                   type="file"
@@ -844,7 +844,7 @@ export default function WallpaperManager({
                   className={`pointer-events-none rounded-full p-4 shadow-sm transition-transform ${
                     hasActiveUploads
                       ? 'bg-amber-50 text-amber-500'
-                      : 'bg-white text-blue-500 group-hover:scale-110'
+                      : 'bg-white text-blue-500'
                   }`}
                 >
                   {hasActiveUploads ? (

@@ -82,8 +82,8 @@ export default function WallpaperCard({
       onMouseLeave={onMouseLeave}
       className={`group relative aspect-video cursor-pointer overflow-hidden rounded-xl transition-[transform,box-shadow] duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
         isActive
-          ? 'scale-[1.02] shadow-2xl shadow-blue-500/20 ring-4 ring-blue-500'
-          : 'ring-1 ring-gray-200 hover:-translate-y-1 hover:shadow-xl'
+          ? 'scale-[1.02] shadow-sm ring-4 ring-blue-500'
+          : 'ring-1 ring-gray-200 hover:shadow-xl'
       } `}
     >
       {isVideo ? (
@@ -98,7 +98,7 @@ export default function WallpaperCard({
             autoPlay
             playsInline
             preload="metadata"
-            className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+            className="h-full w-full object-cover transition-transform duration-700"
           />
         ) : (
           <>
@@ -113,7 +113,7 @@ export default function WallpaperCard({
                 sizes="(max-width: 768px) 100vw, 600px"
                 quality={70}
                 priority={priority}
-                className="object-cover transition-transform duration-700 group-hover:scale-105"
+                className="object-cover transition-transform duration-700"
               />
             ) : (
               // Tidak ada poster → fallback placeholder gelap +
@@ -136,7 +136,7 @@ export default function WallpaperCard({
           sizes="(max-width: 768px) 100vw, 600px"
           quality={70}
           priority={priority}
-          className="object-cover transition-transform duration-700 group-hover:scale-105"
+          className="object-cover transition-transform duration-700"
         />
       )}
 
@@ -227,13 +227,13 @@ export default function WallpaperCard({
 
       {/* Edit & Delete Actions */}
       {!isRenaming && (
-        <div className="absolute left-4 top-4 flex items-center gap-2 opacity-0 transition-all group-hover:opacity-100">
+        <div className="absolute left-4 top-4 flex items-center gap-2 opacity-0 transition group-hover:opacity-100">
           <button
             onClick={(e) => {
               e.stopPropagation();
               onStartRename();
             }}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition-all hover:scale-110 hover:bg-blue-500 hover:text-white"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition hover:bg-blue-500 hover:text-white"
             title="Rename Wallpaper"
           >
             <Pencil size={16} />
@@ -243,7 +243,7 @@ export default function WallpaperCard({
               e.stopPropagation();
               onDelete();
             }}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition-all hover:scale-110 hover:bg-red-500 hover:text-white"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition hover:bg-red-500 hover:text-white"
             title="Delete Wallpaper"
           >
             <Trash2 size={16} />

@@ -124,7 +124,7 @@ export default function AdminTestimonialClient() {
                 type="text"
                 value={formData.name || ''}
                 onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
-                className="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 outline-none transition-all focus:border-violet-400 focus:bg-white"
+                className="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 outline-none transition focus:border-violet-400 focus:bg-white"
                 placeholder="Contoh: Pak Budi (Klien)"
               />
             </div>
@@ -136,7 +136,7 @@ export default function AdminTestimonialClient() {
                 <select
                   value={formData.projectId || ''}
                   onChange={(e) => setFormData((prev) => ({ ...prev, projectId: e.target.value }))}
-                  className="w-full cursor-pointer appearance-none rounded-lg border border-gray-200 bg-gray-50 py-3 pl-4 pr-10 text-sm outline-none transition-all focus:border-violet-400 focus:bg-white"
+                  className="w-full cursor-pointer appearance-none rounded-lg border border-gray-200 bg-gray-50 py-3 pl-4 pr-10 text-sm outline-none transition focus:border-violet-400 focus:bg-white"
                 >
                   <option value="">-- Pilih Project --</option>
                   {projects.map((p) => (
@@ -160,7 +160,7 @@ export default function AdminTestimonialClient() {
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, notificationText: e.target.value }))
               }
-              className="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 outline-none transition-all focus:border-violet-400 focus:bg-white"
+              className="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 outline-none transition focus:border-violet-400 focus:bg-white"
               placeholder="Mas, desainnya sudah oke ya!"
             />
           </div>
@@ -178,7 +178,7 @@ export default function AdminTestimonialClient() {
             onClick={handleSave}
             disabled={!formData.name || !formData.notificationText}
             variant="primary"
-            className="w-full rounded-lg bg-violet-600 py-3 text-base shadow-lg shadow-violet-200 hover:bg-violet-700"
+            className="w-full rounded-lg bg-violet-600 py-3 text-base shadow-sm hover:bg-violet-700"
           >
             {editingId ? 'Simpan Perubahan' : 'Simpan Testimoni'}
           </AdminButton>

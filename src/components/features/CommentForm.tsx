@@ -32,7 +32,7 @@ export function CommentForm({
       {!guestName || isSettingName ? (
         <div className="space-y-4">
           <p className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white">
-            Isi namamu dulu untuk mulai berkomentar 😊
+              Isi namamu dulu untuk mulai berkomentar
           </p>
           <div className="flex gap-2">
             <input
@@ -46,7 +46,7 @@ export function CommentForm({
                 }
               }}
               placeholder="Ketik namamu..."
-              className="flex-1 border-b border-none border-black/10 bg-transparent px-0 py-2.5 text-sm outline-none transition-all focus:border-red-500 focus:outline-none focus:ring-0 dark:border-white/10 dark:text-white"
+              className="flex-1 border-b border-none border-black/10 bg-transparent px-0 py-2.5 text-sm outline-none transition focus:border-red-500 focus:outline-none focus:ring-0 dark:border-white/10 dark:text-white"
             />
             <button
               type="button"
@@ -87,7 +87,7 @@ export function CommentForm({
                 }
               }}
               placeholder="Tulis komentar..."
-              className="w-full border-b border-none border-black/10 bg-transparent px-0 py-3 pr-12 text-sm outline-none transition-all focus:border-red-500 focus:outline-none focus:ring-0 dark:border-white/10 dark:text-white"
+              className="w-full border-b border-none border-black/10 bg-transparent px-0 py-3 pr-12 text-sm outline-none transition focus:border-red-500 focus:outline-none focus:ring-0 dark:border-white/10 dark:text-white"
             />
             <button
               type="button"

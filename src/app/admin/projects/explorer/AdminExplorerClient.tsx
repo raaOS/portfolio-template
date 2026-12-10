@@ -404,7 +404,7 @@ export default function AdminExplorerClient() {
               <input
                 type="text"
                 placeholder="Cari folder atau file..."
-                className="w-full rounded-lg border border-gray-100 bg-gray-50 py-2 pl-10 pr-4 text-sm transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:w-64"
+                className="w-full rounded-lg border border-gray-100 bg-gray-50 py-2 pl-10 pr-4 text-sm transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:w-64"
                 value={searchQuery} aria-label="Cari folder atau file"
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -435,7 +435,7 @@ export default function AdminExplorerClient() {
                 {Object.values(activeUploads).map((upload) => (
                   <tr
                     key={upload.id}
-                    className="animate-in fade-in slide-in-from-left-2 border-l-2 border-l-blue-500 bg-blue-50/20 duration-300"
+                    className="animate-in motion-reduce:animate-none fade-in slide-in-from-left-2 border-l-2 border-l-blue-500 bg-blue-50/20 duration-300"
                   >
                     <td className="whitespace-nowrap px-6 py-4">
                       <div className="flex max-w-xs flex-col gap-2">
@@ -448,7 +448,7 @@ export default function AdminExplorerClient() {
                             ) : upload.status === 'error' ? (
                               <XCircle size={18} />
                             ) : (
-                              <File size={18} className="animate-pulse" />
+                              <File size={18} className="" />
                             )}
                           </div>
                           <div className="flex min-w-0 flex-col">
@@ -485,7 +485,7 @@ export default function AdminExplorerClient() {
                                     ? '#ef4444'
                                     : '#3b82f6',
                             }}
-                            className="h-full transition-all duration-300 ease-out"
+                            className="h-full transition-[width] duration-300 ease-out"
                           />
                         </div>
                       </div>
@@ -584,21 +584,21 @@ export default function AdminExplorerClient() {
                         <div className="flex items-center justify-end gap-2">
                           <button
                             onClick={() => handleRenameNode(node)}
-                            className="inline-flex items-center justify-center rounded-lg p-2 text-gray-400 transition-all hover:bg-blue-50 hover:text-blue-600"
+                            className="inline-flex items-center justify-center rounded-lg p-2 text-gray-400 transition hover:bg-blue-50 hover:text-blue-600"
                             title="Rename"
                           >
                             <Pencil size={16} />
                           </button>
                           <button
                             onClick={() => handleOpenMoveDialog(node)}
-                            className="inline-flex items-center justify-center rounded-lg p-2 text-gray-400 transition-all hover:bg-emerald-50 hover:text-emerald-600"
+                            className="inline-flex items-center justify-center rounded-lg p-2 text-gray-400 transition hover:bg-emerald-50 hover:text-emerald-600"
                             title="Pindah"
                           >
                             <FolderInput size={16} />
                           </button>
                           <button
                             onClick={() => handleDeleteNode(node)}
-                            className="inline-flex items-center justify-center rounded-lg p-2 text-gray-400 transition-all hover:bg-red-50 hover:text-red-500"
+                            className="inline-flex items-center justify-center rounded-lg p-2 text-gray-400 transition hover:bg-red-50 hover:text-red-500"
                             title="Hapus"
                           >
                             <Trash2 size={16} />

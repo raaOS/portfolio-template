@@ -167,7 +167,7 @@ export default function StickyNotesManager({}: StickyNotesManagerProps) {
                     <button
                       key={c}
                       onClick={() => updateNote(note.id, { color: c })}
-                      className={`h-4 min-h-0 w-4 min-w-0 rounded-full border border-gray-200 transition-transform hover:scale-110 ${note.color === c ? 'ring-2 ring-blue-500 ring-offset-1' : ''}`}
+                      className={`h-4 min-h-0 w-4 min-w-0 rounded-full border border-gray-200 transition-transform ${note.color === c ? 'ring-2 ring-blue-500 ring-offset-1' : ''}`}
                       style={{ backgroundColor: c }}
                       title="Atur Warna"
                     />

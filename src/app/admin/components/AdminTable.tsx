@@ -168,7 +168,7 @@ export default function AdminTable<T extends Record<string, unknown> = Record<st
                       {onEdit && (
                         <button
                           onClick={() => onEdit(item)}
-                          className="flex h-8 w-8 items-center justify-center gap-1.5 rounded-lg bg-indigo-50 font-medium text-indigo-700 transition-all hover:bg-indigo-100 sm:w-auto sm:px-3 sm:py-1.5"
+                          className="flex h-8 w-8 items-center justify-center gap-1.5 rounded-lg bg-indigo-50 font-medium text-indigo-700 transition hover:bg-indigo-100 sm:w-auto sm:px-3 sm:py-1.5"
                           title="Edit"
                         >
                           <Pencil className="h-4 w-4" aria-hidden />
@@ -178,7 +178,7 @@ export default function AdminTable<T extends Record<string, unknown> = Record<st
                       {onDelete && (
                         <button
                           onClick={() => onDelete(item.id as number)}
-                          className="flex h-8 w-8 items-center justify-center gap-1.5 rounded-lg bg-rose-50 font-medium text-rose-700 transition-all hover:bg-rose-100 sm:w-auto sm:px-3 sm:py-1.5"
+                          className="flex h-8 w-8 items-center justify-center gap-1.5 rounded-lg bg-rose-50 font-medium text-rose-700 transition hover:bg-rose-100 sm:w-auto sm:px-3 sm:py-1.5"
                           title="Delete"
                         >
                           <Trash2 className="h-4 w-4" aria-hidden />

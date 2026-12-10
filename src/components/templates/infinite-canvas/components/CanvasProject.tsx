@@ -221,12 +221,12 @@ export function CanvasProject({
       }}
     >
       <div
-        className={`relative ${widthClass} bg-neutral-100 dark:bg-neutral-900 rounded-2xl overflow-hidden border transition-all duration-300 ${
+        className={`relative ${widthClass} bg-neutral-100 dark:bg-neutral-900 rounded-2xl overflow-hidden border transition duration-300 ${
           isAdminMode
             ? isDraggingCard
               ? 'scale-105 border-amber-500 ring-4 ring-amber-400/40'
               : 'border-amber-300/80 dark:border-amber-500/40 ring-1 ring-amber-400/20 group-hover:border-amber-500'
-            : 'border-white/40 dark:border-white/10 group-hover:scale-105 group-hover:border-neutral-900 dark:group-hover:border-white'
+            : 'border-white/40 dark:border-white/10 group-hover:border-neutral-900 dark:group-hover:border-white'
         }`}
         style={{
           aspectRatio,
@@ -249,13 +249,13 @@ export function CanvasProject({
                   setAspectRatio(`${v.videoWidth} / ${v.videoHeight}`);
                 }
               }}
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+              className="w-full h-full object-cover transition-transform duration-500"
             />
           ) : (
             <img
               src={thumbnailUrl || project.cover}
               alt={project.title}
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+              className="w-full h-full object-cover transition-transform duration-500"
               loading={eager ? 'eager' : 'lazy'}
               fetchPriority={eager ? 'high' : 'auto'}
               decoding={eager ? 'sync' : 'async'}
@@ -271,7 +271,7 @@ export function CanvasProject({
           <img
             src={thumbnailUrl}
             alt={project.title}
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+            className="w-full h-full object-cover transition-transform duration-500"
             loading={eager ? 'eager' : 'lazy'}
             fetchPriority={eager ? 'high' : 'auto'}
             decoding={eager ? 'sync' : 'async'}

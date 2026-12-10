@@ -62,7 +62,7 @@ export const ProjectToolbar = ({
       <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row">
         {/* Bulk Actions Toolbar */}
         {selectedProjectIds.size > 0 ? (
-          <div className="animate-in fade-in slide-in-from-top-1 flex h-10 flex-1 select-none items-center gap-2 overflow-hidden rounded-lg border border-violet-200 bg-white px-4">
+          <div className="animate-in motion-reduce:animate-none fade-in slide-in-from-top-1 flex h-10 flex-1 select-none items-center gap-2 overflow-hidden rounded-lg border border-violet-200 bg-white px-4">
             <span className="mr-2 whitespace-nowrap text-sm font-bold text-violet-600">
               {selectedProjectIds.size} Terpilih
             </span>
@@ -105,7 +105,7 @@ export const ProjectToolbar = ({
         <div className="flex flex-shrink-0 items-center gap-2">
           <button
             onClick={selectAllProjects}
-            className={`inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border transition-all focus:outline-none ${
+            className={`inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border transition focus:outline-none ${
               selectedProjectIds.size > 0 && selectedProjectIds.size === allProjectsLength
                 ? 'border-violet-600 bg-violet-600 text-white'
                 : 'border-gray-200 bg-white text-gray-400 hover:border-gray-300 hover:text-gray-600'
@@ -127,7 +127,7 @@ export const ProjectToolbar = ({
 
           <button
             onClick={() => setShowSettings(true)}
-            className={`inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border text-sm font-medium transition-all focus:outline-none ${
+            className={`inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border text-sm font-medium transition focus:outline-none ${
               connectionStatus === 'error'
                 ? 'border-amber-200 bg-white text-amber-500 hover:border-amber-300'
                 : 'border-gray-200 bg-white text-gray-400 hover:border-gray-300 hover:text-gray-600'
@@ -135,7 +135,7 @@ export const ProjectToolbar = ({
             title="Pengaturan Data"
           >
             <Settings
-              className={`h-5 w-5 ${connectionStatus === 'error' ? 'animate-pulse' : ''}`}
+              className={`h-5 w-5 ${connectionStatus === 'error' ? '' : ''}`}
             />
           </button>
 

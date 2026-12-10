@@ -34,8 +34,6 @@ export function AIContentSection({
 }: AIContentSectionProps) {
   return (
     <div className="relative overflow-hidden rounded-xl border border-indigo-100/80 bg-indigo-50/5 p-4 shadow-sm">
-      <div className="pointer-events-none absolute -right-8 -top-8 h-20 w-20 rounded-full bg-indigo-500/10 blur-2xl"></div>
-
       <div className="relative z-10 space-y-4">
         <div className="flex items-center gap-2 border-b border-indigo-50/60 pb-2.5 dark:border-indigo-950/40">
           <div className="rounded bg-indigo-600/10 p-1 text-indigo-600">
@@ -60,7 +58,7 @@ export function AIContentSection({
             <select
               value={aiOptions.style}
               onChange={(e) => setAiOptions((prev) => ({ ...prev, style: e.target.value }))}
-              className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 outline-none transition-all hover:border-slate-300 focus:border-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-300"
+              className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 outline-none transition hover:border-slate-300 focus:border-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-300"
             >
               <option value="estetik & profesional">Estetik & Profesional</option>
               <option value="minimalis & elegan">Minimalis & Elegan</option>
@@ -84,7 +82,7 @@ export function AIContentSection({
                   maxTitleWords: parseInt(e.target.value) || 5,
                 }))
               }
-              className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-center font-mono text-xs text-slate-700 outline-none transition-all hover:border-slate-300 focus:border-slate-800 focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-300"
+              className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-center font-mono text-xs text-slate-700 outline-none transition hover:border-slate-300 focus:border-slate-800 focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-300"
               min="1"
               max="15"
             />
@@ -103,7 +101,7 @@ export function AIContentSection({
                   sentenceCount: parseInt(e.target.value) || 2,
                 }))
               }
-              className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-center font-mono text-xs text-slate-700 outline-none transition-all hover:border-slate-300 focus:border-slate-800 focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-300"
+              className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-center font-mono text-xs text-slate-700 outline-none transition hover:border-slate-300 focus:border-slate-800 focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-300"
               min="1"
               max="5"
             />
@@ -114,7 +112,7 @@ export function AIContentSection({
           type="button"
           onClick={() => void handleGenerate()}
           disabled={isGenerating}
-          className={`flex w-full items-center justify-center gap-1.5 rounded py-1.5 text-xs font-bold uppercase tracking-wider shadow-sm transition-all ${
+          className={`flex w-full items-center justify-center gap-1.5 rounded py-1.5 text-xs font-bold uppercase tracking-wider shadow-sm transition ${
             (!cover && !pendingFile) || isGenerating
               ? 'cursor-not-allowed bg-slate-200 text-slate-400 dark:bg-slate-800 dark:text-slate-600'
               : 'bg-indigo-600 text-white hover:bg-indigo-700 active:scale-95'

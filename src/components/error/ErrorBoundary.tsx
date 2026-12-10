@@ -170,7 +170,7 @@ export class SectionErrorBoundary extends Component<
       return (
         <div className="rounded-lg border border-red-200 bg-red-50 p-6">
           <h3 className="mb-2 font-semibold text-red-800">
-            ⚠️ {this.props.sectionName} failed to load
+            {this.props.sectionName} failed to load
           </h3>
           <p className="text-sm text-red-600">
             This section encountered an error. Other parts of the application may still work.

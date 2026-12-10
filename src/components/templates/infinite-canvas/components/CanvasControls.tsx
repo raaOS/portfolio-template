@@ -51,7 +51,7 @@ function SecretEyeLogin({ loginUrl }: { loginUrl: string }) {
       href={loginUrl}
       title="Portfolio OS"
       aria-label="Portfolio OS"
-      className="relative flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full overflow-hidden transition-transform hover:scale-110 active:scale-90"
+      className="relative flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full overflow-hidden transition-transform active:scale-90"
     >
       <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
         <Lottie
@@ -101,7 +101,7 @@ export function CanvasControls({
 
   return (
     <div
-      className={`fixed left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 p-1.5 rounded-full bg-white/95 dark:bg-neutral-900/90 backdrop-blur-md border border-neutral-250 dark:border-white/10 select-none transition-all duration-300 ${className}`}
+      className={`fixed left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 p-1.5 rounded-full bg-white/95 dark:bg-neutral-900/90 backdrop-blur-md border border-neutral-250 dark:border-white/10 select-none transition duration-300 ${className}`}
     >
       <button
         type="button"

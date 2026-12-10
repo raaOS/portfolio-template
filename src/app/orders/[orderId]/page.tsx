@@ -331,7 +331,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
           <p className="text-xs text-slate-500 mb-6">{error || 'ID pesanan yang Anda masukkan tidak valid.'}</p>
           <a
             href="/checkout"
-            className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition-all"
+            className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition"
           >
             Kembali Ke Form Checkout
           </a>
@@ -380,7 +380,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
         <div className="flex items-center gap-3">
           <button
             onClick={() => void handleCopyLink()}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/80 hover:bg-white text-slate-600 hover:text-slate-950 border border-slate-300 transition-all text-xs shadow-sm"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/80 hover:bg-white text-slate-600 hover:text-slate-950 border border-slate-300 transition text-xs shadow-sm"
             title="Salin tautan pesanan ini — simpan untuk cek status kapan saja"
           >
             {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Link2 className="w-3.5 h-3.5 text-slate-700" />}
@@ -388,7 +388,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
           </button>
           <button
             onClick={() => setReceiptAnimationRun((run) => run + 1)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/80 hover:bg-white text-slate-600 hover:text-slate-950 border border-slate-300 transition-all text-xs shadow-sm"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/80 hover:bg-white text-slate-600 hover:text-slate-950 border border-slate-300 transition text-xs shadow-sm"
             title="Putar Ulang Animasi Struk"
           >
             <RefreshCw className="w-3.5 h-3.5 text-slate-700" />
@@ -396,7 +396,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
           </button>
           <button
             onClick={handlePrintReceipt}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/80 hover:bg-white text-slate-600 hover:text-slate-950 border border-slate-300 transition-all text-xs shadow-sm"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/80 hover:bg-white text-slate-600 hover:text-slate-950 border border-slate-300 transition text-xs shadow-sm"
             title="Cetak Struk Pembayaran"
           >
             <Printer className="w-3.5 h-3.5 text-slate-700" />
@@ -478,7 +478,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                 <span className="font-mono text-sm font-extrabold text-slate-900">{order.id}</span>
                 <button
                   onClick={handleCopyId}
-                  className="p-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 transition-all"
+                  className="p-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 transition"
                   title="Salin Order ID"
                 >
                   {copiedId ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
@@ -599,7 +599,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                 order.status === 'waiting_verification'
                   ? 'bg-amber-50 text-amber-800 border border-amber-200'
                   : countdownUrgent
-                  ? 'bg-rose-50 text-rose-700 border border-rose-200 animate-pulse'
+                  ? 'bg-rose-50 text-rose-700 border border-rose-200'
                   : 'bg-slate-100 text-slate-700 border border-slate-200'
               }`}>
                 <span className="flex items-center gap-1.5">
@@ -650,7 +650,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
               <div className="flex flex-wrap gap-2 pt-1">
                 <a
                   href="/checkout"
-                  className="inline-flex items-center justify-center rounded-lg bg-amber-600 px-3.5 py-2 text-[11px] font-bold text-white shadow-sm transition-all hover:bg-amber-700"
+                  className="inline-flex items-center justify-center rounded-lg bg-amber-600 px-3.5 py-2 text-[11px] font-bold text-white shadow-sm transition hover:bg-amber-700"
                 >
                   Buat Pesanan Baru
                 </a>
@@ -660,7 +660,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                   )}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3.5 py-2 text-[11px] font-bold text-amber-900 shadow-xs transition-all hover:bg-amber-100`"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3.5 py-2 text-[11px] font-bold text-amber-900 shadow-xs transition hover:bg-amber-100`"
                 >
                   <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
                   Bantuan WA (Terlanjur Bayar)
@@ -694,7 +694,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                       <button
                         key={acc.id}
                         onClick={() => setSelectedAccountId(acc.id)}
-                        className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+                        className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
                           selectedAccountId === acc.id || (!selectedAccountId && acc === dynamicQrisAccounts[0])
                             ? 'bg-blue-600 text-white shadow-xs'
                             : 'bg-white text-slate-600 hover:bg-slate-200 border border-slate-200'
@@ -760,7 +760,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                           {bankAccountNumber !== '-' && (
                             <button
                               onClick={() => handleCopyBank(bankAccountNumber)}
-                              className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all"
+                              className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
                               title="Salin No Rekening"
                             >
                               {copiedBank ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
@@ -826,7 +826,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                     href="/panduan"
                     className="font-bold text-emerald-800 underline underline-offset-2 hover:text-emerald-950"
                   >
-                    Baca Panduan Klien →
+                      Baca Panduan Klien
                   </Link>
                 </p>
               </div>
@@ -850,7 +850,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                     href="/panduan"
                     className="font-bold text-emerald-800 underline underline-offset-2 hover:text-emerald-950"
                   >
-                    Baca Panduan Klien →
+                      Baca Panduan Klien
                   </Link>
                 </p>
               </div>
@@ -886,7 +886,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                   />
                   <label
                     htmlFor="proof-file-input"
-                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white shadow-sm shadow-blue-600/20 transition-all hover:bg-blue-700"
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white shadow-sm  transition hover:bg-blue-700"
                   >
                     <UploadCloud className="h-3.5 w-3.5" /> Pilih Gambar
                   </label>
@@ -897,7 +897,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                     type="button"
                     disabled={!proofFile || uploadingProofFile}
                     onClick={() => void handleUploadProofFile()}
-                    className="shrink-0 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white transition-all hover:bg-slate-800 disabled:opacity-40"
+                    className="shrink-0 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white transition hover:bg-slate-800 disabled:opacity-40"
                   >
                     {uploadingProofFile ? 'Mengunggah...' : 'Unggah'}
                   </button>
@@ -921,7 +921,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                 <button
                   type="submit"
                   disabled={submittingProof}
-                  className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-blue-600/20 transition-all hover:bg-blue-700 disabled:opacity-50"
+                  className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm  transition hover:bg-blue-700 disabled:opacity-50"
                 >
                   {submittingProof ? 'Mengirim...' : 'Kirim URL'}
                 </button>
@@ -940,7 +940,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                   href={waUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-[11px] font-bold text-white shadow-sm shadow-emerald-600/20 transition-all hover:bg-emerald-700"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-[11px] font-bold text-white shadow-sm  transition hover:bg-emerald-700"
                 >
                   <MessageCircle className="h-3.5 w-3.5" /> Chat Admin
                 </a>

@@ -327,7 +327,7 @@ export function CanvasLeftDrawer({
 
                     <div className="flex-1 text-center sm:text-left space-y-1">
                       <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-[10px] text-neutral-700 dark:text-neutral-300 mb-1">
-                        <span className={`h-1.5 w-1.5 rounded-full ${isAvailable ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
+                        <span className={`h-1.5 w-1.5 rounded-full ${isAvailable ? 'bg-emerald-500' : 'bg-amber-500'}`} />
                         <span className="font-mono font-medium">{availabilityText}</span>
                       </div>
                       <h2 className="text-lg font-bold text-neutral-900 dark:text-white tracking-tight">{profileName}</h2>
@@ -497,7 +497,7 @@ export function CanvasLeftDrawer({
                       href={waUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-all cursor-pointer"
+                      className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition cursor-pointer"
                     >
                       <MessageCircle className="w-4 h-4 fill-white" />
                       <span>Mulai Obrolan WhatsApp ↗</span>
@@ -671,7 +671,7 @@ export function CanvasLeftDrawer({
                     {notes.map((note) => (
                       <div
                         key={note.id}
-                        className={`relative p-4 rounded-xl border transition-transform hover:-translate-y-0.5 ${note.color}`}
+                        className={`relative p-4 rounded-xl border transition-transform.5 ${note.color}`}
                       >
                         <div className="flex items-center justify-between pb-2 mb-2 border-b border-black/10">
                           <span className="text-[10px] font-mono opacity-60 uppercase font-semibold">{note.date}</span>

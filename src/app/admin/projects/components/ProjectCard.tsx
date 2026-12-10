@@ -6,7 +6,8 @@ import { isVideoLink } from '@/lib/media';
 import { getIconMap } from '@/constants/skillIcons';
 import StatusToggle from '../../components/StatusToggle';
 
-const FALLBACK_IMAGE = 'https://via.placeholder.com/400x300/CCCCCC/666666?text=No+Image';
+const FALLBACK_IMAGE =
+  "data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='300'%3E%3Crect width='400' height='300' fill='%23e5e7eb'/%3E%3C/svg%3E";
 
 function formatEngagementCount(value?: number) {
   const count = Number(value) || 0;
@@ -45,7 +46,7 @@ export const ProjectCard = ({
   const sharesCount = formatEngagementCount(project.shares);
 
   return (
-    <div className="group flex h-full flex-col overflow-hidden rounded-lg border border-gray-200 bg-white transition-all duration-200 hover:border-gray-300">
+    <div className="group flex h-full flex-col overflow-hidden rounded-lg border border-gray-200 bg-white transition duration-200 hover:border-gray-300">
       <div className="relative aspect-video overflow-hidden bg-gray-100">
         {/* Selection Checkbox Overlay */}
         <div
@@ -74,7 +75,7 @@ export const ProjectCard = ({
             src={project.cover || FALLBACK_IMAGE}
             alt={project.title}
             fill
-            className="object-cover transition-transform duration-500 group-hover:scale-105"
+            className="object-cover transition-transform duration-500"
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
             priority={priority}
             loading={shouldLoadEagerly ? 'eager' : 'lazy'}
@@ -153,7 +154,7 @@ export const ProjectCard = ({
         >
           <button
             onClick={() => setEditingProject(project)}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition-all hover:text-violet-600"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition hover:text-violet-600"
             title="Edit Project"
             style={{ minWidth: 'unset', minHeight: 'unset' }}
           >
@@ -161,7 +162,7 @@ export const ProjectCard = ({
           </button>
           <button
             onClick={() => handleDeleteProject(project.id)}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition-all hover:text-red-600"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition hover:text-red-600"
             title="Delete Project"
             style={{ minWidth: 'unset', minHeight: 'unset' }}
           >

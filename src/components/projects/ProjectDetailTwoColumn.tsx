@@ -326,7 +326,7 @@ export default function ProjectDetailTwoColumn({
         {/* Left Column */}
         <div className="space-y-3 sm:space-y-4 lg:w-1/2">
           {/* Card Box (Box Besar) */}
-          <div className="relative overflow-hidden rounded-lg border border-black/10 bg-white shadow-none transition-all duration-300 dark:border-white/10 dark:bg-black sm:rounded-xl">
+          <div className="relative overflow-hidden rounded-lg border border-black/10 bg-white shadow-none transition duration-300 dark:border-white/10 dark:bg-black sm:rounded-xl">
             <div className="flex h-full flex-col lg:flex-row">
               {/* Cover & Interaction Section (Aligned to match simulator window layout) */}
               <div

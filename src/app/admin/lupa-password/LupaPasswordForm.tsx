@@ -43,7 +43,7 @@ export default function LupaPasswordForm() {
       <div className="w-full max-w-md space-y-8">
         <div className="text-center">
           <div className="flex justify-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-100">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full">
               <Mail className="h-6 w-6 text-blue-600" aria-hidden="true" />
             </div>
           </div>

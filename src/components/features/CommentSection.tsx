@@ -240,7 +240,7 @@ export default function CommentSection({
         <div className="space-y-8 py-2">
           {comments.length === 0 ? (
             <p className="py-4 text-center text-[11px] italic text-gray-400">
-              Belum ada komentar. Jadilah yang pertama! ✨
+                Belum ada komentar. Jadilah yang pertama!
             </p>
           ) : (
             comments.map((comment) => (

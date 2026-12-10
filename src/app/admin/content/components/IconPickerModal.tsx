@@ -109,7 +109,7 @@ export default function IconPickerModal({
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
 
       {/* Modal Content */}
-      <div className="animate-in fade-in zoom-in relative flex max-h-[85vh] min-h-0 w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl duration-200">
+      <div className="animate-in motion-reduce:animate-none fade-in zoom-in relative flex max-h-[85vh] min-h-0 w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl duration-200">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-gray-100 p-6">
           <div>
@@ -131,7 +131,7 @@ export default function IconPickerModal({
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">
                 Quick Upload
               </h3>
-              <div className="group rounded-lg border-2 border-dashed border-gray-200 bg-white p-4 transition-all hover:border-blue-400">
+              <div className="group rounded-lg border-2 border-dashed border-gray-200 bg-white p-4 transition hover:border-blue-400">
                 <AdminFileUpload
                   folder="assets/icons-library"
                   multiple={true}
@@ -165,7 +165,7 @@ export default function IconPickerModal({
                   placeholder="Cari ikon..."
                   value={searchQuery} aria-label="Cari ikon"
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-10 pr-4 text-sm transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                  className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-10 pr-4 text-sm transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                 />
               </div>
             </div>
@@ -205,7 +205,7 @@ export default function IconPickerModal({
                         src={iconUrl}
                         alt=""
                         aria-hidden="true"
-                        className="h-full w-full object-contain drop-shadow-sm transition-transform group-hover:scale-110"
+                        className="h-full w-full object-contain drop-shadow-sm transition-transform"
                       />
                       {isActive && (
                         <div className="animate-in zoom-in absolute -right-2 -top-2 z-20 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white shadow-md duration-200">
@@ -221,7 +221,7 @@ export default function IconPickerModal({
                             e.preventDefault();
                             handleDelete(e, iconUrl);
                           }}
-                          className="absolute -left-2 -top-2 z-20 flex h-5 !min-h-0 w-5 !min-w-0 items-center justify-center rounded-full bg-red-500 p-0 text-white opacity-0 shadow-md transition-all duration-200 group-hover:opacity-100"
+                          className="absolute -left-2 -top-2 z-20 flex h-5 !min-h-0 w-5 !min-w-0 items-center justify-center rounded-full bg-red-500 p-0 text-white opacity-0 shadow-md transition duration-200 group-hover:opacity-100"
                           title="Hapus ikon (Klik kanan juga bisa)"
                           type="button"
                         >

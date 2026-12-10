@@ -405,7 +405,7 @@ function AiSettingsContent() {
                         key={p.id}
                         type="button"
                         onClick={() => handleSelectProvider(p.id)}
-                        className={`text-left p-4 rounded-xl border transition-all flex flex-col justify-between ${
+                        className={`text-left p-4 rounded-xl border transition flex flex-col justify-between ${
                           isSelected
                             ? 'border-violet-500 bg-violet-50/50 shadow-sm ring-1 ring-violet-500'
                             : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
@@ -560,7 +560,7 @@ function AiSettingsContent() {
               {/* Hasil Tes Koneksi */}
               {testResult && (
                 <div
-                  className={`rounded-lg border p-4 text-sm flex items-start gap-3 transition-all ${
+                  className={`rounded-lg border p-4 text-sm flex items-start gap-3 transition ${
                     testResult.success
                       ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                       : 'border-red-200 bg-red-50 text-red-800'

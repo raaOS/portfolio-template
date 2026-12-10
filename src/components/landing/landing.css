@@ -215,7 +215,8 @@ body.mag-live-active .wave-nav-floating {
   gap: 7px;
 }
 
-.wave-pattern-btn:hover {
+.wave-pattern-btn:hover,
+.wave-pattern-btn:focus-visible {
   color: var(--wr-text-primary);
 }
 
@@ -605,7 +606,7 @@ body.mag-live-active .wave-nav-sheet {
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-property: color, background-color, border-color, opacity, transform, box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   text-align: center;
 }
 
@@ -615,10 +616,10 @@ body.mag-live-active .wave-nav-sheet {
   border: 1px solid var(--wr-border);
 }
 
-.wave-btn-preview:hover {
+.wave-btn-preview:hover,
+.wave-btn-preview:focus-visible {
   background: var(--wr-text-primary);
   color: #ffffff;
-  transform: translateY(-2px);
 }
 
 .wave-btn-order {
@@ -627,10 +628,10 @@ body.mag-live-active .wave-nav-sheet {
   border: 1px solid var(--wr-accent);
 }
 
-.wave-btn-order:hover {
+.wave-btn-order:hover,
+.wave-btn-order:focus-visible {
   background: var(--wr-text-primary);
   border-color: var(--wr-text-primary);
-  transform: translateY(-2px);
 }
 
 .wave-btn-wa {
@@ -639,10 +640,10 @@ body.mag-live-active .wave-nav-sheet {
   border: 1px solid rgba(37, 211, 102, 0.5);
 }
 
-.wave-btn-wa:hover {
+.wave-btn-wa:hover,
+.wave-btn-wa:focus-visible {
   background: #25d366;
   color: #0b0b0f;
-  transform: translateY(-2px);
 }
 
 @keyframes waveFadeIn {

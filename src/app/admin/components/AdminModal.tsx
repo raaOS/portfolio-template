@@ -66,7 +66,7 @@ export default function AdminModal({
 
       {/* Modal */}
       <div
-        className={`relative z-10 flex w-full flex-col overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all ${sizeClasses[size]}`}
+        className={`relative z-10 flex w-full flex-col overflow-hidden rounded-lg bg-white text-left shadow-xl transition ${sizeClasses[size]}`}
         style={{ maxHeight: 'calc(100dvh - 3rem)' }}
         onClick={(e) => e.stopPropagation()}
       >

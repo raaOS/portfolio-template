@@ -151,7 +151,7 @@ export default function LightboxGallery({
           <div className="flex items-center gap-2">
             <button
               onClick={toggleFullscreen}
-              className="inline-flex items-center justify-center rounded-full bg-black/20 p-2 text-white/70 transition-all hover:bg-black/40 hover:text-white"
+              className="inline-flex items-center justify-center rounded-full bg-black/20 p-2 text-white/70 transition hover:bg-black/40 hover:text-white"
               aria-label={showActiveFullscreenState ? 'Exit fullscreen' : 'Enter fullscreen'}
             >
               {showActiveFullscreenState ? (
@@ -162,7 +162,7 @@ export default function LightboxGallery({
             </button>
             <button
               onClick={onClose}
-              className="inline-flex items-center justify-center rounded-full bg-black/20 p-2 text-white/70 transition-all hover:bg-black/40 hover:text-white"
+              className="inline-flex items-center justify-center rounded-full bg-black/20 p-2 text-white/70 transition hover:bg-black/40 hover:text-white"
               aria-label="Close lightbox"
             >
               <X className="h-6 w-6" />
@@ -213,10 +213,10 @@ export default function LightboxGallery({
                       e.stopPropagation();
                       setCurrentIndex(index);
                     }}
-                    className={`relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-none border-2 transition-all duration-300 sm:h-16 sm:w-16 ${
+                    className={`relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-none border-2 transition duration-300 sm:h-16 sm:w-16 ${
                       index === currentIndex
                         ? 'z-10 scale-105 border-white shadow-[0_0_15px_rgba(255,255,255,0.3)]'
-                        : 'border-white/10 opacity-40 hover:scale-105 hover:opacity-100'
+                        : 'border-white/10 opacity-40 hover:opacity-100'
                     }`}
                   >
                     {item.kind === 'video' ? (
@@ -264,7 +264,7 @@ export default function LightboxGallery({
                 e.stopPropagation();
                 handlePrev();
               }}
-              className="group absolute left-2 top-1/2 z-10 hidden -translate-y-1/2 rounded-full bg-black/20 p-3 text-white/50 backdrop-blur-md transition-all hover:bg-black/60 hover:text-white sm:block"
+              className="group absolute left-2 top-1/2 z-10 hidden -translate-y-1/2 rounded-full bg-black/20 p-3 text-white/50 backdrop-blur-md transition hover:bg-black/60 hover:text-white sm:block"
             >
               <ChevronLeft className="h-8 w-8 transition-transform group-hover:-translate-x-1" />
             </button>
@@ -273,7 +273,7 @@ export default function LightboxGallery({
                 e.stopPropagation();
                 handleNext();
               }}
-              className="group absolute right-2 top-1/2 z-10 hidden -translate-y-1/2 rounded-full bg-black/20 p-3 text-white/50 backdrop-blur-md transition-all hover:bg-black/60 hover:text-white sm:block"
+              className="group absolute right-2 top-1/2 z-10 hidden -translate-y-1/2 rounded-full bg-black/20 p-3 text-white/50 backdrop-blur-md transition hover:bg-black/60 hover:text-white sm:block"
             >
               <ChevronRight className="h-8 w-8 transition-transform group-hover:translate-x-1" />
             </button>

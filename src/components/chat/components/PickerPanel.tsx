@@ -96,7 +96,7 @@ export default function PickerPanel({
                   key={cat.id}
                   type="button"
                   onClick={() => setActiveCategory(cat.id)}
-                  className={`rounded-lg p-2 text-lg transition-all ${
+                  className={`rounded-lg p-2 text-lg transition ${
                     activeCategory === cat.id
                       ? 'bg-[#00a884] text-white shadow-sm'
                       : 'hover:bg-gray-200 dark:hover:bg-[#2a3942]'
@@ -118,7 +118,7 @@ export default function PickerPanel({
                     onClick={() => handleEmojiClick(emoji.char)}
                     onMouseEnter={() => setHoveredEmoji(emoji.unicode)}
                     onMouseLeave={() => setHoveredEmoji(null)}
-                    className="relative flex transform items-center justify-center rounded-lg p-2 transition-all hover:scale-110 hover:bg-gray-100 dark:hover:bg-[#2a3942]"
+                    className="relative flex transform items-center justify-center rounded-lg p-2 transition hover:bg-gray-100 dark:hover:bg-[#2a3942]"
                     title={emoji.name}
                   >
                     <span className="text-2xl">{emoji.char}</span>

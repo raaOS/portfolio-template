@@ -63,11 +63,11 @@ export default function GalleryGroup({
         <button
           type="button"
           onClick={() => onAddItem(group.id)}
-          className="dark:hover:text-slate-250 group flex aspect-square flex-col items-center justify-center gap-1.5 rounded border border-dashed border-slate-200 bg-white text-slate-400 transition-all hover:border-slate-800 hover:text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-500 dark:hover:border-slate-400"
+          className="dark:hover:text-slate-250 group flex aspect-square flex-col items-center justify-center gap-1.5 rounded border border-dashed border-slate-200 bg-white text-slate-400 transition hover:border-slate-800 hover:text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-500 dark:hover:border-slate-400"
         >
           <Plus
             size={16}
-            className="text-slate-400 transition-transform group-hover:scale-110 dark:text-slate-500"
+            className="text-slate-400 transition-transform dark:text-slate-500"
           />
           <span className="font-mono text-[8px] font-bold uppercase tracking-wider">Add Item</span>
         </button>

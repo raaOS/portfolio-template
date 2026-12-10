@@ -328,7 +328,7 @@ const MediaVideo = forwardRef<HTMLVideoElement, MediaVideoProps>(
             }}
           >
             <div
-              className={`rounded-full bg-white/95 shadow-2xl transition-transform ${shouldLoad ? 'p-5 group-hover:scale-110' : 'scale-110 p-6'}`}
+              className={`rounded-full bg-white/95 shadow-2xl transition-transform ${shouldLoad ? 'p-5' : 'scale-110 p-6'}`}
             >
               <svg
                 className={`${shouldLoad ? 'h-12 w-12' : 'h-16 w-16'} text-black`}

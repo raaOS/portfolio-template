@@ -50,7 +50,7 @@ export function ProjectInteractionBar({
   const commentCount = comments.reduce((acc, c) => acc + 1 + (c.replies?.length || 0), 0);
   const isVertical = orientation === 'vertical';
   const buttonClassName = (activeClass: string, inactiveClass: string) =>
-    `flex items-center rounded-full p-1.5 transition-all duration-200 ${
+    `flex items-center rounded-full p-1.5 transition duration-200 ${
       isVertical ? 'flex-col gap-0.5' : 'gap-1'
     } ${activeClass || inactiveClass}`;
   const countClassName = isVertical
@@ -152,7 +152,7 @@ export function ProjectInteractionBar({
           type="button"
           onClick={onTranslate}
           disabled={translateLoading}
-          className={`${isVertical ? 'flex-col gap-0.5' : 'gap-1'} flex items-center rounded-full p-1.5 transition-all duration-200 disabled:opacity-50 ${
+          className={`${isVertical ? 'flex-col gap-0.5' : 'gap-1'} flex items-center rounded-full p-1.5 transition duration-200 disabled:opacity-50 ${
             translations
               ? 'text-purple-600 hover:text-gray-400'
               : 'text-gray-400 hover:text-purple-600'
@@ -174,7 +174,7 @@ export function ProjectInteractionBar({
             href={buildTenantProjectDetailHref(pathname, projectSlug)}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center rounded-full p-1.5 text-gray-400 transition-all duration-200 hover:text-amber-500"
+            className="flex items-center rounded-full p-1.5 text-gray-400 transition duration-200 hover:text-amber-500"
             aria-label="Open full page"
             title="Open full page"
           >

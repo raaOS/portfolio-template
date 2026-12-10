@@ -80,7 +80,7 @@ describe('ErrorBoundary components', () => {
       </SectionErrorBoundary>
     );
 
-    expect(screen.getByText('⚠️ Projects failed to load')).toBeInTheDocument();
+    expect(screen.getByText('Projects failed to load')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Try Again'));
     consoleErrorSpy.mockRestore();
   });

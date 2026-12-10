@@ -117,7 +117,7 @@ export default function Toast({ message, type = 'info', duration = 3000, onClose
     <div
       role={ariaRole}
       aria-live={ariaLive}
-      className={`transition-all duration-300 ease-in-out print:hidden ${
+      className={`transition duration-300 ease-in-out print:hidden ${
         show ? 'translate-x-0 scale-100 opacity-100' : 'translate-x-2 scale-95 opacity-0'
       }`}
     >

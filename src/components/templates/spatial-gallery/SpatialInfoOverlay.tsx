@@ -258,7 +258,7 @@ export function SpatialInfoOverlay({ data }: SpatialInfoOverlayProps) {
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/40 px-2.5 py-0.5 text-[10px] text-white/80">
                           <span
-                            className={`h-1.5 w-1.5 rounded-full ${isAvailable ? 'animate-pulse bg-emerald-400' : 'bg-amber-400'}`}
+                            className={`h-1.5 w-1.5 rounded-full ${isAvailable ? ' bg-emerald-400' : 'bg-amber-400'}`}
                           />
                           <span className="font-mono font-medium">{availabilityText}</span>
                         </div>

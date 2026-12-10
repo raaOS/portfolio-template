@@ -130,7 +130,7 @@ export default function ProjectsFinderHeader({
           value={searchQuery} aria-label="Cari proyek"
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder={t.projects.searchPlaceholder}
-          className="w-full rounded-md border border-gray-300 bg-gray-200/50 py-2 pl-10 pr-9 text-sm text-gray-900 transition-all duration-200 focus:border-blue-500/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-neutral-700 dark:bg-neutral-800/50 dark:text-gray-100 dark:focus:bg-neutral-900"
+          className="w-full rounded-md border border-gray-300 bg-gray-200/50 py-2 pl-10 pr-9 text-sm text-gray-900 transition duration-200 focus:border-blue-500/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-neutral-700 dark:bg-neutral-800/50 dark:text-gray-100 dark:focus:bg-neutral-900"
         />
         {isMounted && searchQuery && (
           <button
@@ -154,7 +154,7 @@ export default function ProjectsFinderHeader({
           <div className="flex items-center gap-1">
             <button
               onClick={() => handleViewChange('grid')}
-              className={`p-1 transition-all duration-200 ${currentView === 'grid' ? 'scale-110 text-emerald-500 drop-shadow-sm' : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-200'}`}
+              className={`p-1 transition duration-200 ${currentView === 'grid' ? 'scale-110 text-emerald-500 drop-shadow-sm' : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-200'}`}
               title={t.projects.gridView}
               aria-label={t.projects.gridView}
               aria-pressed={currentView === 'grid'}
@@ -163,7 +163,7 @@ export default function ProjectsFinderHeader({
             </button>
             <button
               onClick={() => handleViewChange('3d')}
-              className={`p-1 transition-all duration-200 ${currentView === '3d' ? 'scale-110 text-blue-500 drop-shadow-sm' : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-200'}`}
+              className={`p-1 transition duration-200 ${currentView === '3d' ? 'scale-110 text-blue-500 drop-shadow-sm' : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-200'}`}
               title={t.projects.view3d}
               aria-label={t.projects.view3d}
               aria-pressed={currentView === '3d'}
@@ -177,7 +177,7 @@ export default function ProjectsFinderHeader({
         <div className="relative" ref={filterRef}>
           <button
             onClick={() => setIsFilterOpen(!isFilterOpen)}
-            className={`flex items-center gap-2 rounded-md border px-4 py-2 text-[10px] font-black uppercase leading-none tracking-widest shadow-sm transition-all ${currentTag ? 'border-blue-500 bg-blue-50 text-blue-600 dark:bg-blue-900/20' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-gray-300 dark:hover:bg-neutral-800'}`}
+            className={`flex items-center gap-2 rounded-md border px-4 py-2 text-[10px] font-black uppercase leading-none tracking-widest shadow-sm transition ${currentTag ? 'border-blue-500 bg-blue-50 text-blue-600 dark:bg-blue-900/20' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-gray-300 dark:hover:bg-neutral-800'}`}
             aria-expanded={isFilterOpen}
             aria-haspopup="listbox"
           >
@@ -189,7 +189,7 @@ export default function ProjectsFinderHeader({
 
           {isFilterOpen && (
             <div
-              className="animate-in fade-in zoom-in absolute right-0 z-[100] mt-2 w-48 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-xl duration-200 dark:border-neutral-800 dark:bg-neutral-900"
+              className="animate-in motion-reduce:animate-none fade-in zoom-in absolute right-0 z-[100] mt-2 w-48 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-xl duration-200 dark:border-neutral-800 dark:bg-neutral-900"
               role="listbox"
               aria-label="Filter categories"
             >

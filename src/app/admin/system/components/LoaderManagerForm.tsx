@@ -131,7 +131,7 @@ export default function LoaderManagerForm({
                     key={opt.key}
                     type="button"
                     onClick={() => update({ style: opt.key })}
-                    className={`flex items-start gap-3 rounded-xl border-2 p-4 text-left transition-all ${
+                    className={`flex items-start gap-3 rounded-xl border-2 p-4 text-left transition ${
                       isSelected
                         ? 'border-blue-600 bg-blue-50'
                         : 'border-gray-200 bg-white hover:border-gray-300'
@@ -222,7 +222,7 @@ export default function LoaderManagerForm({
               <button
                 type="button"
                 onClick={() => update({ showCounter: config.showCounter === false })}
-                className={`rounded-md px-3 py-1.5 text-xs font-bold transition-all ${
+                className={`rounded-md px-3 py-1.5 text-xs font-bold transition ${
                   config.showCounter !== false
                     ? 'bg-blue-50 text-blue-600'
                     : 'bg-gray-100 text-gray-500'
@@ -264,12 +264,12 @@ export default function LoaderManagerForm({
                       type="button"
                       onClick={() => toggleProject(p.id)}
                       disabled={isDisabled}
-                      className={`group relative flex aspect-square flex-col items-center justify-center gap-3 rounded-xl border-2 border-transparent p-3 transition-all duration-200 ${
+                      className={`group relative flex aspect-square flex-col items-center justify-center gap-3 rounded-xl border-2 border-transparent p-3 transition duration-200 ${
                         isSelected
                           ? 'scale-[1.02]'
                           : isDisabled
                             ? 'cursor-not-allowed opacity-50 grayscale'
-                            : 'hover:-translate-y-1'
+                            : ''
                       }`}
                     >
                       {isSelected && (

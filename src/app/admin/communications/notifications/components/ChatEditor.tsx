@@ -186,7 +186,7 @@ export default function ChatEditor({ messages, onChange, projects, projectId }: 
                             imageSrc: undefined,
                           })
                         }
-                        className={`flex h-7 w-7 items-center justify-center rounded transition-all ${msg.type === 'text' || !msg.type ? 'bg-black/10 text-black' : 'text-gray-400 hover:bg-black/5'}`}
+                        className={`flex h-7 w-7 items-center justify-center rounded transition ${msg.type === 'text' || !msg.type ? 'bg-black/10 text-black' : 'text-gray-400 hover:bg-black/5'}`}
                         title="Teks"
                       >
                         <MessageSquare size={14} />
@@ -198,7 +198,7 @@ export default function ChatEditor({ messages, onChange, projects, projectId }: 
                             projectId: projectId || projects[0]?.id || '',
                           })
                         }
-                        className={`flex h-7 w-7 items-center justify-center rounded transition-all ${msg.type === 'project' ? 'bg-green-100 text-green-600' : 'text-gray-400 hover:bg-black/5'}`}
+                        className={`flex h-7 w-7 items-center justify-center rounded transition ${msg.type === 'project' ? 'bg-green-100 text-green-600' : 'text-gray-400 hover:bg-black/5'}`}
                         title="Link Project"
                       >
                         <LinkIcon size={14} />
@@ -207,7 +207,7 @@ export default function ChatEditor({ messages, onChange, projects, projectId }: 
                         onClick={() =>
                           updateMessage(index, { type: 'image', projectId: undefined })
                         }
-                        className={`flex h-7 w-7 items-center justify-center rounded transition-all ${msg.type === 'image' ? 'bg-blue-100 text-blue-600' : 'text-gray-400 hover:bg-black/5'}`}
+                        className={`flex h-7 w-7 items-center justify-center rounded transition ${msg.type === 'image' ? 'bg-blue-100 text-blue-600' : 'text-gray-400 hover:bg-black/5'}`}
                         title="Upload/Link Gambar"
                       >
                         <ImageIcon size={14} />
@@ -217,14 +217,14 @@ export default function ChatEditor({ messages, onChange, projects, projectId }: 
                     <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
                       <button
                         onClick={() => updateMessage(index, { isMe: !msg.isMe })}
-                        className="flex h-7 w-7 items-center justify-center rounded text-gray-400 transition-all hover:bg-green-50 hover:text-green-600"
+                        className="flex h-7 w-7 items-center justify-center rounded text-gray-400 transition hover:bg-green-50 hover:text-green-600"
                         title="Tukar Pengirim"
                       >
                         <ArrowLeftRight size={14} />
                       </button>
                       <button
                         onClick={() => removeMessage(msg.id)}
-                        className="flex h-7 w-7 items-center justify-center rounded text-gray-300 transition-all hover:bg-red-50 hover:text-red-500"
+                        className="flex h-7 w-7 items-center justify-center rounded text-gray-300 transition hover:bg-red-50 hover:text-red-500"
                         title="Hapus Pesan"
                       >
                         <Trash2 size={14} />
@@ -306,7 +306,7 @@ export default function ChatEditor({ messages, onChange, projects, projectId }: 
                           Upload Langsung
                         </label>
                         <div className="group relative">
-                          <div className="rounded-lg border border-blue-100 bg-white p-3 text-center transition-all hover:border-blue-300">
+                          <div className="rounded-lg border border-blue-100 bg-white p-3 text-center transition hover:border-blue-300">
                             <p className="text-[11px] font-medium text-gray-500">
                               {uploadProgress === undefined
                                 ? 'Klik atau Drag untuk Upload'
@@ -315,7 +315,7 @@ export default function ChatEditor({ messages, onChange, projects, projectId }: 
                             {uploadProgress !== undefined && (
                               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-blue-50">
                                 <div
-                                  className="h-full rounded-full bg-blue-500 transition-all duration-200"
+                                  className="h-full rounded-full bg-blue-500 transition-[width] duration-200"
                                   style={{ width: `${uploadProgress}%` }}
                                 />
                               </div>

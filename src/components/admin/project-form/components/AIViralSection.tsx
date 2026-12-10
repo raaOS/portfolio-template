@@ -64,7 +64,7 @@ export function AIViralSection({
             <select
               value={viralOptions.tone}
               onChange={(e) => setViralOptions((prev) => ({ ...prev, tone: e.target.value }))}
-              className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 outline-none transition-all hover:border-slate-300 focus:border-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-300"
+              className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 outline-none transition hover:border-slate-300 focus:border-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-300"
             >
               <option value="casual">Gen-Z / Casual</option>
               <option value="aesthetic">Estetik / Pujian</option>
@@ -101,7 +101,7 @@ export function AIViralSection({
                 onChange={(e) =>
                   setViralOptions((prev) => ({ ...prev, likes: parseInt(e.target.value) || 0 }))
                 }
-                className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-center font-mono text-xs text-slate-700 outline-none transition-all hover:border-slate-300 focus:border-slate-800 focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-300"
+                className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-center font-mono text-xs text-slate-700 outline-none transition hover:border-slate-300 focus:border-slate-800 focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-300"
                 min="0"
               />
             </div>
@@ -119,7 +119,7 @@ export function AIViralSection({
                     comments: parseInt(e.target.value) || 0,
                   }))
                 }
-                className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-center font-mono text-xs text-slate-700 outline-none transition-all hover:border-slate-300 focus:border-slate-800 focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-300"
+                className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-center font-mono text-xs text-slate-700 outline-none transition hover:border-slate-300 focus:border-slate-800 focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-300"
                 min="0"
                 max="10"
               />
@@ -138,7 +138,7 @@ export function AIViralSection({
                     shares: parseInt(e.target.value) || 0,
                   }))
                 }
-                className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-center font-mono text-xs text-slate-700 outline-none transition-all hover:border-slate-300 focus:border-slate-800 focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-300"
+                className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-center font-mono text-xs text-slate-700 outline-none transition hover:border-slate-300 focus:border-slate-800 focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-300"
                 min="0"
               />
             </div>
@@ -159,7 +159,7 @@ export function AIViralSection({
           type="button"
           onClick={() => void handleGenerateViral()}
           disabled={isGeneratingViral}
-          className={`flex w-full items-center justify-center gap-1.5 rounded border py-1.5 text-xs font-bold uppercase tracking-wider shadow-sm transition-all active:scale-95 ${
+          className={`flex w-full items-center justify-center gap-1.5 rounded border py-1.5 text-xs font-bold uppercase tracking-wider shadow-sm transition active:scale-95 ${
             (!cover && !pendingFile) || isGeneratingViral
               ? 'cursor-not-allowed border-slate-200 bg-slate-200 text-slate-400 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-600'
               : 'border-slate-300 bg-white text-slate-700 hover:border-slate-800 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-400 dark:hover:text-white'

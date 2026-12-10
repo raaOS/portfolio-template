@@ -26,7 +26,7 @@ export const Pagination = ({ currentPage, totalPages, onPageChange }: Pagination
             <button
               key={page}
               onClick={() => onPageChange(page)}
-              className={`h-10 min-w-[40px] rounded-lg text-sm font-bold transition-all ${
+              className={`h-10 min-w-[40px] rounded-lg text-sm font-bold transition ${
                 currentPage === page
                   ? 'bg-violet-600 text-white'
                   : 'text-gray-500 hover:bg-gray-100'

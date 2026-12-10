@@ -181,7 +181,7 @@ export default function ProjectAIHelper({
         software: data.software || [],
         narrative: data.narrative || {},
       });
-      showSuccess('Berhasil men-generate konten proyek! ✨');
+        showSuccess('Berhasil men-generate konten proyek!');
     } catch (err: unknown) {
       console.error(err);
       const errorMessage = err instanceof Error ? err.message : 'Failed to generate details';

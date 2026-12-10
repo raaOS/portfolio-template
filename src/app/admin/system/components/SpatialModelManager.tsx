@@ -145,7 +145,7 @@ export default function SpatialModelManager({
       {/* Active Model Status Card */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-xl border border-gray-200 bg-gray-50/80 p-5">
         <div className="flex items-center gap-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-purple-100 text-purple-600 shadow-sm">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl text-purple-600 shadow-sm">
             <Box className="h-6 w-6" />
           </div>
           <div>
@@ -251,7 +251,7 @@ export default function SpatialModelManager({
           <button
             type="button"
             onClick={() => handleStyleChange('glass')}
-            className={`flex flex-col items-start rounded-xl border p-4 text-left transition-all ${
+            className={`flex flex-col items-start rounded-xl border p-4 text-left transition ${
               config.materialStyle === 'glass'
                 ? 'border-purple-600 bg-purple-50/50 shadow-sm ring-2 ring-purple-600/20'
                 : 'border-gray-200 hover:border-gray-300 bg-white'
@@ -271,7 +271,7 @@ export default function SpatialModelManager({
           <button
             type="button"
             onClick={() => handleStyleChange('original')}
-            className={`flex flex-col items-start rounded-xl border p-4 text-left transition-all ${
+            className={`flex flex-col items-start rounded-xl border p-4 text-left transition ${
               config.materialStyle === 'original'
                 ? 'border-purple-600 bg-purple-50/50 shadow-sm ring-2 ring-purple-600/20'
                 : 'border-gray-200 hover:border-gray-300 bg-white'
@@ -321,7 +321,7 @@ export default function SpatialModelManager({
 
       {/* Save Notification */}
       {isSaved && (
-        <div className="flex items-center gap-2 rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-700 animate-fadeIn">
+        <div className="flex items-center gap-2 rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-700 animate-fadeIn motion-reduce:animate-none">
           <Check className="h-4 w-4 text-emerald-600" />
           <span>Pengaturan objek 3D berhasil disimpan secara otomatis.</span>
         </div>

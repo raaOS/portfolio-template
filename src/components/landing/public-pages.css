@@ -108,6 +108,7 @@
 }
 
 .lp-nav-link:hover,
+.lp-nav-link:focus-visible,
 .lp-nav-link.is-active {
   color: var(--lp-ink);
 }
