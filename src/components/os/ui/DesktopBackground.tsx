@@ -7,6 +7,7 @@ import type { WallpaperConfig } from '@/types/about';
 import { DEFAULT_WALLPAPER_URL } from '../utils/zIndexLayers';
 import { getVideoPosterCandidates, isVideoSource } from '@/lib/mediaPreview';
 import { useBackgroundEffect } from '@/components/home/BackgroundEffectContext';
+import { readWallpaperPlaybackEnv, shouldPlayVideoWallpaper } from './wallpaperPlayback';
 
 interface DesktopBackgroundProps {
   wallpaperConfig?: WallpaperConfig;
@@ -189,7 +190,10 @@ export default function DesktopBackground({
   //      the MP4.
   //   2. Effective connection type `2g` / `slow-2g` → assume metered or
   //      degraded mobile network. Show poster only.
-  //   3. Otherwise stream the full MP4 with `preload="metadata"` so the
+  //   3. Phones / tablets (`max-width: 1023px`), devices with <=4 GB RAM and
+  //      <=2-core hardware → poster only. A 4K/1080p decode running behind
+  //      every animation is the biggest background cost on these clients.
+  //   4. Otherwise stream the full MP4 with `preload="metadata"` so the
   //      browser only fetches enough bytes to start playback rather
   //      than the entire file up front.
   //
@@ -198,27 +202,15 @@ export default function DesktopBackground({
   // downgraded automatically without a reload.
   //
   // CRITICAL: initial value via lazy useState init agar evaluasi
-  // saveData/2g terjadi SEBELUM render pertama. Sebelumnya pakai
+  // saveData/2g/viewport terjadi SEBELUM render pertama. Sebelumnya pakai
   // `useState(true)` + effect → first render selalu mount <video>
   // dengan `preload="metadata"`, browser kicks off metadata fetch
   // (~5-10KB) walaupun visitor di mode saveData/2g. Effect baru
   // re-render switch ke <Image> SETELAH fetch sudah ke-trigger. Lazy
   // init pre-empt seluruh waste itu.
-  const [shouldPlayVideo, setShouldPlayVideo] = useState(() => {
-    if (typeof navigator === 'undefined') return true; // SSR safe default
-    const conn = (
-      navigator as Navigator & {
-        connection?: { saveData?: boolean; effectiveType?: string };
-      }
-    ).connection;
-    const slow = conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g';
-    const isSaveData = Boolean(conn?.saveData);
-    // Low-end hardware guard: devices with <= 2 CPU cores fallback to static poster
-    // to preserve 60fps frame budget for window dragging and dock scaling
-    const isLowEndDevice =
-      typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 2;
-    return !isSaveData && !slow && !isLowEndDevice;
-  });
+  const [shouldPlayVideo, setShouldPlayVideo] = useState(() =>
+    shouldPlayVideoWallpaper(readWallpaperPlaybackEnv())
+  );
   const shouldMountVideo = isVideo && shouldPlayVideo && !prefersReducedMotion && isDesktopRevealed && videoIdleReady;
   // LCP fix (2026-09-25): poster wallpaper harus SATU element <img> stabil
   // yang TIDAK PERNAH di-unmount lintas transisi:
@@ -236,36 +228,28 @@ export default function DesktopBackground({
 
   useEffect(() => {
     if (!isVideo) return;
-    if (typeof navigator === 'undefined') return;
+    if (typeof window === 'undefined' || typeof navigator === 'undefined') return;
 
     const conn = (
       navigator as Navigator & {
         connection?: {
-          saveData?: boolean;
-          effectiveType?: string;
           addEventListener?: (type: 'change', listener: () => void) => void;
           removeEventListener?: (type: 'change', listener: () => void) => void;
         };
       }
     ).connection;
+    const smallViewport = window.matchMedia('(max-width: 1023px)');
 
     // Initial decide() di useState init sudah handle first render.
-    // Effect ini hanya untuk subscribe perubahan connection runtime
-    // (mis. wifi → cellular), bukan first evaluation.
-    const decide = () => {
-      const isLowEnd =
-        typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 2;
-      if (!conn) {
-        setShouldPlayVideo(!isLowEnd);
-        return;
-      }
-      const slow = conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g';
-      setShouldPlayVideo(!conn.saveData && !slow && !isLowEnd);
-    };
+    // Effect ini hanya untuk subscribe perubahan runtime (mis. wifi →
+    // cellular, atau resize melewati 1023px), bukan first evaluation.
+    const decide = () => setShouldPlayVideo(shouldPlayVideoWallpaper(readWallpaperPlaybackEnv()));
 
     conn?.addEventListener?.('change', decide);
+    smallViewport.addEventListener?.('change', decide);
     return () => {
       conn?.removeEventListener?.('change', decide);
+      smallViewport.removeEventListener?.('change', decide);
     };
   }, [isVideo]);
 
@@ -273,6 +257,7 @@ export default function DesktopBackground({
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !shouldMountVideo) return;
+    if (document.hidden) return;
 
     video.play().catch((err) => {
       console.warn('[DesktopBackground] Playback execution aborted (power saver or policy):', err);
@@ -280,6 +265,24 @@ export default function DesktopBackground({
       setVideoReady(false);
     });
   }, [shouldMountVideo, videoSrc]);
+
+  // Stop decoding while the tab is hidden. On phones this is the difference
+  // between a warm device and a hot one after backgrounding.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !shouldMountVideo) return;
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        video.pause();
+        return;
+      }
+      video.play().catch(() => setVideoReady(false));
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [shouldMountVideo]);
 
   // Programmatic custom start times (e.g. video URL ending with #t=14, default to 14 if no fragment)
   useEffect(() => {
