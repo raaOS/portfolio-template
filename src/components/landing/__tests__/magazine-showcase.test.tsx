@@ -29,8 +29,6 @@ import MagazineShowcase, {
 } from '@/components/landing/MagazineShowcase';
 import {
   DRAG_THRESHOLD,
-  LIVE_CLOSE_GUARD_MS,
-  LIVE_VISIBLE_GUARD_MS,
   TAP_SLOP,
   VIDEO_LAYERS,
 } from '@/components/landing/magazine/magazineConfig';
@@ -231,22 +229,19 @@ describe('MagazineShowcase', () => {
       expect(container.querySelector('[data-testid="hello-intro"]')).toBeNull();
     });
 
-    // v1.4.4 — guard "demo muncul lalu kembali ke tumpukan" di cold browser.
-    it('guard tutup: backdrop/Esc menunggu demo terlihat, bukan hanya 600 ms', () => {
-      expect(LIVE_CLOSE_GUARD_MS).toBeGreaterThanOrEqual(600);
-      expect(LIVE_VISIBLE_GUARD_MS).toBeGreaterThanOrEqual(1500);
-      expect(LIVE_VISIBLE_GUARD_MS).toBeGreaterThan(LIVE_CLOSE_GUARD_MS);
-    });
-
-    it('portal memakai guard yang sama untuk backdrop dan Esc', () => {
+    // v1.4.5 — keputusan owner: demo live HANYA ditutup lewat tombol ✕.
+    it('backdrop diam & Esc diabaikan saat live — hanya ✕ yang menutup', () => {
       const showcase = fs.readFileSync(
         path.join(process.cwd(), 'src/components/landing/MagazineShowcase.tsx'),
         'utf-8'
       );
-      // Backdrop hanya menutup lewat closeLive(true) → canDismissLive().
-      expect(showcase).toContain('if (fromBackdrop && !canDismissLive()) return;');
-      // Esc di scene diberi predikat guard.
-      expect(showcase).toContain('scene.canReleaseForEscape');
+      // Backdrop hanya scrim visual: tidak ada handler tutup / guard lama.
+      expect(showcase).not.toContain('closeLive(true)');
+      expect(showcase).not.toContain('closeLive(false)');
+      expect(showcase).not.toContain('canDismissLive');
+      // Satu-satunya tombol tutup tetap ada dan memanggil closeLive.
+      expect(showcase).toContain('aria-label="Tutup demo live"');
+      expect(showcase).toContain('onClick={closeLive}');
       // Umpan balik instan sejak tap (rise 0,43 dtk tanpa indikator = klik ganda).
       expect(showcase).toContain('Menyiapkan demo live');
 
@@ -254,7 +249,11 @@ describe('MagazineShowcase', () => {
         path.join(process.cwd(), 'src/components/landing/magazine/MagazineScene.ts'),
         'utf-8'
       );
-      expect(scene).toContain('this.canReleaseForEscape && !this.canReleaseForEscape()');
+      expect(scene).not.toContain('canReleaseForEscape');
+      // Esc hanya untuk lembaran yang belum live.
+      expect(scene).toContain(
+        "event.key === 'Escape' && this.focus.index >= 0 && !this.liveActive"
+      );
     });
 
     it('root layout memblokir auto-translate (cegah mutasi DOM React saat live)', () => {

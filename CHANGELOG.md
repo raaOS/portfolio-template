@@ -3,6 +3,15 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.4.5] - 2026-12-11
+
+### Hero Demo Live: Hanya Tombol ✕ yang Menutup
+
+- **Backdrop tidak lagi menutup demo live.** Klik di area gelap sekitar frame (atau sisa gestur pembuka) sebelumnya mengembalikan pengunjung ke tumpukan majalah — inilah keluhan "baru masuk web demo langsung tertutup". Backdrop kini hanya scrim visual yang menahan klik agar tidak menembus ke kanvas.
+- **Esc tidak lagi menutup demo live.** Esc tetap boleh membatalkan lembaran yang sedang naik tetapi belum sempat live; setelah demo tampil, Esc diabaikan (termasuk saat dipakai menutup bubble UI browser). Tombol **✕** tetap menutup seketika dan tetap bisa dijangkau keyboard.
+- **Guard tutup lama dicabut** (`canDismissLive`, `LIVE_CLOSE_GUARD_MS`, `LIVE_VISIBLE_GUARD_MS`) karena tidak diperlukan lagi — satu-satunya jalur tutup tinggal ✕.
+- Verifikasi: `tsc` 0 error, `eslint src` 0 error, test suite PASS (test regresi baru memastikan backdrop tanpa handler tutup dan Esc diabaikan saat live).
+
 ## [1.4.4] - 2026-12-11
 
 ### Hero Demo Cold Browser: Klik Pertama Langsung Terasa, Tidak "Muncul-Berkedip-Kembali"

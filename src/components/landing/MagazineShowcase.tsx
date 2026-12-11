@@ -20,9 +20,9 @@
  *    ditumpangkan presisi di atasnya (bisa scroll/klik di dalamnya).
  *    LIVE_HOLD_SEC otomatis lanjut ke lembaran berikut; pemilik
  *    berinteraksi dengan demo (klik/scroll di iframe) → siklus berhenti
- *    sampai ditutup (✕/Esc/ketuk luar). Tanpa popup — lembarannya
- *    sendiri yang menjadi live (keputusan owner v1.3.48, menggantikan
- *    TemplateDetailModal).
+ *    sampai ditutup lewat tombol ✕ (v1.4.5 — backdrop & Esc tidak lagi
+ *    menutup). Tanpa popup — lembarannya sendiri yang menjadi live
+ *    (keputusan owner v1.3.48, menggantikan TemplateDetailModal).
  * 4. `prefers-reduced-motion` / gagal WebGL → grid kartu statis; klik
  *    kartu membuka demo di TAB BARU.
  * 5. Latar transparan — koridor mengambang di atas split off-white/biru.
@@ -47,9 +47,10 @@
  *
  * Interaksi bawaan terjaga: drag/scroll menjelajah koridor (guliran
  * halaman TIDAK tertelan — touchAction pan-y; drag berakhir = snap ke
- * posisi lembaran terdekat), Esc menutup lembaran terangkat, gambar
- * gagal muat digambar ulang sebagai kartu bernomor. Saat tab
- * tersembunyi browser menghentikan rAF → seluruh siklus ikut jeda.
+ * posisi lembaran terdekat), Esc hanya membatalkan lembaran yang BELUM
+ * menjadi live (demo live ditutup lewat ✕), gambar gagal muat digambar
+ * ulang sebagai kartu bernomor. Saat tab tersembunyi browser
+ * menghentikan rAF → seluruh siklus ikut jeda.
  */
 
 import * as React from 'react';
@@ -58,8 +59,6 @@ import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
 import {
   altOf,
-  LIVE_CLOSE_GUARD_MS,
-  LIVE_VISIBLE_GUARD_MS,
   makeConfig,
   offsetOf,
   openDemo,
@@ -173,9 +172,6 @@ export default function MagazineShowcase({
      dulu tidak ada indikator apa pun selama itu → pengunjung mengetuk lagi.
      `arming` menampilkan pil "Menyiapkan demo live…" sejak tap pertama. */
   const [arming, setArming] = useState(false);
-  /** Kapan demo benar-benar siap (ms) — dasar guard backdrop/Esc (v1.4.4). */
-  const demoReadyAt = useRef(0);
-  const demoReadyRef = useRef(false);
 
   /* v1.3.100 — HP / layar pendek: demo live tampil LAYAR PENUH dengan layout
      responsif milik halaman demo. Sebelumnya iframe 1440x900 diperkecil ke
@@ -190,8 +186,6 @@ export default function MagazineShowcase({
     return () => window.removeEventListener('resize', sync);
   }, []);
 
-  /** Kapan overlay live terakhir kali dipasang (ms) — guard tutup tak sengaja. */
-  const liveOpenedAt = useRef(0);
   const preloadedUrlRef = useRef('');
   const liveStateRef = useRef(false);
   const preloadingStateRef = useRef(false);
@@ -203,8 +197,6 @@ export default function MagazineShowcase({
     imagesRef.current = images;
     liveStateRef.current = live !== null;
     preloadingStateRef.current = preloadingIndex !== null;
-    demoReadyRef.current = demoReady;
-    demoReadyAt.current = demoReady ? demoReadyAt.current || performance.now() : 0;
   });
 
   const imageKey = images
@@ -226,23 +218,6 @@ export default function MagazineShowcase({
     preloadedUrlRef.current = url;
     setDemoReady(false);
     setPreloadingIndex(index);
-  }, []);
-
-  /**
-   * v1.4.4 — boleh menutup demo lewat backdrop/Esc?
-   * Syarat: demo sudah benar-benar tampil (demoReady) DAN sudah terlihat
-   * minimal `LIVE_VISIBLE_GUARD_MS` sejak overlay/demo muncul, di samping
-   * guard `LIVE_CLOSE_GUARD_MS` setelah overlay terbuka. Mencegah ketukan
-   * panik / Esc untuk UI browser mengembalikan pengunjung ke tumpukan.
-   */
-  const canDismissLive = React.useCallback(() => {
-    if (!demoReadyRef.current) return false;
-    const now = performance.now();
-    const visibleSince = Math.max(liveOpenedAt.current, demoReadyAt.current);
-    return (
-      now - liveOpenedAt.current >= LIVE_CLOSE_GUARD_MS &&
-      now - visibleSince >= LIVE_VISIBLE_GUARD_MS
-    );
   }, []);
 
   useEffect(() => {
@@ -284,12 +259,10 @@ export default function MagazineShowcase({
     };
     scene.onLive = (index, rect) => {
       // Jangan sentuh `liveReady` / `demoReady` di sini: iframe preload & live satu elemen.
-      liveOpenedAt.current = performance.now();
       setArming(false);
       setLive({ index, rect });
     };
     scene.onLiveEnd = () => {
-      liveOpenedAt.current = 0;
       clearDemoReadyPoll(demoReadyTimer);
       preloadedUrlRef.current = '';
       setArming(false);
@@ -297,8 +270,6 @@ export default function MagazineShowcase({
       setLive(null);
       setPreloadingIndex(null);
     };
-    // v1.4.4 — Esc ikut aturan guard yang sama dengan backdrop.
-    scene.canReleaseForEscape = () => !liveStateRef.current || canDismissLive();
     sceneRef.current = scene;
     scene.setSize(container.clientWidth, container.clientHeight);
     scene.start();
@@ -322,7 +293,7 @@ export default function MagazineShowcase({
       scene.dispose();
       sceneRef.current = null;
     };
-  }, [startPreloadForIndex, canDismissLive]);
+  }, [startPreloadForIndex]);
 
   useEffect(() => {
     const scene = sceneRef.current;
@@ -372,13 +343,10 @@ export default function MagazineShowcase({
   // Penyesuaian #6: jalur keyboard — tanpa mouse, template tetap terbuka.
   const firstAlt = images[0] ? altOf(images[0]) : '';
 
-  /** v1.3.81 — overlay live dipasang tepat di bawah jari/kursor yang baru
-      mengetuk, jadi klik pada backdrop diberi jeda singkat agar gestur yang
-      sama tidak langsung menutupnya. Tombol ✕ selalu menutup seketika.
-      v1.4.4 — jeda diperketat: backdrop baru menutup setelah demo benar-benar
-      terlihat (lihat `canDismissLive`). */
-  const closeLive = (fromBackdrop = false) => {
-    if (fromBackdrop && !canDismissLive()) return;
+  /** v1.4.5 — satu-satunya jalan menutup demo live adalah tombol ✕.
+      Backdrop & Esc sengaja dicabut: keduanya berulang kali menutup demo
+      tanpa sengaja (klik di luar frame / Esc untuk UI browser). */
+  const closeLive = () => {
     setArming(false);
     sceneRef.current?.releaseFocus();
     clearDemoReadyPoll(demoReadyTimer);
@@ -470,8 +438,7 @@ export default function MagazineShowcase({
         {/* Satu iframe dipakai untuk preload & live (v1.3.96). Elemen yang sama
             dipertahankan saat lembaran terangkat supaya demo TIDAK memuat ulang;
             dulu preload dibuang dan iframe live memuat dari nol sehingga poster
-            "Memuat demo live…" tampil ~1 dtk lebih lama — jendela itu membuat
-            pengguna mengklik lagi dan backdrop menutup demo. */}
+            "Memuat demo live…" tampil ~1 dtk lebih lama. */}
         {(live || preloadingIndex !== null) && (() => {
           const index = live?.index ?? preloadingIndex ?? -1;
           const img =
@@ -498,23 +465,20 @@ export default function MagazineShowcase({
 
           return (
             <>
-              {/* Backdrop klik-di-luar. `display:none` saat preload supaya
-                  posisi anak tetap stabil (iframe tidak di-remount). Saat live,
-                  klik backdrop diabaikan sampai demo benar-benar siap (`demoReady`):
-                  saat masih memuat, klik ulang di posisi kartu asal tidak boleh
-                  menutup demo yang baru akan muncul. */}
+              {/* v1.4.5 — scrim visual saja: TIDAK menutup demo (hanya ✕).
+                  `display:none` saat preload supaya posisi anak tetap stabil
+                  (iframe tidak di-remount). Saat live, elemen ini juga menahan
+                  klik agar tidak menembus ke kanvas di belakang. */}
               <div
                 key="mag-backdrop"
-                onClick={() => {
-                  if (demoReady) closeLive(true);
-                }}
+                aria-hidden="true"
                 style={{
                   display: live ? 'block' : 'none',
                   position: 'absolute',
                   inset: 0,
                   zIndex: 2,
                   background: 'rgba(0,0,0,0.45)',
-                  cursor: demoReady ? 'zoom-out' : 'default',
+                  cursor: 'default',
                 }}
               />
 
@@ -738,9 +702,9 @@ export default function MagazineShowcase({
 
                     <button
                       type="button"
-                      onClick={() => closeLive(false)}
+                      onClick={closeLive}
                       aria-label="Tutup demo live"
-                      title="Tutup (Esc)"
+                      title="Tutup demo live"
                       style={{
                         width: compact ? 32 : 28,
                         height: compact ? 32 : 28,

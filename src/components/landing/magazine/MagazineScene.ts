@@ -98,13 +98,6 @@ export class MagazineScene {
     | null = null;
   /** Dipanggil saat live ditutup (lembaran kembali jadi biasa). */
   onLiveEnd: (() => void) | null = null;
-  /**
-   * v1.4.4 — predikat izin Esc. Portal memasang guard anti-kecelakaan: Esc
-   * tidak boleh menutup demo yang baru terbuka/baru terlihat (termasuk saat
-   * pengguna menekan Esc untuk menutup UI browser seperti bubble translate).
-   * `null` = tanpa guard (perilaku lama).
-   */
-  canReleaseForEscape: (() => boolean) | null = null;
 
   /** Index lembaran terdekat ke kamera saat ini (untuk pre-warm idle 1 iframe). */
   getFrontIndex(): number {
@@ -604,10 +597,11 @@ export class MagazineScene {
   }
 
   private onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && this.focus.index >= 0) {
-      // v1.4.4 — hormati guard portal: jangan menutup live yang baru terbuka /
-      // baru terlihat hanya karena Esc dipakai untuk menutup UI browser.
-      if (this.canReleaseForEscape && !this.canReleaseForEscape()) return;
+    // v1.4.5 — demo live HANYA ditutup lewat tombol ✕. Esc masih boleh
+    // membatalkan lembaran yang naik tetapi belum sempat live; setelah live
+    // aktif Esc diabaikan (dulu sering dipakai untuk menutup UI browser dan
+    // ikut mengembalikan pengunjung ke tumpukan).
+    if (event.key === 'Escape' && this.focus.index >= 0 && !this.liveActive) {
       this.releaseFocus();
     }
   };
