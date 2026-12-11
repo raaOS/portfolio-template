@@ -94,7 +94,7 @@ export async function consumeResetToken(token: string): Promise<{ userId: string
   const tokenHash = hashResetToken(token);
   let found: { userId: string } | null = null;
 
-  await db.ref('passwordResets').transaction((store: unknown) => {
+  const result = await db.ref('passwordResets').transaction((store: unknown) => {
     if (!store || typeof store !== 'object' || Array.isArray(store)) return undefined;
     const records = store as Record<string, ResetTokenRecord>;
     const record = records[tokenHash];
@@ -104,6 +104,13 @@ export async function consumeResetToken(token: string): Promise<{ userId: string
     delete next[tokenHash]; // sekali pakai
     return next;
   });
+
+  // CR1 (audit 2026-12-10): CAS yang gagal commit (3 retry habis) mengembalikan
+  // `{ committed: false }` TANPA throw — dulu `found` tetap dikembalikan sehingga
+  // dua pemakaian serentak token yang sama sama-sama lolos verifikasi
+  // (last-write-wins pada password). Garansi "sekali pakai" kini benar-benar
+  // ditegakkan: hanya percobaan yang commit yang mendapat userId.
+  if (!result.committed) return null;
 
   return found;
 }

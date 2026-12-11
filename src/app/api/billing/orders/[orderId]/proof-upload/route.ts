@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyOrderAccessToken, uploadPaymentProof } from '@/lib/services/orderService';
 import { checkAdminAuth } from '@/lib/auth';
 import { enforceRequestRateLimit } from '@/lib/security/request';
-import { uploadToR2, isR2StorageConfigured } from '@/lib/r2Storage';
+import { uploadToR2, isR2StorageConfigured, deleteFromR2 } from '@/lib/r2Storage';
 import { mediaDisabled } from '@/lib/api-response';
 import crypto from 'crypto';
 
@@ -106,6 +106,12 @@ export async function POST(
     });
 
     if (!result.success) {
+      // PM8 (audit 2026-12-10): file sudah terunggah ke R2 tapi order
+      // ditolak (mis. late-payment bentrok nominal/slug) → objek PII yatim
+      // menumpuk selamanya. Hapus sebelum membalas error (best-effort).
+      deleteFromR2(uploaded.key).catch((cleanupErr) =>
+        console.error('[proof-upload] Gagal hapus objek bukti yatim:', cleanupErr)
+      );
       return NextResponse.json({ error: result.error || 'Gagal memproses bukti bayar' }, { status: 400 });
     }
 

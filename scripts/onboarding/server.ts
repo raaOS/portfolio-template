@@ -18,6 +18,7 @@ import {
 } from './onboard-reuse';
 import { verifyAppKvWritable } from './app-kv-preflight';
 import { parseEnv, upsertEnvFile } from './env-file';
+import { finalizeDeferredMediaInD1 } from './r2-finalize';
 import {
   DEFAULT_TEMPLATE_PRICE,
   TEMPLATE_ADMIN_FILTER_VERSION,
@@ -280,6 +281,24 @@ async function createOwnerTemplateOrder(
   const now = new Date().toISOString();
   const expiresAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
 
+  // BB4 (audit 2026-12-10): dedup — pembelian template yang sama untuk site
+  // yang sama tidak boleh menghasilkan order dobel (mis. refresh/retry portal).
+  // Order `template_tambahan` berstatus `activated` lolos dari index unik
+  // nominal/slug, jadi dedup eksplisit di sini.
+  const existing = await d1Query(
+    ctx.accountId,
+    ctx.apiToken,
+    ctx.databaseId,
+    `SELECT id FROM orders
+      WHERE site_id = ? AND template_id = ? AND payment_method = 'template_tambahan'
+        AND status = 'activated'
+      ORDER BY created_at DESC LIMIT 1`,
+    [input.siteId, input.templateKey]
+  );
+  if (existing.length > 0) {
+    return String(existing[0]?.id ?? '');
+  }
+
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const orderId = generateTemplateOrderId();
     await d1Query(
@@ -308,14 +327,28 @@ async function createOwnerTemplateOrder(
       ]
     );
 
-    const verify = await d1Query(
-      ctx.accountId,
-      ctx.apiToken,
-      ctx.databaseId,
-      'SELECT id FROM orders WHERE id = ? LIMIT 1',
-      [orderId]
-    );
-    if (verify.length > 0) return orderId;
+    try {
+      const verify = await d1Query(
+        ctx.accountId,
+        ctx.apiToken,
+        ctx.databaseId,
+        'SELECT id FROM orders WHERE id = ? LIMIT 1',
+        [orderId]
+      );
+      if (verify.length > 0) return orderId;
+    } catch (verifyErr) {
+      // BB4: verify yang melempar (network hiccup) dulu meninggalkan order
+      // hantu yang tidak pernah bisa di-rollback oleh pemanggil (orderId
+      // null). Hapus dulu, baru lemparkan ulang.
+      try {
+        await deleteOwnerOrder(ctx, orderId);
+      } catch {
+        // Laporkan di pesan error — order mungkin tertinggal.
+      }
+      throw new Error(
+        `Order pembelian template tersimpan tetapi verifikasi gagal: ${(verifyErr as Error).message}`
+      );
+    }
   }
 
   throw new Error('Order pembelian template gagal tersimpan setelah 3 percobaan.');
@@ -343,45 +376,14 @@ function readClientEnvForFolder(folderName: string): {
 
 /**
  * Deferred R2 (v1.3.78): tandai media selesai di D1 klien setelah deploy
- * finalisasi sukses. Nilai ditulis JSON.stringify (kanonis setSiteSetting —
- * ronde-2 temuan F4); dipanggil dari /api/deploy-client hanya untuk klien
- * yang sebelum deploy masih `R2_PENDING=true`.
- *
- * Pemanggil yang menghapus baris `R2_PENDING` dari config.env SETELAH fungsi
- * ini sukses (ronde-3 temuan #2/A): kalau tulis D1 gagal, flag tetap true →
- * klik "Selesaikan Setup" berikutnya menulis ulang (self-healing).
+ * finalisasi sukses — implementasi bersama portal & CLI ada di
+ * `./r2-finalize` (diekspor terpisah supaya CLI tidak perlu meng-import
+ * server.ts yang menjalankan `server.listen`). Dipanggil dari
+ * /api/deploy-client hanya untuk klien yang sebelum deploy masih
+ * `R2_PENDING=true`. Pemanggil menghapus baris `R2_PENDING` dari config.env
+ * SETELAH fungsi ini sukses: kalau tulis D1 gagal, flag tetap true → klik
+ * "Selesaikan Setup" berikutnya menulis ulang (self-healing).
  */
-async function finalizeDeferredMediaInD1(env: Record<string, string>): Promise<string> {
-  const accountId = env.CLOUDFLARE_ACCOUNT_ID || '';
-  const apiToken = env.CLOUDFLARE_API_TOKEN || '';
-  const databaseId = env.CLOUDFLARE_D1_DATABASE_ID || '';
-  const siteId = env.CUSTOMER_SITE_ID || env.CUSTOMER_SLUG || '';
-  if (!accountId || !apiToken || !databaseId || !siteId) {
-    throw new Error('config.env klien tidak lengkap (account/token/database/site).');
-  }
-
-  const now = new Date().toISOString();
-  const upsertSettingSql = `
-    INSERT INTO site_settings (id, site_id, setting_key, setting_value, updated_at)
-    VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT(site_id, setting_key)
-    DO UPDATE SET setting_value = excluded.setting_value, updated_at = excluded.updated_at;
-  `;
-  const settings: Array<[string, string]> = [
-    ['media_pending', 'false'],
-    ['wizard_completed', 'true'],
-  ];
-  for (const [key, value] of settings) {
-    await d1Query(accountId, apiToken, databaseId, upsertSettingSql, [
-      `setting_${siteId}_${key}`,
-      siteId,
-      key,
-      value,
-      now,
-    ]);
-  }
-  return 'media_pending=false + wizard_completed=true ditulis ke D1 klien';
-}
 
 // Generate folder arsip bernomor (01_slug, 02_slug, ...) — kini ada di
 // ./onboard-reuse (createArchiveDir) supaya portal & CLI memakai kebijakan yang sama.
@@ -538,25 +540,52 @@ async function provisionClient(
   // STEP 4a: katalog template + kepemilikan awal.
   //
   // Klien hanya memiliki template yang dibayarnya (satu baris entitlement).
-  // Katalog di-upsert dari registry setiap provisioning; entitlement hanya
-  // diberikan saat site BARU, supaya re-provision tidak pernah membagikan
-  // template yang belum dibeli secara gratis.
+  // Katalog di-upsert dari registry setiap provisioning. Entitlement HANYA
+  // diberikan untuk template yang terbukti dibayar (order lunas di D1 owner);
+  // template form ikut digrant hanya kalau memang ada di order, atau tidak ada
+  // order sama sekali (deploy demo/manual — keputusan owner). Re-provision
+  // yang sehat (entitlement sudah ada) tidak pernah membagikan apa pun.
+  //
+  // BB2 + F7 (audit 2026-12-10 / 2026-11-21): dulu template form SELALU
+  // digrant untuk site baru tanpa dicek ke order (template gratis bila owner
+  // salah pilih), dan crash di antara seed site & grant membuat template yang
+  // sudah dibayar tidak pernah digrant (retry melihat site bukan baru).
   const seedQuery = (sql: string, params: Array<string | number | null> = []) =>
     d1Query(accountId, apiToken, databaseId, sql, params);
   await ensureTemplateCatalog(seedQuery, { price: DEFAULT_TEMPLATE_PRICE });
-  if (siteWasNew) {
-    // v1.3.93: pembeli bisa membeli beberapa template dalam satu checkout.
-    // Beri entitlement untuk SEMUA template pada order slug ini (fallback:
-    // template yang dipilih di form). Harga yang dicatat = harga efektif per
-    // item (`order_items.final_price`, sudah dipotong kupon/bundel); order
-    // lama tanpa rincian item memakai harga default.
-    const purchasedTemplates = await listPurchasedTemplates(clientSlug);
-    const paidPriceByTemplate = new Map(
-      purchasedTemplates.map((purchase) => [purchase.templateId, purchase.price])
+
+  // v1.3.93: pembeli bisa membeli beberapa template dalam satu checkout.
+  // Kepemilikan template lain harus diambil dari order agar pembeli
+  // multi-template tidak kehilangan aksesnya. Harga yang dicatat = harga
+  // efektif per item (`order_items.final_price`, sudah dipotong kupon/bundel);
+  // order lama tanpa rincian item memakai harga default.
+  const purchasedTemplates = await listPurchasedTemplates(clientSlug);
+  const paidPriceByTemplate = new Map(
+    purchasedTemplates.map((purchase) => [purchase.templateId, purchase.price])
+  );
+  const hasAnyPaidOrder = purchasedTemplates.length > 0;
+
+  if (siteWasNew && hasAnyPaidOrder && !paidPriceByTemplate.has(templateKey)) {
+    throw new Error(
+      `Template "${templateKey}" tidak ada di order slug "${clientSlug}" — pilih template yang sudah dibayar pembeli.`
     );
-    const templateIdsToGrant = Array.from(
-      new Set([templateKey, ...purchasedTemplates.map((purchase) => purchase.templateId)])
-    );
+  }
+
+  const existingEntitlementCount = await d1Query(
+    accountId,
+    apiToken,
+    databaseId,
+    `SELECT COUNT(*) AS cnt FROM site_template_entitlements WHERE site_id = ?`,
+    [siteId]
+  );
+  const siteHasNoEntitlements =
+    Number(existingEntitlementCount[0]?.cnt ?? 0) === 0;
+  const shouldGrantEntitlements = siteWasNew || siteHasNoEntitlements;
+
+  if (shouldGrantEntitlements) {
+    const templateIdsToGrant = hasAnyPaidOrder
+      ? purchasedTemplates.map((purchase) => purchase.templateId)
+      : [templateKey];
 
     for (const grantedTemplateId of templateIdsToGrant) {
       const paidPrice = paidPriceByTemplate.get(grantedTemplateId);
@@ -655,26 +684,37 @@ async function provisionClient(
     accountId,
     apiToken,
     databaseId,
-    `SELECT id FROM sites WHERE id = ? LIMIT 1`,
+    `SELECT id, active_template_key FROM sites WHERE id = ? LIMIT 1`,
     [siteId]
   );
   if (seededSiteRows.length === 0) {
     throw new Error('Verifikasi STEP 4 gagal — baris site tidak tersimpan di database.');
   }
+  // BB9 (audit 2026-12-10): arsip harus mencerminkan nilai D1, bukan nilai form.
+  // Re-provision mempertahankan template lama (COALESCE) — menulis nilai form ke
+  // arsip membuat cermin tidak sinkron dan jadi bibit revert template.
+  const effectiveTemplateKey = String(
+    seededSiteRows[0]?.active_template_key || templateKey
+  );
 
-  if (siteWasNew) {
-    const seededEntitlementRows = await d1Query(
-      accountId,
-      apiToken,
-      databaseId,
-      `SELECT id FROM site_template_entitlements
-        WHERE site_id = ? AND template_id = ? LIMIT 1`,
-      [siteId, templateKey]
-    );
-    if (seededEntitlementRows.length === 0) {
-      throw new Error(
-        `Verifikasi STEP 4 gagal — kepemilikan template "${templateKey}" tidak tersimpan.`
+  if (shouldGrantEntitlements) {
+    const verifyTemplateId = hasAnyPaidOrder
+      ? purchasedTemplates[0]?.templateId
+      : templateKey;
+    if (verifyTemplateId) {
+      const seededEntitlementRows = await d1Query(
+        accountId,
+        apiToken,
+        databaseId,
+        `SELECT id FROM site_template_entitlements
+          WHERE site_id = ? AND template_id = ? LIMIT 1`,
+        [siteId, verifyTemplateId]
       );
+      if (seededEntitlementRows.length === 0) {
+        throw new Error(
+          `Verifikasi STEP 4 gagal — kepemilikan template "${verifyTemplateId}" tidak tersimpan.`
+        );
+      }
     }
   }
 
@@ -789,7 +829,7 @@ async function provisionClient(
   const controlledEnv: Record<string, string> = {
     CUSTOMER_NAME: clientName,
     CUSTOMER_SLUG: clientSlug,
-    ACTIVE_TEMPLATE_KEY: templateKey,
+    ACTIVE_TEMPLATE_KEY: effectiveTemplateKey,
     CUSTOMER_SITE_ID: siteId,
     CLOUDFLARE_ACCOUNT_ID: accountId,
     CLOUDFLARE_D1_DATABASE_NAME: dbName,
@@ -841,7 +881,7 @@ async function provisionClient(
     `         SURAT SERAH TERIMA PORTOFOLIO WEBSITE (RESMI)`,
     `==================================================================`,
     `Nama Klien        : ${clientName}`,
-    `Template Dipilih  : ${templateKey === 'os-desktop' ? 'macOS Desktop OS Simulator' : templateKey === 'leafthrough' ? 'LeafThrough (Majalah 3D)' : templateKey === 'spatial-gallery' ? '3D Spatial Gallery' : 'Infinite Canvas (Interactive Gallery)'}`,
+    `Template Dipilih  : ${effectiveTemplateKey === 'os-desktop' ? 'macOS Desktop OS Simulator' : effectiveTemplateKey === 'leafthrough' ? 'LeafThrough (Majalah 3D)' : effectiveTemplateKey === 'spatial-gallery' ? '3D Spatial Gallery' : 'Infinite Canvas (Interactive Gallery)'}`,
     `Tanggal Aktivasi  : ${new Date().toLocaleDateString('id-ID', { dateStyle: 'full' })}`,
     ``,
     `ALAMAT WEBSITE & LOGIN:`,
@@ -1108,6 +1148,12 @@ const server = http.createServer(async (req, res) => {
 
     let body = '';
     req.on('data', (chunk) => (body += chunk));
+    // BB5 (audit 2026-12-10): tanpa handler error/close, tab browser ditutup
+    // di tengah upload membuat 'end' tidak pernah dipanggil → lock deploy
+    // macet permanen sampai restart portal. releaseProvisionLock idempoten,
+    // jadi aman dipanggil dari jalur normal maupun abort.
+    req.on('error', () => releaseProvisionLock());
+    req.on('close', () => releaseProvisionLock());
     req.on('end', async () => {
       try {
         const payload = JSON.parse(body) as ProvisionPayload;

@@ -15,6 +15,12 @@ export interface TemplateMeta {
    * diaktifkan ke template yang belum didukung build tersebut.
    */
   minBuild?: string;
+  /**
+   * Sakelar penjualan template (docs/operations/template-purchase-flow.md §12).
+   * `false` = template TIDAK bisa dibeli lewat checkout publik (quote &
+   * createOrder menolak). Absen = dianggap bisa dijual (default `true`).
+   */
+  orderable?: boolean;
 }
 
 /**
@@ -43,6 +49,7 @@ export const TEMPLATES: TemplateMeta[] = [
     description:
       'Majalah portofolio 3D dengan editor halaman bebas: susun teks, gambar, karya, dan kontak dalam halaman 744×1024, lalu pengunjung membalik halaman seperti kertas sungguhan.',
     minBuild: '1.4.0',
+    orderable: true,
   },
 ];
 

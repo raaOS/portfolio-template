@@ -3,7 +3,8 @@ import { validateAdminRequest } from '@/lib/auth';
 import { isR2StorageConfigured, getMissingR2EnvKeys } from '@/lib/r2Storage';
 import { extractStoragePath } from '@/lib/urlResolver';
 import { aboutService } from '@/lib/services/aboutService';
-import { projectService } from '@/lib/services/projectService';
+import { projectSqlService } from '@/lib/services/project/projectSqlService';
+import { SITE_ID } from '@/crud/shared/config';
 import { hardSkillService } from '@/lib/services/hardSkillService';
 import { explorerService } from '@/lib/services/explorerService';
 import { extractProjectAssets } from '@/lib/services/project/projectStorage';
@@ -74,9 +75,15 @@ async function runStats(): Promise<StorageStatsResponse> {
   // Read all D1 sources in parallel; a failure in any one collector
   // becomes a warning rather than a hard 500, so the panel still
   // renders partial data.
+  //
+  // CR5 (audit 2026-12-10): proyek dibaca dari tabel relasional `projects`
+  // (sumber kebenaran CRUD live). Dulu lewat `projectService.getProjects`
+  // yang membaca KV legacy — untuk deployment klien (bukan `default-site`)
+  // row KV tidak pernah ditulis, sehingga referensi media selalu 0 dan
+  // deteksi orphan/dangling salah.
   const [aboutData, projectsBundle, hardSkillData] = await Promise.all([
     safeCollect('aboutService', warnings, () => aboutService.getAboutData(true), null),
-    safeCollect('projectService', warnings, () => projectService.getProjects(undefined, true), {
+    safeCollect('projectSqlService', warnings, () => projectSqlService.getProjectsSql(SITE_ID), {
       projects: [],
       lastUpdated: '',
     }),

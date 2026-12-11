@@ -36,6 +36,9 @@ import {
 } from '../../src/lib/templates/registry';
 import { parseEnv, upsertEnvFile } from '../onboarding/env-file';
 import { queryD1ForDatabase } from './backup-common';
+import { checkTemplateVersionGate } from '../onboarding/template-purchase';
+import { probeClientHealth } from '../onboarding/portal-status';
+import { clientUrls, workersDevUrl } from '../onboarding/client-deploy';
 
 const ROOT_DIR = path.resolve(__dirname, '..', '..');
 const ARCHIVE_DIR = path.join(ROOT_DIR, 'arsip-klien');
@@ -205,6 +208,22 @@ async function main() {
       `⚠️  --force: "${nextKey}" tidak tercatat sebagai template yang dibeli ${folder}.`
     );
     console.warn('   Template tetap diaktifkan, tetapi TIDAK ada order/bukti pembelian dibuat.');
+  }
+
+  // BB7 (audit 2026-12-10): gate versi deployment — portal sudah menerapkan
+  // (`checkTemplateVersionGate` di /api/client-template), CLI dulu tidak.
+  // Aktivasi template dengan `minBuild` di atas versi live klien membuat
+  // situs tampil rusak (renderer/editor belum ada di build itu).
+  const healthUrls = [clientUrls(clientEnv, folder).websiteUrl, workersDevUrl(clientEnv, folder)]
+    .filter(Boolean);
+  const health = await probeClientHealth(healthUrls, { timeoutMs: 8_000 });
+  const versionGate = checkTemplateVersionGate(health.deployedVersion, nextKey);
+  if (versionGate.level === 'block') {
+    console.error(`✗ ${versionGate.message}`);
+    process.exit(1);
+  }
+  if (versionGate.level === 'warn') {
+    console.warn(`⚠️  ${versionGate.message}`);
   }
 
   let changed = false;

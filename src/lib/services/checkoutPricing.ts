@@ -14,6 +14,7 @@
  * Modul ini murni (tanpa D1/jaringan) supaya bisa diuji unit dan dipakai
  * bersama oleh endpoint quote, createOrder, dan panel admin.
  */
+import { TEMPLATES } from '@/lib/templates/registry';
 
 export const MIN_PAYABLE_TOTAL = 1_000;
 
@@ -154,7 +155,9 @@ export function normalizeBundleTiers(
   return { valid: true, tiers };
 }
 
-/** Tier dengan `minItems` terbesar yang masih terpenuhi; 0 bila tidak ada. */
+/** Persen terbesar di antara tier yang terpenuhi (bukan tier dengan `minItems`
+ *  terbesar — keputusan v1.3.93, lihat test `resolveBundlePercent`). 0 bila
+ *  tidak ada tier yang terpenuhi. */
 export function resolveBundlePercent(tiers: BundleTier[], itemCount: number): number {
   let percent = 0;
   for (const tier of tiers) {
@@ -176,7 +179,15 @@ export function validateCouponDraft(
     };
   }
 
-  const kind: CouponKind = input.kind === 'fixed' ? 'fixed' : 'percent';
+  // F8 (audit 2026-11-21): dulu `input.kind === 'fixed' ? 'fixed' : 'percent'`
+  // membuat typo seperti 'Fixed' (kapital) diam-diam menjadi kupon PERSEN —
+  // nilai 50 yang dimaksud Rp50 berubah jadi potongan 50%. Sekarang kind wajib
+  // persis 'percent'/'fixed'.
+  const rawKind = input.kind;
+  if (rawKind !== 'percent' && rawKind !== 'fixed') {
+    return { valid: false, error: "Jenis kupon harus 'percent' atau 'fixed'." };
+  }
+  const kind: CouponKind = rawKind;
   const value = Number(input.value);
   if (!Number.isInteger(value)) {
     return { valid: false, error: 'Nilai kupon harus bilangan bulat (tanpa desimal).' };
@@ -211,6 +222,17 @@ export function validateCouponDraft(
     appliesTo = Array.from(
       new Set(appliesToRaw.map((id) => String(id).trim()).filter(Boolean))
     );
+    // F8 (audit 2026-11-21): typo id template dulu lolos validasi → kupon
+    // tidak pernah berlaku (fail-closed tapi membingungkan). Tolak id yang
+    // tidak dikenal registry sejak input.
+    const knownIds = new Set(TEMPLATES.map((template) => template.id));
+    const unknownIds = appliesTo.filter((id) => !knownIds.has(id));
+    if (unknownIds.length > 0) {
+      return {
+        valid: false,
+        error: `Template tidak dikenal pada daftar berlaku: ${unknownIds.join(', ')}.`,
+      };
+    }
   }
 
   return {

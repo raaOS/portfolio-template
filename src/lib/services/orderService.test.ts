@@ -1079,6 +1079,7 @@ describe('orderService', () => {
       };
 
       vi.mocked(cloudflareD1.queryD1)
+        .mockResolvedValueOnce([]) // PM1 conflict guard (amount/slug)
         .mockResolvedValueOnce([]) // expired -> waiting_verification update
         .mockResolvedValueOnce([order]) // lock order with UPDATE RETURNING
         .mockResolvedValueOnce([{ id: 'ORD-LOCKED' }]) // update order activated (RETURNING id)

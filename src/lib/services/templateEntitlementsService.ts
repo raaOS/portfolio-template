@@ -123,12 +123,17 @@ class TemplateEntitlementsService {
    * Revoke entitlement from a site for a template.
    */
   async revokeEntitlement(siteId: string, templateId: string): Promise<boolean> {
-    const result = await queryD1(
+    // CR3 (audit 2026-12-10): `queryD1` untuk DELETE selalu mengembalikan
+    // results kosong, jadi `result.length > 0` sebelumnya SELALU false —
+    // admin tidak pernah mendapat konfirmasi revoke berhasil (selalu 404).
+    // Cek keberadaan dulu, hapus, lalu kembalikan status sebenarnya.
+    const existed = await this.hasAccess(siteId, templateId);
+    await queryD1(
       `DELETE FROM site_template_entitlements
        WHERE site_id = ? AND template_id = ?`,
       [siteId, templateId]
     );
-    return result.length > 0;
+    return existed;
   }
 }
 

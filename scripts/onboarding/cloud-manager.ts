@@ -17,8 +17,13 @@ import { spawn } from 'child_process';
 import { SHARED_SCHEMA_QUERIES } from '../../src/crud/shared/db/schema';
 import { D1_SCHEMA_QUERIES } from '../../src/lib/d1-schema';
 import { hashPasswordScrypt } from '../../src/crud/shared/auth/password';
-import { deployClient, ensureR2Bucket, resolveWorkersSubdomain } from './client-deploy';
-import { sendWebsiteOnlineEmail } from './notify-online';
+import { deployClient, ensureR2Bucket, resolveWorkersSubdomain, upsertConfigEnv } from './client-deploy';
+import { sendWebsiteOnlineEmail, listPurchasedTemplates } from './notify-online';
+import {
+  ensureTemplateCatalog,
+  DEFAULT_TEMPLATE_PRICE,
+} from './template-purchase';
+import { finalizeDeferredMediaInD1 } from './r2-finalize';
 import {
   attachWorkerDomain,
   buildDomainHandoverMessage,
@@ -308,12 +313,27 @@ async function handleOnboard() {
   );
 
   // Seed site — binding parameter (audit temuan #5: tanpa interpolasi SQL).
+  //
+  // `active_template_key` TIDAK ditimpa saat baris sudah ada (audit 2026-12-10,
+  // BB1): re-provision/update dari HP dulu menimpa kolom ini dan bisa
+  // mengembalikan template berbayar tanpa disadari — portal sudah memakai
+  // COALESCE yang sama (server.ts). Template yang tampil hanya boleh berubah
+  // lewat portal owner / CLI `set-client-template` (ada bukti pembelian).
+  const siteBeforeRows = await d1Query(
+    accountId,
+    apiToken,
+    databaseId,
+    `SELECT id FROM sites WHERE id = ? LIMIT 1`,
+    [siteId]
+  );
+  const siteWasNew = siteBeforeRows.length === 0;
+
   const seedSiteSql = `
     INSERT INTO sites (id, slug, name, status, active_template_key, created_at, updated_at)
     VALUES (?, ?, ?, 'active', ?, datetime('now'), datetime('now'))
     ON CONFLICT(id) DO UPDATE SET
       name = excluded.name,
-      active_template_key = excluded.active_template_key,
+      active_template_key = COALESCE(active_template_key, excluded.active_template_key),
       updated_at = datetime('now');
   `;
   await d1Query(accountId, apiToken, databaseId, seedSiteSql, [
@@ -322,6 +342,60 @@ async function handleOnboard() {
     clientName,
     templateKey,
   ]);
+
+  // Katalog + kepemilikan awal (audit 2026-12-10, BB1/BB2): jalur CLI dulu
+  // tidak pernah menyiapkan `portfolio_templates` dan `site_template_entitlements`
+  // sehingga klien hasil GitHub Actions tampil "BELUM DIBELI" semua template.
+  // Aturan sama dengan portal (server.ts): entitlement HANYA untuk template
+  // yang terbukti dibayar (order lunas di D1 owner); template form ikut
+  // digrant hanya kalau memang ada di order, atau tidak ada order sama sekali
+  // (deploy manual/free atas keputusan owner).
+  const seedQuery = (sql: string, params: Array<string | number | null> = []) =>
+    d1Query(accountId, apiToken, databaseId, sql, params);
+  await ensureTemplateCatalog(seedQuery, { price: DEFAULT_TEMPLATE_PRICE });
+
+  const purchasedTemplates = await listPurchasedTemplates(clientSlug);
+  const paidPriceByTemplate = new Map(
+    purchasedTemplates.map((purchase) => [purchase.templateId, purchase.price])
+  );
+  const hasAnyPaidOrder = purchasedTemplates.length > 0;
+
+  if (siteWasNew && hasAnyPaidOrder && !paidPriceByTemplate.has(templateKey)) {
+    throw new Error(
+      `Template "${templateKey}" tidak ada di order slug "${clientSlug}" — pilih template yang sudah dibayar pembeli.`
+    );
+  }
+
+  const existingEntitlementCount = await d1Query(
+    accountId,
+    apiToken,
+    databaseId,
+    `SELECT COUNT(*) AS cnt FROM site_template_entitlements WHERE site_id = ?`,
+    [siteId]
+  );
+  const siteHasNoEntitlements =
+    Number(existingEntitlementCount[0]?.cnt ?? 0) === 0;
+  const shouldGrantEntitlements = siteWasNew || siteHasNoEntitlements;
+
+  if (shouldGrantEntitlements) {
+    const templateIdsToGrant = hasAnyPaidOrder
+      ? purchasedTemplates.map((purchase) => purchase.templateId)
+      : [templateKey];
+    for (const grantedTemplateId of templateIdsToGrant) {
+      const paidPrice = paidPriceByTemplate.get(grantedTemplateId);
+      const entitlementPrice =
+        typeof paidPrice === 'number' ? paidPrice : DEFAULT_TEMPLATE_PRICE;
+      await d1Query(
+        accountId,
+        apiToken,
+        databaseId,
+        `INSERT OR IGNORE INTO site_template_entitlements
+           (id, site_id, template_id, purchased_at, price, granted_by, created_at)
+         VALUES (?, ?, ?, datetime('now'), ?, 'onboarding', datetime('now'))`,
+        [`ent-${crypto.randomUUID()}`, siteId, grantedTemplateId, entitlementPrice]
+      );
+    }
+  }
 
   // --- Penjagaan re-provision (audit MEDIUM M4, 2026-10-06) -----------------
   // Kalau slug ini sudah pernah onboarding: pakai arsip lama + password lama,
@@ -384,6 +458,8 @@ async function handleOnboard() {
     'media_assets',
     'orders',
     'platform_settings',
+    'portfolio_templates',
+    'site_template_entitlements',
   ];
   const tableRows = await d1Query(
     accountId,
@@ -403,11 +479,39 @@ async function handleOnboard() {
     accountId,
     apiToken,
     databaseId,
-    `SELECT id FROM sites WHERE id = ? LIMIT 1`,
+    `SELECT id, active_template_key FROM sites WHERE id = ? LIMIT 1`,
     [siteId]
   );
   if (seededSiteRows.length === 0) {
     throw new Error('Verifikasi STEP 4 gagal — baris site tidak tersimpan di database.');
+  }
+  // BB9 (audit 2026-12-10): arsip harus mencerminkan nilai D1, bukan nilai form.
+  // Re-provision mempertahankan template lama (COALESCE) — menulis nilai form ke
+  // arsip membuat cermin tidak sinkron dan jadi bibit revert template.
+  const effectiveTemplateKey = String(
+    seededSiteRows[0]?.active_template_key || templateKey
+  );
+
+  if (shouldGrantEntitlements) {
+    const grantedTemplateId =
+      hasAnyPaidOrder
+        ? purchasedTemplates[0]?.templateId
+        : templateKey;
+    if (grantedTemplateId) {
+      const seededEntitlementRows = await d1Query(
+        accountId,
+        apiToken,
+        databaseId,
+        `SELECT id FROM site_template_entitlements
+          WHERE site_id = ? AND template_id = ? LIMIT 1`,
+        [siteId, grantedTemplateId]
+      );
+      if (seededEntitlementRows.length === 0) {
+        throw new Error(
+          `Verifikasi STEP 4 gagal — kepemilikan template "${grantedTemplateId}" tidak tersimpan.`
+        );
+      }
+    }
   }
 
   if (adminDecision.seedUser) {
@@ -447,7 +551,7 @@ async function handleOnboard() {
   const controlledEnv: Record<string, string> = {
     CUSTOMER_NAME: clientName,
     CUSTOMER_SLUG: clientSlug,
-    ACTIVE_TEMPLATE_KEY: templateKey,
+    ACTIVE_TEMPLATE_KEY: effectiveTemplateKey,
     CUSTOMER_SITE_ID: siteId,
     CLOUDFLARE_ACCOUNT_ID: accountId,
     CLOUDFLARE_D1_DATABASE_NAME: dbName,
@@ -750,6 +854,13 @@ async function handleUpdate() {
     // Titik pulih pre-update (audit temuan #10) — lihat backupClientD1PreUpdate.
     await backupClientD1PreUpdate(t, (line) => console.log(line));
 
+    // BB8 (audit 2026-12-10): dibaca SEBELUM deployClient (yang menghapus flag
+    // in-memory saat probe R2 sukses) — jalur CLI dulu tidak pernah
+    // memfinalisasi deferred R2 sehingga klien yang sudah aktivasi R2 tetap
+    // terkunci upload sampai owner klik "Selesaikan Setup" di portal.
+    const cfg = parseEnv(fs.readFileSync(t.configPath, 'utf-8'));
+    const wasR2Pending = cfg.R2_PENDING === 'true';
+
     const outcome = await deployClient({
       rootDir: ROOT_DIR,
       configPath: t.configPath,
@@ -763,6 +874,22 @@ async function handleUpdate() {
     const url = outcome.websiteUrl || '(alamat belum terbaca — cek config.env klien)';
     if (outcome.ok) {
       console.log(`✓ BERHASIL: ${t.name} telah diupdate ke template terbaru (${url}).`);
+
+      // Finalisasi deferred R2 (pola portal /api/deploy-client): tulis flag D1
+      // dulu, baru hapus R2_PENDING di config.env. Gagal tulis D1 = flag tetap
+      // true = jalankan ulang update / "Selesaikan Setup" (self-healing).
+      if (wasR2Pending) {
+        try {
+          const finalizeNote = await finalizeDeferredMediaInD1(cfg);
+          upsertConfigEnv(t.configPath, { R2_PENDING: '' });
+          console.log(`   📦 Deferred R2: ${finalizeNote}`);
+        } catch (finalizeErr) {
+          console.log(
+            `   ⚠️ Deferred R2: finalisasi flag gagal — ${(finalizeErr as Error).message}. Jalankan ulang update atau klik "Selesaikan Setup" di portal.`
+          );
+        }
+      }
+
       results.push({ name: t.name, slug: t.slug, success: true, url });
     } else {
       console.log(`✗ GAGAL: Deploy ke ${t.name} gagal — ${outcome.error || 'kesalahan tidak diketahui'}.`);

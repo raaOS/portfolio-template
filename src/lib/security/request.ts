@@ -8,19 +8,37 @@ import {
 } from '@/lib/security/constants';
 
 /**
+ * True bila request memang lewat edge Cloudflare (header `cf-ray` disuntik
+ * edge, tidak bisa dipalsukan dari luar proxy).
+ */
+function isCloudflareRequest(request: Request | NextRequest): boolean {
+  if (request.headers.get('cf-ray')) return true;
+  // Workers menempelkan objek `cf` pada Request asli.
+  return Boolean((request as { cf?: unknown }).cf);
+}
+
+/**
  * Get client IP address from request
  *
  * SECURITY: Only trust headers set by trusted proxies/CDN.
  * - cf-connecting-ip: Set by Cloudflare when proxying (trusted when using Cloudflare proxy)
  *
+ * CR6 (audit 2026-12-10): `cf-connecting-ip` dulu dipercaya tanpa syarat.
+ * Header itu hanya valid bila request benar-benar lewat Cloudflare; di runtime
+ * Node (next start/dev yang terekspos) klien bisa memalsukannya untuk
+ * merotasi rate-limit key. Sekarang hanya dipakai bila jejak edge Cloudflare
+ * (`cf-ray`/objek `cf`) ada.
+ *
  * Headers like x-forwarded-for and x-real-ip are client-spoofable
  * and should NOT be trusted for rate limiting decisions.
  */
 export function getClientIP(request: Request | NextRequest): string {
-  // Cloudflare proxy IP (trusted when using Cloudflare)
-  const cfIP = request.headers.get(CLOUDFLARE_CONNECTING_IP_HEADER);
-  if (cfIP) {
-    return cfIP.trim();
+  // Cloudflare proxy IP (trusted hanya bila memang lewat edge Cloudflare)
+  if (isCloudflareRequest(request)) {
+    const cfIP = request.headers.get(CLOUDFLARE_CONNECTING_IP_HEADER);
+    if (cfIP) {
+      return cfIP.trim();
+    }
   }
 
   // Fallback for local/non-Cloudflare environments

@@ -155,6 +155,19 @@ export function validateCouponInput(raw: unknown): {
   const note =
     typeof input.note === 'string' ? input.note.trim().slice(0, 200) || null : null;
 
+  // F8 (audit 2026-11-21): `Boolean(input.isActive)` membuat string "false"
+  // menjadi true (kupon aktif padahal owner ingin nonaktif). Hanya nilai
+  // boolean asli / string 'true'/'false'/'1'/'0' yang dihormati; nilai lain
+  // jatuh ke default true (kupon baru aktif, konsisten perilaku lama).
+  let isActive = true;
+  if (typeof input.isActive === 'boolean') {
+    isActive = input.isActive;
+  } else if (typeof input.isActive === 'string') {
+    const flag = input.isActive.trim().toLowerCase();
+    if (flag === 'false' || flag === '0') isActive = false;
+    else if (flag === 'true' || flag === '1') isActive = true;
+  }
+
   return {
     valid: true,
     value: {
@@ -163,7 +176,7 @@ export function validateCouponInput(raw: unknown): {
       endsAt: dates.endsAt,
       maxRedemptions: maxRedemptions.value,
       maxPerEmail: maxPerEmail.value,
-      isActive: input.isActive === undefined ? true : Boolean(input.isActive),
+      isActive,
       note,
     },
   };
@@ -266,6 +279,26 @@ export async function evaluateCoupon(
     };
   }
 
+  // PM6 (F6, audit 2026-11-21): quote dulu menjanjikan diskon kupon yang
+  // kuotanya sudah penuh, lalu checkout menolak dengan COUPON_EXHAUSTED.
+  // Cek kuota di sini supaya quote jujur sejak awal (fail-closed sama dengan
+  // reservasi atomik di createOrder).
+  if (record.max_redemptions !== null && record.max_redemptions !== undefined) {
+    const quotaRows =
+      (await queryD1<{ cnt: number }>(
+        'SELECT COUNT(*) AS cnt FROM coupon_redemptions WHERE coupon_id = ?',
+        [record.id]
+      )) ?? [];
+    if (Number(quotaRows[0]?.cnt ?? 0) >= Number(record.max_redemptions)) {
+      return {
+        usable: false,
+        reason: PUBLIC_COUPON_ERROR,
+        discount: 0,
+        eligibleSubtotal: 0,
+      };
+    }
+  }
+
   const rule = ruleFromRecord(record);
   const computed = computeCouponDiscount(items, rule);
   if (!computed || computed.discount <= 0) {
@@ -338,14 +371,14 @@ export async function reserveCouponRedemption(
 /**
  * Lepas reservasi kupon milik order (dipanggil saat expired/canceled).
  * Aman dijalankan berulang dan untuk order tanpa kupon.
+ *
+ * PM4 (residu F2, audit 2026-12-10): dulu kegagalan DELETE ditelan diam-diam —
+ * slot kuota hangus permanen tanpa jejak. Kini melempar; pemanggil yang
+ * tidak boleh gagal (sweep/cleanup) membungkusnya sendiri dengan log.
  */
 export async function releaseCouponRedemption(orderId: string): Promise<void> {
   if (!orderId) return;
-  try {
-    await queryD1('DELETE FROM coupon_redemptions WHERE order_id = ?', [orderId]);
-  } catch (err) {
-    console.error(`[couponService] Gagal melepas kupon order ${orderId}:`, err);
-  }
+  await queryD1('DELETE FROM coupon_redemptions WHERE order_id = ?', [orderId]);
 }
 
 export async function createCoupon(
@@ -455,10 +488,15 @@ export async function archiveCoupon(
   if (!id) return { success: false, error: 'ID kupon wajib diisi.' };
   try {
     const now = new Date().toISOString();
-    await queryD1(
-      'UPDATE coupons SET is_active = 0, archived_at = COALESCE(archived_at, ?), updated_at = ? WHERE id = ?',
+    // F8 (audit 2026-11-21): dulu sukses walau ID tidak ada (tanpa cek
+    // rowcount) — updateCoupon sudah cek, ini menyusul lewat RETURNING.
+    const updated = await queryD1<{ id: string }>(
+      'UPDATE coupons SET is_active = 0, archived_at = COALESCE(archived_at, ?), updated_at = ? WHERE id = ? RETURNING id',
       [now, now, id]
     );
+    if (updated.length === 0) {
+      return { success: false, error: 'Kupon tidak ditemukan.' };
+    }
     return { success: true };
   } catch (err) {
     console.error('[couponService] Gagal mengarsipkan kupon:', err);

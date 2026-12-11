@@ -89,17 +89,25 @@ diulang (gratis). Jika entitlement belum tersimpan, order yang baru dibuat dihap
 Saat portal melakukan provisioning (`scripts/onboarding/server.ts`, STEP 4):
 
 - Katalog `portfolio_templates` di-upsert dari registry (idempoten).
-- Site **baru** mendapat entitlement untuk template yang dipilih, `granted_by='onboarding'`,
-  harga acuan Rp199.000.
-- Sejak v1.3.93, jika slug itu punya order di D1 owner, entitlement juga diberikan untuk
-  **semua template pada `order_items`** dari **semua** order lunas slug tersebut (fallback
-  `orders.template_id`). Harga yang dicatat = `order_items.final_price` (harga efektif
-  setelah diskon); harga default hanya untuk order lama tanpa rincian item.
-  Pemilih template di form onboarding hanya menentukan `active_template_key`; template lain
-  yang dibeli tidak boleh hilang.
+- Site **baru** hanya mendapat entitlement untuk template yang **terbukti dibayar**:
+  semua template pada `order_items` dari **semua order `activated`** milik slug
+  tersebut (fallback `orders.template_id` untuk order lama). Harga yang dicatat =
+  `order_items.final_price` (harga efektif setelah diskon); harga default hanya
+  untuk order lama tanpa rincian item.
+  - Template yang dipilih di form onboarding hanya ikut digrant bila memang ada
+    di order, **atau** bila slug tidak punya order sama sekali (deploy
+    demo/manual atas keputusan owner). Site baru dengan order tetapi template form
+    tidak ada di order → provisioning **ditolak** (mencegah template gratis).
+  - Order `waiting_verification` (bukti belum diverifikasi) **tidak** dihitung
+    sebagai lunas.
 - Re-provision **tidak** menimpa `active_template_key` (dulu ditimpa; sekarang
-  `COALESCE(active_template_key, excluded.active_template_key)`) dan **tidak** memberi
-  entitlement baru — supaya template lain tidak pernah diberikan gratis lewat form onboarding.
+  `COALESCE(active_template_key, excluded.active_template_key)`). Entitlement baru
+  hanya diberikan bila site **belum punya satu pun entitlement** (jendela crash:
+  site tersimpan tetapi grant sempat gagal) — `INSERT OR IGNORE` idempoten, jadi
+  re-provision yang sehat tidak pernah membagikan template gratis. Jalur CLI
+  (`cloud-manager.ts`) kini mengikuti aturan yang sama dengan portal.
+- Cermin `ACTIVE_TEMPLATE_KEY` di arsip ditulis dari **nilai D1 setelah seed**
+  (bukan nilai form), supaya re-provision tidak mengembalikan template lama.
 
 ---
 
@@ -259,8 +267,14 @@ LeafThrough dijual dengan harga yang sama seperti template lain (panel **Harga J
 punya gerbang versi sendiri:
 
 - `TemplateMeta.minBuild = '1.4.0'` di `src/lib/templates/registry.ts`.
+- `TemplateMeta.orderable` (sejak v1.4.3) adalah **sakelar jual yang ditegakkan
+  di server**: `orderable: false` membuat `POST /api/billing/quote` dan
+  `createOrder` menolak template tersebut; `true`/absen = bisa dijual. Landing
+  page masih punya flag marketing sendiri di `src/components/landing/templates.ts`
+  (untuk menyembunyikan tombol), tetapi penjualan lewat API ditentukan registry.
 - Portal **menolak** aktivasi ke LeafThrough bila build klien < v1.4.0 (`checkTemplateVersionGate`
-  dan cerminnya di `scripts/onboarding/public/index.html`).
+  dan cerminnya di `scripts/onboarding/public/index.html`). CLI `client:template`
+  juga menerapkan gate yang sama (sejak v1.4.3).
 - Build v1.4.0+ memuat editor majalah (`/admin` app **Majalah**) dan renderer publik
   (`LeafThroughSite`) yang membaca dokumen `published` dari `site_settings`.
 - Sebelum klien menyusun majalah, homepage LeafThrough menampilkan scaffold 4 halaman

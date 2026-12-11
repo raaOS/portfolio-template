@@ -41,8 +41,17 @@ export async function POST(request: NextRequest) {
       if (typeof raw !== 'string') continue;
       const id = raw.trim();
       if (!id || seen.has(id)) continue;
-      if (!getTemplate(id)) {
+      const meta = getTemplate(id);
+      if (!meta) {
         return NextResponse.json({ error: 'Template tidak dikenal.' }, { status: 400 });
+      }
+      // BB6 (audit 2026-12-10): quote jujur — template ber-`orderable: false`
+      // tidak boleh ditawarkan (penegakan yang sama ada di createOrder).
+      if (meta.orderable === false) {
+        return NextResponse.json(
+          { error: 'Template ini sedang tidak dijual. Silakan pilih template lain.' },
+          { status: 400 }
+        );
       }
       seen.add(id);
       templateIds.push(id);

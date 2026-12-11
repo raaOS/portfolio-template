@@ -3,6 +3,20 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.4.3] - 2026-12-11
+
+### Perbaikan Cacat ccrud, Alur Bisnis & Alur Pembayaran (Audit 2026-12-10)
+
+- **Alur bisnis — template berbayar tidak lagi hilang:** CLI onboarding (`cloud-manager.ts`) kini memakai `COALESCE(active_template_key, …)` seperti portal, menyiapkan katalog + entitlement, dan menulis cermin `ACTIVE_TEMPLATE_KEY` arsip dari **nilai D1** (bukan nilai form). Sebelumnya re-provision/update dari HP bisa mengembalikan template yang sudah dibayar ke `os-desktop` tanpa cek entitlement.
+- **Entitlement hanya untuk template yang dibayar:** onboarding (portal & CLI) memberi entitlement **hanya** untuk template yang terbukti ada di order `activated`; template form ditolak bila tidak ada di order (site baru dengan order). Jendela crash provisioning ditutup: site yang sudah ada tetapi belum punya entitlement akan digrant ulang (idempoten). `listPurchasedTemplates` kini hanya membaca order `activated` (bukan `waiting_verification`).
+- **Sakelar jual `orderable` benar-benar berfungsi:** field baru di `TemplateMeta` (`src/lib/templates/registry.ts`) ditegakkan di `/api/billing/quote` dan `createOrder` — template `orderable: false` ditolak dengan pesan jelas, bukan hanya disembunyikan di landing page.
+- **CLI owner disamakan dengan portal:** `client:template` menerapkan gate versi `minBuild` (menolak aktivasi template yang belum didukung build klien), update batch CLI memfinalisasi deferred R2 (`media_pending=false` + `wizard_completed=true`, lalu hapus `R2_PENDING`), dan order pembelian template portal di-dedup per `(site, template)` + di-rollback bila verifikasi gagal.
+- **Alur pembayaran:** aktivasi late (`allowExpired`) kini memeriksa bentrok nominal/slug sebelum UPDATE (tidak lagi 500 saat slot sudah dipakai order lain); `reopenOrder` menangani bentrok slug maupun nominal; nama/slug pembeli di-escape di 3 email (order/expired/canceled); pembayaran telat me-reserve ulang kuota kupon; quote menolak kupon yang kuotanya sudah penuh; objek bukti R2 lama/yatim dihapus saat bukti diganti atau ditolak.
+- **Validasi kupon diperketat:** `kind` wajib persis `percent`/`fixed` (typo `Fixed` tidak lagi diam-diam jadi persen), `appliesTo` divalidasi ke registry, `isActive` string `"false"` tidak lagi jadi `true`, `archiveCoupon` mengembalikan "tidak ditemukan" bila ID tidak ada, dan `releaseCouponRedemption` tidak lagi menelan kegagalan DELETE.
+- **ccrud:** token reset password hanya terpakai bila transaksi CAS benar-benar commit; `validateSiteMutationRequest` mengikat target `siteId` ke sesi dan benar-benar memeriksa CSRF bila diminta; `revokeEntitlement` mengembalikan hasil sebenarnya; bootstrap skema crud tidak lagi memo kegagalan selamanya; panel storage membaca proyek dari tabel relasional (bukan KV legacy); `getClientIP` hanya memercayai `cf-connecting-ip` di belakang edge Cloudflare; tulisan KV bersarang (`set`/`update`/`push`) memakai CAS + retry (anti lost-update).
+- **Dokumentasi:** `docs/operations/template-purchase-flow.md` §5/§12 diselaraskan dengan perilaku kode; log audit + INDEX tracker diperbarui.
+- Verifikasi: `tsc` 0 error, `eslint src` 0 error, **175 file / 1459 test PASS**.
+
 ## [1.4.2] - 2026-12-10
 
 ### Performa HP: Wallpaper Video Berhenti Mencuri Decoder

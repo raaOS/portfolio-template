@@ -305,9 +305,12 @@ class D1Reference implements DatabaseReferenceLike {
       return;
     }
 
-    const currentTopValue = await getD1Value(topLevelKey);
-    const nextTopValue = setNested(currentTopValue ?? {}, rest, value);
-    await setD1Value(topLevelKey, nextTopValue);
+    // CR7 (audit 2026-12-10): tulisan bersarang dulu read-modify-write tanpa
+    // CAS — dua tab admin menyimpan field berbeda bersamaan membuat salah
+    // satunya hilang diam-diam. Kini CAS + retry (pola sama dengan transaksi).
+    await commitNestedWrite(topLevelKey, (current) =>
+      setNested(current ?? {}, rest, value)
+    );
   }
 
   private applyQuery(value: unknown) {
@@ -350,6 +353,35 @@ class D1Database implements DatabaseLike {
   }
 }
 
+/**
+ * Tulis satu top-level key dengan CAS + retry (anti lost-update).
+ *
+ * CR7 (audit 2026-12-10): dipakai semua tulisan bersarang (`set`/`update`/
+ * `push` ke sub-path) supaya dua penulis bersamaan ke key yang sama tidak
+ * saling menimpa. Melempar bila 3 percobaan CAS gagal — lebih jujur daripada
+ * kehilangan data diam-diam.
+ */
+async function commitNestedWrite(
+  topLevelKey: string,
+  compute: (current: unknown) => unknown
+): Promise<void> {
+  const MAX_RETRIES = 3;
+  for (let attempt = 0; attempt < MAX_RETRIES; attempt += 1) {
+    const base = await getD1Value(topLevelKey);
+    const next = compute(clone(base));
+    if (next === null || next === undefined) {
+      await deleteD1Value(topLevelKey);
+      return;
+    }
+    if (await compareAndSetD1Value(topLevelKey, base, next)) {
+      return;
+    }
+  }
+  throw new Error(
+    `Gagal menulis "${topLevelKey}": konflik penulisan bersamaan (CAS gagal 3x). Coba lagi.`
+  );
+}
+
 async function applyD1Updates(updates: Record<string, unknown>) {
   const grouped = new Map<string, Array<{ rest: string[]; value: unknown }>>();
 
@@ -362,21 +394,19 @@ async function applyD1Updates(updates: Record<string, unknown>) {
   }
 
   for (const [topLevelKey, entries] of grouped) {
-    let topValue = await getD1Value(topLevelKey);
-
-    for (const { rest, value } of entries) {
-      if (rest.length === 0) {
-        topValue = value;
-      } else {
-        topValue = setNested(topValue ?? {}, rest, value);
+    // CR7 (audit 2026-12-10): dulu read-modify-write tanpa CAS. Sekarang satu
+    // pass CAS per top-level key supaya update bersamaan tidak saling hilang.
+    await commitNestedWrite(topLevelKey, (current) => {
+      let topValue = current;
+      for (const { rest, value } of entries) {
+        if (rest.length === 0) {
+          topValue = value;
+        } else {
+          topValue = setNested(topValue ?? {}, rest, value);
+        }
       }
-    }
-
-    if (topValue === null || topValue === undefined) {
-      await deleteD1Value(topLevelKey);
-    } else {
-      await setD1Value(topLevelKey, topValue);
-    }
+      return topValue;
+    });
   }
 }
 

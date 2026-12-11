@@ -142,11 +142,13 @@ export async function bootstrapD1Schema() {
         try {
           await queryD1(sql);
         } catch (error) {
-          // Best-effort: skema produksi sudah lengkap, jadi satu statement yang
-          // gagal sesaat (mis. burst limit D1) tidak boleh menggagalkan request
-          // apalagi mengunci isolate lewat promise yang selamanya rejected.
-          // Kegagalan yang nyata tetap terlihat: query berikutnya melempar
-          // error SQL "no such table" yang jelas.
+          // CR4 (audit 2026-12-10): memo dulu bertahan selamanya walau ada
+          // statement yang gagal sesaat (burst limit D1) → tabel tidak pernah
+          // dicoba ulang selama umur isolate. Reset memo supaya request
+          // berikutnya menjalankan bootstrap lagi (CREATE IF NOT EXISTS
+          // idempoten). Best-effort tetap: satu statement yang gagal tidak
+          // menggagalkan request berjalan.
+          schemaPromise = null;
           console.error(
             '[D1] bootstrapD1Schema: statement dilewati ->',
             error instanceof Error ? error.message : error

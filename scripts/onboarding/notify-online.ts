@@ -120,7 +120,7 @@ export async function listPurchasedTemplates(slug: string): Promise<PurchasedTem
            FROM order_items i
            JOIN orders o ON o.id = i.order_id
           WHERE o.desired_slug = ?
-            AND o.status IN ('activated', 'waiting_verification')
+            AND o.status = 'activated'
           ORDER BY o.created_at ASC`,
         [slug]
       );
@@ -143,7 +143,7 @@ export async function listPurchasedTemplates(slug: string): Promise<PurchasedTem
       databaseId,
       `SELECT template_id FROM orders
         WHERE desired_slug = ?
-          AND status IN ('activated', 'waiting_verification')
+          AND status = 'activated'
         ORDER BY created_at DESC
         LIMIT 1`,
       [slug]

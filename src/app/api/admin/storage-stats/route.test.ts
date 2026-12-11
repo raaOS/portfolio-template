@@ -33,8 +33,8 @@ vi.mock('@/lib/services/aboutService', () => ({
   aboutService: { getAboutData: getAboutDataMock, updateAboutData: updateAboutDataMock },
 }));
 
-vi.mock('@/lib/services/projectService', () => ({
-  projectService: { getProjects: getProjectsMock },
+vi.mock('@/lib/services/project/projectSqlService', () => ({
+  projectSqlService: { getProjectsSql: getProjectsMock },
 }));
 
 vi.mock('@/lib/services/hardSkillService', () => ({
