@@ -80,8 +80,14 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <ViewTransitions>
-      <html lang="id" suppressHydrationWarning>
+      <html lang="id" translate="no" suppressHydrationWarning>
         <head>
+          {/* v1.4.4 — hentikan auto-translate Chrome/Google Translate. Terjemahan
+              membungkus/mengganti text node; re-render React berikutnya (mis. saat
+              demo hero live terbuka) bisa gagal `removeChild`/hidrasi dan
+              me-remount subtree → demo "muncul lalu kembali ke tumpukan".
+              Konten situs memang berbahasa Indonesia (lang="id"). */}
+          <meta name="google" content="notranslate" />
           {/* Preconnect to critical domains */}
           {/* Google Fonts - Fallback for next/font to satisfy Babel/SWC conflict */}
           {/* Structured Data */}

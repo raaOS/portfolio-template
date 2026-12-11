@@ -3,6 +3,15 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.4.4] - 2026-12-11
+
+### Hero Demo Cold Browser: Klik Pertama Langsung Terasa, Tidak "Muncul-Berkedip-Kembali"
+
+- **Auto-translate diblokir** (`<meta name="google" content="notranslate">` + `translate="no"` di `<html>`). Chrome/Google Translate membungkus text node; re-render React berikutnya (tepat saat demo live terbuka) bisa gagal `removeChild`/hidrasi lalu me-remount subtree hero — demo hilang dan kembali ke tumpukan. Konten situs memang berbahasa Indonesia.
+- **Umpan balik instan sejak tap:** pil bawah berganti menjadi "Menyiapkan demo live…" begitu lembaran diketuk, tidak menunggu animasi angkat 0,43 dtk yang dulu tanpa indikator (pemicu klik ganda/ketukan panik).
+- **Backdrop dan Esc tidak lagi menutup demo yang baru muncul:** selain guard 600 ms, demo harus sudah benar-benar terlihat (`demoReady`) minimal **1,5 detik** (`LIVE_VISIBLE_GUARD_MS`). Berlaku juga untuk Esc (mis. Esc untuk menutup bubble UI browser tidak ikut menutup demo). Tombol ✕ tetap menutup seketika.
+- Verifikasi: `tsc` 0 error, `eslint src` 0 error, **175 file / 1462 test PASS** (3 test regresi baru: guard tutup, wiring backdrop/Esc, notranslate).
+
 ## [1.4.3] - 2026-12-11
 
 ### Perbaikan Cacat ccrud, Alur Bisnis & Alur Pembayaran (Audit 2026-12-10)

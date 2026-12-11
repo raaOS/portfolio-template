@@ -58,6 +58,8 @@ import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
 import {
   altOf,
+  LIVE_CLOSE_GUARD_MS,
+  LIVE_VISIBLE_GUARD_MS,
   makeConfig,
   offsetOf,
   openDemo,
@@ -167,6 +169,13 @@ export default function MagazineShowcase({
   const [demoReady, setDemoReady] = useState(false);
   const demoReadyTimer = useRef<number | null>(null);
   const [preloadingIndex, setPreloadingIndex] = useState<number | null>(null);
+  /* v1.4.4 — umpan balik segera: lembaran butuh 0,43 dtk untuk naik, dan
+     dulu tidak ada indikator apa pun selama itu → pengunjung mengetuk lagi.
+     `arming` menampilkan pil "Menyiapkan demo live…" sejak tap pertama. */
+  const [arming, setArming] = useState(false);
+  /** Kapan demo benar-benar siap (ms) — dasar guard backdrop/Esc (v1.4.4). */
+  const demoReadyAt = useRef(0);
+  const demoReadyRef = useRef(false);
 
   /* v1.3.100 — HP / layar pendek: demo live tampil LAYAR PENUH dengan layout
      responsif milik halaman demo. Sebelumnya iframe 1440x900 diperkecil ke
@@ -194,6 +203,8 @@ export default function MagazineShowcase({
     imagesRef.current = images;
     liveStateRef.current = live !== null;
     preloadingStateRef.current = preloadingIndex !== null;
+    demoReadyRef.current = demoReady;
+    demoReadyAt.current = demoReady ? demoReadyAt.current || performance.now() : 0;
   });
 
   const imageKey = images
@@ -215,6 +226,23 @@ export default function MagazineShowcase({
     preloadedUrlRef.current = url;
     setDemoReady(false);
     setPreloadingIndex(index);
+  }, []);
+
+  /**
+   * v1.4.4 — boleh menutup demo lewat backdrop/Esc?
+   * Syarat: demo sudah benar-benar tampil (demoReady) DAN sudah terlihat
+   * minimal `LIVE_VISIBLE_GUARD_MS` sejak overlay/demo muncul, di samping
+   * guard `LIVE_CLOSE_GUARD_MS` setelah overlay terbuka. Mencegah ketukan
+   * panik / Esc untuk UI browser mengembalikan pengunjung ke tumpukan.
+   */
+  const canDismissLive = React.useCallback(() => {
+    if (!demoReadyRef.current) return false;
+    const now = performance.now();
+    const visibleSince = Math.max(liveOpenedAt.current, demoReadyAt.current);
+    return (
+      now - liveOpenedAt.current >= LIVE_CLOSE_GUARD_MS &&
+      now - visibleSince >= LIVE_VISIBLE_GUARD_MS
+    );
   }, []);
 
   useEffect(() => {
@@ -245,22 +273,32 @@ export default function MagazineShowcase({
     }
     /* eslint-enable react-hooks/set-state-in-effect */
     scene.onFocusStart = (index) => {
-      // Gunakan ulang iframe jika URL sudah di-preload saat idle.
+      // v1.4.4 — hanya tampilkan "Menyiapkan demo live…" bila lembaran ini
+      // memang punya alamat demo; tap di ruang kosong tidak memanggil ini.
+      const list = imagesRef.current;
+      const img = list[index % Math.max(1, list.length)];
+      const url = img ? previewUrlOf(img) : '';
+      if (!url) return;
       startPreloadForIndex(index);
+      setArming(true);
     };
     scene.onLive = (index, rect) => {
       // Jangan sentuh `liveReady` / `demoReady` di sini: iframe preload & live satu elemen.
       liveOpenedAt.current = performance.now();
+      setArming(false);
       setLive({ index, rect });
     };
     scene.onLiveEnd = () => {
       liveOpenedAt.current = 0;
       clearDemoReadyPoll(demoReadyTimer);
       preloadedUrlRef.current = '';
+      setArming(false);
       setDemoReady(false);
       setLive(null);
       setPreloadingIndex(null);
     };
+    // v1.4.4 — Esc ikut aturan guard yang sama dengan backdrop.
+    scene.canReleaseForEscape = () => !liveStateRef.current || canDismissLive();
     sceneRef.current = scene;
     scene.setSize(container.clientWidth, container.clientHeight);
     scene.start();
@@ -284,7 +322,7 @@ export default function MagazineShowcase({
       scene.dispose();
       sceneRef.current = null;
     };
-  }, [startPreloadForIndex]);
+  }, [startPreloadForIndex, canDismissLive]);
 
   useEffect(() => {
     const scene = sceneRef.current;
@@ -336,9 +374,12 @@ export default function MagazineShowcase({
 
   /** v1.3.81 — overlay live dipasang tepat di bawah jari/kursor yang baru
       mengetuk, jadi klik pada backdrop diberi jeda singkat agar gestur yang
-      sama tidak langsung menutupnya. Tombol ✕ selalu menutup seketika. */
+      sama tidak langsung menutupnya. Tombol ✕ selalu menutup seketika.
+      v1.4.4 — jeda diperketat: backdrop baru menutup setelah demo benar-benar
+      terlihat (lihat `canDismissLive`). */
   const closeLive = (fromBackdrop = false) => {
-    if (fromBackdrop && performance.now() - liveOpenedAt.current < 600) return;
+    if (fromBackdrop && !canDismissLive()) return;
+    setArming(false);
     sceneRef.current?.releaseFocus();
     clearDemoReadyPoll(demoReadyTimer);
     preloadedUrlRef.current = '';
@@ -390,7 +431,9 @@ export default function MagazineShowcase({
       >
         {!live && (
           <span
-            aria-hidden="true"
+            // v1.4.4 — saat "Menyiapkan demo live…" status ini informatif,
+            // jadi jangan disembunyikan dari pembaca layar.
+            aria-hidden={arming ? undefined : true}
             style={{
               position: 'absolute',
               left: '50%',
@@ -411,9 +454,16 @@ export default function MagazineShowcase({
               backdropFilter: 'blur(6px)',
             }}
           >
-            <span style={{ opacity: 0.7 }}>geser</span>
-            <span>·</span>
-            <span>ketuk lembaran untuk mencoba web live</span>
+            {arming ? (
+              /* v1.4.4 — umpan balik instan sejak tap (rise 0,43 dtk). */
+              <span role="status">Menyiapkan demo live…</span>
+            ) : (
+              <>
+                <span style={{ opacity: 0.7 }}>geser</span>
+                <span>·</span>
+                <span>ketuk lembaran untuk mencoba web live</span>
+              </>
+            )}
           </span>
         )}
 

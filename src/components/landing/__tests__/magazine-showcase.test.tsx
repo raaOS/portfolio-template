@@ -18,6 +18,8 @@
  * pemeriksaan DOM langsung di produksi setelah deploy (lihat tracker #171).
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import { render, cleanup, fireEvent } from '@testing-library/react';
 import MagazineShowcase, {
   type MagazineImage,
@@ -25,7 +27,13 @@ import MagazineShowcase, {
   previewVideoOf,
   templateIdOf,
 } from '@/components/landing/MagazineShowcase';
-import { DRAG_THRESHOLD, TAP_SLOP, VIDEO_LAYERS } from '@/components/landing/magazine/magazineConfig';
+import {
+  DRAG_THRESHOLD,
+  LIVE_CLOSE_GUARD_MS,
+  LIVE_VISIBLE_GUARD_MS,
+  TAP_SLOP,
+  VIDEO_LAYERS,
+} from '@/components/landing/magazine/magazineConfig';
 import { HelloIntro } from '@/components/shared/HelloIntro';
 
 const IMAGES: MagazineImage[] = [
@@ -221,6 +229,42 @@ describe('MagazineShowcase', () => {
       vi.stubGlobal('top', topStub);
       const { container } = render(<HelloIntro />);
       expect(container.querySelector('[data-testid="hello-intro"]')).toBeNull();
+    });
+
+    // v1.4.4 — guard "demo muncul lalu kembali ke tumpukan" di cold browser.
+    it('guard tutup: backdrop/Esc menunggu demo terlihat, bukan hanya 600 ms', () => {
+      expect(LIVE_CLOSE_GUARD_MS).toBeGreaterThanOrEqual(600);
+      expect(LIVE_VISIBLE_GUARD_MS).toBeGreaterThanOrEqual(1500);
+      expect(LIVE_VISIBLE_GUARD_MS).toBeGreaterThan(LIVE_CLOSE_GUARD_MS);
+    });
+
+    it('portal memakai guard yang sama untuk backdrop dan Esc', () => {
+      const showcase = fs.readFileSync(
+        path.join(process.cwd(), 'src/components/landing/MagazineShowcase.tsx'),
+        'utf-8'
+      );
+      // Backdrop hanya menutup lewat closeLive(true) → canDismissLive().
+      expect(showcase).toContain('if (fromBackdrop && !canDismissLive()) return;');
+      // Esc di scene diberi predikat guard.
+      expect(showcase).toContain('scene.canReleaseForEscape');
+      // Umpan balik instan sejak tap (rise 0,43 dtk tanpa indikator = klik ganda).
+      expect(showcase).toContain('Menyiapkan demo live');
+
+      const scene = fs.readFileSync(
+        path.join(process.cwd(), 'src/components/landing/magazine/MagazineScene.ts'),
+        'utf-8'
+      );
+      expect(scene).toContain('this.canReleaseForEscape && !this.canReleaseForEscape()');
+    });
+
+    it('root layout memblokir auto-translate (cegah mutasi DOM React saat live)', () => {
+      const layout = fs.readFileSync(
+        path.join(process.cwd(), 'src/app/layout.tsx'),
+        'utf-8'
+      );
+      expect(layout).toContain('name="google"');
+      expect(layout).toContain('content="notranslate"');
+      expect(layout).toContain('translate="no"');
     });
   });
 });

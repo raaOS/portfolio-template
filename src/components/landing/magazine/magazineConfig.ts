@@ -42,6 +42,14 @@ export const CORRIDOR_DIM = 0.22;
 export const DRAG_THRESHOLD = 6;
 export const TAP_SLOP = 14;
 export const TAP_MS = 600;
+/** v1.4.4 — anti-kecelakaan: backdrop/Esc TIDAK boleh menutup demo pada
+    600 ms pertama setelah overlay terbuka (tap ganda / ketukan panik). */
+export const LIVE_CLOSE_GUARD_MS = 600;
+/** v1.4.4 — demo harus SUDAH TERLIHAT (demoReady) minimal 1,5 dtk sebelum
+    backdrop/Esc boleh menutup. Di cold browser iframe bisa butuh detik-an;
+    tanpa guard ini ketukan iseng langsung mengembalikan pengunjung ke
+    tumpukan — terasa seperti "muncul, berkedip, lalu hilang". */
+export const LIVE_VISIBLE_GUARD_MS = 1500;
 /** v1.3.76: 1600 → 2048 — lembaran lebih besar & lebih rapat, jadi
     downscale pass pick dibuat lebih halus agar tepi tumpang-tindih tetap
     menunjuk lembaran yang benar-benar diketuk (1× render per klik). */
