@@ -54,6 +54,7 @@ Bukti screenshot (gitignored, di `scratch/`):
 
 ## Status
 
+- Commit **`751f91b`** sudah di-push ke `origin/main`.
 - Kode + dokumentasi selesai; **belum deploy**. Produksi masih **v1.4.4**.
 - Deploy hanya setelah perintah eksplisit owner; setelah deploy ulangi uji
   backdrop/Esc/✕ di produksi dan cek `/api/health` = **1.4.5**.
