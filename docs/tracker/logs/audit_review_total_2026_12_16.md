@@ -70,4 +70,6 @@ Seluruh 19 item di atas telah dieksekusi (**0 dilewati**) berdasarkan arahan lan
 
 ## 📝 Commit & Arsip Worktree
 
-- *(Akan diisi setelah commit & push Langkah C & D.)*
+- **Commit release 1.5.3 (`main`):** `d85b304` (`d85b304fbe02d63251bf737b5179316d57d8e79c`, 396 files changed)
+- **Command Code & Antigravity:** Tidak punya git worktree terpisah — seluruh pekerjaan sudah tercakup pada commit `d85b304` di `main`.
+- **Arsip worktree OpenCode:** *(sedang diproses pada Langkah D)*
