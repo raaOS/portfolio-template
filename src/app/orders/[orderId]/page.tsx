@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, useEffect, use, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, use, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
+import { buildWhatsAppLink } from '@/utils/whatsappLink';
 import {
   Copy,
   Check,
@@ -38,6 +39,7 @@ interface OrderData {
   payment_method: string;
   payment_proof_url?: string | null;
   cancel_reason?: string | null;
+  terms_accepted_at?: string | null;
   /** Diisi portal onboarding setelah deploy sukses — `activated` saja belum berarti online. */
   site_url?: string | null;
   provisioned_at?: string | null;
@@ -103,10 +105,12 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
 
   const [proofUrl, setProofUrl] = useState('');
   const [submittingProof, setSubmittingProof] = useState(false);
-  const [proofMessage, setProofMessage] = useState('');
+  const [proofFeedback, setProofFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [uploadingProofFile, setUploadingProofFile] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
 
   // M1: countdown batas bayar live (update 1 detik). Timer hanya aktif saat
   // status yang benar-benar menampilkan countdown — hemat CPU/baterai di device
@@ -130,7 +134,11 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
       }
       setOrder(data.order);
       setOrderItems(Array.isArray(data.items) ? data.items : []);
-      if (data.order.payment_proof_url) {
+      if (
+        typeof data.order.payment_proof_url === 'string' &&
+        data.order.payment_proof_url &&
+        !data.order.payment_proof_url.startsWith('/r2/orders/')
+      ) {
         setProofUrl(data.order.payment_proof_url);
       }
     } catch (fetchError: unknown) {
@@ -147,10 +155,18 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
     if (isTerminalStatus) return;
 
     const initialFetch = window.setTimeout(() => void fetchOrder(), 0);
-    const interval = setInterval(fetchOrder, 10000);
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void fetchOrder();
+    }, 10000);
+    const handleVisibility = () => {
+      if (!document.hidden) void fetchOrder();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       clearTimeout(initialFetch);
       clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [fetchOrder, isTerminalStatus]);
 
@@ -180,25 +196,44 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
     })();
   }, [orderId, accessToken]);
 
+  const copyTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  useEffect(() => {
+    const timers = copyTimersRef.current;
+    return () => {
+      Object.values(timers).forEach(clearTimeout);
+    };
+  }, []);
+
+  const scheduleCopyReset = (key: string, reset: () => void) => {
+    if (copyTimersRef.current[key]) {
+      clearTimeout(copyTimersRef.current[key]);
+    }
+    copyTimersRef.current[key] = setTimeout(() => {
+      delete copyTimersRef.current[key];
+      reset();
+    }, 2000);
+  };
+
   const handleCopyId = () => {
     if (!order) return;
     navigator.clipboard.writeText(order.id);
     setCopiedId(true);
-    setTimeout(() => setCopiedId(false), 2000);
+    scheduleCopyReset('id', () => setCopiedId(false));
   };
 
   const handleCopyBank = (bankNum: string) => {
     if (!bankNum || bankNum === '-') return;
     navigator.clipboard.writeText(bankNum);
     setCopiedBank(true);
-    setTimeout(() => setCopiedBank(false), 2000);
+    scheduleCopyReset('bank', () => setCopiedBank(false));
   };
 
   const handleCopyAmount = (amt: number) => {
     if (!amt) return;
     navigator.clipboard.writeText(String(amt));
     setCopiedAmount(true);
-    setTimeout(() => setCopiedAmount(false), 2000);
+    scheduleCopyReset('amount', () => setCopiedAmount(false));
   };
 
   const handlePrintReceipt = () => {
@@ -211,7 +246,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
     try {
       await navigator.clipboard.writeText(window.location.href);
       setCopiedLink(true);
-      setTimeout(() => setCopiedLink(false), 2000);
+      scheduleCopyReset('link', () => setCopiedLink(false));
     } catch {
       // clipboard tidak tersedia di beberapa konteks
     }
@@ -220,18 +255,36 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
   const handleProofFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] || null;
     setProofFile(file);
-    if (file) setProofMessage('');
+    if (file) setProofFeedback(null);
   };
+
+  const needsTermsConsent = Boolean(
+    order &&
+      !order.terms_accepted_at &&
+      (order.status === 'pending_payment' ||
+        order.status === 'expired' ||
+        (order.status === 'waiting_verification' && !order.payment_proof_url))
+  );
 
   const handleUploadProofFile = async () => {
     if (!proofFile) return;
+    if (needsTermsConsent && !termsAccepted) {
+      setProofFeedback({
+        type: 'error',
+        text: 'Error: Centang persetujuan Syarat & Ketentuan serta Kebijakan Privasi terlebih dahulu.',
+      });
+      return;
+    }
 
     setUploadingProofFile(true);
-    setProofMessage('');
+    setProofFeedback(null);
     try {
       const formData = new FormData();
       formData.append('file', proofFile);
       formData.append('token', accessToken);
+      if (termsAccepted) {
+        formData.append('termsAccepted', 'true');
+      }
 
       const res = await fetch(`/api/billing/orders/${orderId}/proof-upload`, {
         method: 'POST',
@@ -243,11 +296,14 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
       }
       setProofFile(null);
       setProofUrl(data.proofUrl || '');
-      setProofMessage('Bukti pembayaran berhasil diunggah! Admin sedang memverifikasi pesanan Anda.');
+      setProofFeedback({
+        type: 'success',
+        text: 'Bukti pembayaran berhasil diunggah! Admin sedang memverifikasi pesanan Anda.',
+      });
       await fetchOrder();
     } catch (uploadError: unknown) {
       const message = uploadError instanceof Error ? uploadError.message : 'Gagal mengunggah bukti pembayaran';
-      setProofMessage(`Error: ${message}`);
+      setProofFeedback({ type: 'error', text: `Error: ${message}` });
     } finally {
       setUploadingProofFile(false);
     }
@@ -286,26 +342,40 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
   const handleSubmitProof = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!proofUrl.trim()) return;
+    if (needsTermsConsent && !termsAccepted) {
+      setProofFeedback({
+        type: 'error',
+        text: 'Error: Centang persetujuan Syarat & Ketentuan serta Kebijakan Privasi terlebih dahulu.',
+      });
+      return;
+    }
 
     setSubmittingProof(true);
-    setProofMessage('');
+    setProofFeedback(null);
 
     try {
       const res = await fetch(`/api/billing/orders/${orderId}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ proofUrl: proofUrl.trim(), token: accessToken })
+        body: JSON.stringify({
+          proofUrl: proofUrl.trim(),
+          token: accessToken,
+          ...(termsAccepted ? { termsAccepted: true } : {}),
+        }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Gagal mengunggah bukti pembayaran');
       }
 
-      setProofMessage('Bukti pembayaran berhasil diunggah! Admin sedang memverifikasi pesanan Anda.');
+      setProofFeedback({
+        type: 'success',
+        text: 'Bukti pembayaran berhasil diunggah! Admin sedang memverifikasi pesanan Anda.',
+      });
       await fetchOrder();
     } catch (submitError: unknown) {
       const message = submitError instanceof Error ? submitError.message : 'Gagal mengunggah bukti pembayaran';
-      setProofMessage(`Error: ${message}`);
+      setProofFeedback({ type: 'error', text: `Error: ${message}` });
     } finally {
       setSubmittingProof(false);
     }
@@ -343,12 +413,18 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
   const selectedAccount =
     dynamicQrisAccounts.find((a) => a.id === selectedAccountId) || dynamicQrisAccounts[0];
 
-  const adminWa = (paymentInfo?.adminWhatsapp || process.env.NEXT_PUBLIC_ADMIN_WA || '628123456789').replace(/\D/g, '');
+  const rawAdminWa = paymentInfo?.adminWhatsapp || process.env.NEXT_PUBLIC_ADMIN_WA || '';
   const selectedLabel = selectedAccount ? selectedAccount.label : 'QRIS';
-  const waText = encodeURIComponent(
-    `Halo Admin, saya sudah memesan Portfolio OS.\nOrder ID: ${order.id}\nNama: ${order.buyer_name}\nSlug: ${order.desired_slug}\nMetode: ${selectedLabel}`
-  );
-  const waUrl = `https://wa.me/${adminWa}?text=${waText}`;
+  const waUrl =
+    buildWhatsAppLink(
+      rawAdminWa,
+      `Halo Admin, saya sudah memesan Portfolio OS.\nOrder ID: ${order.id}\nNama: ${order.buyer_name}\nSlug: ${order.desired_slug}\nMetode: ${selectedLabel}`
+    ) || '';
+  const lateWaUrl =
+    buildWhatsAppLink(
+      rawAdminWa,
+      `Halo Admin, pesanan saya ${order.id} (Slug: ${order.desired_slug}) kedaluwarsa, namun saya sudah terlanjur melakukan transfer/scan QRIS. Mohon bantuan verifikasi manual.`
+    ) || '';
 
   const formatRupiah = (num: number) =>
     new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(num);
@@ -379,25 +455,31 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
         </div>
         <div className="flex items-center gap-3">
           <button
+            type="button"
             onClick={() => void handleCopyLink()}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/80 hover:bg-white text-slate-600 hover:text-slate-950 border border-slate-300 transition text-xs shadow-sm"
             title="Salin tautan pesanan ini — simpan untuk cek status kapan saja"
+            aria-label="Salin link pesanan"
           >
             {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Link2 className="w-3.5 h-3.5 text-slate-700" />}
             <span className="hidden sm:inline">{copiedLink ? 'Tautan Tersalin' : 'Salin Link Pesanan'}</span>
           </button>
           <button
+            type="button"
             onClick={() => setReceiptAnimationRun((run) => run + 1)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/80 hover:bg-white text-slate-600 hover:text-slate-950 border border-slate-300 transition text-xs shadow-sm"
             title="Putar Ulang Animasi Struk"
+            aria-label="Ulangi animasi struk"
           >
             <RefreshCw className="w-3.5 h-3.5 text-slate-700" />
             <span className="hidden sm:inline">Ulangi Animasi</span>
           </button>
           <button
+            type="button"
             onClick={handlePrintReceipt}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/80 hover:bg-white text-slate-600 hover:text-slate-950 border border-slate-300 transition text-xs shadow-sm"
             title="Cetak Struk Pembayaran"
+            aria-label="Cetak struk pembayaran"
           >
             <Printer className="w-3.5 h-3.5 text-slate-700" />
             <span>Cetak Struk</span>
@@ -410,27 +492,45 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
         <motion.div
           key={`printer-${receiptAnimationRun}`}
           aria-hidden="true"
-          animate={{ y: [0, 0, 1.5, -1, 1, 0], rotate: [0, 0, 0.08, -0.08, 0.05, 0] }}
-          transition={{ duration: 6.2, delay: 0.45, ease: 'easeInOut' }}
+          animate={
+            prefersReducedMotion
+              ? undefined
+              : { y: [0, 0, 1.5, -1, 1, 0], rotate: [0, 0, 0.08, -0.08, 0.05, 0] }
+          }
+          transition={
+            prefersReducedMotion ? { duration: 0 } : { duration: 6.2, delay: 0.45, ease: 'easeInOut' }
+          }
           className="pointer-events-none relative z-30 h-24 sm:h-28 rounded-[22px] border border-slate-400/90 bg-[linear-gradient(180deg,#f8fafc_0%,#a9afb6_38%,#eef0f2_68%,#8d949c_100%)] shadow-[0_15px_24px_rgba(51,65,85,0.28),inset_0_2px_2px_rgba(255,255,255,0.95),inset_0_-2px_3px_rgba(15,23,42,0.28)] print:hidden"
         >
           <div className="absolute inset-x-3 top-2 h-1/2 rounded-[16px] bg-[linear-gradient(180deg,rgba(255,255,255,0.75),rgba(255,255,255,0))]" />
           <motion.div
             className="absolute inset-x-[8%] bottom-1 z-40 h-3 translate-y-1/2 rounded-full bg-black shadow-[inset_0_3px_4px_rgba(0,0,0,0.95),0_2px_3px_rgba(15,23,42,0.35)]"
-            animate={{ opacity: [0.72, 1, 0.78, 1, 0.72] }}
-            transition={{ duration: 1.05, delay: 0.55, repeat: 5, ease: 'easeInOut' }}
+            animate={prefersReducedMotion ? undefined : { opacity: [0.72, 1, 0.78, 1, 0.72] }}
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : { duration: 1.05, delay: 0.55, repeat: 5, ease: 'easeInOut' }
+            }
           />
         </motion.div>
 
         <motion.div
           key={`${order.id}-${receiptAnimationRun}`}
-          initial={{ height: 0, y: -8 }}
-          animate={{ height: 'auto', y: 0, x: [0, -0.7, 0.7, -0.5, 0.5, 0] }}
-          transition={{
-            height: { duration: 5.8, delay: 0.65, ease: [0.12, 0.72, 0.16, 1] },
-            y: { duration: 0.8, delay: 0.65, ease: 'easeOut' },
-            x: { duration: 5.8, delay: 0.65, ease: 'linear' },
-          }}
+          initial={prefersReducedMotion ? false : { height: 0, y: -8 }}
+          animate={
+            prefersReducedMotion
+              ? { height: 'auto', y: 0, x: 0 }
+              : { height: 'auto', y: 0, x: [0, -0.7, 0.7, -0.5, 0.5, 0] }
+          }
+          transition={
+            prefersReducedMotion
+              ? { duration: 0 }
+              : {
+                  height: { duration: 5.8, delay: 0.65, ease: [0.12, 0.72, 0.16, 1] },
+                  y: { duration: 0.8, delay: 0.65, ease: 'easeOut' },
+                  x: { duration: 5.8, delay: 0.65, ease: 'linear' },
+                }
+          }
           className="relative z-10 mx-auto -mt-5 w-[88%] max-w-xl overflow-hidden border-x border-slate-200/80 bg-[#fffefb] bg-[linear-gradient(90deg,rgba(15,23,42,0.018)_1px,transparent_1px)] bg-[length:5px_5px] shadow-[0_24px_38px_rgba(51,65,85,0.24)] font-sans sm:w-[80%] print:mt-0 print:h-auto print:w-full print:max-w-none print:overflow-visible print:border-0 print:shadow-none"
         >
         {/* Receipt Header Bar */}
@@ -477,9 +577,11 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
               <div className="flex items-center gap-1.5 mt-1">
                 <span className="font-mono text-sm font-extrabold text-slate-900">{order.id}</span>
                 <button
+                  type="button"
                   onClick={handleCopyId}
                   className="p-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 transition"
                   title="Salin Order ID"
+                  aria-label="Salin Order ID"
                 >
                   {copiedId ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
                 </button>
@@ -584,9 +686,11 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
               <div className="flex items-center gap-2">
                 <span className="font-mono text-lg font-black text-slate-950">{formatRupiah(order.amount)}</span>
                 <button
+                  type="button"
                   onClick={() => handleCopyAmount(order.amount)}
                   className="rounded bg-slate-100 p-1 text-slate-700 transition-colors hover:bg-slate-200"
                   title="Salin Nominal Tagihan"
+                  aria-label="Salin nominal tagihan"
                 >
                   {copiedAmount ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
                 </button>
@@ -654,17 +758,21 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                 >
                   Buat Pesanan Baru
                 </a>
-                <a
-                  href={`https://wa.me/${adminWa}?text=${encodeURIComponent(
-                    `Halo Admin, pesanan saya ${order.id} (Slug: ${order.desired_slug}) kedaluwarsa, namun saya sudah terlanjur melakukan transfer/scan QRIS. Mohon bantuan verifikasi manual.`
-                  )}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3.5 py-2 text-[11px] font-bold text-amber-900 shadow-xs transition hover:bg-amber-100`"
-                >
-                  <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
-                  Bantuan WA (Terlanjur Bayar)
-                </a>
+                {lateWaUrl ? (
+                  <a
+                    href={lateWaUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3.5 py-2 text-[11px] font-bold text-amber-900 shadow-xs transition hover:bg-amber-100"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
+                    Bantuan WA (Terlanjur Bayar)
+                  </a>
+                ) : (
+                  <span className="inline-flex items-center text-[11px] font-medium text-amber-900">
+                    Balas email struk pesanan untuk bantuan.
+                  </span>
+                )}
               </div>
             </div>
           )}
@@ -692,6 +800,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                   <div className="flex flex-wrap gap-1">
                     {dynamicQrisAccounts.map((acc) => (
                       <button
+                        type="button"
                         key={acc.id}
                         onClick={() => setSelectedAccountId(acc.id)}
                         className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
@@ -759,9 +868,11 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                           <span className="font-extrabold text-amber-300 font-mono">{bankAccountNumber}</span>
                           {bankAccountNumber !== '-' && (
                             <button
+                              type="button"
                               onClick={() => handleCopyBank(bankAccountNumber)}
                               className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
                               title="Salin No Rekening"
+                              aria-label="Salin nomor rekening"
                             >
                               {copiedBank ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                             </button>
@@ -874,6 +985,41 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                 </div>
               )}
 
+              {needsTermsConsent && (
+                <label className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-[11px] leading-relaxed text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={termsAccepted}
+                    onChange={(e) => {
+                      setTermsAccepted(e.target.checked);
+                      if (e.target.checked) setProofFeedback(null);
+                    }}
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-blue-600 cursor-pointer"
+                  />
+                  <span>
+                    Saya menyetujui{' '}
+                    <a
+                      href="/syarat-ketentuan"
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      className="font-semibold text-blue-700 underline underline-offset-2"
+                    >
+                      Syarat &amp; Ketentuan
+                    </a>{' '}
+                    dan{' '}
+                    <a
+                      href="/kebijakan-privasi"
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      className="font-semibold text-blue-700 underline underline-offset-2"
+                    >
+                      Kebijakan Privasi
+                    </a>{' '}
+                    Make it Better Studio.
+                  </span>
+                </label>
+              )}
+
               <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
                 {/* Upload file dari galeri/HP */}
                 <div className="flex flex-1 items-center gap-2 rounded-lg border border-dashed border-blue-300 bg-blue-50/50 px-3 py-2">
@@ -895,7 +1041,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                   </span>
                   <button
                     type="button"
-                    disabled={!proofFile || uploadingProofFile}
+                    disabled={!proofFile || uploadingProofFile || (needsTermsConsent && !termsAccepted)}
                     onClick={() => void handleUploadProofFile()}
                     className="shrink-0 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white transition hover:bg-slate-800 disabled:opacity-40"
                   >
@@ -920,30 +1066,43 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                 />
                 <button
                   type="submit"
-                  disabled={submittingProof}
+                  disabled={submittingProof || (needsTermsConsent && !termsAccepted)}
                   className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm  transition hover:bg-blue-700 disabled:opacity-50"
                 >
                   {submittingProof ? 'Mengirim...' : 'Kirim URL'}
                 </button>
               </form>
 
-              {proofMessage && (
-                <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-[11px] font-medium text-emerald-700">
-                  {proofMessage}
+              {proofFeedback && (
+                <p
+                  role={proofFeedback.type === 'error' ? 'alert' : 'status'}
+                  className={
+                    proofFeedback.type === 'error'
+                      ? 'rounded-lg border border-rose-200 bg-rose-50 p-2 text-[11px] font-medium text-rose-700'
+                      : 'rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-[11px] font-medium text-emerald-700'
+                  }
+                >
+                  {proofFeedback.text}
                 </p>
               )}
 
               {/* Alternative WA Contact */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2">
                 <span className="text-[11px] font-medium text-slate-500">Perlu konfirmasi cepat?</span>
-                <a
-                  href={waUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-[11px] font-bold text-white shadow-sm  transition hover:bg-emerald-700"
-                >
-                  <MessageCircle className="h-3.5 w-3.5" /> Chat Admin
-                </a>
+                {waUrl ? (
+                  <a
+                    href={waUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-[11px] font-bold text-white shadow-sm transition hover:bg-emerald-700"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" /> Chat Admin
+                  </a>
+                ) : (
+                  <span className="text-[11px] font-medium text-slate-600">
+                    Balas email struk pesanan untuk bantuan.
+                  </span>
+                )}
               </div>
             </div>
           )}
@@ -957,6 +1116,15 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
             <p className="text-[10px] leading-relaxed">
               Simpan tautan halaman ini (klik "Salin Link Pesanan" di atas) — tanpa tautan ini Anda tidak
               dapat melihat status pesanan kembali.
+            </p>
+            <p className="pt-1 text-[10px] text-slate-500">
+              <a href="/syarat-ketentuan" className="underline hover:text-slate-700">
+                Syarat &amp; Ketentuan
+              </a>{' '}
+              ·{' '}
+              <a href="/kebijakan-privasi" className="underline hover:text-slate-700">
+                Kebijakan Privasi
+              </a>
             </p>
           </div>
 

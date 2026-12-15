@@ -28,9 +28,13 @@ function pathnameToAppId(pathname: string): string | null {
 
 import { BackgroundUploadProvider } from '@/contexts/BackgroundUploadContext';
 
+const AUTH_PUBLIC_PATHS = ['/admin/login', '/admin/lupa-password', '/admin/reset-password'];
+
 export default function ClientAdminLayout({ children }: ClientAdminLayoutProps) {
   const pathname = usePathname();
-  const isLoginPage = pathname === '/admin/login';
+  const isAuthPublicPage = AUTH_PUBLIC_PATHS.some(
+    (route) => pathname === route || pathname.startsWith(route + '/')
+  );
   const queryClient = useQueryClient();
   const { logout } = useAdminAuth();
   const { windows, actions } = useAdminDesktop();
@@ -44,7 +48,7 @@ export default function ClientAdminLayout({ children }: ClientAdminLayoutProps) 
 
   // Prefetch admin data once per session
   useEffect(() => {
-    if (isLoginPage) return;
+    if (isAuthPublicPage) return;
     if (warmedRef.current) return;
     warmedRef.current = true;
 
@@ -53,12 +57,12 @@ export default function ClientAdminLayout({ children }: ClientAdminLayoutProps) 
     }, 0);
 
     return () => window.clearTimeout(timeout);
-  }, [isLoginPage, queryClient]);
+  }, [isAuthPublicPage, queryClient]);
 
   // Deep-link: if user visits a sub-route directly (e.g. /admin/content/experience),
   // auto-open the corresponding window on the desktop.
   useEffect(() => {
-    if (isLoginPage || pathname === '/admin') return;
+    if (isAuthPublicPage || pathname === '/admin') return;
     if (deepLinkedRef.current) return;
 
     const appId = pathnameToAppId(pathname);
@@ -70,10 +74,11 @@ export default function ClientAdminLayout({ children }: ClientAdminLayoutProps) 
       }, 100);
       return () => window.clearTimeout(timeout);
     }
-  }, [isLoginPage, pathname, openApp]);
+  }, [isAuthPublicPage, pathname, openApp]);
 
-  // Login page: don't render the desktop shell
-  if (isLoginPage) {
+  // Auth public pages (/admin/login, /admin/lupa-password, /admin/reset-password):
+  // don't render the desktop shell
+  if (isAuthPublicPage) {
     return <ConfirmDialogProvider>{children}</ConfirmDialogProvider>;
   }
 

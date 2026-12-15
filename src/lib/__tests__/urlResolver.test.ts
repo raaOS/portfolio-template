@@ -30,6 +30,39 @@ describe('extractStoragePath', () => {
     );
   });
 
+  it('mengenali prefix sites/ dan orders/ pada semua varian path & URL', () => {
+    expect(extractStoragePath('/r2/sites/klien-1/wallpapers/bg.mp4?v=1')).toBe(
+      'sites/klien-1/wallpapers/bg.mp4'
+    );
+    expect(extractStoragePath('r2/sites/klien-1/projects/cover.webp')).toBe(
+      'sites/klien-1/projects/cover.webp'
+    );
+    expect(extractStoragePath('/sites/klien-1/media/photo.jpg')).toBe(
+      'sites/klien-1/media/photo.jpg'
+    );
+    expect(extractStoragePath('sites/klien-1/models/obj.glb')).toBe(
+      'sites/klien-1/models/obj.glb'
+    );
+    expect(extractStoragePath('https://cdn.example.com/r2/sites/klien-1/wallpapers/bg.jpg')).toBe(
+      'sites/klien-1/wallpapers/bg.jpg'
+    );
+    expect(extractStoragePath('/r2/orders/ORD-123/proof-1.png')).toBe(
+      'orders/ORD-123/proof-1.png'
+    );
+    expect(extractStoragePath('r2/orders/ORD-123/proof-1.png')).toBe(
+      'orders/ORD-123/proof-1.png'
+    );
+    expect(extractStoragePath('/orders/ORD-123/proof-1.png')).toBe(
+      'orders/ORD-123/proof-1.png'
+    );
+    expect(extractStoragePath('orders/ORD-123/proof-1.png')).toBe(
+      'orders/ORD-123/proof-1.png'
+    );
+    expect(extractStoragePath('https://example.com/r2/orders/ORD-123/proof-1.png')).toBe(
+      'orders/ORD-123/proof-1.png'
+    );
+  });
+
   it('mengembalikan null untuk input kosong atau path tak dikenal', () => {
     expect(extractStoragePath('')).toBeNull();
     expect(extractStoragePath('?v=2')).toBeNull();

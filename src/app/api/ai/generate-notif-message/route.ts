@@ -1,24 +1,51 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getGoogleAiApiKey, guardAdminAiRequest } from '../_shared';
+import { z } from 'zod';
+import {
+  getGoogleAiApiKey,
+  getResolvedAiConfigForRequest,
+  guardAdminAiRequest,
+} from '../_shared';
+import {
+  callUniversalAiCompletion,
+  DEFAULT_BASE_URLS,
+  isAllowedAiBaseUrl,
+} from '@/lib/services/aiGatewayService';
+
+const API_TIMEOUT = 30_000;
+
+const generateNotifSchema = z.object({
+  senderName: z.string().trim().min(1).max(120),
+});
 
 export async function POST(req: NextRequest) {
   const guardResponse = await guardAdminAiRequest(req, 'ai_notif');
   if (guardResponse) return guardResponse;
 
-  const API_KEY = getGoogleAiApiKey();
-  if (!API_KEY) {
+  const aiConfig = await getResolvedAiConfigForRequest(req);
+  const envApiKey = getGoogleAiApiKey();
+  const effectiveApiKey = aiConfig?.enabled && aiConfig.apiKey ? aiConfig.apiKey : envApiKey;
+  if (!effectiveApiKey) {
     return NextResponse.json({ error: 'API Key not configured' }, { status: 500 });
   }
 
   try {
-    const { senderName } = await req.json();
-
-    if (!senderName) {
-      return NextResponse.json({ error: 'Sender name is required' }, { status: 400 });
+    const rawBody = await req.json().catch(() => null);
+    if (!rawBody || typeof rawBody !== 'object') {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
     }
 
-    const model = 'gemini-flash-latest';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+    const parsedBody = generateNotifSchema.safeParse(rawBody);
+    if (!parsedBody.success) {
+      const isMissing =
+        typeof (rawBody as Record<string, unknown>).senderName !== 'string' ||
+        !(rawBody as Record<string, unknown>).senderName;
+      return NextResponse.json(
+        { error: isMissing ? 'Sender name is required' : 'Invalid request payload' },
+        { status: 400 }
+      );
+    }
+
+    const { senderName } = parsedBody.data;
 
     const prompt = `BERTINDAK SEBAGAI: WhatsApp Notification Generator.
         
@@ -37,30 +64,49 @@ export async function POST(req: NextRequest) {
         Output JSON murni:
         { "message": "..." }`;
 
-    const requestBody = {
-      contents: [
-        {
-          parts: [{ text: prompt }],
+    let text: string | undefined;
+    if (aiConfig && aiConfig.enabled && aiConfig.apiKey && aiConfig.provider !== 'gemini') {
+      const completion = await callUniversalAiCompletion({
+        configOverride: aiConfig,
+        messages: [{ role: 'user', content: prompt }],
+        jsonMode: true,
+      });
+      text = completion.content;
+    } else {
+      const baseUrl = (aiConfig?.baseUrl || DEFAULT_BASE_URLS.gemini).replace(/\/+$/, '');
+      if (!isAllowedAiBaseUrl(baseUrl)) {
+        return NextResponse.json({ error: 'Invalid AI base URL' }, { status: 400 });
+      }
+      const model = aiConfig?.model || 'gemini-flash-latest';
+      const url = `${baseUrl}/models/${encodeURIComponent(model)}:generateContent`;
+
+      const requestBody = {
+        contents: [
+          {
+            parts: [{ text: prompt }],
+          },
+        ],
+        generationConfig: {
+          response_mime_type: 'application/json',
         },
-      ],
-      generationConfig: {
-        response_mime_type: 'application/json',
-      },
-    };
+      };
 
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': API_KEY },
-      body: JSON.stringify(requestBody),
-    });
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': effectiveApiKey },
+        body: JSON.stringify(requestBody),
+        signal: AbortSignal.timeout(API_TIMEOUT),
+      });
 
-    if (!response.ok) {
-      const txt = await response.text();
-      throw new Error(`Google AI API Error: ${txt}`);
+      if (!response.ok) {
+        const txt = await response.text().catch(() => '');
+        console.error('[AI Generate Notif] Upstream error:', response.status, txt.slice(0, 300));
+        throw new Error(`Google AI API Error (${response.status})`);
+      }
+
+      const data = await response.json();
+      text = data.candidates?.[0]?.content?.parts?.[0]?.text;
     }
-
-    const data = await response.json();
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
 
     if (!text) {
       throw new Error('No response from AI');
@@ -74,6 +120,12 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(parsed);
   } catch (error: unknown) {
+    if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
+      return NextResponse.json(
+        { error: 'AI request timed out. Please try again.' },
+        { status: 504 }
+      );
+    }
     console.error('AI Generate Notif Message Error:', error);
     const errorMsg = error instanceof Error ? error.message : 'Internal Server Error';
     return NextResponse.json({ error: errorMsg }, { status: 500 });

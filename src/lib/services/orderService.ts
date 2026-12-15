@@ -9,6 +9,7 @@ import { deleteFromR2, isR2StorageConfigured, listR2ObjectKeys } from '@/lib/r2S
 import { extractStoragePath } from '@/lib/urlResolver';
 import { getBasePrice, getBundleTiers } from '@/lib/services/pricingConfigService';
 import { getTemplate, TEMPLATES } from '@/lib/templates/registry';
+import { buildWhatsAppLink } from '@/utils/whatsappLink';
 import {
   PUBLIC_COUPON_ERROR,
   evaluateCoupon,
@@ -46,6 +47,7 @@ export interface OrderRecord {
   payment_method: string;
   payment_proof_url?: string | null;
   cancel_reason?: string | null;
+  terms_accepted_at?: string | null;
   status: 'pending_payment' | 'waiting_verification' | 'activating' | 'activated' | 'failed' | 'expired' | 'canceled';
   /** URL asli hasil deploy (diisi portal; `activated` tanpa ini = belum online). */
   site_url?: string | null;
@@ -54,6 +56,14 @@ export interface OrderRecord {
   expires_at: string;
   created_at: string;
   updated_at: string;
+  /** Rincian multi-template dari order_items (opsional pada list admin). */
+  items?: Array<{
+    template_id: string;
+    template_name: string | null;
+    list_price: number;
+    discount_amount: number;
+    final_price: number;
+  }>;
 }
 
 export interface CreateOrderInput {
@@ -67,6 +77,7 @@ export interface CreateOrderInput {
   templateIds?: string[];
   couponCode?: string;
   amount?: number;
+  termsAcceptedAt?: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -213,6 +224,7 @@ async function expireStalePendingOrders(nowIso: string, pendingCutoffIso?: strin
       buyerName: order.buyer_name,
       desiredSlug: order.desired_slug,
       checkoutUrl,
+      earlyPoolRelease: Boolean(pendingCutoffIso),
     }).catch((err) => console.error(`[expireStaleOrders] Email failed for ${order.id}:`, err));
   }
 }
@@ -309,12 +321,56 @@ function isUniqueConstraintError(error: unknown, field: 'desired_slug' | 'amount
   return message.includes('UNIQUE constraint failed') && message.includes(field);
 }
 
-function escapeTelegramHtml(value: string | number | null | undefined): string {
+export function escapeTelegramHtml(value: string | number | null | undefined): string {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+export function generateSlugFromName(buyerName: string, maxLength = 30): string {
+  const cleaned = buyerName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, maxLength)
+    .replace(/-+$/g, '');
+  if (!cleaned) return 'portfolio';
+  return cleaned.length < 3 ? `${cleaned}-site`.slice(0, maxLength) : cleaned;
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Validasi tipe & panjang identitas pembeli di route checkout & admin orders. */
+export function validateBuyerIdentity(input: {
+  buyerName?: unknown;
+  buyerEmail?: unknown;
+  buyerWhatsapp?: unknown;
+}): string | null {
+  if (
+    typeof input.buyerName !== 'string' ||
+    typeof input.buyerEmail !== 'string' ||
+    typeof input.buyerWhatsapp !== 'string'
+  ) {
+    return 'Data pembeli harus berupa teks yang valid.';
+  }
+  const name = input.buyerName.trim();
+  const email = input.buyerEmail.trim();
+  const digits = input.buyerWhatsapp.replace(/\D/g, '');
+  if (!name || !email || !input.buyerWhatsapp.trim()) {
+    return 'Nama, email, dan nomor WhatsApp wajib diisi.';
+  }
+  if (name.length > 100) {
+    return 'Nama pembeli maksimal 100 karakter.';
+  }
+  if (email.length > 254 || !EMAIL_PATTERN.test(email)) {
+    return 'Format alamat email tidak valid.';
+  }
+  if (digits.length < 8 || digits.length > 20) {
+    return 'Nomor WhatsApp harus berisi 8–20 digit angka.';
+  }
+  return null;
 }
 
 function formatTemplateName(templateId?: string | null): string {
@@ -360,6 +416,11 @@ export async function getOrderItems(orderId: string): Promise<OrderItemRecord[]>
 function normalizePaymentProofUrl(proofUrl: string): string | null {
   const trimmed = proofUrl.trim();
   if (!trimmed || trimmed.length > 2048) return null;
+
+  // Jalur internal R2 proxy saat CLOUDFLARE_R2_PUBLIC_BASE_URL='/r2'
+  if (trimmed.startsWith('/r2/orders/') && !trimmed.includes('..') && !trimmed.includes('\\')) {
+    return trimmed;
+  }
 
   try {
     const url = new URL(trimmed);
@@ -565,12 +626,14 @@ async function sendOrderExpiredEmail({
   buyerName,
   desiredSlug,
   checkoutUrl,
+  earlyPoolRelease = false,
 }: {
   to: string;
   orderId: string;
   buyerName: string;
   desiredSlug: string;
   checkoutUrl: string;
+  earlyPoolRelease?: boolean;
 }): Promise<boolean> {
   const provider = (cleanEnvVar('NOTIFICATION_PROVIDER') || '').toLowerCase();
   if (provider !== 'resend') return false;
@@ -582,6 +645,12 @@ async function sendOrderExpiredEmail({
   // PM2 (audit 2026-12-10): nama & slug = input publik → escape di HTML.
   const buyerNameHtml = escapeTelegramHtml(buyerName);
   const desiredSlugHtml = escapeTelegramHtml(desiredSlug);
+  const reasonText = earlyPoolRelease
+    ? `Pesanan ${orderId} yang belum dibayar telah kedaluwarsa lebih awal karena antrean kode unik pembayaran sedang penuh.`
+    : `Batas waktu pembayaran 24 jam untuk pesanan ${orderId} telah berakhir.`;
+  const reasonHtml = earlyPoolRelease
+    ? `Pesanan <code style="font-family:monospace;font-weight:bold">${escapeTelegramHtml(orderId)}</code> yang belum dibayar telah kedaluwarsa lebih awal karena antrean kode unik pembayaran sedang penuh.`
+    : `Batas waktu pembayaran 24 jam untuk pesanan <code style="font-family:monospace;font-weight:bold">${escapeTelegramHtml(orderId)}</code> telah berakhir.`;
 
   try {
     const res = await fetch('https://api.resend.com/emails', {
@@ -597,7 +666,7 @@ async function sendOrderExpiredEmail({
         text: [
           `Halo ${buyerName},`,
           '',
-          `Batas waktu pembayaran 24 jam untuk pesanan ${orderId} telah berakhir.`,
+          reasonText,
           `Nominal unik dan reservasi slug '${desiredSlug}' telah dilepas oleh sistem.`,
           '',
           'Jika Anda masih berminat untuk membuat website portofolio, silakan buat pesanan baru:',
@@ -613,7 +682,7 @@ async function sendOrderExpiredEmail({
           `<h2 style="margin:0 0 4px;color:#d97706">Pesanan Kedaluwarsa</h2>`,
           `<p style="color:#64748b;font-size:13px;margin:0 0 20px">Portfolio OS</p>`,
           `<p style="font-size:13px;color:#334155">Halo <strong>${buyerNameHtml}</strong>,</p>`,
-          `<p style="font-size:13px;color:#334155">Batas waktu pembayaran 24 jam untuk pesanan <code style="font-family:monospace;font-weight:bold">${orderId}</code> telah berakhir.</p>`,
+          `<p style="font-size:13px;color:#334155">${reasonHtml}</p>`,
           `<div style="background:#fffbeb;border:1px solid #fef3c7;border-radius:8px;padding:12px;margin:16px 0;font-size:12px;color:#92400e">`,
           `Nominal unik dan reservasi slug <strong>${desiredSlugHtml}</strong> telah dilepas oleh sistem.`,
           `</div>`,
@@ -794,6 +863,7 @@ async function sendActivationEmail({
     : '';
 
   try {
+    const legalBase = getPublicBaseUrl().replace(/\/+$/, '');
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -820,6 +890,9 @@ async function sendActivationEmail({
           '',
           'Simpan email ini sebagai bukti pembayaran Anda.',
           '',
+          `Syarat & Ketentuan: ${legalBase}/syarat-ketentuan`,
+          `Kebijakan Privasi: ${legalBase}/kebijakan-privasi`,
+          '',
           '— Make it Better Studio',
         ]
           .filter(Boolean)
@@ -841,6 +914,7 @@ async function sendActivationEmail({
           `<li>Akses login ke pengaturan website akan kami serahkan lewat WhatsApp.</li>`,
           `</ul>`,
           `<p style="font-size:11px;color:#94a3b8;margin:16px 0 0">Simpan email ini sebagai bukti pembayaran Anda.</p>`,
+          `<p style="font-size:11px;color:#94a3b8;margin:12px 0 0">Make it Better Studio — <a href="${legalBase}/syarat-ketentuan" style="color:#64748b;text-decoration:underline">Syarat &amp; Ketentuan</a> · <a href="${legalBase}/kebijakan-privasi" style="color:#64748b;text-decoration:underline">Kebijakan Privasi</a></p>`,
           `</div>`,
         ].join(''),
       }),
@@ -910,7 +984,7 @@ export async function createOrder(
   // `?template=` dari client mana pun tidak boleh menyimpan ID arbitrer yang nanti
   // dipakai saat provisioning (audit 2026-11-12).
   const templateIds = normalizeTemplateIds(input);
-  if (templateIds.length === 0 && Array.isArray(input.templateIds)) {
+  if (templateIds.length === 0) {
     return {
       success: false,
       code: 'TEMPLATE_INVALID',
@@ -1002,7 +1076,7 @@ export async function createOrder(
     let couponRule = null;
 
     if (input.couponCode) {
-      const evaluation = await evaluateCoupon(input.couponCode, items, now);
+      const evaluation = await evaluateCoupon(input.couponCode, items, now, buyerEmailLower);
       if (!evaluation.usable || !evaluation.rule) {
         return {
           success: false,
@@ -1064,12 +1138,15 @@ export async function createOrder(
           ? couponRecord.code
           : null;
 
+      const termsAcceptedAtValue = input.termsAcceptedAt ?? null;
+
       await queryD1(
         `INSERT INTO orders (
           id, desired_slug, buyer_name, buyer_email, buyer_whatsapp,
           amount, subtotal, discount_total, coupon_code, payment_method,
-          access_token_hash, status, expires_at, created_at, updated_at, template_id
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'manual_qris', ?, 'pending_payment', ?, ?, ?, ?)`,
+          access_token_hash, status, expires_at, created_at, updated_at, template_id,
+          terms_accepted_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'manual_qris', ?, 'pending_payment', ?, ?, ?, ?, ?)`,
         [
           attemptOrderId,
           slugLower,
@@ -1084,7 +1161,8 @@ export async function createOrder(
           expiresAt,
           createdAt,
           updatedAt,
-          templateIds[0] ?? null
+          templateIds[0] ?? null,
+          termsAcceptedAtValue,
         ]
       );
       orderId = attemptOrderId;
@@ -1108,12 +1186,22 @@ export async function createOrder(
     }
   }
 
-  // Simpan rincian item + reservasi kuota kupon (jalur checkout baru).
+  // Simpan rincian item + reservasi kuota kupon (selalu catat order_items agar struk rinci).
   // Order sudah memegang slug & nominal pada titik ini; kegagalan di sini
   // menghapus order supaya pembeli tidak menerima tagihan yang salah.
-  if (!legacySinglePath && quote) {
+  const itemsToInsert =
+    !legacySinglePath && quote
+      ? quote.items
+      : templateIds.map((templateId) => ({
+          templateId,
+          listPrice,
+          discount: 0,
+          finalPrice: listPrice,
+        }));
+
+  if (itemsToInsert.length > 0) {
     try {
-      for (const item of quote.items) {
+      for (const item of itemsToInsert) {
         await queryD1(
           `INSERT OR IGNORE INTO order_items
              (id, order_id, template_id, template_name, list_price,
@@ -1132,18 +1220,14 @@ export async function createOrder(
         );
       }
 
-      if (quote.appliedSource === 'coupon' && couponRecord) {
+      if (!legacySinglePath && quote?.appliedSource === 'coupon' && couponRecord) {
         const reserved = await reserveCouponRedemption(couponRecord, {
           orderId,
           buyerEmail: input.buyerEmail,
           discount: quote.appliedDiscount,
         });
         if (!reserved) {
-          await releaseCouponRedemption(orderId).catch((err) =>
-            console.error(`[createOrder] Gagal lepas kupon order ${orderId}:`, err)
-          );
-          await queryD1('DELETE FROM order_items WHERE order_id = ?', [orderId]);
-          await queryD1('DELETE FROM orders WHERE id = ?', [orderId]);
+          await rollbackDraftOrder(orderId, 'createOrder:couponExhausted');
           return {
             success: false,
             code: 'COUPON_EXHAUSTED',
@@ -1153,11 +1237,7 @@ export async function createOrder(
       }
     } catch (err) {
       console.error(`[createOrder] Gagal menyimpan rincian order ${orderId}:`, err);
-      await releaseCouponRedemption(orderId).catch((releaseErr) =>
-        console.error(`[createOrder] Gagal lepas kupon order ${orderId}:`, releaseErr)
-      );
-      await queryD1('DELETE FROM order_items WHERE order_id = ?', [orderId]).catch(() => {});
-      await queryD1('DELETE FROM orders WHERE id = ?', [orderId]).catch(() => {});
+      await rollbackDraftOrder(orderId, 'createOrder:itemInsertError');
       return {
         success: false,
         error: 'Gagal menyimpan rincian pesanan. Silakan coba lagi.',
@@ -1180,6 +1260,7 @@ export async function createOrder(
         ? couponRecord.code
         : null,
     payment_method: 'manual_qris',
+    terms_accepted_at: input.termsAcceptedAt ?? null,
     status: 'pending_payment',
     expires_at: expiresAt,
     created_at: createdAt,
@@ -1246,6 +1327,57 @@ export async function createOrder(
 /** Statuses that are allowed to upload payment proof */
 const PROOF_ALLOWED_STATUSES = new Set(['pending_payment', 'waiting_verification', 'expired']);
 
+async function rollbackDraftOrder(orderId: string, context: string): Promise<void> {
+  try {
+    await releaseCouponRedemption(orderId);
+  } catch (releaseErr) {
+    console.error(`[${context}] Gagal lepas kupon order ${orderId}:`, releaseErr);
+  }
+  try {
+    await queryD1('DELETE FROM order_items WHERE order_id = ?', [orderId]);
+  } catch (delErr) {
+    console.error(`[${context}] Gagal hapus order_items order ${orderId}:`, delErr);
+  }
+  try {
+    await queryD1('DELETE FROM orders WHERE id = ?', [orderId]);
+  } catch (delErr) {
+    console.error(`[${context}] Gagal hapus order ${orderId}:`, delErr);
+  }
+}
+
+/**
+ * Validasi awal sebelum mengunggah file bukti ke R2 agar order fiktif atau
+ * yang berstatus terminal tidak meninggalkan objek di bucket.
+ */
+export async function validateOrderForProofUpload(
+  orderId: string,
+  options: { requireTermsAccepted?: boolean; hasTermsAccepted?: boolean } = {}
+): Promise<{ allowed: boolean; statusCode?: number; error?: string }> {
+  const rows = await queryD1<{ status: string; terms_accepted_at?: string | null }>(
+    'SELECT status, terms_accepted_at FROM orders WHERE id = ?',
+    [orderId]
+  );
+  const order = rows[0];
+  if (!order) {
+    return { allowed: false, statusCode: 404, error: 'Pesanan tidak ditemukan' };
+  }
+  if (!PROOF_ALLOWED_STATUSES.has(order.status)) {
+    return {
+      allowed: false,
+      statusCode: 400,
+      error: `Pesanan dengan status "${order.status}" tidak dapat mengunggah bukti bayar`,
+    };
+  }
+  if (options.requireTermsAccepted && !order.terms_accepted_at && !options.hasTermsAccepted) {
+    return {
+      allowed: false,
+      statusCode: 400,
+      error: 'Anda harus menyetujui Syarat & Ketentuan serta Kebijakan Privasi sebelum mengunggah bukti bayar.',
+    };
+  }
+  return { allowed: true };
+}
+
 /**
  * #8 audit alur pembeli 2026-11-13: pembeli order `expired` yang mengunggah
  * bukti bayar kemungkinan besar SUDAH transfer. Penolakan dini (slug/nominal
@@ -1258,8 +1390,8 @@ async function alertLateProofConflict(
   order: OrderRecord,
   reason: string
 ): Promise<void> {
-  const waDigits = (order.buyer_whatsapp || '').replace(/\D/g, '');
-  const waLink = waDigits ? `\nWA pembeli: https://wa.me/${waDigits}` : '';
+  const waUrl = buildWhatsAppLink(order.buyer_whatsapp);
+  const waLink = waUrl ? `\nWA pembeli: ${waUrl}` : '';
   await sendTelegramMessage(
     env,
     `🚨 <b>BUTUH REFUND MANUAL — BUKTI BAYAR ORDER EXPIRED DITOLAK</b>\n\n` +
@@ -1276,7 +1408,8 @@ async function alertLateProofConflict(
 export async function uploadPaymentProof(
   orderId: string,
   proofUrl: string,
-  env: { TELEGRAM_BOT_TOKEN?: string; TELEGRAM_ADMIN_CHAT_ID?: string } = {}
+  env: { TELEGRAM_BOT_TOKEN?: string; TELEGRAM_ADMIN_CHAT_ID?: string; APP_BASE_URL?: string } = {},
+  options: { termsAcceptedAt?: string | null; requireTermsAccepted?: boolean } = {}
 ): Promise<{ success: boolean; error?: string }> {
   const normalizedProofUrl = normalizePaymentProofUrl(proofUrl);
   if (!normalizedProofUrl) {
@@ -1294,6 +1427,13 @@ export async function uploadPaymentProof(
     return { success: false, error: `Pesanan dengan status "${order.status}" tidak dapat mengunggah bukti bayar` };
   }
 
+  if (options.requireTermsAccepted && !order.terms_accepted_at && !options.termsAcceptedAt) {
+    return {
+      success: false,
+      error: 'Anda harus menyetujui Syarat & Ketentuan serta Kebijakan Privasi sebelum mengunggah bukti bayar.',
+    };
+  }
+
   const updatedAt = new Date().toISOString();
   const isLatePayment = order.status === 'expired';
   const wasWaitingVerification = order.status === 'waiting_verification';
@@ -1309,14 +1449,17 @@ export async function uploadPaymentProof(
       `SELECT id FROM orders
        WHERE id != ?
          AND amount = ?
-         AND status IN (?, ?, ?)
+         AND (
+           status IN (?, ?)
+           OR (status = ? AND datetime(expires_at) > datetime('now'))
+         )
        LIMIT 1`,
       [
         orderId,
         order.amount,
-        ACTIVE_PAYMENT_STATUSES[0],
         ACTIVE_PAYMENT_STATUSES[1],
         ACTIVE_PAYMENT_STATUSES[2],
+        ACTIVE_PAYMENT_STATUSES[0],
       ]
     );
 
@@ -1360,7 +1503,8 @@ export async function uploadPaymentProof(
        SET payment_proof_url = ?,
            status = 'waiting_verification',
            expires_at = CASE WHEN ? THEN ? ELSE expires_at END,
-           updated_at = CASE WHEN ? THEN updated_at ELSE ? END
+           updated_at = CASE WHEN ? THEN updated_at ELSE ? END,
+           terms_accepted_at = COALESCE(terms_accepted_at, ?)
        WHERE id = ?
          AND status IN ('pending_payment', 'waiting_verification', 'expired')
        RETURNING status`,
@@ -1370,6 +1514,7 @@ export async function uploadPaymentProof(
         lateExpiresAt,
         wasWaitingVerification ? 1 : 0,
         updatedAt,
+        options.termsAcceptedAt ?? null,
         orderId,
       ]
     );
@@ -1415,6 +1560,7 @@ export async function uploadPaymentProof(
   // kupon saat sweep — bukti bayar late harus me-reserve ulang supaya
   // `redeemed_count` tidak undercount. INSERT OR IGNORE idempoten (order
   // non-expired yang masih punya baris redemption tidak terpengaruh).
+  let couponQuotaExceeded = false;
   if (isLatePayment && order.coupon_code) {
     const coupon = await getCouponByCode(order.coupon_code);
     if (coupon) {
@@ -1424,6 +1570,7 @@ export async function uploadPaymentProof(
         discount: Number(order.discount_total || 0),
       }).catch(() => false);
       if (!reserved) {
+        couponQuotaExceeded = true;
         console.warn(
           `[uploadPaymentProof] Kupon ${order.coupon_code} order ${orderId} tidak bisa direservasi ulang (kuota sedang penuh).`
         );
@@ -1451,21 +1598,41 @@ export async function uploadPaymentProof(
       : isLatePayment
       ? '💳 <b>BUKTI BAYAR DIUNGGAH (LATE / EXPIRED)</b>'
       : '💳 <b>BUKTI BAYAR DIUNGGAH</b>';
+    const isInternalProof =
+      normalizedProofUrl.startsWith('/r2/orders/') ||
+      normalizedProofUrl.includes(`/orders/${order.id}/`);
+    const appBaseUrl = (env.APP_BASE_URL || getPublicBaseUrl()).replace(/\/+$/, '');
+    const telegramProofUrl = isInternalProof
+      ? `${appBaseUrl}/api/billing/orders/${order.id}/proof`
+      : normalizedProofUrl;
     const proofDomain = (() => {
       try {
-        return new URL(normalizedProofUrl).hostname;
+        return new URL(telegramProofUrl).hostname;
       } catch {
         return '?';
       }
     })();
+    const hasTelegram =
+      Boolean(env.TELEGRAM_BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN) &&
+      Boolean(env.TELEGRAM_ADMIN_CHAT_ID || process.env.TELEGRAM_ADMIN_CHAT_ID);
+    const orderItems = hasTelegram ? await getOrderItems(order.id).catch(() => []) : [];
+    const templateLabel =
+      orderItems.length > 0
+        ? orderItems
+            .map((item) => item.template_name || formatTemplateName(item.template_id))
+            .join(' + ')
+        : formatTemplateName(order.template_id);
+    const couponQuotaNote = couponQuotaExceeded
+      ? '\n⚠️ Kupon melewati kuota — harga diskon tetap dihormati, tidak perlu refund'
+      : '';
     const tgMsg = `${headerTitle}\n\n` +
       `ID: <code>${escapeTelegramHtml(order.id)}</code>\n` +
-      `Template: <b>${escapeTelegramHtml(formatTemplateName(order.template_id))}</b>\n` +
+      `Template: <b>${escapeTelegramHtml(templateLabel)}</b>\n` +
       `Slug: <code>${escapeTelegramHtml(order.desired_slug)}</code>\n` +
       `Buyer: ${escapeTelegramHtml(order.buyer_name)}\n` +
       `WA: ${escapeTelegramHtml(order.buyer_whatsapp)}\n` +
       `Nominal dicek: <b>Rp ${Number(order.amount || 0).toLocaleString('id-ID')}</b>\n` +
-      `Bukti Bayar: <a href="${escapeTelegramHtml(normalizedProofUrl)}">Lihat Gambar</a> (domain: <code>${escapeTelegramHtml(proofDomain)}</code>)\n\n` +
+      `Bukti Bayar: <a href="${escapeTelegramHtml(telegramProofUrl)}">Lihat Gambar</a> (domain: <code>${escapeTelegramHtml(proofDomain)}</code>)${couponQuotaNote}\n\n` +
       `⚠️ <b>PENTING:</b> Mohon cek & pastikan mutasi saldo m-Banking / QRIS Anda secara manual SEBELUM menekan tombol di bawah.\n` +
       `🔒 Link bukti berasal dari pembeli — verifikasi keaslian alamat & gambar sebelum mengklik (hindari tautan mencurigakan).`;
 
@@ -1551,14 +1718,20 @@ export async function activateOrder(
         `SELECT id FROM orders
           WHERE id != ?
             AND (
-              amount = (SELECT amount FROM orders WHERE id = ?)
-              OR (desired_slug IS NOT NULL AND desired_slug = (SELECT desired_slug FROM orders WHERE id = ?))
+              (amount = (SELECT amount FROM orders WHERE id = ?) AND status IN (?, ?, ?))
+              OR (
+                desired_slug IS NOT NULL
+                AND LOWER(desired_slug) = LOWER((SELECT desired_slug FROM orders WHERE id = ?))
+                AND (status IN (?, ?, ?) OR status = 'activated')
+              )
             )
-            AND status IN (?, ?, ?)
           LIMIT 1`,
         [
           orderId,
           orderId,
+          ACTIVE_PAYMENT_STATUSES[0],
+          ACTIVE_PAYMENT_STATUSES[1],
+          ACTIVE_PAYMENT_STATUSES[2],
           orderId,
           ACTIVE_PAYMENT_STATUSES[0],
           ACTIVE_PAYMENT_STATUSES[1],
@@ -1688,12 +1861,16 @@ export async function activateOrder(
       );
     }
 
-    // Log Audit Event
-    await queryD1(
-      `INSERT INTO audit_logs (id, site_id, action, entity_type, created_at)
-       VALUES (?, ?, ?, 'order', ?)`,
-      [`audit_${crypto.randomUUID()}`, siteId, 'ORDER_ACTIVATED', now]
-    );
+    // Log Audit Event (non-fatal: order sudah ter-commit 'activated', jangan rollback atau lewati email)
+    try {
+      await queryD1(
+        `INSERT INTO audit_logs (id, site_id, action, entity_type, created_at)
+         VALUES (?, ?, ?, 'order', ?)`,
+        [`audit_${crypto.randomUUID()}`, siteId, 'ORDER_ACTIVATED', now]
+      );
+    } catch (auditErr) {
+      console.error(`[activateOrder] Gagal menulis audit_logs untuk order ${orderId}:`, auditErr);
+    }
   } catch (err) {
     // Rollback — batalkan penguncian order (status kembali gagal)
     console.error(`[activateOrder] Activation failed for order ${orderId}, rolling back:`, err);
@@ -1860,7 +2037,9 @@ export async function cancelOrder(
   await cleanupOrderProofObjects(orderId);
 
   // Lepas reservasi kupon agar kuota bisa dipakai pembeli lain (v1.3.93).
-  await releaseCouponRedemption(orderId);
+  await releaseCouponRedemption(orderId).catch((err) =>
+    console.error(`[cancelOrder] Gagal lepas kupon order ${orderId}:`, err)
+  );
 
   await logActivity('billing.order_cancel', {
     category: 'billing',
@@ -2063,6 +2242,55 @@ export async function getAdminOrders(
 
   sql += where + ' ORDER BY created_at DESC LIMIT ? OFFSET ?';
   const orders = await queryD1<OrderRecord>(sql, [...params, limit, offset]);
+
+  if (orders.length > 0) {
+    const placeholders = orders.map(() => '?').join(', ');
+    let itemRows: Array<{
+      order_id: string;
+      template_id: string;
+      template_name: string | null;
+      list_price: number;
+      discount_amount: number;
+      final_price: number;
+    }> | null = null;
+    try {
+      itemRows = await queryD1<{
+        order_id: string;
+        template_id: string;
+        template_name: string | null;
+        list_price: number;
+        discount_amount: number;
+        final_price: number;
+      }>(
+        `SELECT order_id, template_id, template_name, list_price, discount_amount, final_price
+           FROM order_items
+          WHERE order_id IN (${placeholders})
+          ORDER BY created_at ASC`,
+        orders.map((o) => o.id)
+      );
+    } catch {
+      itemRows = null;
+    }
+
+    if (Array.isArray(itemRows) && itemRows.length > 0) {
+      const itemsByOrder = new Map<string, NonNullable<OrderRecord['items']>>();
+      for (const row of itemRows) {
+        const list = itemsByOrder.get(row.order_id) ?? [];
+        list.push({
+          template_id: row.template_id,
+          template_name: row.template_name,
+          list_price: Number(row.list_price || 0),
+          discount_amount: Number(row.discount_amount || 0),
+          final_price: Number(row.final_price || 0),
+        });
+        itemsByOrder.set(row.order_id, list);
+      }
+      for (const order of orders) {
+        const orderItems = itemsByOrder.get(order.id);
+        if (orderItems) order.items = orderItems;
+      }
+    }
+  }
 
   return {
     orders,

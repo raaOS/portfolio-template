@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { bootstrapD1Schema, queryD1 } from '@/lib/cloudflareD1';
 import { expireOrderIfStale, uploadPaymentProof, verifyOrderAccessToken } from '@/lib/services/orderService';
-import { checkAdminAuth } from '@/lib/auth';
+import { validateAdminRequest } from '@/lib/auth';
+import { getPublicBaseUrl } from '@/lib/constants';
 import { enforceRequestRateLimit } from '@/lib/security/request';
 import { logActivity } from '@/lib/services/auditLogger';
 
@@ -45,7 +46,7 @@ export async function GET(
 
     // Require access token (query param) or admin auth (JWT cookie)
     const token = request.nextUrl.searchParams.get('token');
-    const isAdmin = checkAdminAuth(request);
+    const isAdmin = await validateAdminRequest(request, { checkCsrf: false });
 
     if (!isAdmin && !(token && await verifyOrderAccessToken(orderId, token))) {
       return NextResponse.json({ error: 'Token akses tidak valid' }, { status: 401 });
@@ -55,7 +56,7 @@ export async function GET(
     await expireOrderIfStale(orderId);
 
     const rows = await queryD1(
-      'SELECT id, desired_slug, buyer_name, buyer_email, buyer_whatsapp, amount, subtotal, discount_total, coupon_code, payment_method, payment_proof_url, status, site_url, provisioned_at, expires_at, updated_at, created_at FROM orders WHERE id = ?',
+      'SELECT id, desired_slug, buyer_name, buyer_email, buyer_whatsapp, amount, subtotal, discount_total, coupon_code, payment_method, payment_proof_url, cancel_reason, terms_accepted_at, status, site_url, provisioned_at, expires_at, updated_at, created_at FROM orders WHERE id = ?',
       [orderId]
     );
 
@@ -104,12 +105,17 @@ export async function POST(
       );
     }
 
-    const body = await request.json();
-    const { proofUrl, token } = body;
+    let body: { proofUrl?: unknown; token?: unknown; termsAccepted?: unknown };
+    try {
+      body = (await request.json()) as { proofUrl?: unknown; token?: unknown; termsAccepted?: unknown };
+    } catch {
+      return NextResponse.json({ error: 'Payload JSON tidak valid' }, { status: 400 });
+    }
+    const { proofUrl, token, termsAccepted } = body ?? {};
 
     // Require access token in body or admin auth
-    const isAdmin = checkAdminAuth(request);
-    if (!isAdmin && !(token && await verifyOrderAccessToken(orderId, token))) {
+    const isAdmin = await validateAdminRequest(request, { checkCsrf: false });
+    if (!isAdmin && !(typeof token === 'string' && token && await verifyOrderAccessToken(orderId, token))) {
       return NextResponse.json({ error: 'Token akses tidak valid' }, { status: 401 });
     }
 
@@ -117,12 +123,22 @@ export async function POST(
       return NextResponse.json({ error: 'URL bukti transfer wajib diisi' }, { status: 400 });
     }
 
+    await bootstrapD1Schema();
+    await expireOrderIfStale(orderId);
+
+    const termsAcceptedAt = termsAccepted === true ? new Date().toISOString() : null;
+
     const result = await uploadPaymentProof(
       orderId,
       proofUrl,
       {
         TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
-        TELEGRAM_ADMIN_CHAT_ID: process.env.TELEGRAM_ADMIN_CHAT_ID
+        TELEGRAM_ADMIN_CHAT_ID: process.env.TELEGRAM_ADMIN_CHAT_ID,
+        APP_BASE_URL: getPublicBaseUrl(),
+      },
+      {
+        termsAcceptedAt,
+        requireTermsAccepted: !isAdmin,
       }
     );
 

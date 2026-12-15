@@ -27,7 +27,12 @@ async function serveR2Object(request: NextRequest, context: RouteContext, headOn
   }
 
   const { key: keyParts } = await context.params;
-  const key = keyParts.map(decodeURIComponent).join('/');
+  let key: string;
+  try {
+    key = keyParts.map(decodeURIComponent).join('/');
+  } catch {
+    return new NextResponse('Invalid key encoding', { status: 400, headers: buildCorsHeaders() });
+  }
 
   if (!isAllowedKey(key)) {
     return new NextResponse('Not Found', { status: 404, headers: buildCorsHeaders() });
@@ -113,7 +118,7 @@ function buildObjectHeaders(input: {
   // SVG bisa mengeksekusi script bila dibuka langsung sebagai dokumen
   // (stored XSS di origin yang sama). Ikon tetap tampil di dalam `<img>`,
   // tapi navigasi langsung dipaksa mengunduh dan script diblokir.
-  if (headers.get('content-type') === 'image/svg+xml') {
+  if ((headers.get('content-type') || '').toLowerCase().startsWith('image/svg+xml')) {
     headers.set('content-disposition', 'attachment');
     headers.set('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'");
   }

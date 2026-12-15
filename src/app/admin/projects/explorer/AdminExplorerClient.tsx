@@ -50,10 +50,13 @@ export default function AdminExplorerClient() {
     targets: MoveTarget[];
     selectedParentId: string | null;
   } | null>(null);
+  const [isMoving, setIsMoving] = useState(false);
   const { showError, showSuccess } = useToast();
   const { csrfToken } = useAdminAuth();
   const { confirm, prompt } = useConfirm();
   const historyIndexRef = React.useRef(-1);
+  const fetchAbortRef = React.useRef<AbortController | null>(null);
+  const fetchRequestIdRef = React.useRef(0);
 
   useEffect(() => {
     historyIndexRef.current = historyIndex;
@@ -62,21 +65,33 @@ export default function AdminExplorerClient() {
   // Fetch nodes
   const fetchNodes = useCallback(
     async (parentId: string | null): Promise<void> => {
+      fetchAbortRef.current?.abort();
+      const controller = new AbortController();
+      fetchAbortRef.current = controller;
+      const requestId = ++fetchRequestIdRef.current;
+
       setIsLoading(true);
       try {
         const res = await fetch(
-          `/api/explorer?parentId=${parentId || ''}&path=true&_t=${Date.now()}`
+          `/api/explorer?parentId=${parentId || ''}&path=true&_t=${Date.now()}`,
+          { signal: controller.signal }
         );
         const result = await res.json();
+        if (controller.signal.aborted || requestId !== fetchRequestIdRef.current) return;
         if (result.success && result.data?.nodes) {
           setNodes(result.data.nodes);
           setPathNodes(result.data.path || []);
         }
       } catch (error) {
+        if ((error as Error)?.name === 'AbortError' || requestId !== fetchRequestIdRef.current) {
+          return;
+        }
         console.error('[AdminExplorer] Fetch error:', error);
         showError('Gagal mengambil data explorer');
       } finally {
-        setIsLoading(false);
+        if (requestId === fetchRequestIdRef.current && !controller.signal.aborted) {
+          setIsLoading(false);
+        }
       }
     },
     [showError]
@@ -89,8 +104,11 @@ export default function AdminExplorerClient() {
 
   useEffect(() => {
     Promise.resolve().then(() => {
-      fetchNodes(currentParentId);
+      void fetchNodes(currentParentId);
     });
+    return () => {
+      fetchAbortRef.current?.abort();
+    };
   }, [currentParentId, fetchNodes]);
 
   // Navigation logic
@@ -304,8 +322,9 @@ export default function AdminExplorerClient() {
   };
 
   const handleSubmitMove = async () => {
-    if (!moveDialog) return;
+    if (!moveDialog || isMoving) return;
 
+    setIsMoving(true);
     try {
       const res = await fetch('/api/explorer', {
         method: 'PATCH',
@@ -327,10 +346,12 @@ export default function AdminExplorerClient() {
 
       showSuccess('Item berhasil dipindahkan');
       setMoveDialog(null);
-      fetchNodes(currentParentId);
+      void fetchNodes(currentParentId);
     } catch (error) {
       console.error(error);
       showError(error instanceof Error ? error.message : 'Gagal memindahkan');
+    } finally {
+      setIsMoving(false);
     }
   };
 
@@ -354,8 +375,12 @@ export default function AdminExplorerClient() {
       >
         {isUploading ? 'Uploading...' : 'Upload File'}
       </AdminButton>
-      <AdminButton variant="ghost" onClick={() => fetchNodes(currentParentId)}>
-        <RefreshCw size={16} className={isLoading ? 'animate-spin' : ''} />
+      <AdminButton
+        variant="ghost"
+        onClick={() => fetchNodes(currentParentId)}
+        aria-label="Segarkan daftar explorer"
+      >
+        <RefreshCw size={16} className={isLoading ? 'animate-spin' : ''} aria-hidden="true" />
       </AdminButton>
     </div>
   );
@@ -369,11 +394,14 @@ export default function AdminExplorerClient() {
           <div className="flex flex-col justify-between gap-4 rounded-lg border border-gray-100 bg-white p-4 shadow-sm sm:flex-row sm:items-center">
             <div className="flex items-center gap-2 overflow-hidden text-sm text-gray-500">
               <button
+                type="button"
                 onClick={goBack}
                 disabled={historyIndex <= 0}
+                aria-label="Kembali ke folder sebelumnya"
+                title="Kembali"
                 className="inline-flex items-center justify-center rounded-md p-1.5 transition-colors hover:bg-gray-100 disabled:opacity-30"
               >
-                <ChevronLeft size={16} />
+                <ChevronLeft size={16} aria-hidden="true" />
               </button>
               <button
                 onClick={() => navigateTo(null)}
@@ -583,25 +611,31 @@ export default function AdminExplorerClient() {
                       <td className="whitespace-nowrap px-6 py-4 text-right">
                         <div className="flex items-center justify-end gap-2">
                           <button
+                            type="button"
                             onClick={() => handleRenameNode(node)}
                             className="inline-flex items-center justify-center rounded-lg p-2 text-gray-400 transition hover:bg-blue-50 hover:text-blue-600"
                             title="Rename"
+                            aria-label={`Ubah nama ${getExplorerNodeDisplayName(node)}`}
                           >
-                            <Pencil size={16} />
+                            <Pencil size={16} aria-hidden="true" />
                           </button>
                           <button
+                            type="button"
                             onClick={() => handleOpenMoveDialog(node)}
                             className="inline-flex items-center justify-center rounded-lg p-2 text-gray-400 transition hover:bg-emerald-50 hover:text-emerald-600"
                             title="Pindah"
+                            aria-label={`Pindahkan ${getExplorerNodeDisplayName(node)}`}
                           >
-                            <FolderInput size={16} />
+                            <FolderInput size={16} aria-hidden="true" />
                           </button>
                           <button
+                            type="button"
                             onClick={() => handleDeleteNode(node)}
                             className="inline-flex items-center justify-center rounded-lg p-2 text-gray-400 transition hover:bg-red-50 hover:text-red-500"
                             title="Hapus"
+                            aria-label={`Hapus ${getExplorerNodeDisplayName(node)}`}
                           >
-                            <Trash2 size={16} />
+                            <Trash2 size={16} aria-hidden="true" />
                           </button>
                         </div>
                       </td>
@@ -617,12 +651,15 @@ export default function AdminExplorerClient() {
             node={moveDialog.node}
             targets={moveDialog.targets}
             selectedParentId={moveDialog.selectedParentId}
+            isSubmitting={isMoving}
             onChangeSelectedParentId={(parentId) =>
               setMoveDialog((current) =>
                 current ? { ...current, selectedParentId: parentId } : null
               )
             }
-            onClose={() => setMoveDialog(null)}
+            onClose={() => {
+              if (!isMoving) setMoveDialog(null);
+            }}
             onSubmit={handleSubmitMove}
           />
         )}
@@ -633,7 +670,7 @@ export default function AdminExplorerClient() {
           onChange={handleFileChange}
           className="hidden"
           multiple
-          accept="image/*,video/*,application/pdf,text/*"
+          accept="image/*,video/*,audio/*"
         />
       </div>
     </>

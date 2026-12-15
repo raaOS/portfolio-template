@@ -6,6 +6,7 @@
 import { NextResponse } from 'next/server';
 import { getSiteUserSession } from '@/crud/shared/auth/guard';
 import { generateCSRFToken, CSRF_COOKIE_NAME } from '@/crud/shared/auth/csrf';
+import { isEmailProviderConfigured } from '@/lib/services/passwordResetService';
 
 export async function GET(request: Request) {
   const session = await getSiteUserSession(request);
@@ -21,6 +22,7 @@ export async function GET(request: Request) {
   const response = NextResponse.json({
     authenticated: !!session,
     csrfToken,
+    passwordResetEnabled: isEmailProviderConfigured(),
     user: session
       ? {
           email: session.email,

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Grid, Menu, X } from 'lucide-react';
 import { archivoBlack } from '@/app/fonts';
@@ -41,13 +41,27 @@ export default function LandingPage({
 }) {
   const [bgPattern, setBgPattern] = useState<'grid' | 'dots'>('dots');
   const [menuOpen, setMenuOpen] = useState(false);
+  const burgerRef = useRef<HTMLButtonElement>(null);
   /* v1.3.83 — tab yang barusan diklik. Di `/` tidak ada tab yang "aktif"
      (hero bukan salah satu halaman jualan), jadi pil penanda baru muncul
      setelah tab diketuk lalu meluncur ke tab itu sebelum navigasi selesai. */
   const [tabIndex, setTabIndex] = useState<number | null>(null);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        burgerRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [menuOpen]);
+
   return (
     <main
+      id="main-content"
       className={`wave-landing-viewport ${archivoBlack.variable} pattern-${bgPattern}`}
     >
       {/* Satu h1 tetap ada untuk SEO/a11y, disembunyikan secara visual —
@@ -129,6 +143,7 @@ export default function LandingPage({
           </div>
 
           <button
+            ref={burgerRef}
             type="button"
             className="wave-nav-burger"
             onClick={() => setMenuOpen((open) => !open)}

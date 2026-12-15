@@ -22,7 +22,19 @@ import { sendWebsiteOnlineEmail, listPurchasedTemplates } from './notify-online'
 import {
   ensureTemplateCatalog,
   DEFAULT_TEMPLATE_PRICE,
+  templateDisplayName,
 } from './template-purchase';
+import { parseEnv } from './env-file';
+import { selectCliUpdateTargets } from './portal-clients';
+import {
+  cfApi,
+  d1Query,
+  normalizeWhatsappDigits,
+  parseOwnerWhatsappSetting,
+  pickExactD1DatabaseUuid,
+  seedDeferredR2Settings,
+  validateOnboardInput,
+} from './cf-api';
 import { finalizeDeferredMediaInD1 } from './r2-finalize';
 import {
   attachWorkerDomain,
@@ -89,83 +101,50 @@ function runCommandStreaming(
   });
 }
 
-// Cloudflare API Client
-async function cfApi(url: string, token: string, options: RequestInit = {}) {
-  const res = await fetch(`https://api.cloudflare.com/client/v4${url}`, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
-  });
-  const data = (await res.json()) as {
-    success: boolean;
-    errors?: Array<{ message: string; code?: number }>;
-    result?: unknown;
-  };
-  return { ok: res.ok && data.success, status: res.status, data };
-}
+// cfApi & d1Query diimpor dari ./cf-api (termasuk .catch(() => null) pada res.json).
 
-/**
- * Jalankan satu statement D1 dengan BINDING PARAMETER (`?`).
- *
- * Audit 2026-10-08 (temuan #5): SQL dulu disusun lewat interpolasi string —
- * teks berupa potongan SQL bisa mematahkan/menyuntik statement. Semua nilai
- * kini masuk lewat `params`. LEMPAR ERROR kalau statement gagal
- * (audit temuan #2: hasil tulis D1 dulu diabaikan → database kosong pun
- * dilaporkan sukses). Identik dengan helper di server.ts (jalur portal).
- */
-async function d1Query(
-  accountId: string,
-  apiToken: string,
-  databaseId: string,
-  sql: string,
-  params: Array<string | number | null> = []
-): Promise<Array<Record<string, unknown>>> {
-  const res = await cfApi(`/accounts/${accountId}/d1/database/${databaseId}/query`, apiToken, {
-    method: 'POST',
-    body: JSON.stringify({ sql, params }),
-  });
-
-  const statements = Array.isArray(res.data?.result)
-    ? (res.data.result as Array<{
-        success?: boolean;
-        error?: string;
-        results?: Array<Record<string, unknown>>;
-      }>)
-    : [];
-  const first = statements[0];
-  const statementError = first && first.success === false ? first.error || '' : '';
-  const topError = res.data?.errors?.map((e) => e.message).filter(Boolean).join('; ') || '';
-
-  if (!res.ok || statementError || topError) {
-    throw new Error(`Query D1 gagal: ${statementError || topError || `HTTP ${res.status}`}`);
+/** Baca nomor WA owner dari D1 owner (.env.local) lalu fallback env. */
+async function resolveCliOwnerWhatsapp(): Promise<string> {
+  const envLocalPath = path.join(ROOT_DIR, '.env.local');
+  let fileEnv: Record<string, string> = {};
+  try {
+    if (fs.existsSync(envLocalPath)) {
+      fileEnv = parseEnv(fs.readFileSync(envLocalPath, 'utf-8'));
+    }
+  } catch {
+    // Jatuh ke process.env.
   }
 
-  return Array.isArray(first?.results) ? first.results : [];
-}
+  const pick = (...names: string[]) => {
+    for (const name of names) {
+      const fromFile = (fileEnv[name] || '').trim();
+      if (fromFile) return fromFile;
+      const fromProcess = (process.env[name] || '').trim();
+      if (fromProcess) return fromProcess;
+    }
+    return '';
+  };
 
-// Generate folder arsip bernomor (01_slug, 02_slug, ...) — kini ada di
-// ./onboard-reuse (createArchiveDir) supaya portal & CLI memakai kebijakan yang sama.
-
-// Helper: Parse .env simple
-function parseEnv(content: string): Record<string, string> {
-  const result: Record<string, string> = {};
-  for (const line of content.split('\n')) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    const eqIdx = trimmed.indexOf('=');
-    if (eqIdx !== -1) {
-      const key = trimmed.slice(0, eqIdx).trim();
-      let val = trimmed.slice(eqIdx + 1).trim();
-      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-        val = val.slice(1, -1);
-      }
-      result[key] = val;
+  const accountId = pick('CLOUDFLARE_ACCOUNT_ID');
+  const apiToken = pick('CLOUDFLARE_D1_API_TOKEN', 'CLOUDFLARE_API_TOKEN');
+  const databaseId = pick('CLOUDFLARE_D1_DATABASE_ID');
+  if (accountId && apiToken && databaseId) {
+    try {
+      const rows = await d1Query(
+        accountId,
+        apiToken,
+        databaseId,
+        'SELECT value FROM platform_settings WHERE key = ? LIMIT 1',
+        ['owner_whatsapp']
+      );
+      const fromD1 = parseOwnerWhatsappSetting(rows[0]?.value);
+      if (fromD1) return fromD1;
+    } catch {
+      // Best-effort — jatuh ke env.
     }
   }
-  return result;
+
+  return normalizeWhatsappDigits(pick('ADMIN_WHATSAPP', 'NEXT_PUBLIC_ADMIN_WA'));
 }
 
 // Append to GitHub Actions Job Summary if running in CI
@@ -197,28 +176,20 @@ async function handleOnboard() {
   console.log('🚀 [CLOUD MASTER] MEMULAI ONBOARDING KLIEN BARU');
   console.log('========================================================\n');
 
-  const clientName = getParam('--name', 'CLIENT_NAME');
-  let clientSlug = getParam('--slug', 'CLIENT_SLUG');
-  const templateKey = (getParam('--template', 'TEMPLATE_KEY', 'os-desktop') as 'os-desktop' | 'infinite-canvas' | 'spatial-gallery');
-  const adminEmail = getParam('--email', 'ADMIN_EMAIL');
-  const accountId = getParam('--account-id', 'CLOUDFLARE_ACCOUNT_ID');
-  const apiToken = getParam('--api-token', 'CLOUDFLARE_API_TOKEN');
-  let adminPassword = getParam('--password', 'ADMIN_PASSWORD');
-
-  if (!clientName || !adminEmail || !accountId || !apiToken) {
-    throw new Error(
-      'Parameter tidak lengkap! Wajib mengisi: Nama Klien, Email Klien, Cloudflare Account ID, dan Cloudflare API Token ' +
-        '(isi langsung di kolom input workflow — tidak ada token bawaan/DEFAULT lagi, sengaja demi keamanan).'
-    );
-  }
-
-  if (!clientSlug) {
-    clientSlug = clientName
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
-  }
-  clientSlug = clientSlug.toLowerCase().replace(/[^a-z0-9-]/g, '');
+  const validated = validateOnboardInput(
+    {
+      clientName: getParam('--name', 'CLIENT_NAME'),
+      clientSlug: getParam('--slug', 'CLIENT_SLUG'),
+      templateKey: getParam('--template', 'TEMPLATE_KEY', 'os-desktop'),
+      adminEmail: getParam('--email', 'ADMIN_EMAIL'),
+      accountId: getParam('--account-id', 'CLOUDFLARE_ACCOUNT_ID'),
+      apiToken: getParam('--api-token', 'CLOUDFLARE_API_TOKEN'),
+      adminPassword: getParam('--password', 'ADMIN_PASSWORD'),
+    },
+    { allowAutoSlugFromName: true }
+  );
+  const { clientName, clientSlug, templateKey, adminEmail, accountId, apiToken } = validated;
+  let adminPassword = validated.adminPassword;
 
   // Password admin BELUM diputuskan di sini: kalau re-provision slug lama, password
   // lama dipertahankan (lihat resolveProvisionedAdminPassword — audit MEDIUM M4).
@@ -267,25 +238,34 @@ async function handleOnboard() {
     databaseId = (createDbRes.data.result as { uuid: string }).uuid;
     console.log(`✓ Database D1 berhasil dibuat (ID: ${databaseId}).`);
   } else {
-    // Cek database eksis
-    const listDbRes = await cfApi(`/accounts/${accountId}/d1/database?name=${dbName}`, apiToken);
-    if (listDbRes.ok && Array.isArray(listDbRes.data.result) && listDbRes.data.result[0]) {
-      databaseId = (listDbRes.data.result[0] as { uuid: string }).uuid;
+    // Cek database eksis (exact match `name === dbName`)
+    const listDbRes = await cfApi(
+      `/accounts/${accountId}/d1/database?name=${encodeURIComponent(dbName)}`,
+      apiToken
+    );
+    const matchedDbId = listDbRes.ok
+      ? pickExactD1DatabaseUuid(listDbRes.data.result, dbName)
+      : '';
+    if (matchedDbId) {
+      databaseId = matchedDbId;
       console.log(`✓ Database D1 sudah ada, menggunakan instance ID: ${databaseId}.`);
     } else {
       throw new Error(`Gagal membuat Database D1: ${createDbRes.data?.errors?.[0]?.message || 'Kesalahan API D1'}`);
     }
   }
 
-  // 3. Buat R2 Bucket
+  // 3. Buat R2 Bucket (mendukung Deferred R2 saat 10042)
   console.log(`\n[3/7] Menyiapkan Bucket Media R2 (${r2BucketName})...`);
-  // FAIL-CLOSED (audit 2026-10-24, temuan K8): dulu kegagalan R2 hanya
-  // peringatan, lalu deploy gagal jauh di belakang setelah build panjang.
   const r2 = await ensureR2Bucket(accountId, apiToken, r2BucketName, { create: true });
-  if (!r2.ok) {
+  const r2Pending = !r2.ok && r2.pending === true;
+  if (!r2.ok && !r2Pending) {
     throw new Error(`STEP 3 gagal menyiapkan bucket R2: ${r2.detail}`);
   }
-  console.log(`✓ ${r2.detail}`);
+  if (r2Pending) {
+    console.log(`⚠️  R2 belum diaktifkan — onboarding lanjut TANPA media (deferred): ${r2.detail}`);
+  } else {
+    console.log(`✓ ${r2.detail}`);
+  }
 
   // 4. Migrasi Skema Tabel
   // Dua skema dipasang berurutan (audit 2026-10-08, temuan #1 & #14 — identik
@@ -527,6 +507,23 @@ async function handleOnboard() {
     }
   }
 
+  // STEP 4d: Seed flag Deferred R2 + token wizard jika R2 belum diaktifkan
+  let wizardToken = '';
+  if (r2Pending) {
+    const ownerWa = await resolveCliOwnerWhatsapp();
+    if (!ownerWa) {
+      console.warn(
+        '⚠️ owner_whatsapp belum ada di D1 owner maupun .env.local (ADMIN_WHATSAPP/NEXT_PUBLIC_ADMIN_WA) — tombol WA wizard klien ini tidak akan berisi nomor.'
+      );
+    }
+    const seededR2 = await seedDeferredR2Settings({
+      siteId,
+      query: (sql, params) => d1Query(accountId, apiToken, databaseId, sql, params),
+      ownerWhatsapp: ownerWa,
+    });
+    wizardToken = seededR2.wizardToken;
+  }
+
   // 5. Arsipkan Kredensial
   console.log('\n[5/7] Menyimpan Data Klien ke Arsip...');
   // Re-provision: tulis ulang ke folder arsip YANG SAMA (arsip lama dipakai ulang,
@@ -570,8 +567,14 @@ async function handleOnboard() {
     ADMIN_URL: adminUrl,
   };
   if (subdomain) controlledEnv.WORKERS_SUBDOMAIN = subdomain;
+  if (r2Pending) {
+    controlledEnv.R2_PENDING = 'true';
+    controlledEnv.WIZARD_TOKEN = wizardToken;
+  }
   const hasWorkersSubdomain = Boolean(subdomain || prevEnv.WORKERS_SUBDOMAIN);
-  const leftoverKeys = Object.keys(prevEnv).filter((k) => !(k in controlledEnv)).sort();
+  const leftoverKeys = Object.keys(prevEnv)
+    .filter((k) => !(k in controlledEnv) && k !== 'R2_PENDING' && k !== 'WIZARD_TOKEN')
+    .sort();
 
   const envContent = [
     `# ========================================================`,
@@ -592,7 +595,7 @@ async function handleOnboard() {
     `         SURAT SERAH TERIMA PORTOFOLIO WEBSITE (RESMI)`,
     `==================================================================`,
     `Nama Klien        : ${clientName}`,
-    `Template Dipilih  : ${templateKey === 'os-desktop' ? 'macOS Desktop OS Simulator' : 'Infinite Canvas (Interactive Gallery)'}`,
+    `Template Dipilih  : ${templateDisplayName(effectiveTemplateKey)}`,
     `Tanggal Aktivasi  : ${new Date().toLocaleDateString('id-ID', { dateStyle: 'full' })}`,
     ``,
     `ALAMAT WEBSITE & LOGIN:`,
@@ -622,6 +625,20 @@ async function handleOnboard() {
     `Email    : ${adminEmail}`,
     `Password : ${adminPassword}`,
     ``,
+    ...(r2Pending
+      ? [
+          `ACTIVASI MEDIA (5 MENIT — GRATIS, WAJIB SEBELUM UPLOAD FOTO/VIDEO):`,
+          `------------------------------------------------------------------`,
+          `• Buka link wizard : ${websiteUrl}/?onboard=${wizardToken}`,
+          `• Login dash.cloudflare.com pakai akun Cloudflare yang dibuatkan`,
+          `  untuk klien ini (bukan akun pribadi).`,
+          `• Klik R2 → Enable → verifikasi pembayaran (PayPal / kartu debit).`,
+          `  GRATIS — kuota portfolio jauh di bawah batas free tier ($0).`,
+          `• Kabari owner via WhatsApp setelah selesai; media aktif maks`,
+          `  1×24 jam (owner menyelesaikan dari sisi admin).`,
+          ``,
+        ]
+      : []),
     `Semua foto, video karya, dan kontak bisa kamu tambahkan sendiri dengan sangat mudah di ruang admin. Selamat berkarya dan sukses selalu! 🎉✨`,
     `==================================================================`,
   ].join('\n');
@@ -649,6 +666,8 @@ async function handleOnboard() {
   // Deploy bisa memperbarui WEBSITE_URL (subdomain workers.dev terbaca).
   websiteUrl = outcome.websiteUrl || websiteUrl;
   adminUrl = `${websiteUrl}/admin`;
+  const deployR2Pending = outcome.r2Pending ?? r2Pending;
+  const wizardUrl = deployR2Pending && wizardToken ? `${websiteUrl.replace(/\/+$/, '')}/?onboard=${wizardToken}` : '';
 
   // PK2 — kabar jujur ke pembeli HANYA setelah deploy sukses. Mode update
   // batch (di bawah) sengaja TIDAK mengirim email: site itu sudah online.
@@ -668,6 +687,9 @@ async function handleOnboard() {
   // Password tidak dicetak ke log & tidak ada di Job Summary (audit temuan #7)
   // — hanya di arsip klien.
   console.log(`🔑 Password    : (lihat arsip-klien/${folderName}/SURAT_SERAH_TERIMA.txt)`);
+  if (deployR2Pending && wizardUrl) {
+    console.log(`📦 Media R2    : PENDING — link wizard ada di SURAT_SERAH_TERIMA.txt`);
+  }
   console.log('========================================================\n');
 
   // Format WhatsApp message — PASSWORD diganti placeholder (audit 2026-10-08,
@@ -718,23 +740,6 @@ ${whatsappMsg}
 // =========================================================================
 // ACTION 2: UPDATE TEMPLATE TO CLIENT(S)
 // =========================================================================
-
-/** Cari path config.env di arsip-klien berdasarkan slug atau nama folder. */
-function findConfigEnv(slugOrFolder: string): string | null {
-  if (!fs.existsSync(ARCHIVE_DIR)) return null;
-  const folders = fs
-    .readdirSync(ARCHIVE_DIR, { withFileTypes: true })
-    .filter((d) => d.isDirectory())
-    .map((d) => d.name);
-
-  for (const folder of folders) {
-    const envPath = path.join(ARCHIVE_DIR, folder, 'config.env');
-    if (!fs.existsSync(envPath)) continue;
-    const env = parseEnv(fs.readFileSync(envPath, 'utf-8'));
-    if (env.CUSTOMER_SLUG === slugOrFolder || folder === slugOrFolder) return envPath;
-  }
-  return null;
-}
 
 /**
  * Backup D1 milik 1 klien SEBELUM deploy update template
@@ -802,41 +807,12 @@ async function handleUpdate() {
   // Build tidak lagi dipakai bersama: tiap klien dibangun ulang dengan env
   // miliknya sendiri (lihat deployClient).
   console.log('[1/2] Menyiapkan daftar klien target...');
-  const targets: Array<{ name: string; slug: string; configPath: string }> = [];
-
-  if (specificSlug) {
-    const configPath = findConfigEnv(specificSlug);
-    if (!configPath) {
-      throw new Error(
-        `config.env untuk slug "${specificSlug}" tidak ditemukan di arsip-klien/. Deploy per klien membutuhkan config.env (D1, R2, & secret klien).`
-      );
-    }
-    targets.push({
-      name: getParam('--name', 'CLIENT_NAME', specificSlug),
-      slug: specificSlug,
-      configPath,
-    });
-  } else if (fs.existsSync(ARCHIVE_DIR)) {
-    const folders = fs
-      .readdirSync(ARCHIVE_DIR, { withFileTypes: true })
-      .filter((d) => d.isDirectory())
-      .map((d) => d.name);
-
-    for (const folder of folders) {
-      const envPath = path.join(ARCHIVE_DIR, folder, 'config.env');
-      if (fs.existsSync(envPath)) {
-        const env = parseEnv(fs.readFileSync(envPath, 'utf-8'));
-        if (env.CUSTOMER_SLUG && env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN) {
-          if (target === 'all' || env.CUSTOMER_SLUG === specificSlug || folder === specificSlug) {
-            targets.push({
-              name: env.CUSTOMER_NAME || env.CUSTOMER_SLUG,
-              slug: env.CUSTOMER_SLUG,
-              configPath: envPath,
-            });
-          }
-        }
-      }
-    }
+  if (target !== 'all' && !specificSlug) {
+    throw new Error('UPDATE_TARGET selain "all" membutuhkan --slug / CLIENT_SLUG.');
+  }
+  const { targets, skipped } = selectCliUpdateTargets(ARCHIVE_DIR, specificSlug);
+  for (const s of skipped) {
+    console.log(`↷ DILEWATI: ${s.clientName} (${s.clientSlug}) — ${s.reason}`);
   }
 
   if (targets.length === 0) {
@@ -876,18 +852,20 @@ async function handleUpdate() {
       console.log(`✓ BERHASIL: ${t.name} telah diupdate ke template terbaru (${url}).`);
 
       // Finalisasi deferred R2 (pola portal /api/deploy-client): tulis flag D1
-      // dulu, baru hapus R2_PENDING di config.env. Gagal tulis D1 = flag tetap
-      // true = jalankan ulang update / "Selesaikan Setup" (self-healing).
-      if (wasR2Pending) {
+      // dulu, baru hapus R2_PENDING + WIZARD_TOKEN di config.env, HANYA jika
+      // R2 benar-benar sudah aktif pada deploy ini (`!outcome.r2Pending`).
+      if (wasR2Pending && !outcome.r2Pending) {
         try {
           const finalizeNote = await finalizeDeferredMediaInD1(cfg);
-          upsertConfigEnv(t.configPath, { R2_PENDING: '' });
+          upsertConfigEnv(t.configPath, { R2_PENDING: '', WIZARD_TOKEN: '' });
           console.log(`   📦 Deferred R2: ${finalizeNote}`);
         } catch (finalizeErr) {
           console.log(
-            `   ⚠️ Deferred R2: finalisasi flag gagal — ${(finalizeErr as Error).message}. Jalankan ulang update atau klik "Selesaikan Setup" di portal.`
+            `   ⚠️ Deferred R2: finalisasi flag gagal — ${(finalizeErr as Error).message}. Jalankan ulang update atau klik "Update Klien Ini" di portal.`
           );
         }
+      } else if (wasR2Pending && outcome.r2Pending) {
+        console.log('   ℹ️ Deferred R2: R2 masih belum diaktifkan klien — flag pending dipertahankan.');
       }
 
       results.push({ name: t.name, slug: t.slug, success: true, url });

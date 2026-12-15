@@ -41,7 +41,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
     project.coverWidth && project.coverHeight ? project.coverWidth / project.coverHeight : 16 / 9;
 
   return (
-    <main className="min-h-screen bg-white dark:bg-gray-900">
+    <main id="main-content" className="min-h-screen bg-white dark:bg-gray-900">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

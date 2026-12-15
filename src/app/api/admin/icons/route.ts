@@ -9,8 +9,11 @@ import {
   listR2ObjectKeys,
 } from '@/lib/r2Storage';
 import { extractStoragePath } from '@/lib/urlResolver';
+import { SITE_ID } from '@/crud/shared/config';
+import { scopeUploadDirectory } from '@/lib/media/uploadHelpers';
 
-const FOLDER_PATH = 'assets/icons-library';
+const DEFAULT_ICONS_FOLDER = 'assets/icons-library';
+const getIconsFolderPath = () => scopeUploadDirectory(SITE_ID, DEFAULT_ICONS_FOLDER);
 const LOCAL_DEFAULT_ICONS = [
   '1771773099304-ayvjblj21goq-icnsfile-d8f361ddd357476fc58d4f437de52ff4-adobecreativecloud--tahoe-default-.webp',
   '1771772795413-93q5glpk8hei-icnsfile-dd452b95f80869039da006a431cb9cc8-contacts--ios-18-dark-.webp',
@@ -26,7 +29,7 @@ const LOCAL_DEFAULT_ICONS = [
   '1769436776686-46a6lp8whemr-icnsfile-d7ac3a93471d5eaa0d43e730035de6eb-finder-beta-1-pink.webp',
   '1769436122525-019w5pst1ugd-icnsfile-9a9794114b8e46d4e5061a0ca9f119c0-launchpad.webp',
   '1769436122426-2rniwpr6xlqd-icnsfile-9ea7fee60ee0da380e761089e7589b73-1tcifnge2a.webp',
-].map((fileName) => `/${FOLDER_PATH}/${fileName}`);
+].map((fileName) => `/${DEFAULT_ICONS_FOLDER}/${fileName}`);
 
 export async function GET(req: NextRequest) {
   try {
@@ -38,7 +41,8 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ icons: LOCAL_DEFAULT_ICONS });
     }
 
-    const r2Icons = (await listR2ObjectKeys({ prefix: FOLDER_PATH }))
+    const folderPath = getIconsFolderPath();
+    const r2Icons = (await listR2ObjectKeys({ prefix: folderPath }))
       .filter(isIconKey)
       .sort((a, b) => b.localeCompare(a))
       .map((key) => buildR2PublicUrl(key));
@@ -72,10 +76,11 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid icon path/URL structure' }, { status: 400 });
     }
 
-    // SECURITY FIX (audit 2026-09-29): path wajib berada di folder icon.
+    const folderPath = getIconsFolderPath();
+    // SECURITY FIX (audit 2026-09-29 + DE-05): path wajib berada di folder icon milik site ini.
     // Tanpa guard ini, URL dengan path storage apa pun (mis. wallpaper
     // admin/visitor lain) bisa ikut terhapus lewat loop variant di bawah.
-    if (storagePath !== FOLDER_PATH && !storagePath.startsWith(`${FOLDER_PATH}/`)) {
+    if (storagePath !== folderPath && !storagePath.startsWith(`${folderPath}/`)) {
       return NextResponse.json(
         { error: 'Only files inside the icon library folder can be deleted' },
         { status: 400 }
@@ -103,7 +108,9 @@ export async function DELETE(req: NextRequest) {
       targetsToDelete.map(async (targetPath) => {
         try {
           await deleteR2IconIfConfigured(targetPath);
-          console.log(`[IconsAPI] Delete requested: ${targetPath}`);
+          if (process.env.NODE_ENV !== 'production') {
+            console.log(`[IconsAPI] Delete requested: ${targetPath}`);
+          }
         } catch (err) {
           console.warn(`[IconsAPI] Failed to delete ${targetPath}:`, err);
         }

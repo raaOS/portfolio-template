@@ -14,17 +14,18 @@ import {
   PhoneCall,
   MessageSquareText,
   Image as ImageIcon,
-  Sparkles,
   BarChart3,
   ScrollText,
   DatabaseBackup,
   Banknote,
+  CreditCard,
   Receipt,
   TicketPercent,
   MonitorPlay,
   Clapperboard,
   Map as MapIcon,
   BookOpen,
+  Frame,
 } from 'lucide-react';
 import type { AdminZone } from './types';
 
@@ -56,6 +57,8 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         iconBg: 'bg-purple-100',
         defaultWidth: 1100,
         defaultHeight: 700,
+        // Template canvas mengelola konten di dalam builder-nya sendiri.
+        templateScope: ['os-desktop', 'spatial-gallery', 'leafthrough'],
       },
       {
         id: 'profile',
@@ -65,6 +68,7 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         iconBg: 'bg-emerald-100',
         defaultWidth: 900,
         defaultHeight: 650,
+        templateScope: ['os-desktop', 'spatial-gallery', 'leafthrough'],
       },
       {
         id: 'experience',
@@ -74,6 +78,7 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         iconBg: 'bg-emerald-100',
         defaultWidth: 900,
         defaultHeight: 650,
+        templateScope: ['os-desktop', 'spatial-gallery', 'leafthrough'],
       },
       {
         id: 'skills',
@@ -83,6 +88,7 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         iconBg: 'bg-violet-100',
         defaultWidth: 900,
         defaultHeight: 650,
+        templateScope: ['os-desktop', 'spatial-gallery', 'leafthrough'],
       },
       {
         id: 'archive',
@@ -137,26 +143,29 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         // diganti; klien tetap hanya melihatnya saat template leafthrough.
         ownerVisible: true,
       },
+      {
+        id: 'canvas',
+        label: 'Canvas',
+        icon: Frame,
+        iconColor: 'text-slate-700',
+        iconBg: 'bg-slate-100',
+        defaultWidth: 1280,
+        defaultHeight: 800,
+        templateScope: ['infinite-canvas'],
+        ownerVisible: true,
+      },
     ],
   },
   {
     id: 'system',
     label: 'Sistem Owner',
-    description: 'Statistik pengunjung, log aktivitas, backup, harga jual, pesanan, kupon diskon, dan video hero',
+    description:
+      'Statistik pengunjung, log aktivitas, backup, harga jual, pesanan, kupon diskon, dan video hero',
     icon: Monitor,
     iconColor: 'text-cyan-600',
     iconBg: 'bg-cyan-500',
     gradient: 'bg-cyan-600',
     apps: [
-      {
-        id: 'ai',
-        label: 'Asisten AI',
-        icon: Sparkles,
-        iconColor: 'text-violet-600',
-        iconBg: 'bg-violet-100',
-        defaultWidth: 900,
-        defaultHeight: 650,
-      },
       {
         id: 'analytics',
         label: 'Statistik Pengunjung',
@@ -204,6 +213,16 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         iconBg: 'bg-amber-100',
         defaultWidth: 800,
         defaultHeight: 560,
+        ownerOnly: true,
+      },
+      {
+        id: 'payment',
+        label: 'Pembayaran',
+        icon: CreditCard,
+        iconColor: 'text-emerald-600',
+        iconBg: 'bg-emerald-100',
+        defaultWidth: 960,
+        defaultHeight: 720,
         ownerOnly: true,
       },
       {
@@ -306,6 +325,7 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         iconBg: 'bg-violet-100',
         defaultWidth: 950,
         defaultHeight: 700,
+        templateScope: ['os-desktop', 'spatial-gallery', 'leafthrough'],
       },
     ],
   },
@@ -326,6 +346,7 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         iconBg: 'bg-green-100',
         defaultWidth: 1000,
         defaultHeight: 700,
+        templateScope: ['os-desktop', 'spatial-gallery', 'leafthrough'],
       },
       {
         id: 'feedback',
@@ -345,6 +366,7 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         iconBg: 'bg-amber-100',
         defaultWidth: 850,
         defaultHeight: 600,
+        templateScope: ['os-desktop', 'spatial-gallery', 'leafthrough'],
       },
     ],
   },
@@ -379,12 +401,12 @@ export const APP_ROUTE_MAP: Record<string, string> = {
   dock: '/admin/system/dock',
   widgets: '/admin/system/widgets',
   loader: '/admin/system/loader',
-  ai: '/admin/system/ai',
   analytics: '/admin/system/analytics',
   activityLog: '/admin/system/activity-log',
   backup: '/admin/system/backup',
   heroVideos: '/admin/hero-videos',
   harga: '/admin/harga',
+  payment: '/admin/system/payment',
   orders: '/admin/system/orders',
   coupons: '/admin/system/coupons',
   petaBisnis: '/admin/system/peta-bisnis',
@@ -393,4 +415,5 @@ export const APP_ROUTE_MAP: Record<string, string> = {
   contacts: '/admin/communications/contacts',
   petaFitur: '/admin/system/peta-fitur',
   magazine: '/admin/system/magazine',
+  canvas: '/admin/system/canvas',
 };

@@ -10,19 +10,29 @@ interface AboutTabProps {
 }
 
 export const AboutTab = ({ aboutData }: AboutTabProps) => {
-  const { locale, dictionary } = useLanguage();
+  const { locale } = useLanguage();
+  const title = aboutData?.hero?.title
+    ? localizeText(aboutData.hero.title, locale)
+    : locale === 'en'
+      ? 'About Me'
+      : 'Tentang Saya';
+  const bioContent = aboutData?.professional?.bio?.content?.trim();
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-2 min-w-0 space-y-6 duration-300">
       <div>
         <h1 className="about-heading mb-2 break-words text-2xl font-bold text-black">
-          {localizeText(aboutData?.hero.title || 'Fullstack Developer', locale)}
+          {title}
         </h1>
-        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-600">
-          {aboutData?.professional.bio.content
-            ? localizeText(aboutData.professional.bio.content, locale)
-            : dictionary.common.loading}
-        </p>
+        {bioContent ? (
+          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-600">
+            {localizeText(bioContent, locale)}
+          </p>
+        ) : (
+          <p className="text-sm italic text-gray-500">
+            {locale === 'en' ? 'No biography added yet.' : 'Belum ada bio yang ditambahkan.'}
+          </p>
+        )}
       </div>
 
       {/* Hard Skills moved to Skillset tab */}

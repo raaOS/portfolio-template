@@ -218,6 +218,7 @@ describe('GET /api/admin/storage-stats', () => {
 
     const body = await res.json();
     expect(body.warnings.length).toBeGreaterThan(0);
+    expect(body.warnings.join(' ')).not.toContain('CLOUDFLARE_R2_BUCKET');
     const cat = body.categories.find((c: { id: string }) => c.id === 'projects');
     expect(cat.r2.total).toBe(0);
     expect(cat.orphans).toBe(0);
@@ -232,6 +233,7 @@ describe('GET /api/admin/storage-stats', () => {
     const body = await res.json();
     expect(body.warnings.length).toBeGreaterThan(0);
     expect(body.warnings.some((w: string) => w.includes('aboutService'))).toBe(true);
+    expect(body.warnings.join(' ')).not.toContain('D1 timeout');
   });
 
   it('surfaces Explorer service failures as warnings without 500', async () => {

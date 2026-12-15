@@ -57,6 +57,7 @@ export const ProjectCard = ({
             type="checkbox"
             checked={selectedProjectIds.has(project.id)}
             onChange={() => toggleProjectSelection(project.id)}
+            aria-label={`Pilih proyek ${project.title}`}
             className="h-5 w-5 cursor-pointer rounded border-gray-300 text-violet-600 focus:ring-violet-500"
           />
         </div>
@@ -153,28 +154,33 @@ export const ProjectCard = ({
           onPointerDown={(e) => e.stopPropagation()}
         >
           <button
+            type="button"
             onClick={() => setEditingProject(project)}
             className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition hover:text-violet-600"
             title="Edit Project"
+            aria-label={`Edit proyek ${project.title}`}
             style={{ minWidth: 'unset', minHeight: 'unset' }}
           >
-            <Pencil className="h-4 w-4" />
+            <Pencil className="h-4 w-4" aria-hidden="true" />
           </button>
           <button
+            type="button"
             onClick={() => handleDeleteProject(project.id)}
             className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition hover:text-red-600"
             title="Delete Project"
+            aria-label={`Hapus proyek ${project.title}`}
             style={{ minWidth: 'unset', minHeight: 'unset' }}
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
           </button>
           <StatusToggle
             isActive={isPublished}
             onClick={() => handleToggleProjectStatus(project)}
             className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg"
-            iconActive={<Eye className="h-4 w-4" />}
-            iconInactive={<EyeOff className="h-4 w-4" />}
+            iconActive={<Eye className="h-4 w-4" aria-hidden="true" />}
+            iconInactive={<EyeOff className="h-4 w-4" aria-hidden="true" />}
             title={isPublished ? 'Change to Draft' : 'Publish Project'}
+            aria-label={isPublished ? `Jadikan draft ${project.title}` : `Publish ${project.title}`}
             variant="clean"
             style={{ minWidth: 'unset', minHeight: 'unset' }}
           />

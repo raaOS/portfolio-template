@@ -54,7 +54,9 @@ export function setProjectCache(key: string, data: unknown): void {
 }
 
 export function clearProjectCache(): void {
-  console.log('[ProjectService] Clearing all project caches...');
+  if (process.env.NODE_ENV !== 'production') {
+    console.log('[ProjectService] Clearing all project caches...');
+  }
   projectCache.deleteByPrefix('project:');
 }
 

@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const { validateAdminRequestMock, bulkUpdateProjectsSqlMock, resolveProjectSiteIdMock } = vi.hoisted(() => ({
-  validateAdminRequestMock: vi.fn(),
+const { validateSiteMutationRequestMock, bulkUpdateProjectsSqlMock, resolveProjectSiteIdMock } = vi.hoisted(() => ({
+  validateSiteMutationRequestMock: vi.fn(),
   bulkUpdateProjectsSqlMock: vi.fn(),
   resolveProjectSiteIdMock: vi.fn(),
 }));
 
-vi.mock('@/lib/auth', () => ({
-  validateAdminRequest: validateAdminRequestMock,
+vi.mock('@/lib/admin/siteMutationAuth', () => ({
+  validateSiteMutationRequest: validateSiteMutationRequestMock,
 }));
 
 vi.mock('@/lib/services/project/projectSqlService', () => ({
@@ -42,7 +42,7 @@ describe('POST /api/projects/bulk', () => {
   });
 
   it('blocks unauthenticated requests', async () => {
-    validateAdminRequestMock.mockResolvedValue(false);
+    validateSiteMutationRequestMock.mockResolvedValue(null);
 
     const response = await POST(buildRequest({ action: 'delete', ids: ['1'] }) as never);
     const body = await response.json();
@@ -52,7 +52,7 @@ describe('POST /api/projects/bulk', () => {
   });
 
   it('returns 400 when ids array is missing', async () => {
-    validateAdminRequestMock.mockResolvedValue(true);
+    validateSiteMutationRequestMock.mockResolvedValue({ role: 'admin' });
 
     const response = await POST(buildRequest({ action: 'delete' }) as never);
     const body = await response.json();
@@ -62,7 +62,7 @@ describe('POST /api/projects/bulk', () => {
   });
 
   it('returns 400 when ids array is empty', async () => {
-    validateAdminRequestMock.mockResolvedValue(true);
+    validateSiteMutationRequestMock.mockResolvedValue({ role: 'admin' });
 
     const response = await POST(buildRequest({ action: 'delete', ids: [] }) as never);
     const body = await response.json();
@@ -72,7 +72,7 @@ describe('POST /api/projects/bulk', () => {
   });
 
   it('returns 400 for invalid action', async () => {
-    validateAdminRequestMock.mockResolvedValue(true);
+    validateSiteMutationRequestMock.mockResolvedValue({ role: 'admin' });
 
     const response = await POST(buildRequest({ action: 'invalid', ids: ['1'] }) as never);
     const body = await response.json();
@@ -82,7 +82,7 @@ describe('POST /api/projects/bulk', () => {
   });
 
   it('performs bulk delete successfully', async () => {
-    validateAdminRequestMock.mockResolvedValue(true);
+    validateSiteMutationRequestMock.mockResolvedValue({ role: 'admin' });
     bulkUpdateProjectsSqlMock.mockResolvedValue(true);
 
     const response = await POST(buildRequest({ action: 'delete', ids: ['1', '2', '3'] }) as never);
@@ -98,7 +98,7 @@ describe('POST /api/projects/bulk', () => {
   });
 
   it('performs bulk publish successfully', async () => {
-    validateAdminRequestMock.mockResolvedValue(true);
+    validateSiteMutationRequestMock.mockResolvedValue({ role: 'admin' });
     bulkUpdateProjectsSqlMock.mockResolvedValue(true);
 
     const response = await POST(buildRequest({ action: 'publish', ids: ['1', '2'] }) as never);
@@ -114,7 +114,7 @@ describe('POST /api/projects/bulk', () => {
   });
 
   it('performs bulk draft successfully', async () => {
-    validateAdminRequestMock.mockResolvedValue(true);
+    validateSiteMutationRequestMock.mockResolvedValue({ role: 'admin' });
     bulkUpdateProjectsSqlMock.mockResolvedValue(true);
 
     const response = await POST(buildRequest({ action: 'draft', ids: ['1'] }) as never);
@@ -130,7 +130,7 @@ describe('POST /api/projects/bulk', () => {
   });
 
   it('performs bulk reorder successfully', async () => {
-    validateAdminRequestMock.mockResolvedValue(true);
+    validateSiteMutationRequestMock.mockResolvedValue({ role: 'admin' });
     bulkUpdateProjectsSqlMock.mockResolvedValue(true);
 
     const response = await POST(buildRequest({ action: 'reorder', ids: ['3', '1', '2'] }) as never);
@@ -145,7 +145,7 @@ describe('POST /api/projects/bulk', () => {
   });
 
   it('returns 500 when service returns false', async () => {
-    validateAdminRequestMock.mockResolvedValue(true);
+    validateSiteMutationRequestMock.mockResolvedValue({ role: 'admin' });
     bulkUpdateProjectsSqlMock.mockResolvedValue(false);
 
     const response = await POST(buildRequest({ action: 'publish', ids: ['1'] }) as never);
@@ -156,7 +156,7 @@ describe('POST /api/projects/bulk', () => {
   });
 
   it('returns 500 on unexpected error', async () => {
-    validateAdminRequestMock.mockResolvedValue(true);
+    validateSiteMutationRequestMock.mockResolvedValue({ role: 'admin' });
     bulkUpdateProjectsSqlMock.mockRejectedValue(new Error('Database down'));
 
     const response = await POST(buildRequest({ action: 'delete', ids: ['1'] }) as never);

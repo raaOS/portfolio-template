@@ -4,6 +4,8 @@ import path from 'path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   assessDeployability,
+  isAllowedPortalHost,
+  isOwnerArchive,
   isSafeArchiveFolderName,
   listClientSummaries,
   maskIdentifier,
@@ -12,6 +14,7 @@ import {
   readClientSecrets,
   readProjectVersions,
   resolveArchiveConfigPath,
+  selectCliUpdateTargets,
 } from './portal-clients';
 
 const tempDirs: string[] = [];
@@ -298,5 +301,73 @@ describe('readProjectVersions (acuan versi = kode, bukan CHANGELOG)', () => {
     const root = makeArchive();
     const versions = readProjectVersions(root);
     expect(versions).toEqual({ appVersion: null, changelogVersion: null, latestVersion: null });
+  });
+});
+
+describe('isAllowedPortalHost (T-041: cegah DNS rebinding semua route /api/*)', () => {
+  it('menerima localhost dan 127.0.0.1 pada port portal', () => {
+    expect(isAllowedPortalHost('localhost:4567', 4567)).toBe(true);
+    expect(isAllowedPortalHost('127.0.0.1:4567', 4567)).toBe(true);
+    expect(isAllowedPortalHost('LocalHost:4567', 4567)).toBe(true);
+  });
+
+  it('menolak host eksternal, port lain, dan header kosong', () => {
+    expect(isAllowedPortalHost('evil.example:4567', 4567)).toBe(false);
+    expect(isAllowedPortalHost('localhost:9999', 4567)).toBe(false);
+    expect(isAllowedPortalHost('192.168.1.5:4567', 4567)).toBe(false);
+    expect(isAllowedPortalHost('', 4567)).toBe(false);
+    expect(isAllowedPortalHost(undefined, 4567)).toBe(false);
+  });
+});
+
+describe('selectCliUpdateTargets (T-038: filter site-owner & assessDeployability)', () => {
+  it('melewati 00_site-owner dan arsip yang kredensialnya tidak lengkap saat batch all', () => {
+    const archiveDir = makeArchive();
+    writeClientConfig(archiveDir, '01_klien-uji');
+
+    const ownerDir = path.join(archiveDir, '00_site-owner');
+    fs.mkdirSync(ownerDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(ownerDir, 'config.env'),
+      [
+        'CUSTOMER_NAME="Site Owner"',
+        'CUSTOMER_SLUG="site-owner"',
+        'CLOUDFLARE_ACCOUNT_ID="acc"',
+        'CLOUDFLARE_API_TOKEN="tok"',
+        'CLOUDFLARE_D1_DATABASE_ID="db"',
+        'CLOUDFLARE_D1_API_TOKEN="d1tok"',
+        'CLOUDFLARE_R2_BUCKET="media"',
+        'JWT_SECRET="jwt"',
+        'PASSWORD_SALT="salt"',
+      ].join('\n'),
+      'utf8'
+    );
+
+    const brokenDir = path.join(archiveDir, '02_belum-lengkap');
+    fs.mkdirSync(brokenDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(brokenDir, 'config.env'),
+      'CUSTOMER_NAME="Kurang"\nCUSTOMER_SLUG="belum-lengkap"\nCLOUDFLARE_ACCOUNT_ID="acc"\nCLOUDFLARE_API_TOKEN="tok"\n',
+      'utf8'
+    );
+
+    expect(isOwnerArchive({ id: '00_site-owner', clientSlug: 'site-owner' })).toBe(true);
+
+    const { targets, skipped } = selectCliUpdateTargets(archiveDir);
+    expect(targets.map((t) => t.slug)).toEqual(['klien-uji']);
+    expect(skipped.map((s) => s.clientSlug)).toEqual(['02_belum-lengkap'.replace(/^\d+_/, ''), 'site-owner']);
+  });
+
+  it('menolak target spesifik jika konfigurasi belum deployable', () => {
+    const archiveDir = makeArchive();
+    const brokenDir = path.join(archiveDir, '02_kurang');
+    fs.mkdirSync(brokenDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(brokenDir, 'config.env'),
+      'CUSTOMER_SLUG="kurang"\nCLOUDFLARE_ACCOUNT_ID="acc"\n',
+      'utf8'
+    );
+
+    expect(() => selectCliUpdateTargets(archiveDir, 'kurang')).toThrow(/belum lengkap/i);
   });
 });

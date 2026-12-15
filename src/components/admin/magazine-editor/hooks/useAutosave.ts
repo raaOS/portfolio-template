@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getWritableCsrfToken } from '@/lib/security/client-csrf';
 import type { MagazineDoc, MagazineState } from '@/types/magazine';
 
@@ -35,12 +35,24 @@ export function useAutosave({
   const savedRevisionRef = useRef(0);
   const latestRevisionRef = useRef(dirtyRevision);
   const latestDocRef = useRef(doc);
+  const networkStatusRef = useRef(networkStatus);
 
-  useEffect(() => {
+  // Sync ref di useLayoutEffect (sebelum paint/interaksi user) supaya
+  // flushSave/executeSave membaca nilai terbaru tanpa melanggar react-hooks/refs.
+  useLayoutEffect(() => {
     latestVersionRef.current = version;
     latestRevisionRef.current = dirtyRevision;
     latestDocRef.current = doc;
-  }, [dirtyRevision, doc, version]);
+    networkStatusRef.current = networkStatus;
+  }, [dirtyRevision, doc, networkStatus, version]);
+
+  const updateNetworkStatus = useCallback(
+    (next: 'idle' | 'saving' | 'saved' | 'error' | 'conflict') => {
+      networkStatusRef.current = next;
+      setNetworkStatus(next);
+    },
+    []
+  );
 
   const executeSave = useCallback(
     async (initialDoc: MagazineDoc, initialRevision: number): Promise<boolean> => {
@@ -50,7 +62,7 @@ export function useAutosave({
       }
 
       inFlightRef.current = true;
-      setNetworkStatus('saving');
+      updateNetworkStatus('saving');
       setErrorMessage(null);
 
       let nextPayload: { doc: MagazineDoc; revision: number } | null = {
@@ -83,7 +95,7 @@ export function useAutosave({
 
           if (res.status === 409) {
             queuedRef.current = null;
-            setNetworkStatus('conflict');
+            updateNetworkStatus('conflict');
             setErrorMessage(
               data.error || 'Dokumen sudah diubah di tab lain. Muat ulang sebelum melanjutkan.'
             );
@@ -92,7 +104,7 @@ export function useAutosave({
 
           if (!res.ok || !data.draft || typeof data.version !== 'number') {
             queuedRef.current = null;
-            setNetworkStatus('error');
+            updateNetworkStatus('error');
             setErrorMessage(data.issues?.[0] || data.error || 'Gagal menyimpan draft.');
             return false;
           }
@@ -118,22 +130,22 @@ export function useAutosave({
           }
         }
 
-        setNetworkStatus('saved');
+        updateNetworkStatus('saved');
         return true;
       } catch {
-        setNetworkStatus('error');
+        updateNetworkStatus('error');
         setErrorMessage('Koneksi terputus saat menyimpan draft.');
         return false;
       } finally {
         inFlightRef.current = false;
       }
     },
-    [csrfToken, onServerSync]
+    [csrfToken, onServerSync, updateNetworkStatus]
   );
 
   /** Simpan segera (misalnya sebelum Publish atau saat tombol Simpan ditekan). */
   const flushSave = useCallback(async (): Promise<{ ok: boolean; version: number }> => {
-    if (networkStatus === 'conflict') {
+    if (networkStatusRef.current === 'conflict') {
       return { ok: false, version: latestVersionRef.current };
     }
     if (latestRevisionRef.current <= savedRevisionRef.current && !inFlightRef.current) {
@@ -141,15 +153,18 @@ export function useAutosave({
     }
     const ok = await executeSave(latestDocRef.current, latestRevisionRef.current);
     return { ok, version: latestVersionRef.current };
-  }, [executeSave, networkStatus]);
+  }, [executeSave]);
 
-  const markSynced = useCallback((revision: number) => {
-    savedRevisionRef.current = revision;
-    setSavedRevision(revision);
-    queuedRef.current = null;
-    setErrorMessage(null);
-    setNetworkStatus('idle');
-  }, []);
+  const markSynced = useCallback(
+    (revision: number) => {
+      savedRevisionRef.current = revision;
+      setSavedRevision(revision);
+      queuedRef.current = null;
+      setErrorMessage(null);
+      updateNetworkStatus('idle');
+    },
+    [updateNetworkStatus]
+  );
 
   const isDirty = dirtyRevision > savedRevision;
 

@@ -1,21 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { chatStore } from '@/lib/chatStore';
 import { checkDataRateLimit } from '@/lib/dataRateLimit';
+import { getClientIP } from '@/lib/security/request';
 
 export const dynamic = 'force-dynamic';
+
+const VISITOR_ID_REGEX = /^[A-Za-z0-9_-]{8,64}$/;
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const visitorId = searchParams.get('visitorId');
 
-    if (!visitorId) {
-      return NextResponse.json({ error: 'Missing visitorId' }, { status: 400 });
+    if (!visitorId || !VISITOR_ID_REGEX.test(visitorId)) {
+      return NextResponse.json({ error: 'Invalid or missing visitorId' }, { status: 400 });
     }
 
-    // Rate limit: 40 requests per minute, block for 1 minute
-    // Keeps headroom above the client polling cadence and focus refetches.
-    const rateLimit = await checkDataRateLimit(`chat_sync_${visitorId}`, 40, 60000, 60000);
+    // Rate limit per IP: 40 requests per minute, block for 1 minute
+    // Prevents attacker rotating visitorId to bypass rate limits.
+    const rateLimit = await checkDataRateLimit(
+      `chat_sync_ip_${getClientIP(request)}`,
+      40,
+      60000,
+      60000
+    );
     if (!rateLimit.allowed) {
       return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
     }

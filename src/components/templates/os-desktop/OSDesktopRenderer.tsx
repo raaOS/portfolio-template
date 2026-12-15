@@ -2,6 +2,7 @@
 
 import React from 'react';
 import HomeOSWrapper from '@/components/home/HomeOSWrapper';
+import type { ExperienceData } from '@/types/experience';
 import type { TemplateRendererProps } from '@/types/template';
 
 export default function OSDesktopRenderer({
@@ -11,16 +12,10 @@ export default function OSDesktopRenderer({
   const { site, about, projects, experiences, events, hardSkills, testimonials, contact, lastUpdated } = data;
 
   const experienceData = {
-    statistics: {
-      years: '5+',
-      projects: '20+',
-      designTools: '10+',
-      clientSatisfaction: '100%',
-    },
     workExperience: experiences || [],
     events: events || [],
     lastUpdated: lastUpdated || new Date().toISOString(),
-  };
+  } as unknown as ExperienceData;
 
   const hardSkillsData = {
     skills: hardSkills || [],
@@ -34,6 +29,7 @@ export default function OSDesktopRenderer({
 
   return (
     <main
+      id="main-content"
       role="main"
       aria-label="macOS Desktop Simulator"
       className="relative h-screen w-full overflow-hidden bg-[#050505]"

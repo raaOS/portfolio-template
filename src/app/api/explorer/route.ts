@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
 import { validateAdminRequest } from '@/lib/auth';
 import { explorerService } from '@/lib/services/explorerService';
 import { eventPageService } from '@/lib/services/eventPageService';
@@ -11,7 +12,54 @@ import {
   success,
   unauthorized,
 } from '@/lib/api-response';
-import type { ExplorerFolder } from '@/types/explorer';
+import type { ExplorerFolder, FileKind } from '@/types/explorer';
+
+const EXPLORER_ID_REGEX = /^[A-Za-z0-9_-]{1,128}$/;
+
+const createFolderSchema = z.object({
+  type: z.literal('folder').default('folder'),
+  name: z.string().trim().min(1, 'Folder name is required').max(200),
+  parentId: z.string().max(128).nullable().optional().default(null),
+});
+
+const createFileSchema = z.object({
+  type: z.literal('file'),
+  name: z.string().trim().min(1).max(200),
+  url: z.string().trim().min(1).max(2048),
+  fileType: z.string().trim().min(1).max(50),
+  parentId: z.string().max(128).nullable().optional().default(null),
+  previewUrl: z.string().max(2048).optional(),
+  thumbnailUrl: z.string().max(2048).optional(),
+  storageKey: z.string().max(512).optional(),
+  previewKey: z.string().max(512).optional(),
+  thumbnailKey: z.string().max(512).optional(),
+  mimeType: z.string().max(120).optional(),
+  originalName: z.string().max(255).optional(),
+  size: z.number().nonnegative().optional(),
+  metadata: z
+    .object({
+      width: z.number().optional(),
+      height: z.number().optional(),
+      duration: z.number().optional(),
+      extension: z.string(),
+      actualExtension: z.string().optional(),
+      ownedBy: z.enum(['explorer', 'external']).optional(),
+    })
+    .optional(),
+});
+
+const patchExplorerSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('rename'),
+    id: z.string().trim().min(1, 'ID is required').max(128),
+    name: z.string().trim().min(1, 'Name is required').max(200),
+  }),
+  z.object({
+    action: z.literal('move'),
+    id: z.string().trim().min(1, 'ID is required').max(128),
+    parentId: z.string().max(128).nullable().optional().default(null),
+  }),
+]);
 
 export const dynamic = 'force-dynamic';
 
@@ -54,51 +102,37 @@ export async function POST(request: NextRequest) {
       return unauthorized();
     }
 
-    const body = await request.json();
-    const { type = 'folder', parentId = null } = body;
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return badRequest('Invalid JSON body');
+    }
+
+    const type = (body as Record<string, unknown>).type ?? 'folder';
 
     if (type === 'folder') {
-      const { name } = body;
-      if (!name || typeof name !== 'string') return badRequest('Folder name is required');
-      const folder = await explorerService.createFolder(name, parentId);
+      const parsed = createFolderSchema.safeParse(body);
+      if (!parsed.success) {
+        const rawName = (body as Record<string, unknown>).name;
+        const msg =
+          typeof rawName !== 'string' || !rawName.trim()
+            ? 'Folder name is required'
+            : parsed.error.issues[0]?.message || 'Invalid folder payload';
+        return badRequest(msg);
+      }
+      const folder = await explorerService.createFolder(parsed.data.name, parsed.data.parentId);
       revalidatePath('/', 'layout');
       return created(folder, 'Folder created successfully');
     }
 
     if (type === 'file') {
-      const {
-        name,
-        url,
-        previewUrl,
-        thumbnailUrl,
-        fileType,
-        storageKey,
-        previewKey,
-        thumbnailKey,
-        mimeType,
-        originalName,
-        size,
-        metadata,
-      } = body;
-
-      if (!name || !url || !fileType) {
+      const parsed = createFileSchema.safeParse(body);
+      if (!parsed.success) {
         return badRequest('Missing required file information (name, url, or fileType)');
       }
 
       const file = await explorerService.createFile({
-        name: name as string,
-        url,
-        previewUrl,
-        thumbnailUrl,
-        storageKey,
-        previewKey,
-        thumbnailKey,
-        mimeType,
-        originalName,
-        fileType,
-        parentId,
-        size,
-        metadata,
+        ...parsed.data,
+        fileType: parsed.data.fileType as FileKind,
       });
       revalidatePath('/', 'layout');
       return created(file, 'File uploaded and registered successfully');
@@ -117,33 +151,35 @@ export async function PATCH(request: NextRequest) {
       return unauthorized();
     }
 
-    const body = await request.json();
-    const { action, id } = body;
-    if (!id || typeof id !== 'string') {
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return badRequest('Invalid JSON body');
+    }
+
+    const rawId = (body as Record<string, unknown>).id;
+    if (!rawId || typeof rawId !== 'string') {
       return badRequest('ID is required');
     }
 
-    if (action === 'rename') {
-      const { name } = body;
-      if (!name || typeof name !== 'string') {
-        return badRequest('Name is required');
-      }
-      const node = await explorerService.renameNode(id, name);
+    const rawAction = (body as Record<string, unknown>).action;
+    if (rawAction !== 'rename' && rawAction !== 'move') {
+      return badRequest('Invalid action');
+    }
+
+    const parsed = patchExplorerSchema.safeParse(body);
+    if (!parsed.success) {
+      return badRequest(parsed.error.issues[0]?.message || 'Invalid patch payload');
+    }
+
+    if (parsed.data.action === 'rename') {
+      const node = await explorerService.renameNode(parsed.data.id, parsed.data.name);
       revalidatePath('/', 'layout');
       return success(node, 'Node renamed successfully');
     }
 
-    if (action === 'move') {
-      const parentId = body.parentId ?? null;
-      if (parentId !== null && typeof parentId !== 'string') {
-        return badRequest('Target parentId must be a string or null');
-      }
-      const node = await explorerService.moveNode(id, parentId);
-      revalidatePath('/', 'layout');
-      return success(node, 'Node moved successfully');
-    }
-
-    return badRequest('Invalid action');
+    const node = await explorerService.moveNode(parsed.data.id, parsed.data.parentId);
+    revalidatePath('/', 'layout');
+    return success(node, 'Node moved successfully');
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (message === 'Node not found') return notFound(message);
@@ -170,6 +206,9 @@ export async function DELETE(request: NextRequest) {
 
     if (!id) {
       return badRequest('ID is required');
+    }
+    if (!EXPLORER_ID_REGEX.test(id)) {
+      return badRequest('Invalid ID format');
     }
 
     const result = await explorerService.deleteNode(id);

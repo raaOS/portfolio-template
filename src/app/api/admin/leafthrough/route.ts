@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SITE_ID } from '@/crud/shared/config';
 import { validateSiteMutationRequest } from '@/lib/admin/siteMutationAuth';
+import { requireTemplateEditorAccess } from '@/lib/templates/previewAccess';
 import { logAdminActivity } from '@/lib/services/auditLogger';
 import {
   MAGAZINE_MAX_JSON_BYTES,
@@ -26,6 +27,8 @@ export async function GET(request: NextRequest) {
     if (!actor) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    const accessDenied = await requireTemplateEditorAccess(SITE_ID, 'leafthrough');
+    if (accessDenied) return accessDenied;
 
     const state = await getMagazineState();
     return stateResponse(state);
@@ -46,6 +49,8 @@ export async function PUT(request: NextRequest) {
     if (!actor) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    const accessDenied = await requireTemplateEditorAccess(SITE_ID, 'leafthrough');
+    if (accessDenied) return accessDenied;
 
     const raw = await request.text();
     if (new TextEncoder().encode(raw).length > MAGAZINE_MAX_JSON_BYTES) {

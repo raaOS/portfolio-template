@@ -193,9 +193,13 @@ export async function DELETE(request: NextRequest) {
       return badRequest('Missing slug or commentId');
     }
 
+    if (context.data.siteId !== SITE_ID) {
+      return badRequest('Invalid siteId');
+    }
+
     const commentsRef = db.ref(buildCommentPath(context.data.siteId, context.data.slug));
     const snap = await commentsRef.once('value');
-    const projectComments = snap.val() || [];
+    const projectComments = snap.val<Comment[] | null>() || [];
     const updatedComments = removeCommentById(projectComments, commentId);
 
     await commentsRef.set(updatedComments);

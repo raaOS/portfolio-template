@@ -6,7 +6,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { seedDeployment, verifyDeployment } from '@/crud/shared/db/seed';
 import { checkDataRateLimit } from '@/lib/dataRateLimit';
+import { isOwnerMode } from '@/lib/ownerMode';
 import { getClientIP } from '@/lib/security/request';
+import { isStorefrontDeployment } from '@/lib/storefront';
 
 // SECURITY FIX (audit 2026-09-29): /api/setup harus tetap publik (first-time
 // onboarding), tapi tanpa limit endpoint ini bisa dipakai membanjiri scrypt
@@ -16,12 +18,12 @@ const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_BLOCK_MS = 30 * 60 * 1000;
 const GET_RATE_MAX = 30;
 
-// SECURITY FIX (audit): deployment managed service selalu punya env
-// CUSTOMER_SITE_ID (AGENTS.md §12) dan onboarding men-seed DB langsung lewat
-// portal PENGELOLA_KLIEN, bukan lewat /setup. Kalau POST tetap terbuka,
-// attacker bisa mengklaim site pada deployment yang DB-nya belum ada admin.
+// SECURITY FIX (audit): deployment managed service (CUSTOMER_SITE_ID) serta
+// deployment milik owner (OWNER_MODE / STOREFRONT) men-seed DB lewat jalur resmi,
+// bukan lewat /setup. Kalau POST tetap terbuka, attacker bisa mengklaim site
+// pada deployment yang DB-nya belum ada admin.
 function isManagedDeployment(): boolean {
-  return Boolean(process.env.CUSTOMER_SITE_ID?.trim());
+  return Boolean(process.env.CUSTOMER_SITE_ID?.trim()) || isOwnerMode() || isStorefrontDeployment();
 }
 
 export async function GET(request: NextRequest) {

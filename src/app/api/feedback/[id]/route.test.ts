@@ -214,4 +214,19 @@ describe('DELETE /api/feedback/[id]', () => {
     expect(body.message).toBe('Feedback deleted');
     expect(mocks.refRemove).toHaveBeenCalled();
   });
+
+  it('rejects path-traversal feedback id with 400 before touching D1', async () => {
+    mocks.validateAdminRequest.mockResolvedValue(true);
+
+    const request = new NextRequest('http://localhost/api/feedback/bad', {
+      method: 'DELETE',
+    });
+
+    const response = await DELETE(request, { params: Promise.resolve({ id: '../users/1' }) });
+    const body = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(body.error).toBe('Invalid feedback id');
+    expect(mocks.refMock).not.toHaveBeenCalled();
+  });
 });

@@ -90,14 +90,30 @@ export async function buildCategory({
     primaryPathsInPrefix.add(ref.storagePath);
 
     if (!includeVideoSidecars) continue;
+    if (
+      /-preview\.(mp4|webm|mov|m4v)$/i.test(ref.storagePath) ||
+      /\/video-previews\//i.test(ref.storagePath)
+    ) {
+      continue;
+    }
 
-    const match = ref.storagePath.match(/^(.*)\.(mp4|webm|mov)$/i);
+    const match = ref.storagePath.match(/^(.*)\.(mp4|webm|mov|m4v)$/i);
     if (!match) continue;
 
     const base = match[1];
     derivedSidecarPaths.add(`${base}-preview.mp4`);
     derivedSidecarPaths.add(`${base}.jpg`);
     derivedSidecarPaths.add(`${base}.webp`);
+
+    const projectVideoMatch = ref.storagePath.match(
+      /^(.*\/projects)\/videos\/(.+)\.(mp4|webm|mov|m4v)$/i
+    );
+    if (projectVideoMatch) {
+      const [, projectsRoot, nameBase] = projectVideoMatch;
+      derivedSidecarPaths.add(`${projectsRoot}/video-previews/${nameBase}.mp4`);
+      derivedSidecarPaths.add(`${projectsRoot}/video-posters/${nameBase}.jpg`);
+      derivedSidecarPaths.add(`${projectsRoot}/video-posters/${nameBase}.webp`);
+    }
   }
 
   const r2 = emptyCounts();

@@ -326,6 +326,7 @@ export default function AdminWindowFrame({ state, actions, children }: AdminWind
         {/* macOS traffic light buttons */}
         <div className="admin-window-buttons group">
           <button
+            type="button"
             className="admin-window-btn admin-window-btn-close"
             style={{
               width: 12,
@@ -348,6 +349,7 @@ export default function AdminWindowFrame({ state, actions, children }: AdminWind
               actions.closeWindow(state.id);
             }}
             title={isZone ? undefined : 'Tutup'}
+            aria-label={isZone ? undefined : `Tutup jendela ${state.title}`}
             disabled={isZone}
           >
             <svg
@@ -366,6 +368,7 @@ export default function AdminWindowFrame({ state, actions, children }: AdminWind
             </svg>
           </button>
           <button
+            type="button"
             className="admin-window-btn admin-window-btn-minimize"
             style={{
               width: 12,
@@ -388,6 +391,7 @@ export default function AdminWindowFrame({ state, actions, children }: AdminWind
               actions.minimizeWindow(state.id);
             }}
             title={isZone ? undefined : 'Minimize'}
+            aria-label={isZone ? undefined : `Perkecil jendela ${state.title}`}
             disabled={isZone}
           >
             <svg
@@ -401,6 +405,7 @@ export default function AdminWindowFrame({ state, actions, children }: AdminWind
             </svg>
           </button>
           <button
+            type="button"
             className="admin-window-btn admin-window-btn-maximize"
             style={{
               width: 12,
@@ -423,6 +428,9 @@ export default function AdminWindowFrame({ state, actions, children }: AdminWind
               actions.toggleMaximize(state.id);
             }}
             title={isZone ? undefined : isMax ? 'Restore' : 'Maximize'}
+            aria-label={
+              isZone ? undefined : `${isMax ? 'Pulihkan' : 'Perbesar'} jendela ${state.title}`
+            }
             disabled={isZone}
           >
             <svg

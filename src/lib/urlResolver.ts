@@ -12,6 +12,20 @@ export function resolveStorageUrl(url: string): string {
   return url;
 }
 
+const STORAGE_KEY_PREFIXES = ['assets/', 'temp/', 'sites/', 'orders/'] as const;
+
+function matchStoragePrefix(pathValue: string): string | null {
+  for (const prefix of STORAGE_KEY_PREFIXES) {
+    if (pathValue.startsWith(`r2/${prefix}`)) {
+      return pathValue.substring('r2/'.length);
+    }
+    if (pathValue.startsWith(prefix)) {
+      return pathValue;
+    }
+  }
+  return null;
+}
+
 /**
  * Extract an R2 object key from a public media URL/path for deletion.
  */
@@ -25,38 +39,20 @@ export function extractStoragePath(url: string): string | null {
   if (!clean) return null;
 
   try {
-    if (clean.startsWith('/r2/assets/') || clean.startsWith('/r2/temp/')) {
-      return clean.substring('/r2/'.length);
-    }
-
-    if (clean.startsWith('r2/assets/') || clean.startsWith('r2/temp/')) {
-      return clean.substring('r2/'.length);
-    }
-
-    if (clean.startsWith('/assets/') || clean.startsWith('/temp/')) {
-      return clean.substring(1);
-    }
-
-    if (clean.startsWith('assets/') || clean.startsWith('temp/')) {
-      return clean;
-    }
+    const trimmedLeadingSlash = clean.startsWith('/') ? clean.substring(1) : clean;
+    const directMatch = matchStoragePrefix(trimmedLeadingSlash);
+    if (directMatch) return directMatch;
 
     const urlObj = new URL(clean);
     const decodedPath = decodeURIComponent(urlObj.pathname.replace(/^\/+/, ''));
 
-    if (decodedPath.startsWith('r2/assets/') || decodedPath.startsWith('r2/temp/')) {
-      return decodedPath.substring('r2/'.length);
+    const exactUrlMatch = matchStoragePrefix(decodedPath);
+    if (exactUrlMatch) return exactUrlMatch;
+
+    for (const prefix of STORAGE_KEY_PREFIXES) {
+      const idx = decodedPath.indexOf(prefix);
+      if (idx >= 0) return decodedPath.slice(idx);
     }
-
-    if (decodedPath.startsWith('assets/') || decodedPath.startsWith('temp/')) {
-      return decodedPath;
-    }
-
-    const assetsIndex = decodedPath.indexOf('assets/');
-    if (assetsIndex >= 0) return decodedPath.slice(assetsIndex);
-
-    const tempIndex = decodedPath.indexOf('temp/');
-    if (tempIndex >= 0) return decodedPath.slice(tempIndex);
 
     return null;
   } catch {

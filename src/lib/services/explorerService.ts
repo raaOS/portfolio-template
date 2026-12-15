@@ -17,12 +17,15 @@ import {
   isR2StorageConfigured,
 } from '@/lib/r2Storage';
 import { extractStoragePath } from '@/lib/urlResolver';
+import { SITE_ID } from '@/crud/shared/config';
 import type { AnyExplorerNode, ExplorerFile, ExplorerFolder } from '@/types/explorer';
 import { v4 as uuidv4 } from 'uuid';
 
 const EXPLORER_ROOT_KEY = 'explorer';
-const EXPLORER_STORAGE_ROOT = 'assets/explorer';
-const LEGACY_EXPLORER_STORAGE_ROOT = 'assets/media/';
+const EXPLORER_STORAGE_ROOT =
+  SITE_ID === 'default-site' ? 'assets/explorer' : `sites/${SITE_ID}/explorer`;
+const LEGACY_EXPLORER_STORAGE_ROOT = 'assets/explorer/';
+const LEGACY_MEDIA_STORAGE_ROOT = 'assets/media/';
 const MAX_D1_WRITE_RETRIES = 8;
 
 export type ExplorerDeleteResult = {
@@ -176,14 +179,15 @@ function isStorageManagedByExplorer(file: ExplorerFile, key: string) {
     file.metadata?.ownedBy === 'explorer' ||
     Boolean(file.storageKey) ||
     key.startsWith(`${EXPLORER_STORAGE_ROOT}/`) ||
-    key.startsWith(LEGACY_EXPLORER_STORAGE_ROOT)
+    key.startsWith(LEGACY_EXPLORER_STORAGE_ROOT) ||
+    key.startsWith(LEGACY_MEDIA_STORAGE_ROOT)
   );
 }
 
 function deriveVideoSidecarKeys(mainKey: string) {
   const base = mainKey.replace(/\.(mp4|webm|mov)$/i, '');
   if (base === mainKey) return [];
-  return [`${base}-preview.mp4`, `${base}.jpg`];
+  return [`${base}-preview.mp4`, `${base}.jpg`, `${base}.webp`];
 }
 
 function collectFileStorageKeys(file: ExplorerFile) {
@@ -362,7 +366,8 @@ async function copyFileStorage(
     }
 
     if (sourceThumbnailKey && isStorageManagedByExplorer(file, sourceThumbnailKey)) {
-      const targetThumbnailKey = `${targetBase}.jpg`;
+      const thumbnailExtension = extensionFromKey(sourceThumbnailKey) || 'jpg';
+      const targetThumbnailKey = `${targetBase}.${thumbnailExtension}`;
       if (sourceThumbnailKey !== targetThumbnailKey) {
         await copyR2Object(sourceThumbnailKey, targetThumbnailKey);
         copiedKeys.push(targetThumbnailKey);

@@ -106,15 +106,22 @@ export default function LoaderManagerForm({
           aria-checked={config.enabled}
           disabled={isLoading}
           onClick={() => update({ enabled: !config.enabled })}
-          className={`relative inline-flex h-7 w-14 shrink-0 items-center rounded-full transition-colors ${
-            config.enabled ? 'bg-blue-600' : 'bg-gray-300'
-          } ${isLoading ? 'opacity-60' : ''}`}
+          className={`relative inline-flex h-11 w-14 shrink-0 items-center justify-center ${
+            isLoading ? 'opacity-60' : ''
+          }`}
         >
+          {/* Track terpisah agar min-height 44px global tidak mengubah bentuk pil. */}
           <span
-            className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
-              config.enabled ? 'translate-x-8' : 'translate-x-1'
+            className={`inline-flex h-7 w-14 items-center rounded-full transition-colors ${
+              config.enabled ? 'bg-blue-600' : 'bg-gray-300'
             }`}
-          />
+          >
+            <span
+              className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
+                config.enabled ? 'translate-x-8' : 'translate-x-1'
+              }`}
+            />
+          </span>
         </button>
       </div>
 

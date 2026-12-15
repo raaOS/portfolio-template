@@ -75,6 +75,14 @@ export default function MediaPickerModal({
         });
         if (!res.ok) return;
         const data = (await res.json()) as {
+          data?: {
+            nodes?: Array<{
+              type?: string;
+              fileType?: string;
+              name?: string;
+              url?: string;
+            }>;
+          };
           nodes?: Array<{
             type?: string;
             fileType?: string;
@@ -82,7 +90,8 @@ export default function MediaPickerModal({
             url?: string;
           }>;
         };
-        const nodes = Array.isArray(data.nodes) ? data.nodes : [];
+        const rawNodes = data.data?.nodes ?? data.nodes;
+        const nodes = Array.isArray(rawNodes) ? rawNodes : [];
         const imgs: MediaCandidate[] = [];
         for (const node of nodes) {
           if (node.type === 'file' && node.fileType === 'image' && node.url) {
@@ -93,7 +102,9 @@ export default function MediaPickerModal({
             });
           }
         }
-        setExplorerImages(imgs);
+        if (!controller.signal.aborted) {
+          setExplorerImages(imgs);
+        }
       } catch {
         // Explorer opsional — gambar dari projects/wallpaper tetap tersedia
       }

@@ -6,6 +6,7 @@ import {
   maskApiKey,
   callUniversalAiCompletion,
   testAiConnection,
+  siteAiConfigSchema,
   type SiteAiConfig,
 } from '../aiGatewayService';
 
@@ -122,6 +123,32 @@ describe('aiGatewayService', () => {
       );
     });
 
+    it('honors custom baseUrl and encodes model name for gemini provider', async () => {
+      const mockFetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: 'OK' }] } }],
+        }),
+      });
+      vi.stubGlobal('fetch', mockFetch);
+
+      await callUniversalAiCompletion({
+        configOverride: {
+          enabled: true,
+          provider: 'gemini',
+          apiKey: 'gemini-key',
+          baseUrl: 'https://gemini-proxy.example.com/v1beta/',
+          model: 'gemini-2.0-flash/exp?x=1',
+        },
+        messages: [{ role: 'user', content: 'Hi' }],
+      });
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        'https://gemini-proxy.example.com/v1beta/models/gemini-2.0-flash%2Fexp%3Fx%3D1:generateContent',
+        expect.anything()
+      );
+    });
+
     it('calls OpenAI-compatible endpoint (9router / Custom) with bearer auth and model', async () => {
       const mockFetch = vi.fn().mockResolvedValue({
         ok: true,
@@ -178,11 +205,11 @@ describe('aiGatewayService', () => {
       expect(res.latencyMs).toBeTypeOf('number');
     });
 
-    it('returns error when API call fails', async () => {
+    it('returns sanitized error when API call fails without leaking upstream body', async () => {
       const mockFetch = vi.fn().mockResolvedValue({
         ok: false,
         status: 401,
-        text: async () => 'Invalid API key provided',
+        text: async () => 'SECRET_INTERNAL_TRACE_XYZ',
       });
       vi.stubGlobal('fetch', mockFetch);
 
@@ -194,6 +221,56 @@ describe('aiGatewayService', () => {
 
       expect(res.success).toBe(false);
       expect(res.message).toContain('401');
+      expect(res.message).not.toContain('SECRET_INTERNAL_TRACE_XYZ');
     });
+  });
+
+  describe('siteAiConfigSchema SSRF / HTTPS validation', () => {
+    it.each([
+      'http://api.openai.com/v1',
+      'https://localhost:8080/v1',
+      'https://mybox.local/v1',
+      'https://metadata.internal/v1',
+      'https://127.0.0.1/v1',
+      'https://10.0.0.5/v1',
+      'https://192.168.1.10/v1',
+      'https://172.16.0.1/v1',
+      'https://172.31.255.1/v1',
+      'https://169.254.169.254/latest/meta-data',
+      'https://0.0.0.0/v1',
+      'https://[::1]/v1',
+      'https://[::]/v1',
+      'https://[::ffff:127.0.0.1]/v1',
+      'https://[::ffff:169.254.169.254]/v1',
+      'https://[fe80::1]/v1',
+      'https://[fc00::1]/v1',
+      'https://100.64.0.1/v1',
+      'https://100.127.255.254/v1',
+      'https://0x7f000001/v1',
+      'https://2130706433/v1',
+      'https://foo.localhost/v1',
+      'https://user:pass@api.openai.com/v1',
+    ])('rejects disallowed baseUrl %s', (badUrl) => {
+      const parsed = siteAiConfigSchema.safeParse({
+        enabled: true,
+        provider: 'custom',
+        apiKey: 'sk-test',
+        baseUrl: badUrl,
+      });
+      expect(parsed.success).toBe(false);
+    });
+
+    it.each(['', 'https://api.openai.com/v1', 'https://api.9router.com/v1'])(
+      'accepts valid baseUrl %s',
+      (goodUrl) => {
+        const parsed = siteAiConfigSchema.safeParse({
+          enabled: true,
+          provider: 'custom',
+          apiKey: 'sk-test',
+          baseUrl: goodUrl || undefined,
+        });
+        expect(parsed.success).toBe(true);
+      }
+    );
   });
 });

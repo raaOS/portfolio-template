@@ -209,3 +209,28 @@ export function buildDomainHandoverMessage(opts: { clientName: string; domain: s
     `Website kamu bisa dibuka di https://${opts.domain} (biasanya aktif dalam 5-15 menit). 🚀`,
   ].join('\n');
 }
+
+/**
+ * Perbarui URL website, admin, dan baris Custom Domain pada isi
+ * `SURAT_SERAH_TERIMA.txt` saat domain dipasang atau diganti.
+ */
+export function updateHandoverForCustomDomain(suratRaw: string, domain: string): string {
+  const nextWebsiteUrl = `https://${domain}`;
+  const nextAdminUrl = `${nextWebsiteUrl}/admin`;
+
+  let next = suratRaw
+    .replace(/• Alamat Website\s*:.*/, `• Alamat Website   : ${nextWebsiteUrl} (custom domain)`)
+    .replace(/• Alamat Admin\s*:.*/, `• Alamat Admin     : ${nextAdminUrl}`)
+    .replace(/(🌐 Website Kamu:\r?\n)[^\r\n]*/, `$1${nextWebsiteUrl}`)
+    .replace(/(🔐 Ruang Admin Pribadi[^\r\n]*:\r?\n)[^\r\n]*/, `$1${nextAdminUrl}`);
+
+  if (/• Custom Domain\s*:/.test(next)) {
+    next = next.replace(/• Custom Domain\s*:.*/, `• Custom Domain    : ${domain}`);
+  } else {
+    next = next.replace(
+      /(• Alamat Website\s*:.*)/,
+      `$1\n• Custom Domain    : ${domain}`
+    );
+  }
+  return next;
+}

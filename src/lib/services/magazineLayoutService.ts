@@ -17,7 +17,7 @@
  */
 import { SITE_ID } from '@/crud/shared/config';
 import { queryD1 } from '@/crud/shared/db/connection';
-import { getSiteSetting, setSiteSetting } from '@/crud/shared/settings/site';
+import { commitVersionedSiteSettings, getSiteSetting } from '@/crud/shared/settings/site';
 import { checkPublishable } from '@/lib/magazine/schema';
 import { safeParseMagazineDoc } from '@/lib/magazine/schema';
 import { createScaffoldDoc } from '@/lib/magazine/scaffold';
@@ -77,7 +77,7 @@ function findForeignMediaIssues(doc: MagazineDoc, siteId: string): string[] {
 
 async function readStoredDoc(key: string): Promise<MagazineDoc | null> {
   const raw = await getSiteSetting<unknown>(SITE_ID, key);
-  if (raw == null) return null;
+  if (raw === null || raw === undefined) return null;
   const parsed = safeParseMagazineDoc(raw);
   if (!parsed.ok) {
     console.warn(`[magazineLayoutService] Dokumen tersimpan tidak valid (${key}):`, parsed.issues);
@@ -122,10 +122,24 @@ export async function getMagazineState(): Promise<MagazineState> {
 
   const scaffold = createScaffoldDoc({ siteName: await readSiteName() });
   const nextVersion = version + 1;
-  await Promise.all([
-    setSiteSetting(SITE_ID, MAGAZINE_SETTING_KEYS.draft, scaffold),
-    setSiteSetting(SITE_ID, MAGAZINE_SETTING_KEYS.version, nextVersion),
-  ]);
+  const committed = await commitVersionedSiteSettings({
+    siteId: SITE_ID,
+    versionKey: MAGAZINE_SETTING_KEYS.version,
+    expectedVersion: version,
+    nextVersion,
+    entries: [{ key: MAGAZINE_SETTING_KEYS.draft, value: scaffold }],
+  });
+
+  if (!committed) {
+    const [latestDraft, latestPublished, latestVersion] = await Promise.all([
+      readStoredDoc(MAGAZINE_SETTING_KEYS.draft),
+      readStoredDoc(MAGAZINE_SETTING_KEYS.published),
+      readVersion(),
+    ]);
+    if (latestDraft) {
+      return { draft: latestDraft, published: latestPublished, version: latestVersion };
+    }
+  }
 
   return { draft: scaffold, published, version: nextVersion };
 }
@@ -167,11 +181,17 @@ export async function saveMagazineDraft(
     return { ok: false, status: 409, error: VERSION_CONFLICT_MESSAGE };
   }
 
-  const nextVersion = version + 1;
-  await Promise.all([
-    setSiteSetting(SITE_ID, MAGAZINE_SETTING_KEYS.draft, parsed.doc),
-    setSiteSetting(SITE_ID, MAGAZINE_SETTING_KEYS.version, nextVersion),
-  ]);
+  const nextVersion = baseVersion + 1;
+  const committed = await commitVersionedSiteSettings({
+    siteId: SITE_ID,
+    versionKey: MAGAZINE_SETTING_KEYS.version,
+    expectedVersion: baseVersion,
+    nextVersion,
+    entries: [{ key: MAGAZINE_SETTING_KEYS.draft, value: parsed.doc }],
+  });
+  if (!committed) {
+    return { ok: false, status: 409, error: VERSION_CONFLICT_MESSAGE };
+  }
 
   return {
     ok: true,
@@ -210,11 +230,17 @@ export async function publishMagazine(baseVersion: number): Promise<MagazineMuta
     };
   }
 
-  const nextVersion = version + 1;
-  await Promise.all([
-    setSiteSetting(SITE_ID, MAGAZINE_SETTING_KEYS.published, draft),
-    setSiteSetting(SITE_ID, MAGAZINE_SETTING_KEYS.version, nextVersion),
-  ]);
+  const nextVersion = baseVersion + 1;
+  const committed = await commitVersionedSiteSettings({
+    siteId: SITE_ID,
+    versionKey: MAGAZINE_SETTING_KEYS.version,
+    expectedVersion: baseVersion,
+    nextVersion,
+    entries: [{ key: MAGAZINE_SETTING_KEYS.published, value: draft }],
+  });
+  if (!committed) {
+    return { ok: false, status: 409, error: VERSION_CONFLICT_MESSAGE };
+  }
 
   return {
     ok: true,
@@ -250,11 +276,17 @@ export async function resetMagazine(
     nextDraft = createScaffoldDoc({ siteName: await readSiteName() });
   }
 
-  const nextVersion = version + 1;
-  await Promise.all([
-    setSiteSetting(SITE_ID, MAGAZINE_SETTING_KEYS.draft, nextDraft),
-    setSiteSetting(SITE_ID, MAGAZINE_SETTING_KEYS.version, nextVersion),
-  ]);
+  const nextVersion = baseVersion + 1;
+  const committed = await commitVersionedSiteSettings({
+    siteId: SITE_ID,
+    versionKey: MAGAZINE_SETTING_KEYS.version,
+    expectedVersion: baseVersion,
+    nextVersion,
+    entries: [{ key: MAGAZINE_SETTING_KEYS.draft, value: nextDraft }],
+  });
+  if (!committed) {
+    return { ok: false, status: 409, error: VERSION_CONFLICT_MESSAGE };
+  }
 
   return {
     ok: true,

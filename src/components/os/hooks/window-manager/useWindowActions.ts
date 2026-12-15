@@ -65,7 +65,7 @@ export function useWindowActions({
         if (overrideContent !== undefined) {
           return overrideContent;
         }
-        if (windowState?.content != null) {
+        if (windowState?.content !== null && windowState?.content !== undefined) {
           return windowState.content;
         }
         return windowState?.contentFactory ? windowState.contentFactory() : null;

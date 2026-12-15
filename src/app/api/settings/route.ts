@@ -8,10 +8,10 @@ import {
   normalizeBannedWords,
 } from '@/lib/services/bannedWordsService';
 
-export async function getSettingsData() {
+export async function getSettingsData(): Promise<Record<string, unknown> & { bannedWords: string[] }> {
   try {
     const snap = await db.ref('settings').once('value');
-    const data = snap.val();
+    const data = snap.val<{ bannedWords?: string[]; [key: string]: unknown } | null>();
     if (!data || !data.bannedWords || data.bannedWords.length === 0) {
       return { ...data, bannedWords: [...BANNED_WORDS_DEFAULTS] };
     }

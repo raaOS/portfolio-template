@@ -151,5 +151,17 @@ describe('/api/hard-skills/concepts', () => {
       expect(body.concept.isActive).toBe(false);
       expect(body.concept.order).toBe(5);
     });
+
+    it('rejects oversized title with 400', async () => {
+      validateSiteMutationRequestMock.mockResolvedValue({ role: 'admin' });
+      const request = new NextRequest('http://localhost/api/hard-skills/concepts', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ title: 'a'.repeat(201), description: 'Desc' }),
+      });
+      const response = await POST(request);
+      expect(response.status).toBe(400);
+      expect(conceptServiceMock.createConcept).not.toHaveBeenCalled();
+    });
   });
 });

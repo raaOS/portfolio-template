@@ -22,6 +22,7 @@
  */
 import { queryD1 } from '@/lib/cloudflareD1';
 import { BASE_PRICE } from '@/constants/pricing';
+import { normalizeWhatsAppNumber } from '@/utils/whatsappLink';
 import {
   DEFAULT_BUNDLE_TIERS,
   normalizeBundleTiers,
@@ -95,16 +96,19 @@ export function normalizeWhatsappNumber(value: unknown): {
   value: string;
 } {
   if (value === null || value === undefined) return { valid: true, value: '' };
-  const digits = String(value).replace(/\D/g, '');
-  if (digits.length === 0) return { valid: true, value: '' };
-  if (digits.length < 8 || digits.length > 15) {
+  const raw = String(value).trim();
+  if (!raw || raw.replace(/\D/g, '').length === 0) {
+    return { valid: true, value: '' };
+  }
+  const normalized = normalizeWhatsAppNumber(raw);
+  if (!normalized) {
     return {
       valid: false,
       error: 'Nomor WhatsApp harus 8–15 digit (contoh: 6281234567890).',
       value: '',
     };
   }
-  return { valid: true, value: digits };
+  return { valid: true, value: normalized };
 }
 
 /** Bersihkan cache nomor WA (dipakai unit test; `updateOwnerWhatsapp` memanggil ini otomatis). */

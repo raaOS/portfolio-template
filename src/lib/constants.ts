@@ -136,13 +136,20 @@ export const TRANSITIONS = {
  * WAJIB sama dengan entri teratas CHANGELOG.md — dijaga test
  * `src/lib/constants.test.ts` supaya tidak pernah melenceng.
  */
-export const APP_VERSION = '1.4.5';
+export const APP_VERSION = '1.5.3';
 
 /**
  * Canonical site URL — used as fallback when NEXT_PUBLIC_SITE_URL is not set.
  * Centralized here to avoid contradictory fallback values across modules.
  */
 export const DEFAULT_SITE_URL = 'https://makeitbetter.my.id';
+
+/**
+ * Centralized fallback contact defaults for storefront UI / SEO.
+ * Client sites should configure their own contact via admin / env.
+ */
+export const DEFAULT_SUPPORT_EMAIL =
+  process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || 'support@makeitbetter.my.id';
 
 const LOOPBACK_BASE_URL = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
 

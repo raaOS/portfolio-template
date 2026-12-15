@@ -41,7 +41,12 @@ export function loadPositions(): Partial<PositionData> {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) return JSON.parse(saved);
-  } catch {}
+  } catch (error) {
+    // Best-effort: localStorage bisa diblokir (private mode / quota) atau berisi JSON rusak.
+    if (process.env.NODE_ENV === 'development') {
+      console.debug('[positionSync] Gagal membaca posisi dari localStorage:', error);
+    }
+  }
   return {};
 }
 
@@ -66,7 +71,12 @@ export function savePositions(data: Partial<PositionData>) {
       notes: { ...current.notes, ...data.notes },
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
-  } catch {}
+  } catch (error) {
+    // Best-effort: abaikan gagal tulis (storage full / private mode).
+    if (process.env.NODE_ENV === 'development') {
+      console.debug('[positionSync] Gagal menyimpan posisi ke localStorage:', error);
+    }
+  }
 }
 
 // Clear visitor positions (called when admin saves new template).
@@ -77,7 +87,12 @@ export function clearVisitorPositions() {
     // Legacy key — remove if it still exists from older versions
     clearVisitorDesktopSession();
     sessionStorage.removeItem('portfolio-os-session-positions');
-  } catch {}
+  } catch (error) {
+    // Best-effort: sessionStorage bisa tidak tersedia di mode privasi.
+    if (process.env.NODE_ENV === 'development') {
+      console.debug('[positionSync] Gagal membersihkan posisi sesi:', error);
+    }
+  }
 }
 
 // Get position window

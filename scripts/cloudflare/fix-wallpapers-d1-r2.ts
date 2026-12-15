@@ -52,7 +52,14 @@ async function main() {
   }
 
   console.log('--- 2. Updating D1 app_kv wallpaperConfig ---');
-  const d1Query = async (sql: string, params: any[] = []) => {
+  interface D1QueryResponse<T = Record<string, unknown>> {
+    success?: boolean;
+    result?: Array<{ results?: T[] }>;
+  }
+  const d1Query = async <T = Record<string, unknown>>(
+    sql: string,
+    params: Array<string | number | boolean | null> = []
+  ): Promise<D1QueryResponse<T>> => {
     const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${acc}/d1/database/${db}/query`, {
       method: 'POST',
       headers: {
@@ -61,12 +68,25 @@ async function main() {
       },
       body: JSON.stringify({ sql, params })
     });
-    return res.json() as Promise<any>;
+    return res.json() as Promise<D1QueryResponse<T>>;
   };
 
-  const getRes = await d1Query("SELECT key, value FROM app_kv WHERE key IN ('content_default-site', 'content')");
-  for (const row of getRes.result[0].results) {
-    const content = JSON.parse(row.value);
+  const getRes = await d1Query<{ key: string; value: string }>(
+    "SELECT key, value FROM app_kv WHERE key IN ('content_default-site', 'content')"
+  );
+  for (const row of getRes.result?.[0]?.results ?? []) {
+    const content = JSON.parse(row.value) as {
+      about?: {
+        wallpaperConfig?: {
+          activeWallpaperId?: string;
+          collection?: Array<{ id?: string; [key: string]: unknown }>;
+          blur?: number;
+          [key: string]: unknown;
+        };
+        [key: string]: unknown;
+      };
+      [key: string]: unknown;
+    };
     const existingCollection = content.about?.wallpaperConfig?.collection || [];
 
     // Nama + url mengikuti kondisi D1 (lihat `fix-wallpaper-statics.ts`):
@@ -87,7 +107,7 @@ async function main() {
     ];
 
     const filteredCollection = existingCollection.filter(
-      (w: any) => !defaultWallpapers.some((dw) => dw.id === w.id)
+      (w) => !defaultWallpapers.some((dw) => dw.id === w.id)
     );
 
     const newCollection = [...defaultWallpapers, ...filteredCollection];
@@ -95,7 +115,7 @@ async function main() {
     // Guard rerun (2026-09-28): jangan reset pilihan wallpaper aktif & blur
     // customer — hanya isi default kalau belum ada. (Sebelumnya hardcode
     // activeWallpaperId → wallpaper aktif balik ke gambar statis saat rerun.)
-    const prevConfig = content.about.wallpaperConfig || {};
+    const prevConfig = content.about?.wallpaperConfig || {};
     content.about = content.about || {};
     content.about.wallpaperConfig = {
       ...prevConfig,

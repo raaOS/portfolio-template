@@ -107,7 +107,7 @@ export async function getBannedWords(): Promise<string[]> {
     }
     // Fallback: cek root settings object kalau sub-key tidak ada
     const rootSnap = await db.ref('settings').once('value');
-    const settings = rootSnap.val();
+    const settings = rootSnap.val<{ bannedWords?: unknown } | null>();
     if (settings?.bannedWords && Array.isArray(settings.bannedWords)) {
       const words = normalizeBannedWords(settings.bannedWords);
       cached = { words, loadedAt: Date.now() };

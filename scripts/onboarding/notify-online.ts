@@ -19,6 +19,7 @@
  * Sengaja TIDAK dipanggil pada mode update batch `cloud-manager.ts`
  * (deploy ulang site yang sudah online = bukan momen "sudah online" pertama).
  */
+import { DEFAULT_SUPPORT_EMAIL, getPublicBaseUrl } from '../../src/lib/constants';
 import { loadProductEnv } from '../cloudflare/product-env';
 import { getCurrentD1DatabaseId, queryD1ForDatabase } from '../cloudflare/backup-common';
 
@@ -112,11 +113,16 @@ export async function listPurchasedTemplates(slug: string): Promise<PurchasedTem
     const databaseId = getCurrentD1DatabaseId();
     if (!databaseId) return [];
 
-    let items: Array<{ template_id: string; final_price: number }> = [];
+    const byTemplate = new Map<string, number | null>();
+    const orderIdsWithItems = new Set<string>();
     try {
-      items = await queryD1ForDatabase<{ template_id: string; final_price: number }>(
+      const itemRows = await queryD1ForDatabase<{
+        order_id: string;
+        template_id: string;
+        final_price: number;
+      }>(
         databaseId,
-        `SELECT i.template_id AS template_id, i.final_price AS final_price
+        `SELECT i.order_id AS order_id, i.template_id AS template_id, i.final_price AS final_price
            FROM order_items i
            JOIN orders o ON o.id = i.order_id
           WHERE o.desired_slug = ?
@@ -124,32 +130,31 @@ export async function listPurchasedTemplates(slug: string): Promise<PurchasedTem
           ORDER BY o.created_at ASC`,
         [slug]
       );
+      for (const item of itemRows) {
+        if (item?.order_id) orderIdsWithItems.add(item.order_id);
+        if (!item?.template_id) continue;
+        const price = Number(item.final_price);
+        byTemplate.set(item.template_id, Number.isFinite(price) ? price : null);
+      }
     } catch {
-      // Tabel `order_items` belum ada di database owner lama — pakai fallback.
-      items = [];
+      // Tabel `order_items` belum ada di database owner lama — pakai fallback `orders`.
     }
 
-    const byTemplate = new Map<string, number | null>();
-    for (const item of items) {
-      if (!item?.template_id) continue;
-      const price = Number(item.final_price);
-      byTemplate.set(item.template_id, Number.isFinite(price) ? price : null);
-    }
-    if (byTemplate.size > 0) {
-      return Array.from(byTemplate, ([templateId, price]) => ({ templateId, price }));
-    }
-
-    const legacy = await queryD1ForDatabase<{ template_id: string | null }>(
+    const legacyOrders = await queryD1ForDatabase<{ id: string; template_id: string | null }>(
       databaseId,
-      `SELECT template_id FROM orders
+      `SELECT id, template_id FROM orders
         WHERE desired_slug = ?
           AND status = 'activated'
-        ORDER BY created_at DESC
-        LIMIT 1`,
+        ORDER BY created_at ASC`,
       [slug]
     );
-    const main = legacy[0]?.template_id;
-    return main ? [{ templateId: main, price: null }] : [];
+    for (const row of legacyOrders) {
+      if (orderIdsWithItems.has(row.id)) continue;
+      if (!row.template_id || byTemplate.has(row.template_id)) continue;
+      byTemplate.set(row.template_id, null);
+    }
+
+    return Array.from(byTemplate, ([templateId, price]) => ({ templateId, price }));
   } catch {
     return [];
   }
@@ -234,6 +239,10 @@ export async function sendWebsiteOnlineEmail(params: {
   const urlHtml = escapeHtml(websiteUrl);
   const orderIdHtml = escapeHtml(order.id);
   const slugHtml = escapeHtml(slug);
+  const legalBase = getPublicBaseUrl();
+  const legalBaseHtml = escapeHtml(legalBase);
+  const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || DEFAULT_SUPPORT_EMAIL;
+  const supportEmailHtml = escapeHtml(supportEmail);
 
   try {
     const res = await fetch('https://api.resend.com/emails', {
@@ -263,6 +272,10 @@ export async function sendWebsiteOnlineEmail(params: {
           '',
           'Simpan email ini sebagai bukti serah terima.',
           '',
+          `Kontak resmi: ${supportEmail}`,
+          `Syarat & Ketentuan: ${legalBase}/syarat-ketentuan`,
+          `Kebijakan Privasi: ${legalBase}/kebijakan-privasi`,
+          '',
           '— Make it Better Studio',
         ].join('\n'),
         html: [
@@ -279,6 +292,7 @@ export async function sendWebsiteOnlineEmail(params: {
           `<p style="font-size:13px;color:#334155;margin:16px 0 0">Akses login pengaturan website (panel <code>/admin</code>) kami serahkan lewat WhatsApp.</p>`,
           `<p style="font-size:13px;color:#334155;margin:8px 0 0">Butuh penyesuaian konten (judul, proyek, foto, kontak)? Balas email ini atau kabari lewat WhatsApp — kami siap membantu.</p>`,
           `<p style="font-size:11px;color:#94a3b8;margin:16px 0 0">Simpan email ini sebagai bukti serah terima.</p>`,
+          `<p style="font-size:11px;color:#94a3b8;margin:12px 0 0">Make it Better Studio · <a href="mailto:${supportEmailHtml}" style="color:#64748b;text-decoration:underline">${supportEmailHtml}</a> · <a href="${legalBaseHtml}/syarat-ketentuan" style="color:#64748b;text-decoration:underline">Syarat &amp; Ketentuan</a> · <a href="${legalBaseHtml}/kebijakan-privasi" style="color:#64748b;text-decoration:underline">Kebijakan Privasi</a></p>`,
           `</div>`,
         ].join(''),
       }),

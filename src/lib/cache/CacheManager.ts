@@ -221,7 +221,9 @@ export class CacheManager {
     }
 
     if (lruKey) {
-      console.log(`[${this.label}] LRU evicting key: ${lruKey}`);
+      if (process.env.NODE_ENV !== 'production') {
+        console.log(`[${this.label}] LRU evicting key: ${lruKey}`);
+      }
       this.store.delete(lruKey);
       if (this.enableMetrics) this.evictions++;
     }

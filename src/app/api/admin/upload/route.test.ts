@@ -55,6 +55,10 @@ vi.mock('@/lib/auth', () => ({
   validateAdminRequest: validateAdminMock,
 }));
 
+vi.mock('@/lib/admin/siteMutationAuth', () => ({
+  validateSiteMutationRequest: validateAdminMock,
+}));
+
 vi.mock('@/lib/r2Storage', () => ({
   buildR2PublicUrl: buildR2PublicUrlMock,
   deleteFromR2: deleteFromR2Mock,
@@ -325,6 +329,22 @@ describe('/api/upload', () => {
       expect(uploadToR2Mock).not.toHaveBeenCalled();
     });
 
+    it('rejects cross-site upload when validateSiteMutationRequest returns null', async () => {
+      validateAdminMock.mockImplementation(async (_req: unknown, siteId?: string) =>
+        siteId === 'other-site' ? null : { role: 'admin' }
+      );
+      resolveSiteIdMock.mockResolvedValue('other-site');
+
+      const req = buildRequestWithFormData({
+        name: 'test.png',
+        type: 'image/png',
+        data: new Uint8Array(10),
+      });
+      const response = await POST(req as never);
+      expect(response.status).toBe(401);
+      expect(uploadToR2Mock).not.toHaveBeenCalled();
+    });
+
     it('skips quota enforcement for default-site legacy layout', async () => {
       validateAdminMock.mockResolvedValue(true);
       resolveSiteIdMock.mockResolvedValue('default-site');
@@ -389,6 +409,37 @@ describe('/api/upload', () => {
       expect(response.status).toBe(200);
       expect(body.success).toBe(true);
       expect(deleteFromR2Mock).toHaveBeenCalledWith('assets/media/old-file.png');
+    });
+
+    it.each([
+      'sites/other-site/media/pic.png',
+      'sites/default-site/backups/db.json',
+      'assets/../secrets.json',
+      'assets\\media\\pic.png',
+    ])('rejects traversal, backup, and cross-site delete path %s', async (badPath) => {
+      validateAdminMock.mockResolvedValue(true);
+
+      const request = new NextRequest(
+        `http://localhost/api/upload?path=${encodeURIComponent(badPath)}`
+      );
+      const response = await DELETE(request as never);
+
+      expect(response.status).toBe(403);
+      expect(deleteFromR2Mock).not.toHaveBeenCalled();
+    });
+
+    it('rejects folder traversal in POST', async () => {
+      validateAdminMock.mockResolvedValue(true);
+
+      const sp = new URLSearchParams({ folder: '../etc' });
+      const req = buildRequestWithFormData(
+        { name: 'photo.png', type: 'image/png', data: new Uint8Array(100) },
+        sp
+      );
+      const response = await POST(req as never);
+
+      expect(response.status).toBe(403);
+      expect(uploadToR2Mock).not.toHaveBeenCalled();
     });
   });
 });

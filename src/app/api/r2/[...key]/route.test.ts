@@ -81,6 +81,41 @@ describe('/api/r2/[...key]', () => {
       expect(response.status).toBe(404);
     });
 
+    it('returns 400 for malformed percent-encoding in key', async () => {
+      isConfiguredMock.mockReturnValue(true);
+      const request = new NextRequest('http://localhost/api/r2/assets/%E0%A4%A');
+      const ctx = { params: Promise.resolve({ key: ['assets', '%E0%A4%A'] }) };
+
+      const response = await GET(request, ctx);
+      expect(response.status).toBe(400);
+      expect(getObjectMock).not.toHaveBeenCalled();
+    });
+
+    it('forces attachment and CSP sandbox for SVG content-type with charset', async () => {
+      isConfiguredMock.mockReturnValue(true);
+      const mockBody = {
+        transformToWebStream: () =>
+          new ReadableStream({
+            start(c) {
+              c.close();
+            },
+          }),
+      };
+      getObjectMock.mockResolvedValue({
+        ContentType: 'image/svg+xml; charset=utf-8',
+        ContentLength: 100,
+        Body: mockBody,
+      });
+
+      const request = new NextRequest('http://localhost/api/r2/assets/icons-library/logo.svg');
+      const ctx = { params: Promise.resolve({ key: ['assets', 'icons-library', 'logo.svg'] }) };
+
+      const response = await GET(request, ctx);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-disposition')).toBe('attachment');
+      expect(response.headers.get('content-security-policy')).toContain("default-src 'none'");
+    });
+
     it.each([
       ['ffmpeg-core.wasm', 'application/wasm'],
       ['ffmpeg-core.js', 'application/javascript; charset=utf-8'],

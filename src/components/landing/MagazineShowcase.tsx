@@ -138,18 +138,6 @@ function FallbackGrid({ images }: { images: MagazineImage[] }) {
   );
 }
 
-const SR_ONLY: React.CSSProperties = {
-  position: 'absolute',
-  width: 1,
-  height: 1,
-  padding: 0,
-  margin: -1,
-  overflow: 'hidden',
-  clip: 'rect(0, 0, 0, 0)',
-  whiteSpace: 'nowrap',
-  border: 0,
-};
-
 export default function MagazineShowcase({
   images,
   background = 'transparent',
@@ -360,7 +348,7 @@ export default function MagazineShowcase({
     return (
       <>
         <FallbackGrid images={images} />
-        <nav aria-label="Pilih template" style={SR_ONLY}>
+        <nav aria-label="Pilih template" className="sr-only">
           {images.map((img, i) => (
             <button key={img.src} type="button" onClick={() => openDemo(img)}>
               {altOf(img) || `Template ${i + 1}`}
@@ -816,7 +804,7 @@ export default function MagazineShowcase({
           );
         })()}
       </div>
-      <nav aria-label="Pilih template" style={SR_ONLY}>
+      <nav aria-label="Pilih template" className="sr-only">
         {images.map((img, i) => (
           <button key={img.src} type="button" onClick={() => openDemo(img)}>
             {altOf(img) || `Template ${i + 1}`}

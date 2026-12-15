@@ -3,11 +3,11 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Link } from 'next-view-transitions';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Search, Wifi, Volume2 } from 'lucide-react';
-import { useAnalytics } from '@/hooks/useAnalytics';
+import { Wifi, Volume2 } from 'lucide-react';
 import { useOSOverlays } from '@/components/os/context/OSSystemContext';
 import { markBack } from '@/lib/navigationDirection';
 import dynamic from 'next/dynamic';
+import type { LottieRefCurrentProps } from 'lottie-react';
 import { useReducedMotion } from 'motion/react';
 import logoAnimationData from '../../../public/lottie/mata.json';
 import LanguageSwitch from './LanguageSwitch';
@@ -24,22 +24,21 @@ const Header: React.FC = () => {
   const [currentTime, setCurrentTime] = useState<Date | null>(null);
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { trackEvent } = useAnalytics();
   const { setShowControlCenter, showCalendar, setShowCalendar } = useOSOverlays();
   const { dictionary: t, meta } = useLanguage();
 
   const prefersReducedMotion = useReducedMotion();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const lottieRef = useRef<any>(null);
+  const lottieRef = useRef<LottieRefCurrentProps | null>(null);
 
   const isPrintMode = searchParams.get('print') === 'true';
   const projectsHref = buildTenantProjectsHref(pathname);
   const homeHref = buildTenantHomeHref(pathname);
 
   useEffect(() => {
-    const instance = lottieRef.current;
     return () => {
-      instance?.destroy?.();
+      // Lottie dimuat async via next/dynamic, jadi ref baru terisi setelah mount.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      lottieRef.current?.destroy?.();
     };
   }, []);
 
@@ -151,17 +150,6 @@ const Header: React.FC = () => {
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         <LanguageSwitch className="hidden sm:inline-grid" />
         <div className="flex items-center gap-3 text-black/80">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              trackEvent('header_search_click', { page: pathname });
-            }}
-            aria-label={t.header.search}
-            className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
-          >
-            <Search size={14} className="transition-colors hover:text-black" />
-          </button>
           <button
             type="button"
             onClick={() => setShowControlCenter(true)}

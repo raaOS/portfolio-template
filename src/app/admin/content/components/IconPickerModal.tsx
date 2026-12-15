@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Check, Search, Loader2, Image as ImageIcon, RotateCcw } from 'lucide-react';
 import AdminFileUpload from '@/app/admin/components/AdminFileUpload';
@@ -25,6 +25,7 @@ export default function IconPickerModal({
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   const [selectedUrl, setSelectedUrl] = useState<string | null>(null);
+  const selectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { csrfToken } = useAdminAuth();
   const { confirm } = useConfirm();
   const { showError } = useToast();
@@ -32,20 +33,27 @@ export default function IconPickerModal({
   useEffect(() => {
     if (!isOpen) return;
 
+    const controller = new AbortController();
     const fetchIcons = async () => {
       setLoading(true);
       try {
-        const res = await fetch(`/api/admin/icons?v=${Date.now()}`);
+        const res = await fetch(`/api/admin/icons?v=${Date.now()}`, { signal: controller.signal });
         const data = await res.json();
-        if (data.icons) setIcons(data.icons);
+        if (!controller.signal.aborted && data.icons) {
+          setIcons(data.icons);
+        }
       } catch (e) {
+        if ((e as Error)?.name === 'AbortError') return;
         console.error('Failed to fetch icons', e);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     };
 
-    fetchIcons();
+    void fetchIcons();
+    return () => controller.abort();
   }, [isOpen, refreshTrigger]);
 
   // Handle ESC key
@@ -57,11 +65,22 @@ export default function IconPickerModal({
     return () => window.removeEventListener('keydown', handleEsc);
   }, [onClose]);
 
+  useEffect(() => {
+    return () => {
+      if (selectTimerRef.current) {
+        clearTimeout(selectTimerRef.current);
+        selectTimerRef.current = null;
+      }
+    };
+  }, []);
+
   const handleIconClick = (url: string) => {
     if (selectedUrl) return; // Prevent double clicks
     setSelectedUrl(url);
+    if (selectTimerRef.current) clearTimeout(selectTimerRef.current);
     // Delay to show animation
-    setTimeout(() => {
+    selectTimerRef.current = setTimeout(() => {
+      selectTimerRef.current = null;
       onSelect(url);
       setSelectedUrl(null); // Reset for next time
     }, 300);

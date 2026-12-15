@@ -46,14 +46,28 @@ Removed: `FEATURE_CLIENT_DASHBOARD` and `FEATURE_MASTER_DASHBOARD` are **no long
 - `STORAGE_MB`
 - `MEDIA_PER_PROJECT`
 
+## Deployment Role & Owner Mode
+
+- `CUSTOMER_SITE_ID` (site identifier for the managed deployment; set per client deployment in `deployClient()`, e.g. equal to `CUSTOMER_SLUG`)
+- `STOREFRONT` (`"true"` only on the owner's storefront build so `/` renders the sales landing page; client builds force-blank this fail-closed)
+- `OWNER_MODE` (`"true"` only on the owner's own deployment to enable `ownerOnly` admin routes such as `/api/admin/pricing`, `/api/admin/orders`, `/api/admin/sites`; client builds force `"false"`)
+- `NEXT_PUBLIC_OWNER_MODE` (client bundle mirror of `OWNER_MODE`; always set to the same value, forced `"false"` on client builds)
+
 ## Product Optional
 
 These are platform-owned product integrations, not personal portfolio integrations.
 
 - `AI_PROVIDER`
 - `AI_API_KEY`
+- `AI_BASE_URL` (optional custom base URL override for the configured AI provider)
+- `AI_MODEL` (optional default model name override for the configured AI provider)
+- `TELEGRAM_BOT_TOKEN` (optional owner Telegram admin bot token for order notifications & 1-click actions)
+- `TELEGRAM_ADMIN_CHAT_ID` (optional owner Telegram chat ID for billing/order notifications)
+- `TELEGRAM_BOT_SECRET` (optional webhook secret header validation for Telegram bot webhook)
+- `ADMIN_WHATSAPP` (optional owner WhatsApp number `628xx` used by onboarding portal to seed `platform_settings.owner_whatsapp` into client D1)
 - Additional notification-specific variables if another provider is added later.
 - `CLOUDFLARE_R2_BINDING` (default `MEDIA_BUCKET`; only needed if the Worker binding name differs from `wrangler.jsonc`)
+- `NEXT_PUBLIC_ADMIN_WA` (optional fallback WhatsApp number for owner/storefront order flow when `platform_settings.owner_whatsapp` is empty in D1; client sites do not need this)
 
 ## Owner Portal Local Only (never deploy to client)
 

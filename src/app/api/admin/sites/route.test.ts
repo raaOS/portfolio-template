@@ -198,7 +198,7 @@ describe('GET /api/admin/sites', () => {
     const body = await response.json();
 
     expect(response.status).toBe(500);
-    expect(body.error).toBe('D1 down');
+    expect(body.error).toBe('Failed to load sites');
   });
 
   it('creates a new site with normalized slug and default quota', async () => {
@@ -414,12 +414,24 @@ describe('GET /api/admin/sites', () => {
       mediaObjects: 2,
     });
     expect(deleteFromR2Mock).toHaveBeenCalledTimes(2);
-    expect(queryD1Mock).toHaveBeenCalledWith('DELETE FROM media_assets WHERE site_id = ?', [
-      'site-delete',
-    ]);
-    expect(queryD1Mock).toHaveBeenCalledWith('DELETE FROM projects WHERE site_id = ?', [
-      'site-delete',
-    ]);
+    for (const table of [
+      'site_quota_overrides',
+      'site_template_entitlements',
+      'site_settings',
+      'site_custom_domains',
+      'site_analytics',
+      'site_users',
+      'media_assets',
+      'project_narratives',
+      'submissions',
+      'ai_generations',
+      'audit_logs',
+      'projects',
+    ]) {
+      expect(queryD1Mock).toHaveBeenCalledWith(`DELETE FROM ${table} WHERE site_id = ?`, [
+        'site-delete',
+      ]);
+    }
     expect(queryD1Mock).toHaveBeenCalledWith('DELETE FROM sites WHERE id = ?', ['site-delete']);
   });
 });

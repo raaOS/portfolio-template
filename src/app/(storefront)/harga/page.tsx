@@ -8,7 +8,7 @@ import { BASE_PRICE, formatIdr } from '@/constants/pricing';
 export const metadata: Metadata = {
   title: 'Harga',
   description:
-    'Satu harga, tanpa langganan bulanan. Rp199.000 untuk template portfolio premium, admin panel mandiri, dan bantuan setup ke akun Cloudflare kamu sendiri.',
+    'Satu harga sekali bayar tanpa langganan bulanan untuk template portfolio premium, admin panel mandiri, dan bantuan setup ke akun Cloudflare kamu.',
 };
 
 // Harga dibaca dari panel Harga Jual (platform_settings) — bukan hardcode.
@@ -18,7 +18,7 @@ export const revalidate = 300;
 const INCLUDES = [
   {
     title: 'Template portfolio premium',
-    body: 'Pilih satu dari tiga template (OS Desktop, Infinite Canvas, Spatial Gallery) beserta seluruh halamannya.',
+    body: 'Pilih satu atau lebih dari empat template (macOS Desktop, Infinite Canvas, Spatial Gallery, LeafThrough) beserta seluruh halamannya.',
   },
   {
     title: 'Admin panel mandiri',
@@ -65,7 +65,7 @@ const FAQ = [
   },
   {
     q: 'Bisa refund?',
-    a: 'Bisa dalam 7 hari kalau website belum berhasil dinyalakan karena kesalahan di sisi kami. Setelah akses admin dan website aktif, pembayaran dianggap final. Detail lengkap ada di Syarat & Ketentuan.',
+    a: 'Bisa. Sebelum aktivasi Anda dapat membatalkan lewat WhatsApp atau email. Dalam 7 hari sejak website online (email "Website Anda Sudah Online" terkirim), refund penuh berlaku bila website tidak sesuai deskripsi pesanan atau mengalami kerusakan teknis yang tidak berhasil diperbaiki dalam 3×24 jam. Detail lengkap ada di Syarat & Ketentuan.',
   },
 ] as const;
 

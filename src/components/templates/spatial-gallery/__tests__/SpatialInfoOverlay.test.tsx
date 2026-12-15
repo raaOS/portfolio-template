@@ -213,6 +213,55 @@ describe('SpatialInfoOverlay', () => {
   });
 
   // Urutan terakhir: test ini mengubah locale ke EN (persist di localStorage test env)
+  it('T-055: skip-link z-[100000] tidak menghalangi Escape, sedangkan lightbox/project modal menghalangi', async () => {
+    const data = createMockData();
+    const { waitFor } = await import('@testing-library/react');
+    render(<SpatialInfoOverlay data={data} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tentang Saya' }));
+    expect(screen.getByRole('dialog', { name: 'Tentang Saya' })).toBeInTheDocument();
+
+    const modalMarker = document.createElement('div');
+    modalMarker.setAttribute('data-spatial-project-modal', '');
+    document.body.appendChild(modalMarker);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByRole('dialog', { name: 'Tentang Saya' })).toBeInTheDocument();
+    modalMarker.remove();
+
+    const skipLink = document.createElement('a');
+    skipLink.className = 'sr-only focus:z-[100000]';
+    document.body.appendChild(skipLink);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    skipLink.remove();
+  });
+
+  it('T-109: empty state testimoni tampilkan teks, salin email punya aria-label, gambar error jatuh ke inisial', () => {
+    const data = createMockData();
+    data.testimonials = [];
+    render(<SpatialInfoOverlay data={data} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tentang Saya' }));
+    const avatarImg = screen.getByRole('img', { name: 'Studio Kreatif' });
+    fireEvent.error(avatarImg);
+    expect(screen.queryByRole('img', { name: 'Studio Kreatif' })).not.toBeInTheDocument();
+    expect(screen.getByText('S')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Testimoni' }));
+    expect(screen.getByText('Belum ada testimoni.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hubungi Saya' }));
+    expect(screen.getByRole('button', { name: 'Salin email' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Keahlian' }));
+    const skillImg = screen.getByRole('img', { name: 'TypeScript' });
+    fireEvent.error(skillImg);
+    expect(screen.queryByRole('img', { name: 'TypeScript' })).not.toBeInTheDocument();
+    expect(screen.getByText('T')).toBeInTheDocument();
+  });
+
   it('language switch EN mengubah label tab ke bahasa Inggris', () => {
     const data = createMockData();
     render(<SpatialInfoOverlay data={data} />);

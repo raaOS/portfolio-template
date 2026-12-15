@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SITE_ID } from '@/crud/shared/config';
 import { validateSiteMutationRequest } from '@/lib/admin/siteMutationAuth';
+import { requireTemplateEditorAccess } from '@/lib/templates/previewAccess';
 import { revalidateSiteContentPaths } from '@/lib/admin/siteRequestContext';
 import { logAdminActivity } from '@/lib/services/auditLogger';
 import { resetMagazine, type MagazineResetTarget } from '@/lib/services/magazineLayoutService';
@@ -18,6 +19,8 @@ export async function POST(request: NextRequest) {
     if (!actor) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    const accessDenied = await requireTemplateEditorAccess(SITE_ID, 'leafthrough');
+    if (accessDenied) return accessDenied;
 
     const body = await request.json().catch(() => null);
     const target = body?.target as MagazineResetTarget | undefined;

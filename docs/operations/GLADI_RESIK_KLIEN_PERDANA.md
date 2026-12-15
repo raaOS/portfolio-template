@@ -154,12 +154,11 @@ Baru** — detail langkah ada di `docs/release/CLIENT_OPERATIONS.md`:
 
 ### 9a. Siapa mendaftarkan akun Cloudflare klien
 
-**Keputusan: owner yang membuatkan** akun Cloudflare baru untuk tiap klien (target
-awal 50–100 klien, semuanya tier gratis — 1 klien = 1 akun).
+**Keputusan owner (terkunci 2026-11-14):** **owner sendiri** yang membuatkan akun Gmail dan akun Cloudflare baru untuk tiap klien (target awal 50–100 klien, semuanya tier gratis — 1 klien = 1 akun) serta menjalankan deploy. Klien **tidak** membuat akun Cloudflare sendiri dan **tidak** menyerahkan Account ID/API Token; satu-satunya langkah wajib dari klien adalah **aktivasi R2 sendiri** lewat wizard `?onboard=<token>`.
 
 Prosedur per klien:
 
-1. Pakai **email asli milik klien** — akun legal milik klien sejak awal dan bisa
+1. Siapkan akun email klien — akun legal milik klien sejak awal dan bisa
    diserahkan kelak bila klien memintanya.
 2. Daftar lewat jendela **Incognito / profil browser terpisah**, tutup setelah selesai.
 3. **Jeda wajar: 1–2 akun per hari.** Yang diblokir Cloudflare adalah pola massal
@@ -167,13 +166,7 @@ Prosedur per klien:
 4. Setelah akun jadi, owner membuat **API Token** (template *Edit Cloudflare Workers*:
    D1 Edit + R2 Edit + Workers Edit) + mencatat **Account ID** → langsung dipakai di
    portal STEP 1–3 seperti gladi resik.
-5. Saat serah terima, sertakan juga **akses login akun Cloudflare** (email + password
-   yang tadi dibuat) bila klien menginginkannya — kredensial website `/admin` tetap
-   dibahas terpisah seperti biasa.
-
-Jalur alternatif untuk skala di atas ±100 klien atau klien yang melek teknis: klien
-**mendaftar sendiri** — owner mengirim panduan 3 langkah bergambar (1. daftar akun
-gratis, 2. buat API Token dari template yang sama, 3. kirim balik Account ID + Token).
+5. Saat serah terima, kirimkan link wizard R2 `?onboard=<token>` (dan **akses login akun Cloudflare** bila klien memerlukannya untuk aktivasi R2 / serah terima akun) — kredensial website `/admin` tetap dibahas terpisah seperti biasa.
 
 ### 9b. Checklist verifikasi pembayaran manual (anti struk palsu)
 

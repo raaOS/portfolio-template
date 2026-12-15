@@ -10,7 +10,7 @@
  * @module cloudflareD1
  */
 import { D1_SCHEMA_QUERIES } from './d1-schema';
-import { getD1Binding, type D1Binding } from './cloudflareBinding';
+import { getD1Binding, hasLiveCloudflareContext, type D1Binding } from './cloudflareBinding';
 import { logOperationalEvent, summarizeSqlOperation } from './observability/operationalLog';
 
 type D1Param = string | number | boolean | null;
@@ -85,7 +85,9 @@ export function getMissingD1EnvKeys() {
 }
 
 export function isD1Configured() {
-  return getMissingD1EnvKeys().length === 0;
+  if (getMissingD1EnvKeys().length === 0) return true;
+  // Worker klien memakai binding `env.DB` (tanpa token REST di `vars`).
+  return process.env.NODE_ENV === 'production' && hasLiveCloudflareContext();
 }
 
 export function getD1Config(): D1Config {
@@ -380,6 +382,10 @@ export async function bootstrapD1Schema() {
         if (!hasCouponCode) {
           await queryD1('ALTER TABLE orders ADD COLUMN coupon_code TEXT');
         }
+        const hasTermsAcceptedAt = ordersInfo.some((col) => col.name === 'terms_accepted_at');
+        if (!hasTermsAcceptedAt) {
+          await queryD1('ALTER TABLE orders ADD COLUMN terms_accepted_at TEXT');
+        }
 
         // Migrate: replace plain desired_slug index with partial unique index.
         // Status aktif saja — perlindungan slug yang sudah `activated` ada di
@@ -492,18 +498,32 @@ export async function setD1Value(key: string, value: unknown) {
   );
 }
 
+export interface CompareAndSetOptions {
+  expectedIsRawJson?: boolean;
+}
+
 export async function compareAndSetD1Value(
   key: string,
   expectedValue: unknown | null,
-  nextValue: unknown
+  nextValue: unknown,
+  options?: CompareAndSetOptions
 ) {
   await bootstrapD1Schema();
 
   const now = new Date().toISOString();
-  const nextJson = JSON.stringify(nextValue);
-  const hasIdColumn = (await getAppKvColumns()).includes('id');
+  const isDelete = nextValue === null || nextValue === undefined;
 
   if (expectedValue === null || expectedValue === undefined) {
+    if (isDelete) {
+      const existing = await queryD1<{ key: string }>(
+        `SELECT key FROM ${D1_TABLE_NAME} WHERE key = ? LIMIT 1`,
+        [key]
+      );
+      return existing.length === 0;
+    }
+
+    const nextJson = JSON.stringify(nextValue);
+    const hasIdColumn = (await getAppKvColumns()).includes('id');
     const rows = hasIdColumn
       ? await queryD1<{ key: string }>(
           `INSERT INTO ${D1_TABLE_NAME} (id, key, value, updated_at)
@@ -522,7 +542,22 @@ export async function compareAndSetD1Value(
     return rows.length > 0;
   }
 
-  const expectedJson = JSON.stringify(expectedValue);
+  const expectedJson =
+    options?.expectedIsRawJson && typeof expectedValue === 'string'
+      ? expectedValue
+      : JSON.stringify(expectedValue);
+
+  if (isDelete) {
+    const rows = await queryD1<{ key: string }>(
+      `DELETE FROM ${D1_TABLE_NAME}
+         WHERE key = ? AND value = ?
+         RETURNING key`,
+      [key, expectedJson]
+    );
+    return rows.length > 0;
+  }
+
+  const nextJson = JSON.stringify(nextValue);
   const rows = await queryD1<{ key: string }>(
     `UPDATE ${D1_TABLE_NAME}
        SET value = ?, updated_at = ?

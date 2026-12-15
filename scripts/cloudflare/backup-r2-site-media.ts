@@ -31,6 +31,8 @@ type Options = {
   download: boolean;
   includeFfmpeg: boolean;
   includeLegacyWallpapers: boolean;
+  includeOrders: boolean;
+  includeLegacyAssets: boolean;
   json: boolean;
   help: boolean;
 };
@@ -66,6 +68,8 @@ Options:
   --download                     Download object bodies. Default: metadata-only inventory.
   --skip-ffmpeg                  Do not include ffmpeg/ prefix.
   --include-legacy-wallpapers    Include legacy assets/wallpapers/ prefix.
+  --include-orders               Include orders/ prefix (payment proofs).
+  --include-legacy-assets        Include entire legacy assets/ prefix.
   --json                         Print machine-readable summary.
   --help, -h                     Show this help.
 
@@ -82,6 +86,8 @@ function parseArgs(argv: string[]): Options {
     download: hasFlag(argv, '--download'),
     includeFfmpeg: !hasFlag(argv, '--skip-ffmpeg'),
     includeLegacyWallpapers: hasFlag(argv, '--include-legacy-wallpapers'),
+    includeOrders: hasFlag(argv, '--include-orders'),
+    includeLegacyAssets: hasFlag(argv, '--include-legacy-assets'),
     json: hasFlag(argv, '--json'),
     help: hasFlag(argv, '--help') || hasFlag(argv, '-h'),
   };
@@ -100,12 +106,13 @@ async function loadSites(siteId?: string) {
 function buildPrefixes(sites: SiteRow[], options: Options) {
   const prefixes = new Set<string>();
   sites.forEach((site) => {
-    prefixes.add(`sites/${site.id}/projects/`);
-    prefixes.add(`sites/${site.id}/wallpapers/`);
+    prefixes.add(`sites/${site.id}/`);
   });
 
   if (options.includeFfmpeg) prefixes.add('ffmpeg/');
-  if (options.includeLegacyWallpapers) prefixes.add('assets/wallpapers/');
+  if (options.includeLegacyAssets) prefixes.add('assets/');
+  else if (options.includeLegacyWallpapers) prefixes.add('assets/wallpapers/');
+  if (options.includeOrders) prefixes.add('orders/');
 
   return [...prefixes];
 }
@@ -188,6 +195,7 @@ async function backup(options: Options) {
   for (const prefix of prefixes) {
     const objects = await listR2Objects({ prefix });
     for (const object of objects) {
+      if (object.key.includes('/backups/')) continue;
       const row: R2Manifest['objects'][number] = {
         key: object.key,
         size: object.size,

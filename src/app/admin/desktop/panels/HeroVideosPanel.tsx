@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Clapperboard, Trash2, Upload } from 'lucide-react';
 import { getWritableCsrfToken } from '@/lib/security/client-csrf';
 import { useFFmpeg } from '@/app/admin/components/file-upload/hooks/useFFmpeg';
+import { useConfirm } from '@/components/admin/ConfirmDialog';
 
 /**
  * Panel Video Hero (v1.3.49, auto-poster v1.3.57) — CRUD rekaman demo
@@ -103,6 +104,7 @@ function extractPosterFrame(videoBlob: Blob): Promise<Blob | null> {
 }
 
 export default function HeroVideosPanel() {
+  const { confirm } = useConfirm();
   const [videos, setVideos] = useState<Record<string, string>>({});
   const [posters, setPosters] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(true);
@@ -277,7 +279,14 @@ export default function HeroVideosPanel() {
 
   const handleDelete = useCallback(
     async (slot: string) => {
-      if (!window.confirm(`Hapus video hero ${SLOT_LABELS[slot]}?`)) return;
+      const ok = await confirm({
+        title: `Hapus video hero ${SLOT_LABELS[slot]}?`,
+        message: 'Hero akan kembali memakai gambar screenshot statis.',
+        confirmText: 'Hapus',
+        cancelText: 'Batal',
+        tone: 'danger',
+      });
+      if (!ok) return;
       setSlot(slot, { busy: true, error: '' });
       setNotice('');
       try {
@@ -291,7 +300,7 @@ export default function HeroVideosPanel() {
         setSlot(slot, { busy: false });
       }
     },
-    [saveUrl, setSlot]
+    [confirm, saveUrl, setSlot]
   );
 
   return (

@@ -58,7 +58,8 @@ function toFriendlyGoogleAiError(status: number, body: string) {
     return 'Model Google AI yang tersedia di API key ini tidak bisa dipakai untuk generate detail.';
   }
 
-  return `Google AI API Error: ${body}`;
+  console.error('[AI Generate] Google AI API Error:', status, body.slice(0, 300));
+  return `Google AI API Error (${status}). Silakan coba lagi nanti.`;
 }
 
 function isRetryableOpenRouterFailure(status: number, body: string) {
@@ -81,7 +82,7 @@ function isRetryableOpenRouterFailure(status: number, body: string) {
 
 function toFriendlyOpenRouterError(status: number, body: string) {
   if (status === 401 || /invalid.*key|unauthorized/i.test(body)) {
-    return 'OpenRouter API key tidak valid. Cek AI_PROVIDER=openrouter dan AI_API_KEY di .env.local.';
+    return 'OpenRouter API key tidak valid. Periksa pengaturan API key AI.';
   }
 
   if (status === 402 || /credit|balance|payment|insufficient/i.test(body)) {
@@ -96,7 +97,8 @@ function toFriendlyOpenRouterError(status: number, body: string) {
     return 'Model vision OpenRouter yang dicoba tidak tersedia untuk key ini.';
   }
 
-  return `OpenRouter API Error: ${body}`;
+  console.error('[AI Generate] OpenRouter API Error:', status, body.slice(0, 300));
+  return `OpenRouter API Error (${status}). Silakan coba lagi nanti.`;
 }
 
 export function toFriendlyProviderError(failure: ProviderFailure | null) {
@@ -194,7 +196,7 @@ export async function generateWithGoogleAI({
   };
 
   for (const model of GOOGLE_AI_MODEL_CANDIDATES) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), API_TIMEOUT);
@@ -226,7 +228,9 @@ export async function generateWithGoogleAI({
     const data = await response.json();
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
     if (text) {
-      console.log(`[AI Generate] Project details generated via ${model}`);
+      if (process.env.NODE_ENV !== 'production') {
+        console.log(`[AI Generate] Project details generated via ${model}`);
+      }
       return { text, lastFailure };
     }
 
@@ -291,7 +295,9 @@ export async function generateWithOpenRouter({
     const data = (await response.json()) as Record<string, unknown>;
     const text = extractOpenRouterText(data);
     if (text) {
-      console.log(`[AI Generate] Project details generated via OpenRouter ${model}`);
+      if (process.env.NODE_ENV !== 'production') {
+        console.log(`[AI Generate] Project details generated via OpenRouter ${model}`);
+      }
       return { text, lastFailure };
     }
 

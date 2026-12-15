@@ -1,0 +1,81 @@
+import React from 'react';
+import { render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { useAdminAuthMock } = vi.hoisted(() => ({
+  useAdminAuthMock: vi.fn(),
+}));
+
+vi.mock('@/hooks/useAdminAuth', () => ({
+  useAdminAuth: useAdminAuthMock,
+}));
+
+vi.mock('@/components/admin/ConfirmDialog', () => ({
+  useConfirm: () => ({
+    confirm: vi.fn(async () => true),
+    prompt: vi.fn(async () => 'alasan'),
+  }),
+}));
+
+vi.mock('@/contexts/ToastContext', () => ({
+  useToast: () => ({
+    showSuccess: vi.fn(),
+    showError: vi.fn(),
+  }),
+}));
+
+vi.mock('@/lib/security/client-csrf', () => ({
+  getWritableCsrfToken: (token?: string | null) => token || 'csrf-cookie',
+}));
+
+import OrdersPanel from '../OrdersPanel';
+
+describe('OrdersPanel', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAdminAuthMock.mockReturnValue({
+      csrfToken: 'csrf-1',
+      isAdmin: true,
+      isLoading: false,
+    });
+  });
+
+  it('menampilkan deadline verifikasi 7 hari dan pesan pasca-reopen saat bukti kosong', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            success: true,
+            orders: [
+              {
+                id: 'ord-reopened',
+                desired_slug: 'budi-site',
+                buyer_name: 'Budi',
+                buyer_email: 'budi@example.com',
+                buyer_whatsapp: '081234567890',
+                amount: 150123,
+                status: 'waiting_verification',
+                template_id: 'os-desktop',
+                payment_proof_url: null,
+                expires_at: '2026-12-02T10:00:00.000Z',
+                created_at: '2026-12-01T10:00:00.000Z',
+                updated_at: '2026-12-01T10:00:00.000Z',
+              },
+            ],
+            total: 1,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+    );
+
+    render(<OrdersPanel />);
+
+    expect(await screen.findByText(/Batas verifikasi \(7 hari\):/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Kedaluwarsa:/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Belum ada bukti bayar — minta pembeli unggah ulang atau cek mutasi manual/i)
+    ).toBeInTheDocument();
+  });
+});

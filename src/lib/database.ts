@@ -7,7 +7,6 @@
  *
  * @module database
  */
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import 'server-only';
 import {
   compareAndSetD1Value,
@@ -29,7 +28,7 @@ interface QueryOptions {
 }
 
 export interface DatabaseSnapshotLike {
-  val(): any;
+  val<T = unknown>(): T;
   exists(): boolean;
   numChildren(): number;
   forEach(callback: (snapshot: DatabaseSnapshotLike) => boolean | void): boolean;
@@ -43,11 +42,11 @@ export interface DatabaseReferenceLike {
   limitToLast(limit: number): DatabaseReferenceLike;
   once(eventType: 'value'): Promise<DatabaseSnapshotLike>;
   set(value: unknown): Promise<void>;
-  update(value: Record<string, any>): Promise<void>;
+  update(value: object): Promise<void>;
   remove(): Promise<void>;
   push(value?: unknown): Promise<DatabaseReferenceLike>;
-  transaction(
-    updateFn: (currentValue: any) => any
+  transaction<T = unknown>(
+    updateFn: (currentValue: T) => unknown
   ): Promise<{ committed: boolean; snapshot: DatabaseSnapshotLike }>;
 }
 
@@ -77,9 +76,12 @@ function isObjectRecord(value: unknown): value is DataMap {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
+const FORBIDDEN_PATH_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype']);
+
 function getNested(root: unknown, segments: string[]) {
   let cursor = root;
   for (const segment of segments) {
+    if (FORBIDDEN_PATH_SEGMENTS.has(segment)) return undefined;
     if (!isObjectRecord(cursor) && !Array.isArray(cursor)) return undefined;
     cursor = (cursor as Record<string, unknown>)[segment];
   }
@@ -90,6 +92,9 @@ function setNested(root: unknown, segments: string[], value: unknown) {
   if (segments.length === 0) return value;
 
   const [head, ...tail] = segments;
+  if (FORBIDDEN_PATH_SEGMENTS.has(head)) {
+    throw new Error(`Forbidden database path segment: ${head}`);
+  }
   const base: DataMap = isObjectRecord(root) ? { ...root } : {};
 
   if (tail.length === 0) {
@@ -122,8 +127,8 @@ class D1Snapshot implements DatabaseSnapshotLike {
     private readonly keyValue: string | null = null
   ) {}
 
-  val(): any {
-    return clone(this.value);
+  val<T = unknown>(): T {
+    return clone(this.value) as T;
   }
 
   exists() {
@@ -148,6 +153,15 @@ class D1Snapshot implements DatabaseSnapshotLike {
   get key() {
     return this.keyValue;
   }
+}
+
+async function readRawAppKvJson(topLevelKey: string): Promise<string | null> {
+  const { queryD1 } = await import('@/lib/cloudflareD1');
+  const rawRows = await queryD1<{ value: string }>(
+    `SELECT value FROM app_kv WHERE key = ? LIMIT 1`,
+    [topLevelKey]
+  );
+  return rawRows?.[0]?.value ?? null;
 }
 
 class D1Reference implements DatabaseReferenceLike {
@@ -190,7 +204,7 @@ class D1Reference implements DatabaseReferenceLike {
     await this.writeValue(value);
   }
 
-  async update(values: Record<string, any>) {
+  async update(values: object) {
     const basePath = normalizePath(this.path);
     const updates = Object.fromEntries(
       Object.entries(values).map(([key, value]) => [
@@ -215,7 +229,7 @@ class D1Reference implements DatabaseReferenceLike {
     return childRef;
   }
 
-  async transaction(updateFn: (currentValue: any) => any) {
+  async transaction<T = unknown>(updateFn: (currentValue: T) => unknown) {
     const MAX_RETRIES = 3;
     const segments = splitPath(this.path);
 
@@ -223,7 +237,7 @@ class D1Reference implements DatabaseReferenceLike {
     // We cannot CAS the entire table, so fall through to simple write.
     if (segments.length === 0) {
       const currentValue = await this.readValue();
-      const nextValue = updateFn(clone(currentValue));
+      const nextValue = updateFn(clone(currentValue) as T);
       if (nextValue === undefined) {
         return { committed: false, snapshot: new D1Snapshot(currentValue, this.key) };
       }
@@ -235,16 +249,11 @@ class D1Reference implements DatabaseReferenceLike {
 
     for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
       // Read the full top-level D1 row to get a consistent snapshot for CAS.
-      const rawRows = await import('@/lib/cloudflareD1').then((m) =>
-        m.queryD1<{ value: string }>(`SELECT value FROM app_kv WHERE key = ? LIMIT 1`, [
-          topLevelKey,
-        ])
-      );
-      const rawJson = rawRows[0]?.value ?? null;
-      const topValue = rawJson !== null ? JSON.parse(rawJson) : null;
+      const rawJson = await readRawAppKvJson(topLevelKey);
+      const topValue: unknown = rawJson !== null ? JSON.parse(rawJson) : null;
       const nestedValue = rest.length === 0 ? topValue : getNested(topValue, rest);
 
-      const nextNested = updateFn(clone(nestedValue));
+      const nextNested = updateFn(clone(nestedValue) as T);
       if (nextNested === undefined) {
         return { committed: false, snapshot: new D1Snapshot(nestedValue, this.key) };
       }
@@ -252,19 +261,15 @@ class D1Reference implements DatabaseReferenceLike {
       const nextTop = rest.length === 0 ? nextNested : setNested(topValue ?? {}, rest, nextNested);
 
       // CAS at the top-level key prevents lost updates from concurrent transactions.
-      const expectedJson = rawJson; // The raw string we read is the CAS basis
-
-      if (expectedJson === null) {
-        // Row didn't exist — insert only if it still doesn't
-        const ok = await compareAndSetD1Value(topLevelKey, null, nextTop);
-        if (ok) {
-          return { committed: true, snapshot: new D1Snapshot(nextNested, this.key) };
-        }
-      } else {
-        const ok = await compareAndSetD1Value(topLevelKey, JSON.parse(expectedJson), nextTop);
-        if (ok) {
-          return { committed: true, snapshot: new D1Snapshot(nextNested, this.key) };
-        }
+      // Compare against rawJson directly (without re-stringifying) and delete on null/undefined.
+      const ok =
+        rawJson === null
+          ? await compareAndSetD1Value(topLevelKey, null, nextTop)
+          : await compareAndSetD1Value(topLevelKey, rawJson, nextTop, {
+              expectedIsRawJson: true,
+            });
+      if (ok) {
+        return { committed: true, snapshot: new D1Snapshot(nextNested, this.key) };
       }
       // CAS failed — another writer modified the row; retry
     }
@@ -367,13 +372,14 @@ async function commitNestedWrite(
 ): Promise<void> {
   const MAX_RETRIES = 3;
   for (let attempt = 0; attempt < MAX_RETRIES; attempt += 1) {
-    const base = await getD1Value(topLevelKey);
+    const rawJson = await readRawAppKvJson(topLevelKey);
+    const base: unknown = rawJson !== null ? JSON.parse(rawJson) : null;
     const next = compute(clone(base));
-    if (next === null || next === undefined) {
-      await deleteD1Value(topLevelKey);
-      return;
-    }
-    if (await compareAndSetD1Value(topLevelKey, base, next)) {
+    const ok =
+      rawJson === null
+        ? await compareAndSetD1Value(topLevelKey, null, next)
+        : await compareAndSetD1Value(topLevelKey, rawJson, next, { expectedIsRawJson: true });
+    if (ok) {
       return;
     }
   }

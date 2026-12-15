@@ -80,6 +80,14 @@ vi.mock('next/cache', () => ({
   revalidatePath: revalidatePathMock,
 }));
 
+const { isOwnerModeMock } = vi.hoisted(() => ({
+  isOwnerModeMock: vi.fn(),
+}));
+
+vi.mock('@/lib/ownerMode', () => ({
+  isOwnerMode: isOwnerModeMock,
+}));
+
 import { NextRequest } from 'next/server';
 import { GET, PUT, DELETE } from './route';
 
@@ -122,6 +130,7 @@ function buildDelete(): NextRequest {
 describe('GET /api/projects/[id]', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    isOwnerModeMock.mockReturnValue(false);
     resolveProjectSiteIdMock.mockReturnValue('default-site');
     getProjectByIdSqlMock.mockResolvedValue(mockProject);
   });
@@ -149,6 +158,19 @@ describe('GET /api/projects/[id]', () => {
 
     expect(response.status).toBe(404);
     expect(body.error).toBe('Project not found');
+  });
+
+  it('rejects cross-site GET when not in owner mode', async () => {
+    resolveProjectSiteIdMock.mockReturnValue('other-site');
+    isOwnerModeMock.mockReturnValue(false);
+
+    const response = await GET(
+      new NextRequest('http://localhost/api/projects/proj-1?siteId=other-site'),
+      params('proj-1')
+    );
+
+    expect(response.status).toBe(403);
+    expect(getProjectByIdSqlMock).not.toHaveBeenCalled();
   });
 
   it('returns 500 on unexpected error', async () => {

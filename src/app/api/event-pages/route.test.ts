@@ -210,5 +210,13 @@ describe('/api/event-pages', () => {
 
       expect(response.status).toBe(404);
     });
+
+    it('rejects invalid id format with 400', async () => {
+      validateAdminRequestMock.mockResolvedValue(true);
+      const request = new NextRequest('http://localhost/api/event-pages?id=../bad');
+      const response = await DELETE(request);
+      expect(response.status).toBe(400);
+      expect(eventPageServiceMock.deletePage).not.toHaveBeenCalled();
+    });
   });
 });

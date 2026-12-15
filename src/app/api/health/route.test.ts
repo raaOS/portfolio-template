@@ -40,6 +40,7 @@ vi.mock('@/lib/workerHealthProbe', async (importOriginal) => ({
 
 import { GET } from './route';
 import { APP_VERSION } from '@/lib/constants';
+import { resetInMemoryRateLimit } from '@/lib/dataRateLimit';
 
 const originalCloudflareAccountId = process.env.CLOUDFLARE_ACCOUNT_ID;
 const originalCfPages = process.env.CF_PAGES;
@@ -47,6 +48,7 @@ const originalCfPages = process.env.CF_PAGES;
 describe('GET /api/health', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    resetInMemoryRateLimit('health:unknown');
     isOwnerModeMock.mockReturnValue(false);
     Reflect.deleteProperty(process.env, 'CLOUDFLARE_ACCOUNT_ID');
     Reflect.deleteProperty(process.env, 'CF_PAGES');
@@ -155,6 +157,7 @@ describe('GET /api/health — penanda usia workerHealth', () => {
     // menjangkaunya — reset diulang di sini supaya mock tidak menumpuk antar kasus.
     vi.resetAllMocks();
     isOwnerModeMock.mockReturnValue(false);
+    resetInMemoryRateLimit('health:unknown');
     accessMock.mockResolvedValue(undefined);
     refMock.mockReturnValue({
       once: vi.fn().mockResolvedValue({ val: () => 'ok' }),
@@ -208,5 +211,47 @@ describe('GET /api/health — penanda usia workerHealth', () => {
     // pembacaan kunci probe, karena site klien tidak boleh mengetahuinya.
     expect(getD1ValueMock).not.toHaveBeenCalledWith('worker-health/latest');
     expect(body.workerHealth).toBeUndefined();
+  });
+
+  it('returns 503 degraded (not 429) when D1 is down in production', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    resetInMemoryRateLimit('health:10.0.0.99');
+    accessMock.mockResolvedValue(undefined);
+    refMock.mockReturnValue({
+      once: vi.fn().mockRejectedValue(new Error('D1 unreachable')),
+    });
+
+    const req = new Request('http://localhost/api/health', {
+      headers: { 'x-forwarded-for': '10.0.0.99' },
+    }) as unknown as NextRequest;
+    const response = await GET(req);
+    const body = await response.json();
+
+    expect(response.status).toBe(503);
+    expect(body.status).toBe('degraded');
+    expect(body.database).toBe('disconnected');
+    vi.unstubAllEnvs();
+  });
+
+  it('rate-limits excessive requests in memory without hitting D1', async () => {
+    resetInMemoryRateLimit('health:198.51.100.5');
+    accessMock.mockResolvedValue(undefined);
+    refMock.mockReturnValue({
+      once: vi.fn().mockResolvedValue({ val: () => 'ok' }),
+    });
+
+    const makeReq = () =>
+      new Request('http://localhost/api/health', {
+        headers: { 'x-forwarded-for': '198.51.100.5' },
+      }) as unknown as NextRequest;
+
+    for (let i = 0; i < 10; i++) {
+      const okRes = await GET(makeReq());
+      expect(okRes.status).toBe(200);
+    }
+
+    const limitedRes = await GET(makeReq());
+    expect(limitedRes.status).toBe(429);
+    resetInMemoryRateLimit('health:198.51.100.5');
   });
 });

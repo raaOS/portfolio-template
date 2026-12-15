@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ChevronLeft,
@@ -19,7 +19,9 @@ import { useAdminAuth } from '@/hooks/useAdminAuth';
 import { useToast } from '@/contexts/ToastContext';
 import { useConfirm } from '@/components/admin/ConfirmDialog';
 import { getWritableCsrfToken } from '@/lib/security/client-csrf';
-import { TEMPLATES } from '@/lib/templates/registry';
+import { getTemplate, TEMPLATES } from '@/lib/templates/registry';
+
+const ORDERABLE_TEMPLATES = TEMPLATES.filter((t) => t.orderable !== false);
 
 type OrderStatus =
   | 'pending_payment'
@@ -53,6 +55,10 @@ interface OrderItem {
   expires_at: string;
   created_at: string;
   updated_at: string;
+  items?: Array<{
+    template_id: string;
+    template_name: string | null;
+  }>;
 }
 
 interface OrdersListPayload {
@@ -124,6 +130,13 @@ function formatDate(value?: string | null) {
   });
 }
 
+function addDaysIso(value: string | null | undefined, days: number): string | null {
+  if (!value) return null;
+  const ms = new Date(value).getTime();
+  if (!Number.isFinite(ms)) return null;
+  return new Date(ms + days * 24 * 60 * 60 * 1000).toISOString();
+}
+
 export default function OrdersPanel() {
   const { csrfToken, isAdmin, isLoading: authLoading } = useAdminAuth();
   const { confirm, prompt } = useConfirm();
@@ -138,6 +151,8 @@ export default function OrdersPanel() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const requestIdRef = useRef(0);
 
   // Alur B (chat-first): form buat order dari panel + link checkout hasil
   // pembuatan (hanya tampil sekali — token mentah tidak disimpan di server).
@@ -148,7 +163,7 @@ export default function OrdersPanel() {
     buyerWhatsapp: '',
     desiredSlug: '',
     // v1.3.93: satu order boleh berisi beberapa template (satu tagihan QRIS).
-    templateIds: [TEMPLATES[0]?.id ?? 'os-desktop'] as string[],
+    templateIds: [ORDERABLE_TEMPLATES[0]?.id ?? 'os-desktop'] as string[],
     couponCode: '',
   });
   const [isCreating, setIsCreating] = useState(false);
@@ -161,7 +176,17 @@ export default function OrdersPanel() {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_LIMIT));
 
   const loadOrders = useCallback(async () => {
-    if (authLoading || !isAdmin) return;
+    if (authLoading) return;
+    if (!isAdmin) {
+      abortControllerRef.current?.abort();
+      setIsLoading(false);
+      return;
+    }
+
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const requestId = ++requestIdRef.current;
 
     setIsLoading(true);
     setError('');
@@ -172,18 +197,23 @@ export default function OrdersPanel() {
 
       const res = await fetch(`/api/admin/orders?${params.toString()}`, {
         credentials: 'include',
+        signal: controller.signal,
       });
       const payload = (await res.json()) as OrdersListPayload;
+      if (controller.signal.aborted || requestId !== requestIdRef.current) return;
       if (!res.ok || !payload.success) {
         throw new Error(payload.error || `HTTP ${res.status}`);
       }
       setOrders(payload.orders ?? []);
       setTotal(payload.total ?? 0);
     } catch (err) {
+      if ((err as Error)?.name === 'AbortError' || requestId !== requestIdRef.current) return;
       console.error('[OrdersPanel] Gagal memuat order:', err);
       setError(err instanceof Error ? err.message : 'Gagal memuat daftar order. Coba segarkan.');
     } finally {
-      setIsLoading(false);
+      if (requestId === requestIdRef.current && !controller.signal.aborted) {
+        setIsLoading(false);
+      }
     }
   }, [authLoading, isAdmin, page, search, statusFilter]);
 
@@ -191,7 +221,10 @@ export default function OrdersPanel() {
   // secara sinkron di dalam effect (rule react-hooks/set-state-in-effect).
   useEffect(() => {
     const timer = window.setTimeout(() => void loadOrders(), 0);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      abortControllerRef.current?.abort();
+    };
   }, [loadOrders]);
 
   const runAction = async (
@@ -230,9 +263,12 @@ export default function OrdersPanel() {
     }
 
     if (action === 'reopen') {
+      const hasProof = Boolean(order.payment_proof_url?.trim());
       const ok = await confirm({
         title: 'Buka kembali order?',
-        message: `Order ${order.id} akan kembali ke antrean verifikasi. Pembeli perlu mengunggah ulang bukti bayar sebelum aktivasi.`,
+        message: hasProof
+          ? `Order ${order.id} akan kembali ke antrean verifikasi (batas verifikasi 7 hari) dan siap diaktifkan.`
+          : `Order ${order.id} akan kembali ke antrean verifikasi (batas 7 hari). Bukti bayar lama sudah terhapus — minta pembeli unggah ulang atau cek mutasi manual sebelum aktivasi.`,
         confirmText: 'Buka Kembali',
         cancelText: 'Kembali',
         tone: 'warning',
@@ -320,7 +356,7 @@ export default function OrdersPanel() {
         buyerEmail: '',
         buyerWhatsapp: '',
         desiredSlug: '',
-        templateIds: [TEMPLATES[0]?.id ?? 'os-desktop'],
+        templateIds: [ORDERABLE_TEMPLATES[0]?.id ?? 'os-desktop'],
         couponCode: '',
       });
       // Link checkout hanya bisa ditampilkan sekali (token tidak disimpan mentah
@@ -519,7 +555,7 @@ export default function OrdersPanel() {
                 Template (boleh lebih dari satu — satu tagihan)
               </legend>
               <div className="mt-1 flex flex-wrap gap-3">
-                {TEMPLATES.map((template) => (
+                {ORDERABLE_TEMPLATES.map((template) => (
                   <label
                     key={template.id}
                     className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5"
@@ -657,10 +693,17 @@ export default function OrdersPanel() {
                         <span className="mx-2 text-gray-300">·</span>
                         Template:{' '}
                         <span className="font-medium text-blue-700">
-                          {order.template_id === 'spatial-gallery'
-                            ? '3D Spatial Gallery'
-                            : order.template_id === 'infinite-canvas'
-                            ? 'Infinite Canvas'
+                          {order.items && order.items.length > 0
+                            ? order.items
+                                .map(
+                                  (item) =>
+                                    item.template_name ||
+                                    getTemplate(item.template_id)?.name ||
+                                    item.template_id
+                                )
+                                .join(', ')
+                            : order.template_id
+                            ? getTemplate(order.template_id)?.name ?? order.template_id
                             : 'macOS Desktop'}
                         </span>
                       </p>
@@ -672,7 +715,14 @@ export default function OrdersPanel() {
 
                       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-400">
                         <span>Dibuat: {formatDate(order.created_at)}</span>
-                        <span>Kedaluwarsa: {formatDate(order.expires_at)}</span>
+                        {order.status === 'waiting_verification' ? (
+                          <span>
+                            Batas verifikasi (7 hari):{' '}
+                            {formatDate(addDaysIso(order.updated_at, 7) || order.expires_at)}
+                          </span>
+                        ) : (
+                          <span>Kedaluwarsa: {formatDate(order.expires_at)}</span>
+                        )}
                       </div>
 
                       {order.cancel_reason && (
@@ -726,13 +776,22 @@ export default function OrdersPanel() {
                       </p>
                       {order.payment_proof_url ? (
                         <a
-                          href={order.payment_proof_url}
+                          href={
+                            order.payment_proof_url.startsWith('/r2/orders/') ||
+                            order.payment_proof_url.includes(`/orders/${order.id}/`)
+                              ? `/api/billing/orders/${order.id}/proof`
+                              : order.payment_proof_url
+                          }
                           target="_blank"
                           rel="noreferrer noopener"
                           className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 underline-offset-2 hover:underline"
                         >
                           Lihat bukti bayar
                         </a>
+                      ) : order.status === 'waiting_verification' ? (
+                        <span className="max-w-xs text-right text-xs text-amber-600">
+                          Belum ada bukti bayar — minta pembeli unggah ulang atau cek mutasi manual sebelum aktivasi.
+                        </span>
                       ) : (
                         <span className="text-xs text-gray-400">Belum ada bukti bayar</span>
                       )}

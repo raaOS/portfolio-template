@@ -32,8 +32,15 @@ import {
 } from '../../src/lib/r2Storage';
 import { extractStoragePath } from '../../src/lib/urlResolver';
 import { aboutService } from '../../src/lib/services/aboutService';
+import { readArgValue } from './backup-common';
 
-const PREFIX = 'assets/wallpapers/';
+function resolveWallpaperPrefix(siteId?: string): string {
+  const id = siteId?.trim();
+  return id && id !== 'default-site' ? `sites/${id}/wallpapers/` : 'assets/wallpapers/';
+}
+
+const TARGET_SITE_ID = readArgValue(process.argv.slice(2), '--site-id')?.trim() || 'default-site';
+const PREFIX = resolveWallpaperPrefix(TARGET_SITE_ID);
 
 interface ReportRow {
   key: string;
@@ -69,7 +76,7 @@ async function audit(): Promise<AuditResult> {
 
   // Use the service so we read the same merged view that the admin UI
   // and /api/about see. See file header for why this matters.
-  const about = await aboutService.getAboutData(true);
+  const about = await aboutService.getAboutData(true, false, TARGET_SITE_ID);
   const collection = about?.wallpaperConfig?.collection || [];
 
   const referencedKeys = new Set<string>();

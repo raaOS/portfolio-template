@@ -1,16 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { getGoogleAiApiKeyMock, getOpenRouterApiKeyMock, guardAdminAiRequestMock } = vi.hoisted(
-  () => ({
-    getGoogleAiApiKeyMock: vi.fn(),
-    getOpenRouterApiKeyMock: vi.fn(),
-    guardAdminAiRequestMock: vi.fn(),
-  })
-);
+const {
+  getGoogleAiApiKeyMock,
+  getOpenRouterApiKeyMock,
+  getResolvedAiConfigForRequestMock,
+  guardAdminAiRequestMock,
+} = vi.hoisted(() => ({
+  getGoogleAiApiKeyMock: vi.fn(),
+  getOpenRouterApiKeyMock: vi.fn(),
+  getResolvedAiConfigForRequestMock: vi.fn(),
+  guardAdminAiRequestMock: vi.fn(),
+}));
 
 vi.mock('../_shared', () => ({
   getGoogleAiApiKey: getGoogleAiApiKeyMock,
   getOpenRouterApiKey: getOpenRouterApiKeyMock,
+  getResolvedAiConfigForRequest: getResolvedAiConfigForRequestMock,
   guardAdminAiRequest: guardAdminAiRequestMock,
 }));
 
@@ -66,6 +71,7 @@ describe('POST /api/ai/generate-details', () => {
     vi.resetAllMocks();
     getGoogleAiApiKeyMock.mockReturnValue('test-key');
     getOpenRouterApiKeyMock.mockReturnValue('');
+    getResolvedAiConfigForRequestMock.mockResolvedValue(null);
     guardAdminAiRequestMock.mockResolvedValue(null);
   });
 
@@ -258,5 +264,15 @@ describe('POST /api/ai/generate-details', () => {
     expect(firstBody.title).toBe('Cached Project');
     expect(secondBody).toMatchObject({ title: 'Cached Project', cached: true });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects oversized style field with 400 via Zod validation', async () => {
+    const response = await POST(
+      request({
+        imageBase64: `data:image/jpeg;base64,${Buffer.from('ok').toString('base64')}`,
+        style: 'x'.repeat(101),
+      })
+    );
+    expect(response.status).toBe(400);
   });
 });

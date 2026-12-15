@@ -250,7 +250,8 @@ export interface CouponEvaluation {
 export async function evaluateCoupon(
   rawCode: unknown,
   items: QuoteItem[],
-  now = new Date()
+  now = new Date(),
+  buyerEmail?: string
 ): Promise<CouponEvaluation> {
   const code = normalizeCouponCode(rawCode);
   if (!code) return { usable: false, discount: 0, eligibleSubtotal: 0 };
@@ -299,6 +300,25 @@ export async function evaluateCoupon(
     }
   }
 
+  if (record.max_per_email !== null && record.max_per_email !== undefined && buyerEmail) {
+    const normalizedEmail = buyerEmail.trim().toLowerCase();
+    if (normalizedEmail) {
+      const emailQuotaRows =
+        (await queryD1<{ cnt: number }>(
+          'SELECT COUNT(*) AS cnt FROM coupon_redemptions WHERE coupon_id = ? AND LOWER(buyer_email) = ?',
+          [record.id, normalizedEmail]
+        )) ?? [];
+      if (Number(emailQuotaRows[0]?.cnt ?? 0) >= Number(record.max_per_email)) {
+        return {
+          usable: false,
+          reason: PUBLIC_COUPON_ERROR,
+          discount: 0,
+          eligibleSubtotal: 0,
+        };
+      }
+    }
+  }
+
   const rule = ruleFromRecord(record);
   const computed = computeCouponDiscount(items, rule);
   if (!computed || computed.discount <= 0) {
@@ -339,7 +359,11 @@ export async function reserveCouponRedemption(
     `INSERT OR IGNORE INTO coupon_redemptions
        (id, coupon_id, order_id, buyer_email, discount_amount, created_at)
      SELECT ?, ?, ?, ?, ?, ?
-      WHERE (? IS NULL OR
+      WHERE EXISTS (
+              SELECT 1 FROM coupons
+               WHERE id = ? AND is_active = 1 AND archived_at IS NULL
+            )
+        AND (? IS NULL OR
              (SELECT COUNT(*) FROM coupon_redemptions WHERE coupon_id = ?) < ?)
         AND (? IS NULL OR
              (SELECT COUNT(*) FROM coupon_redemptions
@@ -351,6 +375,7 @@ export async function reserveCouponRedemption(
       email,
       Math.max(0, Math.floor(input.discount)),
       now,
+      record.id,
       record.max_redemptions,
       record.id,
       record.max_redemptions,
@@ -442,12 +467,21 @@ export async function updateCoupon(
   const now = new Date().toISOString();
 
   try {
+    const existingRows = await queryD1<{ archived_at: string | null }>(
+      'SELECT archived_at FROM coupons WHERE id = ? LIMIT 1',
+      [id]
+    );
+    if (existingRows.length === 0) return { success: false, error: 'Kupon tidak ditemukan.' };
+    if (existingRows[0].archived_at) {
+      return { success: false, error: 'Kupon yang sudah diarsipkan tidak bisa diubah.' };
+    }
+
     await queryD1(
       `UPDATE coupons SET
          code = ?, kind = ?, value = ?, min_subtotal = ?, max_discount = ?,
          applies_to = ?, starts_at = ?, ends_at = ?, max_redemptions = ?,
          max_per_email = ?, is_active = ?, note = ?, updated_at = ?
-       WHERE id = ?`,
+       WHERE id = ? AND archived_at IS NULL`,
       [
         value.code,
         value.kind,

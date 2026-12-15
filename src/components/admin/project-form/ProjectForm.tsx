@@ -123,20 +123,28 @@ export default function ProjectForm({
   }, [project]);
 
   useEffect(() => {
-    if (project?.slug) {
-      fetch(`/api/comments?slug=${project.slug}`)
-        .then((res) => res.json())
-        .then((data) => {
-          const loadedComments = data?.data?.comments ?? data?.comments;
-          if (Array.isArray(loadedComments)) {
-            setComments(loadedComments);
-            if (originalCommentsRef.current === null) {
-              originalCommentsRef.current = loadedComments;
-            }
+    const slug = project?.slug;
+    if (!slug) return;
+
+    const controller = new AbortController();
+    fetch(`/api/comments?slug=${encodeURIComponent(slug)}`, { signal: controller.signal })
+      .then((res) => res.json())
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        const loadedComments = data?.data?.comments ?? data?.comments;
+        if (Array.isArray(loadedComments)) {
+          setComments(loadedComments);
+          if (originalCommentsRef.current === null) {
+            originalCommentsRef.current = loadedComments;
           }
-        })
-        .catch((err) => console.error('Failed to load comments', err));
-    }
+        }
+      })
+      .catch((err: unknown) => {
+        if ((err as Error)?.name === 'AbortError') return;
+        console.error('Failed to load comments', err);
+      });
+
+    return () => controller.abort();
   }, [project?.slug]);
 
   const metrics = useMemo(() => {

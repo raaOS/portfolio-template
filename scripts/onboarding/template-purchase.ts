@@ -281,7 +281,7 @@ export async function readTemplateState(
       templateId: String(row.template_id || ''),
       purchasedAt: String(row.purchased_at || ''),
       price: Number(row.price || 0),
-      grantedBy: row.granted_by == null ? null : String(row.granted_by),
+      grantedBy: row.granted_by === null || row.granted_by === undefined ? null : String(row.granted_by),
     })),
     catalogReady: catalogTotal > 0,
   };
@@ -406,7 +406,7 @@ export async function applyTemplateChange(
       const actual = after[0]?.active_template_key;
       if (actual !== templateKey) {
         throw new Error(
-          `Verifikasi gagal — nilai active_template_key di DB: ${actual == null ? '(null)' : String(actual)}.`
+          `Verifikasi gagal — nilai active_template_key di DB: ${actual === null || actual === undefined ? '(null)' : String(actual)}.`
         );
       }
       keyChanged = true;

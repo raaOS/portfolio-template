@@ -2,6 +2,7 @@
  * Media Helper Utilities for AI APIs
  * Centralizes fetching, parsing, and base64-encoding media files (images/videos).
  */
+import { SITE_ID } from '@/crud/shared/config';
 
 export const REMOTE_MEDIA_TIMEOUT = 10000;
 export const MAX_REMOTE_MEDIA_BYTES = 8 * 1024 * 1024;
@@ -110,10 +111,33 @@ export async function fetchRemoteMediaAsBase64(rawUrl: string) {
 }
 
 export async function fetchLocalMediaAsBase64(rawPath: string, requestUrl: string) {
+  let decodedPath: string;
+  try {
+    decodedPath = decodeURIComponent(rawPath);
+  } catch {
+    throw new Error('Invalid local media path encoding');
+  }
+
   const normalizedPath = rawPath.startsWith('/') ? rawPath : `/${rawPath}`;
+  const normalizedDecoded = decodedPath.startsWith('/') ? decodedPath : `/${decodedPath}`;
+
+  if (
+    normalizedPath.includes('..') ||
+    normalizedPath.includes('\\') ||
+    normalizedPath.includes('//') ||
+    normalizedPath.includes('/backups/') ||
+    normalizedDecoded.includes('..') ||
+    normalizedDecoded.includes('\\') ||
+    normalizedDecoded.includes('//') ||
+    normalizedDecoded.includes('/backups/')
+  ) {
+    throw new Error('Unsupported local media path');
+  }
+
   const isAllowedPath =
     normalizedPath.startsWith('/r2/assets/') ||
     normalizedPath.startsWith('/r2/temp/') ||
+    normalizedPath.startsWith(`/r2/sites/${SITE_ID}/`) ||
     normalizedPath.startsWith('/assets/');
 
   if (!isAllowedPath) {

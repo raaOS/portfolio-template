@@ -150,7 +150,9 @@ export const aiChatService = {
       const groqKey = provider === 'groq' ? process.env.AI_API_KEY : '';
       if (groqKey) {
         try {
-          console.log('[AIChatService] Attempting fallback to Groq AI...');
+          if (process.env.NODE_ENV !== 'production') {
+            console.log('[AIChatService] Attempting fallback to Groq AI...');
+          }
           const groqRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
             method: 'POST',
             headers: {

@@ -6,12 +6,18 @@
  * database is blocked unless explicit danger flags are passed.
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
+import { fileURLToPath } from 'node:url';
 import { D1_SCHEMA_QUERIES } from '../../src/lib/d1-schema';
 import { SHARED_SCHEMA_QUERIES } from '../../src/crud/shared/db/schema';
+import { parseEnv } from '../onboarding/env-file';
+import { resolveArchiveConfigPath } from '../onboarding/portal-clients';
 import {
   D1BackupFile,
+  D1ConfigOverride,
   D1Param,
   getCurrentD1DatabaseId,
   getRestoreD1DatabaseId,
@@ -24,10 +30,9 @@ import {
   RESTORE_TABLE_ORDER,
 } from './backup-common';
 
-loadBackupEnv();
-
 type Options = {
   backupFile?: string;
+  clientFolder?: string;
   targetDatabaseId?: string;
   apply: boolean;
   yes: boolean;
@@ -42,6 +47,7 @@ function printHelp() {
 
 Options:
   --backup <file>                         d1-backup.json from backup:d1.
+  --client <folder>                       Read D1 credentials from arsip-klien/<folder>/config.env.
   --target-database-id <id>               Restore target. Defaults to CLOUDFLARE_D1_RESTORE_DATABASE_ID.
   --apply                                 Write to target database. Default is dry-run.
   --yes, -y                               Skip interactive confirmation.
@@ -53,13 +59,20 @@ Options:
 Examples:
   npm run restore:d1 -- --backup backups/d1/<timestamp>/d1-backup.json
   npm run restore:d1 -- --backup backups/d1/<timestamp>/d1-backup.json --target-database-id <staging-db-id> --apply
+  npm run restore:d1 -- --client 01_klien --backup <file> --target-database-id <staging-db-id> --apply
 `);
 }
 
-function parseArgs(argv: string[]): Options {
+export function parseArgs(argv: string[]): Options {
+  const clientFolder = readArgValue(argv, '--client');
   return {
     backupFile: readArgValue(argv, '--backup'),
-    targetDatabaseId: readArgValue(argv, '--target-database-id') || getRestoreD1DatabaseId(),
+    clientFolder,
+    // Saat --client dipakai, abaikan CLOUDFLARE_D1_RESTORE_DATABASE_ID milik owner
+    // agar tidak mengirim database ID owner ke akun Cloudflare klien.
+    targetDatabaseId:
+      readArgValue(argv, '--target-database-id') ||
+      (clientFolder ? undefined : getRestoreD1DatabaseId()),
     apply: hasFlag(argv, '--apply'),
     yes: hasFlag(argv, '--yes') || hasFlag(argv, '-y'),
     allowCurrentDatabase: hasFlag(argv, '--allow-current-database'),
@@ -107,47 +120,145 @@ async function confirm(question: string) {
   }
 }
 
-async function bootstrapTarget(databaseId: string) {
-  await queryD1ForDatabase(
-    databaseId,
-    `CREATE TABLE IF NOT EXISTS app_kv (
-      key TEXT PRIMARY KEY,
-      value TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    ) STRICT`
-  );
+const SELF_HEAL_TABLE_COLUMNS: ReadonlyArray<{
+  table: string;
+  columns: ReadonlyArray<[string, string]>;
+}> = [
+  {
+    table: 'app_kv',
+    columns: [
+      ['id', 'ALTER TABLE app_kv ADD COLUMN id TEXT'],
+      ['created_at', 'ALTER TABLE app_kv ADD COLUMN created_at TEXT'],
+    ],
+  },
+  {
+    table: 'projects',
+    columns: [
+      ['metadata_json', 'ALTER TABLE projects ADD COLUMN metadata_json TEXT'],
+      ['order_index', 'ALTER TABLE projects ADD COLUMN order_index INTEGER NOT NULL DEFAULT 0'],
+      ['cover_media_id', 'ALTER TABLE projects ADD COLUMN cover_media_id TEXT'],
+    ],
+  },
+  {
+    table: 'media_assets',
+    columns: [
+      ['sort_order', 'ALTER TABLE media_assets ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0'],
+      ['alt_text', 'ALTER TABLE media_assets ADD COLUMN alt_text TEXT'],
+      ['updated_at', 'ALTER TABLE media_assets ADD COLUMN updated_at TEXT'],
+    ],
+  },
+  {
+    table: 'sites',
+    columns: [
+      ['active_template_key', 'ALTER TABLE sites ADD COLUMN active_template_key TEXT DEFAULT "os-desktop"'],
+      [
+        'client_slug_change_count',
+        'ALTER TABLE sites ADD COLUMN client_slug_change_count INTEGER NOT NULL DEFAULT 0',
+      ],
+      ['client_slug_changed_at', 'ALTER TABLE sites ADD COLUMN client_slug_changed_at TEXT'],
+    ],
+  },
+  {
+    table: 'orders',
+    columns: [
+      ['template_id', 'ALTER TABLE orders ADD COLUMN template_id TEXT'],
+      ['access_token_hash', 'ALTER TABLE orders ADD COLUMN access_token_hash TEXT'],
+      ['cancel_reason', 'ALTER TABLE orders ADD COLUMN cancel_reason TEXT'],
+      ['payment_proof_url', 'ALTER TABLE orders ADD COLUMN payment_proof_url TEXT'],
+      ['site_url', 'ALTER TABLE orders ADD COLUMN site_url TEXT'],
+      ['provisioned_at', 'ALTER TABLE orders ADD COLUMN provisioned_at TEXT'],
+      ['subtotal', 'ALTER TABLE orders ADD COLUMN subtotal INTEGER NOT NULL DEFAULT 0'],
+      ['discount_total', 'ALTER TABLE orders ADD COLUMN discount_total INTEGER NOT NULL DEFAULT 0'],
+      ['coupon_code', 'ALTER TABLE orders ADD COLUMN coupon_code TEXT'],
+    ],
+  },
+];
 
-  for (const sql of D1_SCHEMA_QUERIES) {
-    await queryD1ForDatabase(databaseId, sql);
-  }
+export async function healTargetTableColumns(
+  databaseId: string,
+  override?: D1ConfigOverride,
+  queryFn: typeof queryD1ForDatabase = queryD1ForDatabase
+) {
+  for (const { table, columns } of SELF_HEAL_TABLE_COLUMNS) {
+    const info = await queryFn<{ name: string }>(
+      databaseId,
+      `PRAGMA table_info(${quoteIdentifier(table)})`,
+      [],
+      override
+    );
+    if (info.length === 0) continue;
 
-  // Skema runtime customer (site_users, site_settings, rate_limits,
-  // portfolio_templates, site_template_entitlements) — tanpa ini, backup yang
-  // memuat tabel bersama gagal di-DELETE/INSERT pada target staging yang
-  // dibuat murni dari D1_SCHEMA_QUERIES. Semua query memakai IF NOT EXISTS
-  // (tabel yang sudah ada, termasuk `sites`/`projects` buatan D1, dibiarkan).
-  for (const sql of SHARED_SCHEMA_QUERIES) {
-    await queryD1ForDatabase(databaseId, sql);
-  }
-
-  const projectInfo = await queryD1ForDatabase<{ name: string }>(
-    databaseId,
-    'PRAGMA table_info(projects)'
-  );
-  const hasMetadata = projectInfo.some((column) => column.name === 'metadata_json');
-  if (!hasMetadata) {
-    await queryD1ForDatabase(databaseId, 'ALTER TABLE projects ADD COLUMN metadata_json TEXT');
+    const existing = new Set(info.map((column) => column.name));
+    for (const [columnName, alterSql] of columns) {
+      if (!existing.has(columnName)) {
+        await queryFn(databaseId, alterSql, [], override);
+      }
+    }
   }
 }
 
-async function countTargetRows(databaseId: string, tables: string[]) {
+export async function validateTargetColumns(
+  databaseId: string,
+  tableOrder: string[],
+  backup: D1BackupFile,
+  override?: D1ConfigOverride,
+  queryFn: typeof queryD1ForDatabase = queryD1ForDatabase
+) {
+  for (const table of tableOrder) {
+    const tableData = backup.tables[table];
+    if (!tableData || tableData.columns.length === 0) continue;
+
+    const info = await queryFn<{ name: string }>(
+      databaseId,
+      `PRAGMA table_info(${quoteIdentifier(table)})`,
+      [],
+      override
+    );
+    if (info.length === 0) {
+      throw new Error(`Target table "${table}" does not exist before restore.`);
+    }
+
+    const existing = new Set(info.map((column) => column.name));
+    const missing = tableData.columns.filter((column) => !existing.has(column));
+    if (missing.length > 0) {
+      throw new Error(
+        `Target table "${table}" is missing column(s) required by backup: ${missing.join(', ')}`
+      );
+    }
+  }
+}
+
+export async function bootstrapTarget(databaseId: string, override?: D1ConfigOverride) {
+  // Jalankan SHARED_SCHEMA_QUERIES lebih dulu, lalu self-healing ALTER TABLE
+  // sebelum D1_SCHEMA_QUERIES membuat index pada kolom tambahan (order_index,
+  // sort_order), supaya DB lama ikut sehat sebelum DELETE FROM dijalankan.
+  for (const sql of SHARED_SCHEMA_QUERIES) {
+    await queryD1ForDatabase(databaseId, sql, [], override);
+  }
+
+  await healTargetTableColumns(databaseId, override);
+
+  for (const sql of D1_SCHEMA_QUERIES) {
+    await queryD1ForDatabase(databaseId, sql, [], override);
+  }
+
+  await healTargetTableColumns(databaseId, override);
+}
+
+async function countTargetRows(
+  databaseId: string,
+  tables: string[],
+  override?: D1ConfigOverride
+) {
   const counts: Record<string, number> = {};
 
   for (const table of tables) {
     try {
       const rows = await queryD1ForDatabase<{ count: number }>(
         databaseId,
-        `SELECT COUNT(*) as count FROM ${quoteIdentifier(table)}`
+        `SELECT COUNT(*) as count FROM ${quoteIdentifier(table)}`,
+        [],
+        override
       );
       counts[table] = Number(rows[0]?.count || 0);
     } catch {
@@ -174,24 +285,6 @@ function rowParams(row: Record<string, unknown>, columns: string[]) {
   }) as D1Param[];
 }
 
-async function restoreTable(databaseId: string, table: string, backup: D1BackupFile) {
-  const tableData = backup.tables[table];
-  const columns = tableData.columns;
-  if (columns.length === 0) return;
-
-  await queryD1ForDatabase(databaseId, `DELETE FROM ${quoteIdentifier(table)}`);
-
-  if (tableData.rows.length === 0) return;
-
-  const quotedColumns = columns.map(quoteIdentifier).join(', ');
-  const placeholders = columns.map(() => '?').join(', ');
-  const sql = `INSERT INTO ${quoteIdentifier(table)} (${quotedColumns}) VALUES (${placeholders})`;
-
-  for (const row of tableData.rows) {
-    await queryD1ForDatabase(databaseId, sql, rowParams(row, columns));
-  }
-}
-
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) {
@@ -204,7 +297,25 @@ async function main() {
   const backup = await readJson<D1BackupFile>(options.backupFile);
   validateBackup(backup);
 
-  const currentDatabaseId = getCurrentD1DatabaseId();
+  let d1Override: D1ConfigOverride | undefined;
+  let clientDatabaseId = '';
+  if (options.clientFolder) {
+    const archiveDir = path.resolve(process.cwd(), 'arsip-klien');
+    const configPath = resolveArchiveConfigPath(archiveDir, options.clientFolder);
+    if (!configPath) {
+      throw new Error(`Arsip klien tidak valid atau tidak ditemukan: ${options.clientFolder}`);
+    }
+    const clientEnv = parseEnv(fs.readFileSync(configPath, 'utf-8'));
+    const accountId = (clientEnv.CLOUDFLARE_ACCOUNT_ID || '').trim();
+    const apiToken = (clientEnv.CLOUDFLARE_D1_API_TOKEN || clientEnv.CLOUDFLARE_API_TOKEN || '').trim();
+    clientDatabaseId = (clientEnv.CLOUDFLARE_D1_DATABASE_ID || '').trim();
+    if (!accountId || !apiToken || !clientDatabaseId) {
+      throw new Error(`Kredensial D1 pada arsip ${options.clientFolder} tidak lengkap.`);
+    }
+    d1Override = { accountId, apiToken };
+  }
+
+  const currentDatabaseId = options.clientFolder ? clientDatabaseId : getCurrentD1DatabaseId();
   const targetDatabaseId = options.targetDatabaseId || currentDatabaseId;
   if (!targetDatabaseId) {
     throw new Error(
@@ -230,10 +341,11 @@ async function main() {
   }
 
   const tableOrder = getRestoreOrder(backup);
-  const beforeCounts = await countTargetRows(targetDatabaseId, tableOrder);
+  const beforeCounts = await countTargetRows(targetDatabaseId, tableOrder, d1Override);
 
   console.log('D1 restore validation');
   console.log(`Mode       : ${options.apply ? 'apply' : 'dry-run'}`);
+  if (options.clientFolder) console.log(`Client     : ${options.clientFolder}`);
   console.log(`Backup     : ${options.backupFile}`);
   console.log(`Generated  : ${backup.generatedAt}`);
   console.log(`Target     : ${usingCurrentDatabase ? 'current database' : 'restore/staging database'}`);
@@ -258,11 +370,17 @@ async function main() {
     }
   }
 
-  await bootstrapTarget(targetDatabaseId);
+  await bootstrapTarget(targetDatabaseId, d1Override);
+  await validateTargetColumns(targetDatabaseId, tableOrder, backup, d1Override);
 
   const deleteOrder = [...tableOrder].reverse();
   for (const table of deleteOrder) {
-    await queryD1ForDatabase(targetDatabaseId, `DELETE FROM ${quoteIdentifier(table)}`);
+    await queryD1ForDatabase(
+      targetDatabaseId,
+      `DELETE FROM ${quoteIdentifier(table)}`,
+      [],
+      d1Override
+    );
   }
 
   for (const table of tableOrder) {
@@ -277,11 +395,11 @@ async function main() {
     const sql = `INSERT INTO ${quoteIdentifier(table)} (${quotedColumns}) VALUES (${placeholders})`;
 
     for (const row of tableData.rows) {
-      await queryD1ForDatabase(targetDatabaseId, sql, rowParams(row, columns));
+      await queryD1ForDatabase(targetDatabaseId, sql, rowParams(row, columns), d1Override);
     }
   }
 
-  const afterCounts = await countTargetRows(targetDatabaseId, tableOrder);
+  const afterCounts = await countTargetRows(targetDatabaseId, tableOrder, d1Override);
   console.log('');
   console.log('Restore apply completed.');
   tableOrder.forEach((table) => {
@@ -289,7 +407,14 @@ async function main() {
   });
 }
 
-main().catch((error) => {
-  console.error(error instanceof Error ? error.message : error);
-  process.exitCode = 1;
-});
+const isEntrypoint =
+  typeof process.argv[1] === 'string' &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isEntrypoint) {
+  loadBackupEnv();
+  main().catch((error) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  });
+}

@@ -8,6 +8,7 @@ import { SITE_ID } from '@/crud/shared/config';
 import { authenticateUser, createLoginResponse } from '@/crud/shared/auth/login';
 import { checkDataRateLimit, resetDataRateLimit } from '@/lib/dataRateLimit';
 import { getClientIP } from '@/lib/security/request';
+import { logOperationalEvent } from '@/lib/observability/operationalLog';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,6 +31,14 @@ export async function POST(request: NextRequest) {
     );
 
     if (!rateLimit.allowed) {
+      logOperationalEvent({
+        event: 'admin.login',
+        level: 'warn',
+        status: 'blocked',
+        request,
+        siteId: SITE_ID,
+        message: 'Admin login blocked by rate limit',
+      });
       // 429 bisa berarti "diblokir 30 menit" ATAU "transaksi pencatatan
       // gagal menulis ke D1 (retryAfter 60 detik)" — keduanya jangan tampil
       // dengan pesan identik; sampaikan lamanya penantian.
@@ -53,6 +62,14 @@ export async function POST(request: NextRequest) {
     const result = await authenticateUser(SITE_ID, { email, password });
 
     if (!result.success) {
+      logOperationalEvent({
+        event: 'admin.login',
+        level: 'warn',
+        status: 'failure',
+        request,
+        siteId: SITE_ID,
+        message: 'Admin login failed: invalid credentials',
+      });
       return NextResponse.json({ error: result.error }, { status: 401 });
     }
 
@@ -67,11 +84,28 @@ export async function POST(request: NextRequest) {
       console.error('[Auth] Reset rate limit login gagal (diabaikan):', error);
     }
 
+    logOperationalEvent({
+      event: 'admin.login',
+      level: 'info',
+      status: 'success',
+      request,
+      siteId: SITE_ID,
+      message: 'Admin login succeeded',
+    });
+
     return createLoginResponse(result.token!);
   } catch (error) {
     // Tanpa baris ini, kegagalan login tidak meninggalkan jejak apa pun di
     // log worker — penyebabnya harus dilacak manual lewat reproduksi.
     console.error('[Auth] /api/auth/login gagal:', error);
+    logOperationalEvent({
+      event: 'admin.login',
+      level: 'error',
+      status: 'failure',
+      request,
+      siteId: SITE_ID,
+      message: 'Admin login threw unexpected error',
+    });
     return NextResponse.json(
       { error: 'Layanan login sedang bermasalah. Coba lagi beberapa saat.' },
       { status: 500 }

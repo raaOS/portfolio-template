@@ -654,6 +654,70 @@ export async function ensureR2Bucket(
   };
 }
 
+export interface FfmpegUploadResult {
+  uploaded: boolean;
+  skipped?: boolean;
+  warning?: string;
+}
+
+const CLIENT_FFMPEG_FILES = ['ffmpeg-core.js', 'ffmpeg-core.wasm'] as const;
+
+/**
+ * Unggah file FFmpeg WASM (`public/ffmpeg/*`) ke bucket R2 klien pada key
+ * `ffmpeg/<nama>` saat R2 sudah aktif. Kegagalan dicatat sebagai warning
+ * (tidak menggagalkan deploy), dan hasil sukses ditandai via `FFMPEG_ASSETS_UPLOADED`.
+ */
+export async function ensureClientFfmpegAssets(options: {
+  rootDir: string;
+  configPath: string;
+  config: EnvMap;
+  bucketName: string;
+  deployEnv: EnvMap;
+  run: RunCommand;
+  onLog: (line: string) => void;
+}): Promise<FfmpegUploadResult> {
+  const { rootDir, configPath, config, bucketName, deployEnv, run, onLog } = options;
+  if (config.FFMPEG_ASSETS_UPLOADED === 'true') {
+    return { uploaded: false, skipped: true };
+  }
+  if (!bucketName) {
+    return { uploaded: false, skipped: true };
+  }
+
+  for (const file of CLIENT_FFMPEG_FILES) {
+    const localPath = path.join(rootDir, 'public', 'ffmpeg', file);
+    if (!fs.existsSync(localPath)) {
+      const warning = `Aset FFmpeg lokal tidak ditemukan: ${localPath} — upload ke R2 dilewati.`;
+      onLog(`⚠️ [FFMPEG] ${warning}`);
+      return { uploaded: false, warning };
+    }
+
+    onLog(`>>> [FFMPEG] Mengunggah ${file} ke R2 (${bucketName}/ffmpeg/${file})...`);
+    try {
+      const res = await run(
+        'npx',
+        ['wrangler', 'r2', 'object', 'put', `${bucketName}/ffmpeg/${file}`, '--file', localPath, '--remote'],
+        { cwd: rootDir, env: { ...process.env, ...deployEnv } },
+        onLog
+      );
+      if (res.code !== 0) {
+        const warning = `Upload FFmpeg ${file} ke R2 gagal (kode ${res.code}) — deploy tetap dilanjutkan.`;
+        onLog(`⚠️ [FFMPEG] ${warning}`);
+        return { uploaded: false, warning };
+      }
+    } catch (err) {
+      const warning = `Upload FFmpeg ${file} ke R2 gagal (${err instanceof Error ? err.message : String(err)}) — deploy tetap dilanjutkan.`;
+      onLog(`⚠️ [FFMPEG] ${warning}`);
+      return { uploaded: false, warning };
+    }
+  }
+
+  upsertConfigEnv(configPath, { FFMPEG_ASSETS_UPLOADED: 'true' });
+  config.FFMPEG_ASSETS_UPLOADED = 'true';
+  onLog('>>> [FFMPEG] Aset FFmpeg selesai diunggah ke R2 dan ditandai di config.env.');
+  return { uploaded: true };
+}
+
 // ---------------------------------------------------------------------------
 // Build & deploy
 // ---------------------------------------------------------------------------
@@ -882,6 +946,7 @@ export interface DeployClientResult {
   buildCode: number;
   deployCode: number;
   wranglerConfig?: string;
+  r2Pending?: boolean;
   notes: string[];
   error?: string;
 }
@@ -946,6 +1011,7 @@ export async function deployClient(options: DeployClientOptions): Promise<Deploy
   //       (ronde-3 temuan #3).
   //     - dryRun: tidak ada probe & tidak ada mutasi config (kontrak dryRun).
   let r2WasPending = false;
+  let r2StillPending = false;
   if (!dryRun) {
     r2WasPending = config.R2_PENDING === 'true';
     const bucketName =
@@ -969,6 +1035,7 @@ export async function deployClient(options: DeployClientOptions): Promise<Deploy
       }
       notes.push(r2.detail);
     } else if (r2WasPending && r2.pending === true) {
+      r2StillPending = true;
       notes.push(`R2 belum diaktifkan — deploy lanjut TANPA media (deferred). ${r2.detail}`);
     } else {
       return {
@@ -1172,6 +1239,25 @@ export async function deployClient(options: DeployClientOptions): Promise<Deploy
     onLog
   );
 
+  // 8.2 Unggah aset FFmpeg WASM ke bucket R2 klien (hanya non-dryRun + R2 aktif).
+  //     Kegagalan dicatat sebagai warning — tidak boleh menggagalkan deploy.
+  if (deploy.code === 0 && !dryRun && !r2StillPending && plan.overrides.CLOUDFLARE_R2_BUCKET) {
+    const ffmpegResult = await ensureClientFfmpegAssets({
+      rootDir,
+      configPath,
+      config,
+      bucketName: plan.overrides.CLOUDFLARE_R2_BUCKET,
+      deployEnv,
+      run,
+      onLog,
+    });
+    if (ffmpegResult.uploaded) {
+      notes.push('Aset FFmpeg WASM diunggah ke R2 (ffmpeg/ffmpeg-core.js & ffmpeg-core.wasm).');
+    } else if (ffmpegResult.warning) {
+      notes.push(`Peringatan FFmpeg R2: ${ffmpegResult.warning}`);
+    }
+  }
+
   const finalUrl = config.WEBSITE_URL || websiteUrl;
 
   // 8.5 Verifikasi site hidup (audit Temuan 15): `wrangler deploy` sukses belum
@@ -1245,6 +1331,7 @@ export async function deployClient(options: DeployClientOptions): Promise<Deploy
     buildCode: build.code,
     deployCode: deploy.code,
     wranglerConfig,
+    r2Pending: dryRun ? config.R2_PENDING === 'true' : r2StillPending,
     notes,
     error,
   };

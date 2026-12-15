@@ -18,7 +18,6 @@ async function loadZones(): Promise<AdminZone[]> {
 /**
  * Semua app di registry wajib punya key PANEL_MAP (WindowContentRenderer),
  * kalau tidak window-nya cuma menampilkan "Panel belum tersedia".
- * Pengecualian: `ai` — fitur AI sengaja mati per keputusan owner v1.3.28.
  */
 it('setiap app ADMIN_ZONES terdaftar di PANEL_MAP (guard "Panel belum tersedia")', async () => {
   vi.stubEnv('NEXT_PUBLIC_OWNER_MODE', 'true');
@@ -28,7 +27,7 @@ it('setiap app ADMIN_ZONES terdaftar di PANEL_MAP (guard "Panel belum tersedia")
   const appIds = zones.flatMap((z) => z.apps.map((a) => a.id));
   const missing = appIds.filter((id) => !(id in PANEL_MAP));
 
-  expect(missing).toEqual(['ai']);
+  expect(missing).toEqual([]);
 });
 
 function findApp(zones: AdminZone[], appId: string) {
@@ -44,23 +43,24 @@ afterEach(() => {
 });
 
 describe('ADMIN_ZONES owner filter', () => {
-  it('deployment owner melihat app ownerOnly (harga, orders, heroVideos)', async () => {
+  it('deployment owner melihat app ownerOnly (harga, payment, orders, heroVideos)', async () => {
     vi.stubEnv('NEXT_PUBLIC_OWNER_MODE', 'true');
     const zones = await loadZones();
 
     expect(findApp(zones, 'harga')).toBeDefined();
+    expect(findApp(zones, 'payment')).toBeDefined();
     expect(findApp(zones, 'orders')).toBeDefined();
     expect(findApp(zones, 'heroVideos')).toBeDefined();
   });
 
-  it('letak zone owner: Harga/Orders/Video Hero di "Sistem Owner", bukan di "Tampilan"', async () => {
+  it('letak zone owner: Harga/Pembayaran/Orders/Video Hero di "Sistem Owner", bukan di "Tampilan"', async () => {
     vi.stubEnv('NEXT_PUBLIC_OWNER_MODE', 'true');
     const zones = await loadZones();
 
     const system = zones.find((z) => z.id === 'system');
     expect(system?.label).toBe('Sistem Owner');
     expect(system?.apps.map((a) => a.id)).toEqual(
-      expect.arrayContaining(['harga', 'orders', 'heroVideos'])
+      expect.arrayContaining(['harga', 'payment', 'orders', 'heroVideos'])
     );
 
     const display = zones.find((z) => z.id === 'display');
@@ -72,6 +72,7 @@ describe('ADMIN_ZONES owner filter', () => {
     const zones = await loadZones();
 
     expect(findApp(zones, 'harga')).toBeUndefined();
+    expect(findApp(zones, 'payment')).toBeUndefined();
     expect(findApp(zones, 'orders')).toBeUndefined();
     expect(findApp(zones, 'heroVideos')).toBeUndefined();
     // app klien lain di zona yang sama tetap ada
@@ -84,6 +85,7 @@ describe('ADMIN_ZONES owner filter', () => {
     const zones = await loadZones();
 
     expect(findApp(zones, 'harga')).toBeUndefined();
+    expect(findApp(zones, 'payment')).toBeUndefined();
     expect(findApp(zones, 'orders')).toBeUndefined();
     expect(findApp(zones, 'heroVideos')).toBeUndefined();
   });
@@ -116,30 +118,38 @@ describe('templateScope registry (audit konten CRUD 2026-11-15)', () => {
     vi.stubEnv('NEXT_PUBLIC_OWNER_MODE', 'true');
     const zones = await loadZones();
 
-    expect(findApp(zones, 'appearance')!.templateScope).toEqual([
-      'os-desktop',
-      'spatial-gallery',
-    ]);
+    expect(findApp(zones, 'appearance')!.templateScope).toEqual(['os-desktop', 'spatial-gallery']);
   });
 
-  it('app lintas template (konten inti) tanpa scope = semua template', async () => {
+  it('app lintas template tanpa scope = semua template (Peta Fitur)', async () => {
     vi.stubEnv('NEXT_PUBLIC_OWNER_MODE', 'true');
     const zones = await loadZones();
 
-    const universal = [
-      'projects',
-      'profile',
-      'experience',
-      'skills',
-      'loader',
-      'notifications',
-      'contacts',
-      'petaFitur',
-    ];
+    const universal = ['petaFitur'];
     for (const appId of universal) {
       const app = findApp(zones, appId);
       expect(app, appId).toBeDefined();
       expect(app!.templateScope, appId).toBeUndefined();
+    }
+  });
+
+  it('konten canvas hanya diedit di builder: app lama menyembunyikan template infinite-canvas', async () => {
+    vi.stubEnv('NEXT_PUBLIC_OWNER_MODE', 'true');
+    const zones = await loadZones();
+
+    const canvasManaged = [
+      'projects',
+      'profile',
+      'experience',
+      'skills',
+      'notifications',
+      'contacts',
+      'loader',
+    ];
+    for (const appId of canvasManaged) {
+      const app = findApp(zones, appId);
+      expect(app, appId).toBeDefined();
+      expect(app!.templateScope, appId).toEqual(['os-desktop', 'spatial-gallery', 'leafthrough']);
     }
   });
 

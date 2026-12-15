@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, Maximize2, Minimize2, Minus, Plus } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { useLanguage } from '@/contexts/LanguageContext';
 import type { Project } from '@/types/projects';
 import ProjectDetailWrapper from '@/components/os/ui/ProjectDetailWrapper';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 interface CanvasProjectSlideOverProps {
   project: Project | null;
@@ -26,41 +28,59 @@ export function CanvasProjectSlideOver({
   siteId = 'default-site',
   onClose,
 }: CanvasProjectSlideOverProps) {
+  const { locale } = useLanguage();
+  const prefersReducedMotion = useReducedMotion();
   const [isExpanded, setIsExpanded] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useModalA11y(Boolean(project), panelRef);
 
-  // Close on Escape key
+  // Close on Escape key — hormati lightbox galeri di atas slide-over
   useEffect(() => {
+    if (!project) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Escape') return;
+      if (document.querySelector('[data-lightbox-root]')) return;
+      onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  }, [onClose, project]);
 
   return (
     <AnimatePresence>
       {project && (
         <>
-          {/* Backdrop Blur Overlay */}
-          <motion.div
+          {/* Backdrop Blur Overlay (inert, tidak menambah tab stop) */}
+          <motion.button
             key="project-slide-backdrop"
+            type="button"
+            tabIndex={-1}
+            aria-hidden="true"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.25 }}
             onClick={onClose}
-            className="fixed inset-0 z-40 bg-black/45 backdrop-blur-xs cursor-pointer"
-            aria-hidden="true"
+            className="fixed inset-0 z-40 bg-black/45 backdrop-blur-sm cursor-pointer border-0 p-0"
           />
 
           {/* Right Slide-Over Panel */}
           <motion.div
             key="project-slide-drawer"
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-            className={`fixed top-0 right-0 bottom-0 z-50 flex flex-col bg-white dark:bg-neutral-950 border-l border-neutral-200 dark:border-neutral-800 transition-[width,max-width] duration-300 ${
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Portfolio: ${project.title}`}
+            tabIndex={-1}
+            initial={prefersReducedMotion ? { opacity: 0 } : { x: '100%' }}
+            animate={prefersReducedMotion ? { opacity: 1 } : { x: 0 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { x: '100%' }}
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : { type: 'spring', damping: 28, stiffness: 280 }
+            }
+            className={`fixed top-0 right-0 bottom-0 z-50 flex flex-col bg-white dark:bg-neutral-950 border-l border-neutral-200 dark:border-neutral-800 transition-[width,max-width] duration-300 outline-none ${
               isExpanded ? 'w-full max-w-6xl' : 'w-full max-w-4xl'
             }`}
           >
@@ -71,7 +91,7 @@ export function CanvasProjectSlideOver({
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label="Tutup jendela"
+                  aria-label={locale === 'en' ? 'Close window' : 'Tutup jendela'}
                   style={{ width: 12, height: 12, minWidth: 12, minHeight: 12, maxWidth: 12, maxHeight: 12 }}
                   className="relative p-0 m-0 border-0 rounded-full bg-[#FF5F57] hover:brightness-95 active:brightness-90 flex items-center justify-center cursor-pointer outline-none ring-1 ring-black/15 focus-visible:ring-2 focus-visible:ring-black/60 focus-visible:ring-offset-1 shrink-0"
                 >
@@ -80,7 +100,7 @@ export function CanvasProjectSlideOver({
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label="Minimalkan jendela"
+                  aria-label={locale === 'en' ? 'Minimize window' : 'Minimalkan jendela'}
                   style={{ width: 12, height: 12, minWidth: 12, minHeight: 12, maxWidth: 12, maxHeight: 12 }}
                   className="relative p-0 m-0 border-0 rounded-full bg-[#FEBC2E] hover:brightness-95 active:brightness-90 flex items-center justify-center cursor-pointer outline-none ring-1 ring-black/15 focus-visible:ring-2 focus-visible:ring-black/60 focus-visible:ring-offset-1 shrink-0"
                 >
@@ -89,7 +109,7 @@ export function CanvasProjectSlideOver({
                 <button
                   type="button"
                   onClick={() => setIsExpanded((prev) => !prev)}
-                  aria-label="Perlebar ukuran jendela"
+                  aria-label={locale === 'en' ? 'Expand window' : 'Perlebar ukuran jendela'}
                   style={{ width: 12, height: 12, minWidth: 12, minHeight: 12, maxWidth: 12, maxHeight: 12 }}
                   className="relative p-0 m-0 border-0 rounded-full bg-[#28C840] hover:brightness-95 active:brightness-90 flex items-center justify-center cursor-pointer outline-none ring-1 ring-black/15 focus-visible:ring-2 focus-visible:ring-black/60 focus-visible:ring-offset-1 shrink-0"
                 >
@@ -113,7 +133,24 @@ export function CanvasProjectSlideOver({
                   type="button"
                   onClick={() => setIsExpanded((prev) => !prev)}
                   className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/60 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
-                  title={isExpanded ? 'Kembalikan Ukuran' : 'Maksimalkan Ukuran'}
+                  aria-label={
+                    isExpanded
+                      ? locale === 'en'
+                        ? 'Restore window size'
+                        : 'Kembalikan ukuran'
+                      : locale === 'en'
+                        ? 'Maximize window size'
+                        : 'Maksimalkan ukuran'
+                  }
+                  title={
+                    isExpanded
+                      ? locale === 'en'
+                        ? 'Restore size'
+                        : 'Kembalikan Ukuran'
+                      : locale === 'en'
+                        ? 'Maximize size'
+                        : 'Maksimalkan Ukuran'
+                  }
                 >
                   {isExpanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
                 </button>
@@ -121,7 +158,8 @@ export function CanvasProjectSlideOver({
                   type="button"
                   onClick={onClose}
                   className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/60 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
-                  title="Tutup (Esc)"
+                  aria-label={locale === 'en' ? 'Close window' : 'Tutup jendela'}
+                  title={locale === 'en' ? 'Close (Esc)' : 'Tutup (Esc)'}
                 >
                   <X className="w-4 h-4" />
                 </button>

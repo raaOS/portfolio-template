@@ -50,7 +50,7 @@ describe('validateAdminRequest', () => {
     expect(isValid).toBe(false);
   });
 
-  it('rejects when no session and no admin_token exist', async () => {
+  it('rejects when no customer session exists', async () => {
     vi.mocked(getSiteUserSession).mockResolvedValue(null);
 
     const req = new NextRequest('http://localhost/api/settings', {

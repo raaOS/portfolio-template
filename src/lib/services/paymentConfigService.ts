@@ -213,3 +213,76 @@ export async function getPublicPaymentInfo(): Promise<{
     isActive: config.isActive,
   };
 }
+
+/**
+ * Menyimpan konfigurasi pembayaran ke D1 `platform_settings` (key `payment_config`).
+ * Memvalidasi QRIS statis jika `qrisDynamicEnabled` aktif.
+ */
+export async function updatePaymentConfig(
+  input: Partial<PaymentConfig>
+): Promise<{ success: boolean; error?: string; config?: PaymentConfig }> {
+  const current = await getPaymentConfig();
+
+  const mergedAccounts =
+    Array.isArray(input.qrisAccounts) && input.qrisAccounts.length > 0
+      ? input.qrisAccounts
+      : current.qrisAccounts.map((acc, index) =>
+          index === 0
+            ? {
+                ...acc,
+                imageUrl: input.qrisImageUrl !== undefined ? input.qrisImageUrl : acc.imageUrl,
+                staticPayload:
+                  input.qrisStaticPayload !== undefined
+                    ? input.qrisStaticPayload
+                    : acc.staticPayload,
+              }
+            : acc
+        );
+
+  const normalized = normalizeConfig({
+    ...current,
+    ...input,
+    qrisAccounts: mergedAccounts,
+    bankName:
+      input.bankName !== undefined ? String(input.bankName).trim() : current.bankName,
+    bankAccountNumber:
+      input.bankAccountNumber !== undefined
+        ? String(input.bankAccountNumber).trim()
+        : current.bankAccountNumber,
+    bankAccountName:
+      input.bankAccountName !== undefined
+        ? String(input.bankAccountName).trim()
+        : current.bankAccountName,
+    paymentInstructions:
+      input.paymentInstructions !== undefined
+        ? String(input.paymentInstructions).trim()
+        : current.paymentInstructions,
+    verificationHours:
+      input.verificationHours !== undefined
+        ? String(input.verificationHours).trim()
+        : current.verificationHours,
+  });
+
+  const validation = validatePaymentConfig(normalized);
+  if (!validation.valid) {
+    return { success: false, error: validation.error || 'Konfigurasi pembayaran tidak valid' };
+  }
+
+  try {
+    const now = new Date().toISOString();
+    await queryD1(
+      `INSERT INTO platform_settings (key, value, updated_at)
+       VALUES (?, ?, ?)
+       ON CONFLICT(key)
+       DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+      [SETTINGS_KEY, JSON.stringify(normalized), now]
+    );
+    return { success: true, config: normalized };
+  } catch (err) {
+    console.error('[paymentConfigService] Failed to save config:', err);
+    return {
+      success: false,
+      error: 'Gagal menyimpan konfigurasi pembayaran',
+    };
+  }
+}

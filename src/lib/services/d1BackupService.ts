@@ -22,8 +22,8 @@ export const BACKUP_KEY_PREFIX = `sites/${SITE_ID}/backups/d1/`;
 /** Guard idempoten cron: backup terbaru dianggap masih segar selama 20 jam. */
 const RECENT_BACKUP_WINDOW_MS = 20 * 60 * 60 * 1000;
 
-const TABLE_LIST_SQL =
-  "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name";
+export const TABLE_LIST_SQL =
+  "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY name";
 
 type JsonPrimitive = string | number | boolean | null;
 type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue };

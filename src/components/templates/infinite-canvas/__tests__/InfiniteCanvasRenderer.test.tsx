@@ -1,45 +1,32 @@
 import React from 'react';
-import { render as rtlRender, screen, fireEvent, within } from '@testing-library/react';
+import { render as rtlRender, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import InfiniteCanvasRenderer from '../InfiniteCanvasRenderer';
 import type { PortfolioTemplateData } from '@/types/template';
 import type { Project } from '@/types/projects';
+import type { InfiniteCanvasDoc } from '@/lib/infinite-canvas/types';
 
 function render(ui: React.ReactElement) {
   return rtlRender(<LanguageProvider>{ui}</LanguageProvider>);
 }
 
-// Mock ProjectDetailWrapper so we don't load heavy subcomponents during unit tests
 vi.mock('@/components/os/ui/ProjectDetailWrapper', () => ({
   default: ({ project }: { project: Project }) => (
     <div data-testid="project-detail-wrapper">Detail: {project.title}</div>
   ),
 }));
 
-// Mock chat macOS (FullPageChat) — cukup verifikasi disematkan + mapping email kontak
 vi.mock('@/components/chat/FullPageChat', () => ({
   default: ({ contactInfo }: { contactInfo?: { email?: string } }) => (
     <div data-testid="full-page-chat">Chat: {contactInfo?.email ?? ''}</div>
   ),
 }));
 
-// Mock FlowchartProcess (komponen flowchart berat) — cukup verifikasi ter-render
 vi.mock('@/components/ui/FlowchartProcess', () => ({
   FlowchartProcess: ({ workflowSteps }: { workflowSteps: unknown[] }) => (
     <div data-testid="flowchart-process">{workflowSteps.length} langkah</div>
   ),
-}));
-
-let mockIsAdmin = false;
-const mockCsrfToken = 'test-csrf-token';
-
-vi.mock('@/hooks/useAdminAuth', () => ({
-  useAdminAuth: () => ({
-    isAdmin: mockIsAdmin,
-    csrfToken: mockCsrfToken,
-    isLoading: false,
-  }),
 }));
 
 function createMockData(projectCount: number = 21): PortfolioTemplateData {
@@ -131,15 +118,6 @@ function createMockData(projectCount: number = 21): PortfolioTemplateData {
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-01T00:00:00.000Z',
       },
-      {
-        id: '2',
-        name: 'Next.js',
-        level: 'Advanced',
-        iconUrl: '/icons/next.svg',
-        order: 2,
-        createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-01T00:00:00.000Z',
-      },
     ],
     experiences: [
       {
@@ -158,9 +136,7 @@ function createMockData(projectCount: number = 21): PortfolioTemplateData {
         email: 'halo@studiokreatif.com',
         phone: '+628123456789',
         address: 'Jakarta, Indonesia',
-        socialMedia: {
-          instagram: 'https://instagram.com/studio',
-        },
+        socialMedia: { instagram: 'https://instagram.com/studio' },
       },
       formSettings: {
         enabled: true,
@@ -191,30 +167,105 @@ function createMockData(projectCount: number = 21): PortfolioTemplateData {
   };
 }
 
-describe('InfiniteCanvasRenderer', () => {
-  it('membatasi render menjadi tepat 10 aset proyek dari 21 proyek yang tersedia', () => {
-    mockIsAdmin = false;
+function makeDoc(): InfiniteCanvasDoc {
+  return {
+    initialZoom: 0.6,
+    gridStyle: 'dots',
+    cards: [
+      { projectId: 'project-1', x: 100, y: -50, rotate: 7, attachment: 'tape' },
+      { projectId: 'project-2', x: -200, y: 150, rotate: -4, attachment: 'pin' },
+      { projectId: 'project-3', x: 300, y: 220, rotate: 2, attachment: 'none' },
+    ],
+  };
+}
+
+describe('InfiniteCanvasRenderer (published document)', () => {
+  it('merender kartu sesuai dokumen published beserta posisi/rotasinya', () => {
+    const data = createMockData(10);
+    render(<InfiniteCanvasRenderer data={data} doc={makeDoc()} />);
+
+    const first = screen.getByTestId('canvas-project-project-1');
+    expect(first.style.left).toContain('100px');
+    expect(first.style.top).toBe('calc(50% - 50px)');
+    expect(first.style.transform).toContain('rotate(7deg)');
+
+    expect(screen.getByLabelText('Proyek 2')).toBeInTheDocument();
+    expect(screen.getByLabelText('Proyek 3')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Proyek 4')).not.toBeInTheDocument();
+  });
+
+  it('mengabaikan kartu yang project-nya tidak ada tanpa error', () => {
+    const data = createMockData(10);
+    const doc: InfiniteCanvasDoc = {
+      ...makeDoc(),
+      cards: [
+        { projectId: 'project-1', x: 0, y: 0, rotate: 0 },
+        { projectId: 'project-tidak-ada', x: 200, y: 200, rotate: 0 },
+      ],
+    };
+
+    render(<InfiniteCanvasRenderer data={data} doc={doc} />);
+    expect(screen.getByLabelText('Proyek 1')).toBeInTheDocument();
+    expect(screen.queryByLabelText('project-tidak-ada')).not.toBeInTheDocument();
+  });
+
+  it('tanpa dokumen, memakai fallback 10 karya pertama (bukan 21)', () => {
     const data = createMockData(21);
     render(<InfiniteCanvasRenderer data={data} />);
 
-    // Proyek 1 sampai 10 harus ada di layar (diidentifikasi via aria-label / title kartu)
-    for (let i = 1; i <= 10; i++) {
+    for (let i = 1; i <= 10; i += 1) {
       expect(screen.getByLabelText(`Proyek ${i}`)).toBeInTheDocument();
     }
-
-    // Proyek ke-11 dan seterusnya tidak boleh dirender di kanvas
     expect(screen.queryByLabelText('Proyek 11')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Proyek 21')).not.toBeInTheDocument();
+  });
+
+  it('memakai zoom awal dari dokumen published', () => {
+    const data = createMockData(10);
+    render(<InfiniteCanvasRenderer data={data} doc={makeDoc()} />);
+
+    expect(screen.getAllByText('60%').length).toBeGreaterThan(0);
+  });
+
+  it('menampilkan tempelan dari dokumen, dan menyembunyikan yang "none"', () => {
+    const data = createMockData(10);
+    const { container } = render(<InfiniteCanvasRenderer data={data} doc={makeDoc()} />);
+
+    const attachments = Array.from(container.querySelectorAll('[data-attachment]')).map(
+      (node) => node.getAttribute('data-attachment')
+    );
+
+    expect(attachments).toEqual(['tape', 'pin']);
+  });
+
+  it('tidak lagi menampilkan UI mode admin/visitor', () => {
+    const data = createMockData(10);
+    render(<InfiniteCanvasRenderer data={data} doc={makeDoc()} />);
+
+    expect(screen.queryByText('Mode Admin')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pratinjau Visitor')).not.toBeInTheDocument();
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /simpan posisi/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /ganti tempelan/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /acak posisi/i })).not.toBeInTheDocument();
+  });
+
+  it('membingkai foto putih tanpa radius dan detail di dalam bingkai', () => {
+    const data = createMockData(10);
+    render(<InfiniteCanvasRenderer data={data} doc={makeDoc()} />);
+
+    const card = screen.getByTestId('canvas-project-project-1');
+    const frame = within(card).getByTestId('canvas-project-frame-project-1');
+    expect(frame).toHaveClass('bg-white');
+    expect(frame).not.toHaveClass('rounded-md');
+    expect(within(card).getByText('2025')).toBeInTheDocument();
   });
 
   it('merender macOS Dock dengan 5 tombol ikon utama', () => {
-    mockIsAdmin = false;
     const data = createMockData(10);
-    render(<InfiniteCanvasRenderer data={data} />);
+    render(<InfiniteCanvasRenderer data={data} doc={makeDoc()} />);
 
     const dock = screen.getByRole('navigation', { name: /interactive macos dock/i });
     expect(dock).toBeInTheDocument();
-
     expect(screen.getByRole('button', { name: /about me/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^wa$/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /project/i })).toBeInTheDocument();
@@ -222,215 +273,119 @@ describe('InfiniteCanvasRenderer', () => {
     expect(screen.getByRole('button', { name: /noted/i })).toBeInTheDocument();
   });
 
-  it('tidak menampilkan CanvasAdminBar ketika user bukan admin (Visitor Mode)', () => {
-    mockIsAdmin = false;
+  it('membuka drawer About Me dari dock', () => {
     const data = createMockData(10);
-    render(<InfiniteCanvasRenderer data={data} />);
+    render(<InfiniteCanvasRenderer data={data} doc={makeDoc()} />);
 
-    expect(screen.queryByLabelText(/admin mode controls/i)).not.toBeInTheDocument();
-    expect(screen.queryByText('Mode Admin')).not.toBeInTheDocument();
-  });
+    fireEvent.click(screen.getByRole('button', { name: /about me/i }));
 
-  it('menampilkan CanvasAdminBar dengan tombol Simpan Posisi ketika user login sebagai admin', () => {
-    mockIsAdmin = true;
-    const data = createMockData(10);
-    render(<InfiniteCanvasRenderer data={data} />);
-
-    const adminBar = screen.getByLabelText(/admin mode controls/i);
-    expect(adminBar).toBeInTheDocument();
-    expect(screen.getByText('Mode Admin')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /simpan posisi/i })).toBeInTheDocument();
-    expect(within(adminBar).getByRole('button', { name: /reset/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /pratinjau/i })).toBeInTheDocument();
-  });
-
-  it('dapat beralih ke Mode Pratinjau Visitor dari Admin Bar', () => {
-    mockIsAdmin = true;
-    const data = createMockData(10);
-    render(<InfiniteCanvasRenderer data={data} />);
-
-    const previewToggleBtn = screen.getByRole('button', { name: /pratinjau/i });
-    fireEvent.click(previewToggleBtn);
-
-    // Badge status berubah menjadi Pratinjau Visitor
-    expect(screen.getByText('Pratinjau Visitor')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /simpan posisi/i })).not.toBeInTheDocument();
-
-    // Toggle kembali ke Edit Posisi
-    const editBtn = screen.getByRole('button', { name: /edit posisi/i });
-    fireEvent.click(editBtn);
-
-    expect(screen.getByText('Mode Admin')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /simpan posisi/i })).toBeInTheDocument();
-  });
-
-  it('mengirimkan request PUT /api/about saat tombol Simpan Posisi diklik oleh Admin', async () => {
-    mockIsAdmin = true;
-    const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ success: true }), { status: 200 })
-    );
-
-    const data = createMockData(10);
-    render(<InfiniteCanvasRenderer data={data} />);
-
-    const saveBtn = screen.getByRole('button', { name: /simpan posisi/i });
-    fireEvent.click(saveBtn);
-
-    const { waitFor } = await import('@testing-library/react');
-    await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledWith(
-        '/api/about',
-        expect.objectContaining({
-          method: 'PUT',
-          headers: expect.objectContaining({
-            'X-CSRF-Token': mockCsrfToken,
-          }),
-        })
-      );
-    });
-
-    fetchSpy.mockRestore();
-  });
-
-  it('membuka slide drawer kiri ketika ikon About Me di Dock diklik', () => {
-    mockIsAdmin = false;
-    const data = createMockData(10);
-    render(<InfiniteCanvasRenderer data={data} />);
-
-    const aboutBtn = screen.getByRole('button', { name: /about me/i });
-    fireEvent.click(aboutBtn);
-
-    // Verifikasi konten About Me muncul
-    expect(screen.getByText('Tentang Saya')).toBeInTheDocument();
-    expect(screen.getByText('TypeScript')).toBeInTheDocument();
-    expect(screen.getByText('Lead Designer')).toBeInTheDocument();
-
-    // Parity macOS: soft skills + design philosophy ikut tampil di panel About
-    expect(screen.getByText('Komunikasi')).toBeInTheDocument();
-    expect(screen.getByText('Menjelaskan ide dengan jelas.')).toBeInTheDocument();
-    expect(screen.getByText('Design Philosophy')).toBeInTheDocument();
+    const drawer = screen.getByRole('dialog', { name: /about me/i });
+    expect(within(drawer).getByText('Tentang Saya')).toBeInTheDocument();
+    expect(within(drawer).getByText('TypeScript')).toBeInTheDocument();
+    expect(within(drawer).getByText('Lead Designer')).toBeInTheDocument();
     expect(screen.getByTestId('flowchart-process')).toHaveTextContent('1 langkah');
   });
 
-  it('membuka slide drawer kiri ketika ikon Hubungi Saya di Dock diklik', () => {
-    mockIsAdmin = false;
+  it('membuka drawer Hubungi Saya dengan chat macOS', () => {
     const data = createMockData(10);
-    render(<InfiniteCanvasRenderer data={data} />);
+    render(<InfiniteCanvasRenderer data={data} doc={makeDoc()} />);
 
-    const contactBtn = screen.getByRole('button', { name: /hubungi saya/i });
-    fireEvent.click(contactBtn);
-
-    // Info kontak statis tetap tampil...
-    expect(screen.getByText('halo@studiokreatif.com')).toBeInTheDocument();
-
-    // ...dan form mailto telah diganti chat macOS (FullPageChat) dengan email kontak ter-mapping
-    expect(screen.getByTestId('full-page-chat')).toBeInTheDocument();
-    expect(screen.getByTestId('full-page-chat')).toHaveTextContent('Chat: halo@studiokreatif.com');
+    fireEvent.click(screen.getByRole('button', { name: /hubungi saya/i }));
+    const drawer = screen.getByRole('dialog', { name: /hubungi saya/i });
+    expect(within(drawer).getByText('halo@studiokreatif.com')).toBeInTheDocument();
+    expect(screen.getByTestId('full-page-chat')).toHaveTextContent(
+      'Chat: halo@studiokreatif.com'
+    );
   });
 
-  it('membuka slide drawer kiri ketika ikon WA di Dock diklik', () => {
-    mockIsAdmin = false;
+  it('membuka slide-over detail ketika kartu diklik', async () => {
     const data = createMockData(10);
-    render(<InfiniteCanvasRenderer data={data} />);
+    render(<InfiniteCanvasRenderer data={data} doc={makeDoc()} />);
 
-    const waBtn = screen.getByRole('button', { name: /^wa$/i });
-    fireEvent.click(waBtn);
-
-    expect(screen.getByText('Chat Langsung WhatsApp')).toBeInTheDocument();
-    expect(screen.getByText('Budi Santoso')).toBeInTheDocument();
-    expect(screen.getByText(/hasil kerja sangat profesional/i)).toBeInTheDocument();
-  });
-
-  it('membuka slide drawer kiri ketika ikon Noted di Dock diklik', () => {
-    mockIsAdmin = false;
-    const data = createMockData(10);
-    render(<InfiniteCanvasRenderer data={data} />);
-
-    const notedBtn = screen.getByRole('button', { name: /noted/i });
-    fireEvent.click(notedBtn);
-
-    expect(screen.getByText('Tambah Catatan Cepat')).toBeInTheDocument();
-    expect(screen.getByText(/daftar memo/i)).toBeInTheDocument();
-  });
-
-  it('membuka right slide-over dengan layout jendela macOS ketika proyek diklik (bukan modal popup)', async () => {
-    mockIsAdmin = false;
-    const data = createMockData(10);
-    render(<InfiniteCanvasRenderer data={data} />);
-
-    // Klik kartu Proyek 1 (diidentifikasi via aria-label / title)
-    const projectCard = screen.getByLabelText('Proyek 1');
-    fireEvent.click(projectCard);
-
-    // Verifikasi right slide-over muncul dengan header jendela macOS
+    fireEvent.click(screen.getByLabelText('Proyek 1'));
     expect(screen.getByText('Portfolio: Proyek 1')).toBeInTheDocument();
     expect(screen.getByTestId('project-detail-wrapper')).toHaveTextContent('Detail: Proyek 1');
-
-    // Klik tombol tutup (traffic light merah)
-    const closeBtn = screen.getByRole('button', { name: /tutup jendela/i });
-    fireEvent.click(closeBtn);
-
-    // Tunggu sampai elemen keluar dari DOM (AnimatePresence exit animation)
-    const { waitFor } = await import('@testing-library/react');
-    await waitFor(() => {
-      expect(screen.queryByText('Portfolio: Proyek 1')).not.toBeInTheDocument();
-    });
   });
 
-  it('merender tombol translate ID / EN di pojok kanan dan mengganti bahasa saat diklik', () => {
-    mockIsAdmin = false;
+  it('mengganti bahasa ID/EN dari language switch', () => {
     const data = createMockData(10);
-    render(<InfiniteCanvasRenderer data={data} />);
+    render(<InfiniteCanvasRenderer data={data} doc={makeDoc()} />);
 
-    // Container language switcher di pojok kanan
-    const langSwitch = screen.getByTestId('canvas-language-switch');
-    expect(langSwitch).toBeInTheDocument();
-
-    // Default bahasa adalah ID
     const enBtn = screen.getByRole('button', { name: 'EN' });
-    const idBtn = screen.getByRole('button', { name: 'ID' });
-    expect(enBtn).toBeInTheDocument();
-    expect(idBtn).toBeInTheDocument();
-    expect(idBtn).toHaveAttribute('aria-pressed', 'true');
-
-    // Klik tombol EN untuk ganti bahasa ke Inggris
     fireEvent.click(enBtn);
-    expect(enBtn).toHaveAttribute('aria-pressed', 'true');
 
-    // Cek bahwa dock beralih ke bahasa Inggris: 'Hubungi Saya' -> 'Contact Me', 'Noted' -> 'Notes'
     expect(screen.getByRole('button', { name: 'Contact Me' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Notes' })).toBeInTheDocument();
-
-    // Klik kembali tombol ID
-    fireEvent.click(idBtn);
-    expect(idBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Hubungi Saya' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Noted' })).toBeInTheDocument();
   });
 
-  it('merender dropdown grid style switcher dan mengubah gaya latar belakang saat dipilih', () => {
-    mockIsAdmin = false;
+  it('menampilkan centerpiece gaya struk dengan tools, total karya, dan status', () => {
     const data = createMockData(10);
-    render(<InfiniteCanvasRenderer data={data} />);
+    render(<InfiniteCanvasRenderer data={data} doc={makeDoc()} />);
 
-    // Trigger dropdown grid style
-    const gridBtn = screen.getByRole('button', { name: /pilih gaya grid/i });
-    expect(gridBtn).toBeInTheDocument();
-    expect(gridBtn).toHaveTextContent('DOTS');
+    expect(screen.getByRole('heading', { name: 'Studio Kreatif' })).toBeInTheDocument();
+    expect(
+      screen.getByText(/Creative Technologist × Studio Kreatif/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText('TypeScript')).toBeInTheDocument();
+    expect(screen.getByText('10 KARYA')).toBeInTheDocument();
+    expect(screen.getByText('Tersedia untuk proyek baru')).toBeInTheDocument();
+    expect(screen.getByText('halo@studiokreatif.com')).toBeInTheDocument();
+    expect(screen.getByText('Jakarta, Indonesia')).toBeInTheDocument();
+  });
 
-    // Buka dropdown lalu pilih GRID (Blueprint lines)
-    fireEvent.click(gridBtn);
-    fireEvent.click(screen.getByRole('button', { name: /^GRID$/i }));
-    expect(gridBtn).toHaveTextContent('GRID');
+  it('menampilkan centerpiece dan mini-map sesuai dokumen', async () => {
+    const data = createMockData(10);
+    render(<InfiniteCanvasRenderer data={data} doc={makeDoc()} />);
 
-    // Buka lagi lalu pilih BLANK (Polos)
-    fireEvent.click(gridBtn);
-    fireEvent.click(screen.getByRole('button', { name: /^BLANK$/i }));
-    expect(gridBtn).toHaveTextContent('BLANK');
+    expect(screen.getByRole('heading', { name: 'Studio Kreatif' })).toBeInTheDocument();
 
-    // Buka lagi lalu kembali ke DOTS
-    fireEvent.click(gridBtn);
-    fireEvent.click(screen.getByRole('button', { name: /^DOTS$/i }));
-    expect(gridBtn).toHaveTextContent('DOTS');
+    const miniMap = await screen.findByRole('group', { name: /peta mini kanvas/i });
+    expect(within(miniMap).getByRole('button', { name: 'Lompat ke Proyek 1' })).toBeInTheDocument();
+    expect(within(miniMap).getAllByRole('button')).toHaveLength(3);
+  });
+
+  it('membuka pop-up About Me bertab ketika struk di tengah diklik dan mendukung pindah tab', async () => {
+    const data = createMockData(10);
+    render(<InfiniteCanvasRenderer data={data} doc={makeDoc()} />);
+
+    const receipt = screen.getByTestId('canvas-centerpiece');
+    expect(receipt.className).not.toContain('hover:-translate-y');
+    fireEvent.click(receipt);
+
+    const modal = screen.getByTestId('canvas-about-modal');
+    expect(modal).toBeInTheDocument();
+    expect(modal.className).toContain('aspect-[4/5]');
+    expect(modal.className).toContain('56rem');
+    expect(
+      within(modal).getByRole('button', { name: /tutup pop-up profil/i }).className
+    ).toContain('-top-11');
+    expect(within(modal).getByRole('tabpanel').className).toContain('[scrollbar-width:none]');
+    const slider = within(modal).getByTestId('about-tab-slider');
+    expect(slider).toHaveStyle({ transform: 'translateX(0%)' });
+    expect(
+      within(modal).getByText('Desainer dan engineer yang berfokus pada web modern.')
+    ).toBeInTheDocument();
+    expect(within(modal).queryByText(/Lead Designer/)).not.toBeInTheDocument();
+
+    fireEvent.click(within(modal).getByRole('tab', { name: 'Pengalaman' }));
+    expect(slider).toHaveStyle({ transform: 'translateX(200%)' });
+    expect(within(modal).getByText(/Lead Designer/)).toBeInTheDocument();
+    expect(
+      within(modal).queryByText('Desainer dan engineer yang berfokus pada web modern.')
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(within(modal).getByRole('tab', { name: 'Keahlian' }));
+    expect(slider).toHaveStyle({ transform: 'translateX(100%)' });
+    expect(within(modal).getByText('TypeScript (Expert)')).toBeInTheDocument();
+    expect(within(modal).getByText('Komunikasi')).toBeInTheDocument();
+
+    fireEvent.click(within(modal).getByRole('tab', { name: 'Filosofi' }));
+    expect(slider).toHaveStyle({ transform: 'translateX(300%)' });
+    expect(within(modal).getByText('Riset')).toBeInTheDocument();
+
+    fireEvent.click(within(modal).getByRole('button', { name: /tutup pop-up profil/i }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('canvas-about-modal')).not.toBeInTheDocument();
+    });
   });
 });

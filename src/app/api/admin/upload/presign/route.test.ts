@@ -1,13 +1,36 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const { validateAdminRequestMock, isConfiguredMock, missingKeysMock, createPresignedMock } =
-  vi.hoisted(() => ({
+const {
+  validateAdminRequestMock,
+  isConfiguredMock,
+  missingKeysMock,
+  createPresignedMock,
+  resolveRequestSiteIdMock,
+  getAdminSiteContextMock,
+  enforceSiteStorageQuotaMock,
+  ProjectQuotaErrorMock,
+} = vi.hoisted(() => {
+  class ProjectQuotaError extends Error {
+    constructor(
+      message: string,
+      public readonly errorCode: string,
+      public readonly details?: Record<string, unknown>
+    ) {
+      super(message);
+    }
+  }
+  return {
     validateAdminRequestMock: vi.fn(),
     isConfiguredMock: vi.fn(),
     missingKeysMock: vi.fn(),
     createPresignedMock: vi.fn(),
-  }));
+    resolveRequestSiteIdMock: vi.fn(),
+    getAdminSiteContextMock: vi.fn(),
+    enforceSiteStorageQuotaMock: vi.fn(),
+    ProjectQuotaErrorMock: ProjectQuotaError,
+  };
+});
 
 vi.mock('@/lib/admin/siteMutationAuth', () => ({
   validateSiteMutationRequest: validateAdminRequestMock,
@@ -15,13 +38,22 @@ vi.mock('@/lib/admin/siteMutationAuth', () => ({
 
 vi.mock('@/lib/admin/siteRequestContext', () => ({
   assertKnownSite: vi.fn().mockResolvedValue({ id: 'default-site', slug: null }),
-  resolveRequestSiteId: vi.fn().mockResolvedValue('default-site'),
+  resolveRequestSiteId: resolveRequestSiteIdMock,
   stripSiteContext: (body: unknown) => body,
   SiteContextError: class SiteContextError extends Error {
     constructor(message: string, public readonly status = 400) {
       super(message);
     }
   },
+}));
+
+vi.mock('@/lib/admin/projectSiteContext', () => ({
+  getAdminSiteContext: getAdminSiteContextMock,
+  ProjectQuotaError: ProjectQuotaErrorMock,
+}));
+
+vi.mock('@/lib/product/siteStorageUsage', () => ({
+  enforceSiteStorageQuota: enforceSiteStorageQuotaMock,
 }));
 
 vi.mock('@/lib/r2Storage', () => ({
@@ -45,6 +77,14 @@ describe('POST /api/upload/presign', () => {
     vi.resetAllMocks();
     isConfiguredMock.mockReturnValue(true);
     missingKeysMock.mockReturnValue([]);
+    resolveRequestSiteIdMock.mockResolvedValue('default-site');
+    getAdminSiteContextMock.mockResolvedValue({
+      siteId: 'site-1',
+      slug: 'site-1',
+      status: 'active',
+      quota: { storageMb: 500, projectLimit: 5, mediaPerProject: 10 },
+    });
+    enforceSiteStorageQuotaMock.mockResolvedValue({ available: true });
   });
 
   it('blocks unauthenticated requests', async () => {
@@ -160,5 +200,43 @@ describe('POST /api/upload/presign', () => {
     expect(body.uploadUrl).toContain('signed');
     expect(body.publicUrl).toBeDefined();
     expect(body.key).toContain('assets/wallpapers/');
+  });
+
+  it('rejects disallowed video MIME types outside allowlist', async () => {
+    validateAdminRequestMock.mockResolvedValue(true);
+
+    const response = await POST(
+      buildRequest({
+        folder: 'wallpapers',
+        filename: 'clip.avi',
+        contentType: 'video/x-msvideo',
+        size: 1024,
+      }) as never
+    );
+
+    expect(response.status).toBe(400);
+    expect(createPresignedMock).not.toHaveBeenCalled();
+  });
+
+  it('enforces site storage quota for tenant sites before issuing presign URL', async () => {
+    validateAdminRequestMock.mockResolvedValue(true);
+    resolveRequestSiteIdMock.mockResolvedValue('site-1');
+    enforceSiteStorageQuotaMock.mockRejectedValue(
+      new ProjectQuotaErrorMock('Storage quota exceeded', 'STORAGE_LIMIT_EXCEEDED', { limitMb: 500 })
+    );
+
+    const response = await POST(
+      buildRequest({
+        folder: 'wallpapers',
+        filename: 'video.mp4',
+        contentType: 'video/mp4',
+        size: 10485760,
+      }) as never
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(403);
+    expect(body.errorCode).toBe('STORAGE_LIMIT_EXCEEDED');
+    expect(createPresignedMock).not.toHaveBeenCalled();
   });
 });

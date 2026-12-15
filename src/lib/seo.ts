@@ -1,12 +1,16 @@
 import type { Metadata } from 'next';
 import type { Project } from '@/types/projects';
 import { DEFAULT_SITE_URL } from '@/lib/constants';
+import { isStorefrontDeployment } from '@/lib/storefront';
 
 // Dynamic site URL detection
 function getDynamicSiteUrl(): string {
-  // In production, use environment variable
+  // In production, use environment variable; only fall back to storefront domain
+  // on storefront deployments so client sites never emit owner canonical URLs.
   if (process.env.NODE_ENV === 'production') {
-    return process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_SITE_URL;
+    const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+    if (configured) return configured;
+    return isStorefrontDeployment() ? DEFAULT_SITE_URL : 'http://localhost:3000';
   }
 
   // In development, try to detect from browser if available

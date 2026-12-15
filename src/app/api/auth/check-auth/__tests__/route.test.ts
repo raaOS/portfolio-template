@@ -5,6 +5,14 @@ vi.mock('@/crud/shared/auth/guard', () => ({
   getSiteUserSession: vi.fn(),
 }));
 
+const { isEmailProviderConfiguredMock } = vi.hoisted(() => ({
+  isEmailProviderConfiguredMock: vi.fn(() => false),
+}));
+
+vi.mock('@/lib/services/passwordResetService', () => ({
+  isEmailProviderConfigured: isEmailProviderConfiguredMock,
+}));
+
 import { getSiteUserSession } from '@/crud/shared/auth/guard';
 
 describe('GET /api/auth/check-auth', () => {
@@ -17,6 +25,7 @@ describe('GET /api/auth/check-auth', () => {
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.authenticated).toBe(false);
+    expect(data.passwordResetEnabled).toBe(false);
     expect(typeof data.csrfToken).toBe('string');
     expect(data.csrfToken.length).toBe(64);
 
@@ -56,5 +65,14 @@ describe('GET /api/auth/check-auth', () => {
     const data = await res.json();
     expect(data.csrfToken).toBe(existing);
     expect(res.headers.get('set-cookie')).toContain(existing);
+  });
+
+  it('reports passwordResetEnabled true when email provider is configured', async () => {
+    vi.mocked(getSiteUserSession).mockResolvedValue(null);
+    isEmailProviderConfiguredMock.mockReturnValue(true);
+
+    const res = await GET(new Request('http://localhost/api/auth/check-auth'));
+    const data = await res.json();
+    expect(data.passwordResetEnabled).toBe(true);
   });
 });

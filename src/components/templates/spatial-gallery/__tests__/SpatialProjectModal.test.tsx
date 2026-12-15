@@ -66,10 +66,11 @@ describe('SpatialProjectModal — Escape', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('pop-up memakai mode terang (tanpa kelas dark)', () => {
+  it('pop-up memakai mode terang (tanpa kelas dark) dan memiliki data-spatial-project-modal', () => {
     render(<SpatialProjectModal project={project} onClose={vi.fn()} />);
 
     const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveAttribute('data-spatial-project-modal');
     expect(dialog.className.split(/\s+/)).not.toContain('dark');
   });
 });

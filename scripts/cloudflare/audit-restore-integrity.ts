@@ -4,6 +4,7 @@
  */
 
 import path from 'path';
+import { fileURLToPath } from 'node:url';
 import { headR2Object } from '../../src/lib/r2Storage';
 import {
   collectR2KeysFromJson,
@@ -17,8 +18,6 @@ import {
   readJson,
   writeJson,
 } from './backup-common';
-
-loadBackupEnv();
 
 type R2Manifest = {
   kind: 'portfolio-os-r2-media-backup';
@@ -103,7 +102,20 @@ async function objectExistsInLiveR2(key: string) {
   }
 }
 
-async function audit(options: Options) {
+function registerVideoSidecars(
+  key: string,
+  sidecarKeys: Set<string>,
+  sidecarGroups: Map<string, string[]>
+) {
+  const candidates = expandKnownVideoSidecars(key).filter((sidecar) => sidecar !== key);
+  if (candidates.length === 0) return;
+
+  candidates.forEach((sidecar) => sidecarKeys.add(sidecar));
+  const existing = sidecarGroups.get(key) ?? [];
+  sidecarGroups.set(key, [...new Set([...existing, ...candidates])]);
+}
+
+export async function audit(options: Options) {
   if (!options.backupFile) throw new Error('--backup is required.');
 
   const backup = await readJson<D1BackupFile>(options.backupFile);
@@ -140,7 +152,9 @@ async function audit(options: Options) {
   const projectIds = new Set(projects.map((project) => project.id));
 
   const siteScopedTables = [
-    'client_access',
+    'site_users',
+    'site_settings',
+    'site_template_entitlements',
     'site_quota_overrides',
     'projects',
     'project_narratives',
@@ -148,11 +162,23 @@ async function audit(options: Options) {
     'submissions',
     'ai_generations',
     'audit_logs',
+    'site_custom_domains',
+    'site_analytics',
   ];
 
   for (const table of siteScopedTables) {
     for (const row of tableRows<Record<string, unknown>>(backup, table)) {
       const siteId = row.site_id;
+      // Baris audit_logs dengan entity_type 'order' menyimpan site_id klien
+      // yang dibuat di D1 klien, bukan baris `sites` di D1 owner.
+      if (
+        table === 'audit_logs' &&
+        row.entity_type === 'order' &&
+        typeof siteId === 'string' &&
+        siteId.trim().length > 0
+      ) {
+        continue;
+      }
       if (typeof siteId !== 'string' || !siteIds.has(siteId)) {
         addIssue(issues, {
           severity: 'error',
@@ -192,6 +218,7 @@ async function audit(options: Options) {
 
   const referencedKeys = new Set<string>();
   const sidecarKeys = new Set<string>();
+  const sidecarGroups = new Map<string, string[]>();
 
   for (const row of mediaAssets) {
     const key = extractR2KeyFromValue(row.r2_key);
@@ -207,9 +234,7 @@ async function audit(options: Options) {
     }
 
     referencedKeys.add(key);
-    expandKnownVideoSidecars(key)
-      .filter((sidecar) => sidecar !== key)
-      .forEach((sidecar) => sidecarKeys.add(sidecar));
+    registerVideoSidecars(key, sidecarKeys, sidecarGroups);
 
     const parsed = parseSitePrefix(key);
     if (parsed && parsed.siteId !== row.site_id) {
@@ -229,6 +254,7 @@ async function audit(options: Options) {
 
     for (const key of collectR2KeysFromJson(metadata)) {
       referencedKeys.add(key);
+      registerVideoSidecars(key, sidecarKeys, sidecarGroups);
       const parsed = parseSitePrefix(key);
       if (parsed && parsed.siteId !== project.site_id) {
         addIssue(issues, {
@@ -245,21 +271,55 @@ async function audit(options: Options) {
   for (const row of tableRows<{ key: string; value: string }>(backup, 'app_kv')) {
     const parsed = parseJsonField(row.value);
     if (!parsed) continue;
-    collectR2KeysFromJson(parsed).forEach((key) => referencedKeys.add(key));
+    for (const key of collectR2KeysFromJson(parsed)) {
+      referencedKeys.add(key);
+      registerVideoSidecars(key, sidecarKeys, sidecarGroups);
+    }
+  }
+
+  for (const row of tableRows<{ site_id: string; setting_key: string; setting_value: string }>(
+    backup,
+    'site_settings'
+  )) {
+    const parsed = parseJsonField(row.setting_value);
+    if (!parsed) continue;
+    for (const key of collectR2KeysFromJson(parsed)) {
+      referencedKeys.add(key);
+      registerVideoSidecars(key, sidecarKeys, sidecarGroups);
+    }
   }
 
   const missingReferenced: string[] = [];
-  const missingSidecars: string[] = [];
+  const missingSidecarVideos: Array<{ videoKey: string; candidates: string[] }> = [];
 
   if (options.liveR2 || r2Manifest) {
-    for (const key of referencedKeys) {
-      const exists = options.liveR2 ? await objectExistsInLiveR2(key) : r2ManifestKeys.has(key);
-      if (!exists) missingReferenced.push(key);
-    }
+    const liveExistsCache = new Map<string, boolean>();
+    const checkExists = async (key: string) => {
+      if (!options.liveR2) return r2ManifestKeys.has(key);
+      const cached = liveExistsCache.get(key);
+      if (cached !== undefined) return cached;
+      const exists = await objectExistsInLiveR2(key);
+      liveExistsCache.set(key, exists);
+      return exists;
+    };
 
-    for (const key of sidecarKeys) {
-      const exists = options.liveR2 ? await objectExistsInLiveR2(key) : r2ManifestKeys.has(key);
-      if (!exists) missingSidecars.push(key);
+    for (const key of referencedKeys) {
+      if (!(await checkExists(key))) missingReferenced.push(key);
+    }
+    const missingRefSet = new Set(missingReferenced);
+
+    for (const [videoKey, candidates] of sidecarGroups) {
+      if (missingRefSet.has(videoKey)) continue;
+      let anyExists = false;
+      for (const candidate of candidates) {
+        if (await checkExists(candidate)) {
+          anyExists = true;
+          break;
+        }
+      }
+      if (!anyExists) {
+        missingSidecarVideos.push({ videoKey, candidates });
+      }
     }
   }
 
@@ -271,17 +331,17 @@ async function audit(options: Options) {
     })
   );
 
-  missingSidecars.forEach((key) =>
+  missingSidecarVideos.forEach(({ videoKey, candidates }) =>
     addIssue(issues, {
       severity: 'warning',
       code: 'missing_video_sidecar',
-      message: `Expected video sidecar was not found: ${key}`,
+      message: `No video sidecar found for ${videoKey} (checked: ${candidates.join(', ')})`,
     })
   );
 
   if (r2Manifest) {
     for (const key of r2ManifestKeys) {
-      const isSiteMedia = /^sites\/[^/]+\/(projects|wallpapers)\//.test(key);
+      const isSiteMedia = /^sites\/[^/]+\/(projects|wallpapers|explorer|models|media)\//.test(key);
       if (!isSiteMedia) continue;
       if (referencedKeys.has(key) || sidecarKeys.has(key)) continue;
 
@@ -357,7 +417,14 @@ async function main() {
   if (result.report.summary.errors > 0) process.exitCode = 1;
 }
 
-main().catch((error) => {
-  console.error(error instanceof Error ? error.message : error);
-  process.exitCode = 1;
-});
+const isEntrypoint =
+  typeof process.argv[1] === 'string' &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isEntrypoint) {
+  loadBackupEnv();
+  main().catch((error) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  });
+}

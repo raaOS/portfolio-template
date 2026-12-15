@@ -483,11 +483,13 @@ export default function AdminMenuBar({ onLogout }: AdminMenuBarProps) {
         <span className="admin-menubar-time">{time}</span>
 
         <button
+          type="button"
           onClick={() => router.push('/')}
           className="admin-menubar-btn"
           title="Lihat Website"
+          aria-label="Lihat Website"
         >
-          <Eye className="h-3.5 w-3.5" />
+          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
         <button
           ref={settingsAnchorRef}
@@ -497,16 +499,20 @@ export default function AdminMenuBar({ onLogout }: AdminMenuBarProps) {
             openPopout === 'settings' ? 'admin-menubar-status-btn-active' : ''
           }`}
           title="Pengaturan"
+          aria-label="Pengaturan"
+          aria-expanded={openPopout === 'settings'}
         >
-          <Settings className="h-3.5 w-3.5" />
+          <Settings className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
 
         <button
+          type="button"
           onClick={() => void onLogout()}
           className="admin-menubar-btn admin-menubar-btn-danger"
           title="Logout"
+          aria-label="Logout"
         >
-          <LogOut className="h-3.5 w-3.5" />
+          <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>
 

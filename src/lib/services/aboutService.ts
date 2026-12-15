@@ -65,27 +65,45 @@ function mergeWindowPreferences(
   return merged;
 }
 
+function addAssetWithVideoSidecars(assets: Set<string>, url: string) {
+  assets.add(url);
+
+  const clean = url.split('#')[0].split('?')[0];
+  if (/-preview\.(mp4|webm|mov|m4v)$/i.test(clean)) return;
+
+  const videoMatch = clean.match(/^(.*)\.(mp4|webm|mov|m4v)$/i);
+  if (!videoMatch) return;
+
+  const base = videoMatch[1];
+  assets.add(`${base}-preview.mp4`);
+  assets.add(`${base}.jpg`);
+  assets.add(`${base}.webp`);
+}
+
 /**
  * Extract all media URLs from AboutData for storage cleanup.
  */
 function extractAboutAssets(data: AboutData): string[] {
-  const assets: string[] = [];
+  const assets = new Set<string>();
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  if ((data.hero as any)?.avatarUrl) assets.push((data.hero as any).avatarUrl);
+  const heroAvatarUrl =
+    data.hero && 'avatarUrl' in data.hero && typeof data.hero.avatarUrl === 'string'
+      ? data.hero.avatarUrl
+      : null;
+  if (heroAvatarUrl) assets.add(heroAvatarUrl);
 
   if (data.wallpaperConfig?.collection) {
     data.wallpaperConfig.collection.forEach((w) => {
-      if (w.url) assets.push(w.url);
-      if (w.posterUrl) assets.push(w.posterUrl);
+      if (w.url) addAssetWithVideoSidecars(assets, w.url);
+      if (w.posterUrl) assets.add(w.posterUrl);
     });
   }
 
   if (data.spatialGalleryConfig?.centerModelUrl) {
-    assets.push(data.spatialGalleryConfig.centerModelUrl);
+    assets.add(data.spatialGalleryConfig.centerModelUrl);
   }
 
-  return assets;
+  return [...assets];
 }
 
 /**
@@ -151,6 +169,10 @@ export const aboutService = {
           updates.spatialGalleryConfig !== undefined
             ? updates.spatialGalleryConfig
             : current.spatialGalleryConfig,
+        infiniteCanvasConfig:
+          updates.infiniteCanvasConfig !== undefined
+            ? { ...(current.infiniteCanvasConfig || {}), ...updates.infiniteCanvasConfig }
+            : current.infiniteCanvasConfig,
         loaderConfig:
           updates.loaderConfig !== undefined
             ? updates.loaderConfig
@@ -170,7 +192,7 @@ export const aboutService = {
 
       // Cleanup storage asynchronously (fire and forget to not block UI response)
       if (orphanedAssets.length > 0) {
-        deleteStorageAssets(orphanedAssets, 'AboutService').catch((e) =>
+        deleteStorageAssets(orphanedAssets, 'AboutService', siteId).catch((e) =>
           console.warn('[AboutService] Failed to clean up orphaned assets:', e)
         );
       }

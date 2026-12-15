@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { chatStore } from '@/lib/chatStore';
 import { aiChatService } from '@/lib/services/aiChatService';
 import { checkDataRateLimit } from '@/lib/dataRateLimit';
@@ -10,19 +11,25 @@ const CHAT_MAX_MESSAGES = 10;
 const CHAT_WINDOW_MS = 60 * 1000;
 const CHAT_BLOCK_MS = 5 * 60 * 1000;
 
-interface ChatRequestBody {
-  message: string;
-  visitorId: string;
-}
+const chatSendSchema = z.object({
+  visitorId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/, 'Invalid visitorId'),
+  message: z.string().trim().min(1, 'Message required').max(2000, 'Message too long'),
+});
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as ChatRequestBody;
-    const { message, visitorId } = body;
-
-    if (!message || !visitorId) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 });
     }
+
+    const parsed = chatSendSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid visitorId or message' }, { status: 400 });
+    }
+    const { message, visitorId } = parsed.data;
 
     // SECURITY FIX (audit 2026-09-29): key rate limit IP-only — identifier
     // lama `ip|userAgent` bisa di-reset pelaku dengan mengganti User-Agent.

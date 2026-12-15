@@ -1,30 +1,59 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getGoogleAiApiKey, guardAdminAiRequest } from '../_shared';
+import { z } from 'zod';
+import {
+  getGoogleAiApiKey,
+  getResolvedAiConfigForRequest,
+  guardAdminAiRequest,
+} from '../_shared';
+import {
+  callUniversalAiCompletion,
+  DEFAULT_BASE_URLS,
+  isAllowedAiBaseUrl,
+} from '@/lib/services/aiGatewayService';
 
 // API Timeout: 30 seconds
-const API_TIMEOUT = 30000;
+const API_TIMEOUT = 30_000;
+
+const generateConversationSchema = z.object({
+  senderName: z.string().trim().min(1).max(120),
+  notifMessage: z.string().trim().min(1).max(1000),
+});
 
 export async function POST(req: NextRequest) {
   const guardResponse = await guardAdminAiRequest(req, 'ai_conversation');
   if (guardResponse) return guardResponse;
 
-  const API_KEY = getGoogleAiApiKey();
-  if (!API_KEY) {
+  const aiConfig = await getResolvedAiConfigForRequest(req);
+  const envApiKey = getGoogleAiApiKey();
+  const effectiveApiKey = aiConfig?.enabled && aiConfig.apiKey ? aiConfig.apiKey : envApiKey;
+  if (!effectiveApiKey) {
     return NextResponse.json({ error: 'API Key not configured' }, { status: 500 });
   }
 
   try {
-    const { senderName, notifMessage } = await req.json();
+    const rawBody = await req.json().catch(() => null);
+    if (!rawBody || typeof rawBody !== 'object') {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
 
-    if (!senderName || !notifMessage) {
+    const parsedBody = generateConversationSchema.safeParse(rawBody);
+    if (!parsedBody.success) {
+      const missingRequired =
+        typeof (rawBody as Record<string, unknown>).senderName !== 'string' ||
+        !(rawBody as Record<string, unknown>).senderName ||
+        typeof (rawBody as Record<string, unknown>).notifMessage !== 'string' ||
+        !(rawBody as Record<string, unknown>).notifMessage;
       return NextResponse.json(
-        { error: 'Sender name and notification message are required' },
+        {
+          error: missingRequired
+            ? 'Sender name and notification message are required'
+            : 'Invalid request payload',
+        },
         { status: 400 }
       );
     }
 
-    const model = 'gemini-flash-latest';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+    const { senderName, notifMessage } = parsedBody.data;
 
     const prompt = `BERTINDAK SEBAGAI: Senior Creative Designer sebagai pemilik portfolio.
         
@@ -59,40 +88,49 @@ export async function POST(req: NextRequest) {
           ...
         ]`;
 
-    const requestBody = {
-      contents: [
-        {
-          parts: [{ text: prompt }],
-        },
-      ],
-      generationConfig: {
-        response_mime_type: 'application/json',
-      },
-    };
-
-    // Create AbortController for timeout
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), API_TIMEOUT);
-
-    let response;
-    try {
-      response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': API_KEY },
-        body: JSON.stringify(requestBody),
-        signal: controller.signal,
+    let text: string | undefined;
+    if (aiConfig && aiConfig.enabled && aiConfig.apiKey && aiConfig.provider !== 'gemini') {
+      const completion = await callUniversalAiCompletion({
+        configOverride: aiConfig,
+        messages: [{ role: 'user', content: prompt }],
+        jsonMode: true,
       });
-    } finally {
-      clearTimeout(timeoutId);
-    }
+      text = completion.content;
+    } else {
+      const baseUrl = (aiConfig?.baseUrl || DEFAULT_BASE_URLS.gemini).replace(/\/+$/, '');
+      if (!isAllowedAiBaseUrl(baseUrl)) {
+        return NextResponse.json({ error: 'Invalid AI base URL' }, { status: 400 });
+      }
+      const model = aiConfig?.model || 'gemini-flash-latest';
+      const url = `${baseUrl}/models/${encodeURIComponent(model)}:generateContent`;
 
-    if (!response.ok) {
-      const txt = await response.text();
-      throw new Error(`Google AI API Error: ${txt}`);
-    }
+      const requestBody = {
+        contents: [
+          {
+            parts: [{ text: prompt }],
+          },
+        ],
+        generationConfig: {
+          response_mime_type: 'application/json',
+        },
+      };
 
-    const data = await response.json();
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': effectiveApiKey },
+        body: JSON.stringify(requestBody),
+        signal: AbortSignal.timeout(API_TIMEOUT),
+      });
+
+      if (!response.ok) {
+        const txt = await response.text().catch(() => '');
+        console.error('[AI Generate Conversation] Upstream error:', response.status, txt.slice(0, 300));
+        throw new Error(`Google AI API Error (${response.status})`);
+      }
+
+      const data = await response.json();
+      text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    }
 
     if (!text) {
       throw new Error('No response from AI');
@@ -113,7 +151,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(parsed);
   } catch (error: unknown) {
-    if (error instanceof Error && error.name === 'AbortError') {
+    if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
       return NextResponse.json(
         { error: 'AI request timed out. Please try again.' },
         { status: 504 }

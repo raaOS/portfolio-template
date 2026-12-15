@@ -362,6 +362,7 @@ export default function MagazineEditor() {
   };
 
   const handlePublish = async () => {
+    const targetRevision = dirtyRevision;
     const check = checkPublishable(doc);
     if (!check.ok) {
       showError(check.issues[0] || 'Draft belum memenuhi syarat publish.');
@@ -399,7 +400,7 @@ export default function MagazineEditor() {
 
       setVersion(data.version);
       setPublishedDoc(data.published ?? data.draft);
-      autosave.markSynced(dirtyRevision);
+      autosave.markSynced(targetRevision);
       if (data.warnings?.length) {
         showWarning(`Majalah dipublish dengan catatan: ${data.warnings[0]}`);
       } else {

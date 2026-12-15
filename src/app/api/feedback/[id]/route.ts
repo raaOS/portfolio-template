@@ -11,6 +11,8 @@ import {
   badRequest,
 } from '@/lib/api-response';
 
+const FEEDBACK_ID_REGEX = /^[A-Za-z0-9_-]{1,128}$/;
+
 /**
  * PATCH /api/feedback/[id]
  * Admin-only — update status + isPublic untuk moderation.
@@ -25,6 +27,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
     const { id } = await params;
     if (!id) return badRequest('Missing feedback id');
+    if (!FEEDBACK_ID_REGEX.test(id)) return badRequest('Invalid feedback id');
 
     const rawBody = await request.json().catch(() => null);
     if (!rawBody) return badRequest('Invalid JSON body');
@@ -71,6 +74,7 @@ export async function DELETE(
 
     const { id } = await params;
     if (!id) return badRequest('Missing feedback id');
+    if (!FEEDBACK_ID_REGEX.test(id)) return badRequest('Invalid feedback id');
 
     const ref = db.ref(`feedback/${id}`);
     const snap = await ref.once('value');

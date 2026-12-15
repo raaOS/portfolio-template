@@ -16,6 +16,7 @@ export default function VersionGuard() {
   const toastIdRef = useRef<string | null>(null);
   const isCheckingRef = useRef(false);
   const hasUpdateRef = useRef(false);
+  const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const checkVersion = useCallback(async () => {
     if (isCheckingRef.current || hasUpdateRef.current) return;
@@ -33,9 +34,6 @@ export default function VersionGuard() {
       const serverVersion = data.version;
 
       if (serverVersion && serverVersion !== APP_VERSION) {
-        console.log(
-          `[VersionGuard] New version detected: ${serverVersion} (Current: ${APP_VERSION})`
-        );
         hasUpdateRef.current = true;
         setHasUpdate(true);
 
@@ -66,7 +64,8 @@ export default function VersionGuard() {
     // Check when window regains focus (user returns to tab)
     const handleFocus = () => {
       // Small delay to ensure network is ready
-      setTimeout(checkVersion, 1000);
+      if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+      focusTimerRef.current = setTimeout(checkVersion, 1000);
     };
 
     window.addEventListener('focus', handleFocus);
@@ -74,6 +73,10 @@ export default function VersionGuard() {
     return () => {
       clearTimeout(timer);
       clearInterval(interval);
+      if (focusTimerRef.current) {
+        clearTimeout(focusTimerRef.current);
+        focusTimerRef.current = null;
+      }
       window.removeEventListener('focus', handleFocus);
     };
   }, [checkVersion]);

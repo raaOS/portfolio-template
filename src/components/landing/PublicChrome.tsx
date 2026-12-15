@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { archivoBlack } from '@/app/fonts';
 import { isStorefrontDeployment } from '@/lib/storefront';
+import { DEFAULT_SUPPORT_EMAIL } from '@/lib/constants';
 import { PublicNav } from './PublicNav';
 import './public-pages.css';
 
@@ -19,8 +20,6 @@ import './public-pages.css';
  * langsung dan bisa diakses di situs klien — karena itu tautan jualan
  * (nav + footer toko) disembunyikan saat deployment bukan storefront.
  */
-
-const CONTACT_EMAIL = 'm4keitbetter@gmail.com';
 
 interface PublicShellProps {
   children: ReactNode;
@@ -41,7 +40,7 @@ export function PublicShell({ children }: PublicShellProps) {
         {storefront && <PublicNav />}
       </header>
 
-      <main className="lp-main">{children}</main>
+      <main id="main-content" className="lp-main">{children}</main>
 
       <footer className="lp-footer">
         <span>© {year} Make it Better Studio</span>
@@ -55,7 +54,7 @@ export function PublicShell({ children }: PublicShellProps) {
         )}
         <Link href="/syarat-ketentuan">Syarat &amp; Ketentuan</Link>
         <Link href="/kebijakan-privasi">Kebijakan Privasi</Link>
-        <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+        <a href={`mailto:${DEFAULT_SUPPORT_EMAIL}`}>{DEFAULT_SUPPORT_EMAIL}</a>
       </footer>
     </div>
   );

@@ -1,26 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyAdminToken } from '@/lib/auth';
-import { ADMIN_TOKEN_COOKIE, ADMIN_TOKEN_COOKIE_LEGACY } from '@/lib/security/constants';
+import { validateAdminRequest } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   try {
-    const token =
-      request.cookies.get(ADMIN_TOKEN_COOKIE)?.value ||
-      request.cookies.get(ADMIN_TOKEN_COOKIE_LEGACY)?.value;
+    const authenticated = await validateAdminRequest(request, { checkCsrf: false });
 
-    if (!token) {
+    if (!authenticated) {
       return NextResponse.json(
-        { authenticated: false, error: 'No token provided' },
+        { authenticated: false, error: 'Unauthorized' },
         { status: 401 }
       );
-    }
-
-    const valid = verifyAdminToken(token);
-
-    if (!valid) {
-      return NextResponse.json({ authenticated: false, error: 'Invalid token' }, { status: 401 });
     }
 
     return NextResponse.json({ authenticated: true });

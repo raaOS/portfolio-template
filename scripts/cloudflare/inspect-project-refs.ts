@@ -4,7 +4,7 @@
  * langsung (mis. main `.mp4` yang slug-nya kebetulan sama) ke daftar
  * orphan yang akan dihapus dari R2.
  *
- * Pakai aboutService + projectService (bukan getAllD1Values mentah)
+ * Pakai aboutService + projectSqlService (bukan getAllD1Values mentah)
  * supaya konsisten dengan view yang dipakai UI.
  */
 import { config as loadEnv } from 'dotenv';
@@ -12,8 +12,9 @@ loadEnv({ path: '.env.local' });
 loadEnv({ path: '.env' });
 
 import { aboutService } from '../../src/lib/services/aboutService';
-import { projectService } from '../../src/lib/services/projectService';
+import { projectSqlService } from '../../src/lib/services/project/projectSqlService';
 import { extractProjectAssets } from '../../src/lib/services/project/projectStorage';
+import { readArgValue } from './backup-common';
 
 const TARGET_BASES = [
   'kampanye-hadiah-digital-liburan',
@@ -27,7 +28,11 @@ const TARGET_BASES = [
 ];
 
 async function main() {
-  const { projects } = await projectService.getProjects(undefined, true);
+  const targetSiteId =
+    readArgValue(process.argv.slice(2), '--site-id')?.trim() ||
+    process.env.CUSTOMER_SITE_ID?.trim() ||
+    'default-site';
+  const { projects } = await projectSqlService.getProjectsSql(targetSiteId);
   const about = await aboutService.getAboutData(true);
 
   const haystacks: Array<{ source: string; text: string }> = [];

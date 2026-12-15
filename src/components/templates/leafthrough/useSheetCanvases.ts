@@ -57,6 +57,8 @@ export function useSheetCanvases(
 ) {
   const [pageUrls, setPageUrls] = useState<string[]>([]);
   const [progress, setProgress] = useState({ done: 0, total: sheetCount });
+  const [error, setError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
 
   useEffect(() => {
     if (!enabled) return;
@@ -68,6 +70,7 @@ export function useSheetCanvases(
 
     void (async () => {
       try {
+        setError(null);
         setPageUrls([]);
         setProgress({ done: 0, total: sheetCount });
 
@@ -116,9 +119,14 @@ export function useSheetCanvases(
         } else {
           revokeUrls(createdUrls);
         }
-      } catch (error) {
+      } catch (err) {
         if (!cancelled) {
-          console.error('[LeafThrough] Gagal merasterisasi halaman:', error);
+          console.error('[LeafThrough] Gagal merasterisasi halaman:', err);
+          setError(
+            err instanceof Error && err.message
+              ? err.message
+              : 'Gagal merasterisasi halaman majalah.'
+          );
         }
       }
     })();
@@ -127,7 +135,12 @@ export function useSheetCanvases(
       cancelled = true;
       revokeUrls(createdUrls);
     };
-  }, [enabled, hostRef, revisionKey, sheetCount]);
+  }, [enabled, hostRef, retryNonce, revisionKey, sheetCount]);
 
-  return { pageUrls, progress };
+  return {
+    pageUrls,
+    progress,
+    error,
+    retry: () => setRetryNonce((n) => n + 1),
+  };
 }

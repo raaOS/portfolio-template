@@ -329,3 +329,80 @@ export function readProjectVersions(rootDir: string): ProjectVersions {
     latestVersion: appVersion || changelogVersion,
   };
 }
+
+/** Host portal hanya boleh loopback (`localhost:<port>` atau `127.0.0.1:<port>`). */
+export function isAllowedPortalHost(hostHeader: unknown, port: number): boolean {
+  const host = String(hostHeader || '').trim().toLowerCase();
+  return host === `localhost:${port}` || host === `127.0.0.1:${port}`;
+}
+
+/** Tandai arsip milik site-owner yang tidak boleh ikut batch update klien. */
+export function isOwnerArchive(client: { id?: string; clientSlug?: string }): boolean {
+  return /site-owner/i.test(client.id || '') || /site-owner/i.test(client.clientSlug || '');
+}
+
+/**
+ * Pilih target update CLI (`cloud-manager.ts`), memfilter arsip `site-owner`
+ * dan arsip yang belum lengkap (`assessDeployability`).
+ */
+export function selectCliUpdateTargets(
+  archiveDir: string,
+  specificSlug = ''
+): {
+  targets: Array<{ name: string; slug: string; configPath: string }>;
+  skipped: SkippedDeployTarget[];
+} {
+  const summaries = listClientSummaries(archiveDir);
+  const trimmed = specificSlug.trim();
+
+  if (trimmed) {
+    const match = summaries.find((c) => c.clientSlug === trimmed || c.id === trimmed);
+    if (!match) {
+      throw new Error(
+        `config.env untuk slug "${trimmed}" tidak ditemukan di arsip-klien/. Deploy per klien membutuhkan config.env (D1, R2, & secret klien).`
+      );
+    }
+    if (!match.deployable) {
+      throw new Error(
+        `Konfigurasi klien "${trimmed}" belum lengkap: ${match.missingKeys.join(', ') || 'tidak diketahui'}.`
+      );
+    }
+    const configPath = resolveArchiveConfigPath(archiveDir, match.id);
+    if (!configPath) {
+      throw new Error(`config.env untuk "${match.id}" tidak valid atau tidak dapat dibaca.`);
+    }
+    return {
+      targets: [{ name: match.clientName, slug: match.clientSlug, configPath }],
+      skipped: [],
+    };
+  }
+
+  const targets: Array<{ name: string; slug: string; configPath: string }> = [];
+  const skipped: SkippedDeployTarget[] = [];
+
+  for (const c of summaries) {
+    if (isOwnerArchive(c)) {
+      skipped.push({
+        id: c.id,
+        clientName: c.clientName,
+        clientSlug: c.clientSlug,
+        reason: 'Arsip site-owner dilewati.',
+      });
+      continue;
+    }
+    if (!c.deployable) {
+      skipped.push({
+        id: c.id,
+        clientName: c.clientName,
+        clientSlug: c.clientSlug,
+        reason: `Konfigurasi belum lengkap: ${c.missingKeys.join(', ') || 'tidak diketahui'}`,
+      });
+      continue;
+    }
+    const configPath = resolveArchiveConfigPath(archiveDir, c.id);
+    if (!configPath) continue;
+    targets.push({ name: c.clientName, slug: c.clientSlug, configPath });
+  }
+
+  return { targets, skipped };
+}

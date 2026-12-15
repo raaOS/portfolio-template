@@ -31,13 +31,21 @@ export default function CvPageClient({ aboutData, experienceData, hardSkillsData
   const shouldAutoPrint = searchParams?.get('print') === 'true';
   const cvRef = useRef<HTMLDivElement>(null);
 
-  const displayName = 'Portfolio Owner';
-  const headline = 'Creative Professional';
-  const summary = localizeText(
-    aboutData?.professional?.bio?.content ??
-      'Desainer Grafis senior dengan fokus pada solusi visual yang strategis dan berdampak nyata.',
-    locale
-  );
+  const displayName = aboutData?.hero?.title
+    ? localizeText(aboutData.hero.title, locale)
+    : locale === 'en'
+      ? 'Curriculum Vitae'
+      : 'Daftar Riwayat Hidup';
+  const headline = aboutData?.professional?.motto?.badge
+    ? localizeText(aboutData.professional.motto.badge, locale)
+    : aboutData?.hero?.availability?.text
+      ? localizeText(aboutData.hero.availability.text, locale)
+      : '';
+  const rawBio =
+    aboutData?.professional?.bio?.content?.trim() ||
+    aboutData?.professional?.motto?.quote?.trim() ||
+    '';
+  const summary = rawBio ? localizeText(rawBio, locale) : '';
 
   const { handlePrint } = useCvExport({ cvRef, displayName });
 
@@ -104,7 +112,7 @@ export default function CvPageClient({ aboutData, experienceData, hardSkillsData
           }
         `}</style>
 
-        <div className="cv-container container mx-auto max-w-4xl space-y-8 px-4 py-12 md:py-20">
+        <main id="main-content" className="cv-container container mx-auto max-w-4xl space-y-8 px-4 py-12 md:py-20">
           <CvWebHeader displayName={displayName} headline={headline} onPrint={handlePrint} />
 
           <CvPrintHeader displayName={displayName} headline={headline} />
@@ -120,9 +128,17 @@ export default function CvPageClient({ aboutData, experienceData, hardSkillsData
                 title={locale === 'en' ? 'Professional Summary' : 'Ringkasan Profesional'}
                 accent
               >
-                <p className="text-sm font-medium leading-relaxed text-gray-700 md:text-base">
-                  {summary}
-                </p>
+                {summary ? (
+                  <p className="text-sm font-medium leading-relaxed text-gray-700 md:text-base">
+                    {summary}
+                  </p>
+                ) : (
+                  <p className="text-sm italic text-gray-500">
+                    {locale === 'en'
+                      ? 'No professional summary added yet.'
+                      : 'Ringkasan profesional belum ditambahkan.'}
+                  </p>
+                )}
               </CvSection>
 
               <CvSkills hardSkills={hardSkills} softSkills={softSkills} />
@@ -130,7 +146,7 @@ export default function CvPageClient({ aboutData, experienceData, hardSkillsData
               <CvExperience workExperience={workExperience} chunkWords={chunkWords} />
             </div>
           </section>
-        </div>
+        </main>
       </div>
     </SystemNavFrame>
   );

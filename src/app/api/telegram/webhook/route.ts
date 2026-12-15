@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { activateOrder, cancelOrder, reopenOrder } from '@/lib/services/orderService';
+import { activateOrder, cancelOrder, escapeTelegramHtml, reopenOrder } from '@/lib/services/orderService';
 import { enforceRequestRateLimit } from '@/lib/security/request';
+import { buildWhatsAppLink } from '@/utils/whatsappLink';
 
 // SECURITY FIX (audit 2026-09-29):
 // 1. Perbandingan secret pakai timing-safe equal.
@@ -65,10 +66,13 @@ export async function POST(request: NextRequest) {
       const messageId = callbackQuery.message?.message_id;
       const botToken = process.env.TELEGRAM_BOT_TOKEN;
 
-      // Izinkan hanya callback dari chat admin. Bila env belum di-set tetap
-      // diproses (kompatibilitas setup lama) tapi dicatat.
-      const adminChatId = process.env.TELEGRAM_ADMIN_CHAT_ID;
-      if (adminChatId && String(chatId) !== adminChatId) {
+      // Izinkan hanya callback dari chat admin (fail-closed: tolak jika env belum dikonfigurasi).
+      const adminChatId = process.env.TELEGRAM_ADMIN_CHAT_ID?.trim();
+      if (!adminChatId) {
+        console.error('[TelegramWebhook] TELEGRAM_ADMIN_CHAT_ID is not configured. Rejecting callback.');
+        return NextResponse.json({ error: 'Admin chat not configured' }, { status: 403 });
+      }
+      if (!chatId || String(chatId) !== adminChatId) {
         console.warn('[TelegramWebhook] Callback from unknown chat ignored:', chatId);
         return NextResponse.json({ ok: true });
       }
@@ -104,7 +108,7 @@ export async function POST(request: NextRequest) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             chat_id: chatId,
-            text: `⚠️ <b>Konfirmasi ${isActivateTap ? 'AKTIVASI' : 'PEMBATALAN/REFUND'}</b> order <code>${orderId}</code>\n\nTindakan ini langsung mengubah status order. ${isActivateTap ? 'Pastikan bukti bayar sudah benar.' : 'Pastikan refund ke pembeli sudah diatur.'}`,
+            text: `⚠️ <b>Konfirmasi ${isActivateTap ? 'AKTIVASI' : 'PEMBATALAN/REFUND'}</b> order <code>${escapeTelegramHtml(orderId)}</code>\n\nTindakan ini langsung mengubah status order. ${isActivateTap ? 'Pastikan bukti bayar sudah benar.' : 'Pastikan refund ke pembeli sudah diatur.'}`,
             parse_mode: 'HTML',
             reply_markup: {
               inline_keyboard: [
@@ -160,7 +164,7 @@ export async function POST(request: NextRequest) {
             body: JSON.stringify({
               chat_id: chatId,
               message_id: messageId,
-              text: `${callbackQuery.message.text}\n\n✅ <b>STATUS: ACTIVATED</b>\n<i>${result.message}</i>`,
+              text: `${escapeTelegramHtml(callbackQuery.message.text)}\n\n✅ <b>STATUS: ACTIVATED</b>\n<i>${escapeTelegramHtml(result.message)}</i>`,
               parse_mode: 'HTML',
             }),
           });
@@ -185,9 +189,9 @@ export async function POST(request: NextRequest) {
         }
 
         if (botToken && callbackQuery.message && chatId && messageId && result.success) {
-          const waDigits = (result.order?.buyer_whatsapp || '').replace(/\D/g, '');
-          const waLink = waDigits
-            ? `\n\n💬 <b>Chat WA Pembeli untuk Transfer Balik:</b> https://wa.me/${waDigits}`
+          const waUrl = buildWhatsAppLink(result.order?.buyer_whatsapp);
+          const waLink = waUrl
+            ? `\n\n💬 <b>Chat WA Pembeli untuk Transfer Balik:</b> ${waUrl}`
             : '';
 
           await fetch(`https://api.telegram.org/bot${botToken}/editMessageText`, {
@@ -196,7 +200,7 @@ export async function POST(request: NextRequest) {
             body: JSON.stringify({
               chat_id: chatId,
               message_id: messageId,
-              text: `${callbackQuery.message.text}\n\n❌ <b>STATUS: CANCELED / REFUNDED</b>\n<i>${result.message}</i>${waLink}`,
+              text: `${escapeTelegramHtml(callbackQuery.message.text)}\n\n❌ <b>STATUS: CANCELED / REFUNDED</b>\n<i>${escapeTelegramHtml(result.message)}</i>${waLink}`,
               parse_mode: 'HTML',
             }),
           });
@@ -221,9 +225,9 @@ export async function POST(request: NextRequest) {
         }
 
         if (botToken && callbackQuery.message && chatId && messageId && result.success) {
-          const waDigits = (result.order?.buyer_whatsapp || '').replace(/\D/g, '');
-          const waLink = waDigits
-            ? `\n\n💬 <b>Chat WA Pembeli untuk minta upload ulang bukti:</b> https://wa.me/${waDigits}`
+          const waUrl = buildWhatsAppLink(result.order?.buyer_whatsapp);
+          const waLink = waUrl
+            ? `\n\n💬 <b>Chat WA Pembeli untuk minta upload ulang bukti:</b> ${waUrl}`
             : '';
 
           await fetch(`https://api.telegram.org/bot${botToken}/editMessageText`, {
@@ -232,7 +236,7 @@ export async function POST(request: NextRequest) {
             body: JSON.stringify({
               chat_id: chatId,
               message_id: messageId,
-              text: `${callbackQuery.message.text}\n\n↩️ <b>STATUS: DIBUKA KEMBALI</b>\n<i>${result.message}</i>${waLink}`,
+              text: `${escapeTelegramHtml(callbackQuery.message.text)}\n\n↩️ <b>STATUS: DIBUKA KEMBALI</b>\n<i>${escapeTelegramHtml(result.message)}</i>${waLink}`,
               parse_mode: 'HTML',
             }),
           });

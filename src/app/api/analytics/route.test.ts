@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { queryD1Mock, isD1ConfiguredMock, enforceRequestRateLimitMock, validateAdminRequestMock } =
+const { queryD1Mock, isD1ConfiguredMock, validateAdminRequestMock } =
   vi.hoisted(() => ({
     queryD1Mock: vi.fn(),
     isD1ConfiguredMock: vi.fn(),
-    enforceRequestRateLimitMock: vi.fn(),
     validateAdminRequestMock: vi.fn(),
   }));
 
@@ -14,19 +13,19 @@ vi.mock('@/lib/cloudflareD1', () => ({
 }));
 
 vi.mock('@/lib/security/request', () => ({
-  enforceRequestRateLimit: enforceRequestRateLimitMock,
+  getClientIP: (req: Request) => req.headers.get('x-forwarded-for') || '203.0.113.1',
 }));
 
 vi.mock('@/lib/auth', () => ({
   validateAdminRequest: validateAdminRequestMock,
 }));
 
-import { GET, POST } from './route';
+import { GET, POST, _resetAnalyticsRateLimitForTests } from './route';
 
-function postRequest(body: unknown) {
+function postRequest(body: unknown, ip = '203.0.113.1') {
   return new Request('http://localhost/api/analytics', {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'x-forwarded-for': ip },
     body: JSON.stringify(body),
   }) as never;
 }
@@ -34,20 +33,23 @@ function postRequest(body: unknown) {
 describe('POST /api/analytics', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    enforceRequestRateLimitMock.mockResolvedValue({ allowed: true, retryAfter: 0 });
+    _resetAnalyticsRateLimitForTests();
     isD1ConfiguredMock.mockReturnValue(true);
     queryD1Mock.mockResolvedValue([]);
   });
 
-  it('rejects abusive analytics writes with rate limiting', async () => {
-    enforceRequestRateLimitMock.mockResolvedValue({ allowed: false, retryAfter: 30 });
+  it('rejects abusive analytics writes with in-memory rate limiting after 30 hits/min', async () => {
+    for (let i = 0; i < 30; i += 1) {
+      const okRes = await POST(postRequest({ event: 'page_view' }, '198.51.100.99'));
+      expect(okRes.status).toBe(200);
+    }
 
-    const response = await POST(postRequest({ event: 'page_view' }));
+    const response = await POST(postRequest({ event: 'page_view' }, '198.51.100.99'));
     const body = await response.json();
 
     expect(response.status).toBe(429);
     expect(body).toEqual({ success: false, error: 'Too many requests' });
-    expect(response.headers.get('Retry-After')).toBe('30');
+    expect(Number(response.headers.get('Retry-After'))).toBeGreaterThan(0);
   });
 
   it('validates analytics payloads before writing to D1', async () => {
@@ -92,6 +94,79 @@ describe('POST /api/analytics', () => {
     await POST(postRequest({ event: 'CV_PRINT', details: { path: '/cv' } }));
 
     expect(queryD1Mock.mock.calls[0][1][2]).toBe('main');
+  });
+
+  it('rejects mismatched Origin or Referer with 403 before rate limiter or D1 (T-044)', async () => {
+    const crossOriginReq = new Request('http://localhost/api/analytics', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        host: 'portfolio.example',
+        origin: 'https://evil.example',
+        'x-forwarded-for': '198.51.100.77',
+      },
+      body: JSON.stringify({ event: 'page_view' }),
+    }) as never;
+
+    const resOrigin = await POST(crossOriginReq);
+    expect(resOrigin.status).toBe(403);
+    expect(queryD1Mock).not.toHaveBeenCalled();
+
+    const crossRefererReq = new Request('http://localhost/api/analytics', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        host: 'portfolio.example',
+        referer: 'https://evil.example/spam',
+        'x-forwarded-for': '198.51.100.77',
+      },
+      body: JSON.stringify({ event: 'page_view' }),
+    }) as never;
+
+    const resReferer = await POST(crossRefererReq);
+    expect(resReferer.status).toBe(403);
+    expect(queryD1Mock).not.toHaveBeenCalled();
+
+    const sameOriginReq = new Request('http://localhost/api/analytics', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        host: 'portfolio.example',
+        origin: 'https://portfolio.example',
+        referer: 'https://portfolio.example/projects',
+        'x-forwarded-for': '198.51.100.77',
+      },
+      body: JSON.stringify({ event: 'page_view' }),
+    }) as never;
+
+    const resOk = await POST(sameOriginReq);
+    expect(resOk.status).toBe(200);
+    expect(queryD1Mock).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects oversized Content-Length or JSON body (> 4096 bytes) with 413 before D1 (T-044)', async () => {
+    const oversizedHeaderReq = new Request('http://localhost/api/analytics', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'content-length': '5000',
+      },
+      body: JSON.stringify({ event: 'page_view' }),
+    }) as never;
+
+    const resHeader = await POST(oversizedHeaderReq);
+    expect(resHeader.status).toBe(413);
+    expect(queryD1Mock).not.toHaveBeenCalled();
+
+    const oversizedBodyReq = new Request('http://localhost/api/analytics', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ event: 'page_view', details: { pad: 'a'.repeat(4200) } }),
+    }) as never;
+
+    const resBody = await POST(oversizedBodyReq);
+    expect(resBody.status).toBe(413);
+    expect(queryD1Mock).not.toHaveBeenCalled();
   });
 });
 

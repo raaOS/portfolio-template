@@ -343,7 +343,7 @@ export default function WallpaperManager({
     // Validate
     const error = await validateWallpaperFiles(fileArray);
     if (error) {
-      alert(error); // Alternatively use toast
+      showError(error);
       return;
     }
 
@@ -677,22 +677,24 @@ export default function WallpaperManager({
                 step="1"
                 value={blurValue}
                 onChange={(e) => setBlurValue(parseInt(e.target.value))}
-                onPointerUp={(e) =>
+                onPointerUp={(e) => {
+                  if (!data) return;
                   onUpdate({
-                    ...data!,
+                    ...data,
                     collection: wallpapers,
                     activeWallpaperId: activeId,
                     blur: parseInt((e.target as HTMLInputElement).value),
-                  })
-                }
-                onMouseUp={(e) =>
+                  });
+                }}
+                onMouseUp={(e) => {
+                  if (!data) return;
                   onUpdate({
-                    ...data!,
+                    ...data,
                     collection: wallpapers,
                     activeWallpaperId: activeId,
                     blur: parseInt((e.target as HTMLInputElement).value),
-                  })
-                }
+                  });
+                }}
                 className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-gray-200 accent-blue-600"
               />
               <p className="mt-2 text-xs text-gray-500">

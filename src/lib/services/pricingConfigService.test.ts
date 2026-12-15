@@ -154,8 +154,16 @@ describe('updateBasePrice', () => {
 // ── Nomor WhatsApp owner ──────────────────────────────────────────────────
 
 describe('normalizeWhatsappNumber', () => {
-  it('membuang pemformatan dan menyimpan digit saja', () => {
+  it('membuang pemformatan, mengubah awalan 0 ke 62, dan mengekstrak dari URL wa.me (T-052)', () => {
     expect(normalizeWhatsappNumber('+62 812-3456-7890')).toEqual({
+      valid: true,
+      value: '6281234567890',
+    });
+    expect(normalizeWhatsappNumber('0812-3456-7890')).toEqual({
+      valid: true,
+      value: '6281234567890',
+    });
+    expect(normalizeWhatsappNumber('https://wa.me/6281234567890?text=halo')).toEqual({
       valid: true,
       value: '6281234567890',
     });

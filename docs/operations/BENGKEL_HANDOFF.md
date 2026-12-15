@@ -32,7 +32,7 @@ Pesan itu pengingat, bukan sistem kerja — pekerjaan tetap dijalankan kamu.
 
 ### 3. Buat akun Cloudflare klien
 
-- Klien mendaftar Cloudflare, atau kamu daftarkan atas nama klien.
+- **Owner sendiri** yang mendaftarkan akun Cloudflare klien (klien tidak membuat akun Cloudflare dan tidak menyerahkan Account ID/API Token; satu-satunya langkah wajib klien adalah mengaktifkan R2 sendiri via wizard `?onboard=<token>`).
 - Ambil **Account ID** dan buat **API Token** dengan izin **D1, R2, dan Workers (Edit)**.
   (Sejak v1.3.78 deferred R2: kalau R2 belum diaktifkan di akun klien — butuh
   kartu/PayPal — onboarding **tetap jalan tanpa media**; R2 menyusul setelah klien
@@ -77,12 +77,11 @@ Jangan tutup jendela terminal selama portal dipakai.
 - Simpan semua data klien di folder `arsip-klien/<folder-arsip>/`
   (`config.env` berisi kredensial Cloudflare milik klien — file ini tidak boleh
   masuk git).
-- Tandai order/tugasnya selesai **manual di catatan/tracker kamu** — panel Orders di `/admin`
-  sudah dihapus.
+- Bukti serah terima (`site_url` + `provisioned_at`) dicatat otomatis oleh portal ke order terkait setelah deploy sukses; pantau status order melalui panel **Pesanan** (`/admin/system/orders`) di deployment owner.
 
 ## Kalau Klien Lupa Password
 
-Tidak ada reset password self-service. Reset manual dari komputermu:
+Jalur utama adalah reset manual owner-assisted dari komputermu (fitur lupa password self-service lewat `/api/auth/forgot-password` hanya aktif bila provider email Resend dikonfigurasi di situs klien):
 
 ```bash
 npx tsx scripts/cloudflare/reset-customer-password.ts <folder-arsip> --email admin@klien.com --generate

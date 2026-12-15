@@ -8,6 +8,8 @@ import {
   expireOrderIfStale,
   sweepExpiredOrders,
   getAdminOrders,
+  generateSlugFromName,
+  validateOrderForProofUpload,
 } from './orderService';
 import * as cloudflareD1 from '@/lib/cloudflareD1';
 import * as slugService from './slugService';
@@ -68,6 +70,19 @@ describe('orderService', () => {
       expect(cloudflareD1.queryD1).not.toHaveBeenCalled();
     });
 
+    it('rejects missing templateId and empty templateIds before touching the database', async () => {
+      const res = await createOrder({
+        buyerName: 'Nanda',
+        buyerEmail: 'nanda@test.com',
+        buyerWhatsapp: '628123456789',
+        desiredSlug: 'nanda-design',
+      });
+
+      expect(res.success).toBe(false);
+      expect(res.code).toBe('TEMPLATE_INVALID');
+      expect(cloudflareD1.queryD1).not.toHaveBeenCalled();
+    });
+
     it('fails if slug is not available', async () => {
       vi.mocked(slugService.isSlugAvailable).mockResolvedValueOnce(false);
 
@@ -75,7 +90,8 @@ describe('orderService', () => {
         buyerName: 'Nanda',
         buyerEmail: 'nanda@test.com',
         buyerWhatsapp: '628123456789',
-        desiredSlug: 'nanda-design'
+        desiredSlug: 'nanda-design',
+        templateId: 'os-desktop',
       });
 
       expect(res.success).toBe(false);
@@ -92,13 +108,15 @@ describe('orderService', () => {
         .mockResolvedValueOnce([]) // M5: duplicate order check
         .mockResolvedValueOnce([]) // pricing: harga dasar dari platform_settings
         .mockResolvedValueOnce([]) // used unique offsets
-        .mockResolvedValueOnce([]); // insert order
+        .mockResolvedValueOnce([]) // insert order
+        .mockResolvedValueOnce([]); // insert order_items
 
       const res = await createOrder({
         buyerName: 'Nanda',
         buyerEmail: 'nanda@test.com',
         buyerWhatsapp: '628123456789',
-        desiredSlug: 'nanda-design'
+        desiredSlug: 'nanda-design',
+        templateId: 'os-desktop',
       });
 
       expect(res.success).toBe(true);
@@ -106,6 +124,10 @@ describe('orderService', () => {
       expect(res.order?.id).toMatch(/^ORD-\d{8}-[A-Z0-9]{6}$/);
       expect(res.order?.status).toBe('pending_payment');
       expect(res.order?.desired_slug).toBe('nanda-design');
+      const itemCalls = vi
+        .mocked(cloudflareD1.queryD1)
+        .mock.calls.filter(([sql]) => String(sql).includes('INSERT OR IGNORE INTO order_items'));
+      expect(itemCalls).toHaveLength(1);
     });
 
     it('expires stale pending orders before reserving slug and amount', async () => {
@@ -118,13 +140,15 @@ describe('orderService', () => {
         .mockResolvedValueOnce([]) // M5: duplicate order check
         .mockResolvedValueOnce([]) // pricing: harga dasar dari platform_settings
         .mockResolvedValueOnce([{ amount: 199001 }]) // active amount already used
-        .mockResolvedValueOnce([]); // insert order
+        .mockResolvedValueOnce([]) // insert order
+        .mockResolvedValueOnce([]); // insert order_items
 
       const res = await createOrder({
         buyerName: 'Nanda',
         buyerEmail: 'nanda@test.com',
         buyerWhatsapp: '628123456789',
-        desiredSlug: 'nanda-design'
+        desiredSlug: 'nanda-design',
+        templateId: 'os-desktop',
       });
 
       expect(res.success).toBe(true);
@@ -162,13 +186,15 @@ describe('orderService', () => {
         .mockResolvedValueOnce([]) // pricing: harga dasar dari platform_settings
         .mockRejectedValueOnce(new Error('UNIQUE constraint failed: orders.amount'))
         .mockResolvedValueOnce([]) // used unique offsets
-        .mockResolvedValueOnce([]); // insert order
+        .mockResolvedValueOnce([]) // insert order
+        .mockResolvedValueOnce([]); // insert order_items
 
       const res = await createOrder({
         buyerName: 'Nanda',
         buyerEmail: 'nanda@test.com',
         buyerWhatsapp: '628123456789',
-        desiredSlug: 'nanda-design'
+        desiredSlug: 'nanda-design',
+        templateId: 'os-desktop',
       });
 
       expect(res.success).toBe(true);
@@ -197,13 +223,15 @@ describe('orderService', () => {
         .mockResolvedValueOnce([
           { value: JSON.stringify({ basePrice: 250000 }) } // harga D1 (panel Harga Jual)
         ])
-        .mockResolvedValueOnce([]); // insert order
+        .mockResolvedValueOnce([]) // insert order
+        .mockResolvedValueOnce([]); // insert order_items
 
       const res = await createOrder({
         buyerName: 'Nanda',
         buyerEmail: 'nanda@test.com',
         buyerWhatsapp: '628123456789',
-        desiredSlug: 'nanda-design'
+        desiredSlug: 'nanda-design',
+        templateId: 'os-desktop',
       });
 
       expect(res.success).toBe(true);
@@ -240,6 +268,7 @@ describe('orderService', () => {
         .mockResolvedValueOnce([]) // M5: duplicate order check
         .mockResolvedValueOnce([{ value: JSON.stringify({ basePrice: 250000 }) }])
         .mockResolvedValueOnce([]) // insert order A
+        .mockResolvedValueOnce([]) // insert order_items A
         // Owner mengubah harga lewat panel → Rp400.000
         .mockResolvedValueOnce([]) // upsert platform_settings
         // Order B dibuat SETELAH harga berubah
@@ -249,13 +278,15 @@ describe('orderService', () => {
         .mockResolvedValueOnce(configRows) // payment config
         .mockResolvedValueOnce([]) // M5: duplicate order check
         .mockResolvedValueOnce([{ value: JSON.stringify({ basePrice: 400000 }) }])
-        .mockResolvedValueOnce([]); // insert order B
+        .mockResolvedValueOnce([]) // insert order B
+        .mockResolvedValueOnce([]); // insert order_items B
 
       const orderA = await createOrder({
         buyerName: 'Nanda',
         buyerEmail: 'nanda@test.com',
         buyerWhatsapp: '628123456789',
-        desiredSlug: 'nanda-design'
+        desiredSlug: 'nanda-design',
+        templateId: 'os-desktop',
       });
       expect(orderA.success).toBe(true);
       expect(orderA.order?.amount).toBe(250000);
@@ -267,7 +298,8 @@ describe('orderService', () => {
         buyerName: 'Budi',
         buyerEmail: 'budi@test.com',
         buyerWhatsapp: '628987654321',
-        desiredSlug: 'budi-studio'
+        desiredSlug: 'budi-studio',
+        templateId: 'os-desktop',
       });
       expect(orderB.success).toBe(true);
       // Order BARU memakai harga baru…
@@ -312,7 +344,8 @@ describe('orderService', () => {
         buyerName: 'Nanda',
         buyerEmail: 'nanda@test.com',
         buyerWhatsapp: '628123456789',
-        desiredSlug: 'nanda-design'
+        desiredSlug: 'nanda-design',
+        templateId: 'os-desktop',
       });
 
       expect(res.success).toBe(false);
@@ -326,7 +359,8 @@ describe('orderService', () => {
         buyerName: 'Orang Lain',
         buyerEmail: 'other@test.com',
         buyerWhatsapp: '628123456789',
-        desiredSlug: 'nanda-design'
+        desiredSlug: 'nanda-design',
+        templateId: 'os-desktop',
       });
 
       expect(res.success).toBe(false);
@@ -346,7 +380,8 @@ describe('orderService', () => {
         buyerName: 'Nanda',
         buyerEmail: 'dup@test.com',
         buyerWhatsapp: '628123456789',
-        desiredSlug: 'dup-site'
+        desiredSlug: 'dup-site',
+        templateId: 'os-desktop',
       });
 
       expect(res.success).toBe(false);
@@ -393,13 +428,15 @@ describe('orderService', () => {
         .mockResolvedValueOnce([]) // sapuan darurat: UPDATE expired
         .mockResolvedValueOnce([]) // release kupon untuk order pending tua (v1.3.93)
         .mockResolvedValueOnce([{ amount: 199001 }]) // alokasi ulang: hanya offset 1 terpakai
-        .mockResolvedValueOnce([]); // INSERT order
+        .mockResolvedValueOnce([]) // INSERT order
+        .mockResolvedValueOnce([]); // INSERT order_items
 
       const res = await createOrder({
         buyerName: 'Nanda',
         buyerEmail: 'nanda@test.com',
         buyerWhatsapp: '628123456789',
         desiredSlug: 'nanda-design',
+        templateId: 'os-desktop',
         amount: 199000,
       });
 
@@ -689,8 +726,10 @@ describe('orderService', () => {
       expect(payload.text).toContain('WhatsApp');
       expect(payload.text).toContain('ORD-123');
       expect(payload.text).toContain('Rp 1.500.000');
-      // TANPA link/tombol/URL website apa pun (tidak ada yang bisa dibuka).
-      expect(payload.text).not.toMatch(/https?:\/\//);
+      // TANPA link/tombol/URL website klien (hanya link footer legal /syarat-ketentuan & /kebijakan-privasi).
+      expect(payload.text).not.toMatch(/workers\.dev|\/admin|\/orders\//);
+      expect(payload.text).toContain('/syarat-ketentuan');
+      expect(payload.text).toContain('/kebijakan-privasi');
       expect(payload.text).not.toContain('nanda-design');
       expect(payload.html).not.toContain('nanda-design');
       expect(payload.html).not.toContain('Buka Website Anda');
@@ -1090,13 +1129,24 @@ describe('orderService', () => {
       expect(res.success).toBe(true);
       expect(res.message).toContain('Berhasil mengaktifkan pesanan');
     });
+
+    it('menolak allowExpired jika slug sudah berstatus activated di order lain', async () => {
+      vi.mocked(cloudflareD1.queryD1).mockResolvedValueOnce([{ id: 'ORD-AKTIF' }]);
+
+      const res = await activateOrder('ORD-LATE', { allowExpired: true, proofUrl: 'https://proof.png' });
+
+      expect(res.success).toBe(false);
+      expect(res.message).toContain('Nominal atau slug order ini sudah dipakai');
+      expect(vi.mocked(cloudflareD1.queryD1).mock.calls[0][0]).toContain("status = 'activated'");
+    });
   });
 
   describe('getAdminOrders', () => {
     it('returns pagination metadata (total, hasMore, page)', async () => {
       vi.mocked(cloudflareD1.queryD1)
         .mockResolvedValueOnce([{ total: 120 }]) // count
-        .mockResolvedValueOnce([{ id: 'ORD-P1', amount: 100 }]); // page 1
+        .mockResolvedValueOnce([{ id: 'ORD-P1', amount: 100 }]) // page 1
+        .mockResolvedValueOnce([]); // order_items
 
       const res = await getAdminOrders({}, { page: 1, limit: 50 });
 
@@ -1108,12 +1158,42 @@ describe('orderService', () => {
     it('clamps limit to 100 and computes hasMore=false on last page', async () => {
       vi.mocked(cloudflareD1.queryD1)
         .mockResolvedValueOnce([{ total: 3 }]) // count
-        .mockResolvedValueOnce([{ id: 'ORD-LAST' }, { id: 'ORD-2' }, { id: 'ORD-3' }]); // page
+        .mockResolvedValueOnce([{ id: 'ORD-LAST' }, { id: 'ORD-2' }, { id: 'ORD-3' }]) // page
+        .mockResolvedValueOnce([]); // order_items
 
       const res = await getAdminOrders({}, { page: 2, limit: 500 });
 
       expect(res.limit).toBe(100);
       expect(res.hasMore).toBe(false);
+    });
+
+    it('melampirkan rincian items dari order_items ke setiap order', async () => {
+      vi.mocked(cloudflareD1.queryD1)
+        .mockResolvedValueOnce([{ total: 1 }])
+        .mockResolvedValueOnce([{ id: 'ORD-MULTI', amount: 358200 }])
+        .mockResolvedValueOnce([
+          {
+            order_id: 'ORD-MULTI',
+            template_id: 'os-desktop',
+            template_name: 'macOS Desktop',
+            list_price: 199000,
+            discount_amount: 19900,
+            final_price: 179100,
+          },
+          {
+            order_id: 'ORD-MULTI',
+            template_id: 'leafthrough',
+            template_name: 'LeafThrough',
+            list_price: 199000,
+            discount_amount: 19900,
+            final_price: 179100,
+          },
+        ]);
+
+      const res = await getAdminOrders({}, { page: 1, limit: 50 });
+
+      expect(res.orders[0].items).toHaveLength(2);
+      expect(res.orders[0].items?.[1].template_id).toBe('leafthrough');
     });
   });
 
@@ -1229,6 +1309,396 @@ describe('orderService', () => {
           String(call[0]).includes('DELETE FROM orders WHERE id = ?')
         )
       ).toBe(true);
+    });
+
+    it('menolak lebih awal bila kuota max_per_email kupon sudah penuh sebelum INSERT order (T-051)', async () => {
+      vi.mocked(slugService.isSlugAvailable).mockResolvedValueOnce(true);
+      const query = vi.mocked(cloudflareD1.queryD1);
+      query
+        .mockResolvedValueOnce([]) // expire stale: activating-recovery sweep
+        .mockResolvedValueOnce([]) // expire stale: 7-day auto-cancel sweep
+        .mockResolvedValueOnce([]) // expire stale pending orders
+        .mockResolvedValueOnce(activePaymentConfigRows)
+        .mockResolvedValueOnce([]) // M5: duplicate order check
+        .mockResolvedValueOnce([]) // getBasePrice
+        .mockResolvedValueOnce([{ ...couponRow, max_redemptions: null, max_per_email: 1 }]) // SELECT coupons
+        .mockResolvedValueOnce([{ cnt: 1 }]); // COUNT max_per_email
+
+      const res = await createOrder({
+        buyerName: 'Nanda',
+        buyerEmail: 'Nanda@Test.com',
+        buyerWhatsapp: '628123456789',
+        desiredSlug: 'nanda-design',
+        templateIds: ['os-desktop'],
+        couponCode: 'hemat10',
+      });
+
+      expect(res.success).toBe(false);
+      expect(res.code).toBe('COUPON_INVALID');
+      expect(query.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO orders'))).toBe(false);
+    });
+
+    it('mencatat error rollback jika DELETE order gagal setelah order_items gagal (T-051)', async () => {
+      vi.mocked(slugService.isSlugAvailable).mockResolvedValueOnce(true);
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const query = vi.mocked(cloudflareD1.queryD1);
+      query
+        .mockResolvedValueOnce([]) // expire stale: activating-recovery sweep
+        .mockResolvedValueOnce([]) // expire stale: 7-day auto-cancel sweep
+        .mockResolvedValueOnce([]) // expire stale pending orders
+        .mockResolvedValueOnce(activePaymentConfigRows)
+        .mockResolvedValueOnce([]) // M5: duplicate order check
+        .mockResolvedValueOnce([]) // getBasePrice
+        .mockResolvedValueOnce([]) // used unique offsets
+        .mockResolvedValueOnce([]) // INSERT orders
+        .mockRejectedValueOnce(new Error('insert order_items failed')) // INSERT order_items fails
+        .mockResolvedValueOnce([]) // releaseCouponRedemption
+        .mockResolvedValueOnce([]) // DELETE order_items
+        .mockRejectedValueOnce(new Error('delete orders failed')); // rollback DELETE orders fails
+
+      const res = await createOrder({
+        buyerName: 'Nanda',
+        buyerEmail: 'nanda@test.com',
+        buyerWhatsapp: '628123456789',
+        desiredSlug: 'nanda-design',
+        templateIds: ['os-desktop'],
+      });
+
+      expect(res.success).toBe(false);
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.stringContaining('Gagal hapus order'),
+        expect.any(Error)
+      );
+      errorSpy.mockRestore();
+    });
+
+    it('email sapuan darurat kolam penuh tidak menyebut "24 jam" (T-116)', async () => {
+      process.env.NOTIFICATION_PROVIDER = 'resend';
+      process.env.NOTIFICATION_API_KEY = 're_test_key';
+      process.env.NOTIFICATION_DEFAULT_FROM = 'halo@example.com';
+
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+      vi.stubGlobal('fetch', fetchMock);
+      vi.mocked(slugService.isSlugAvailable).mockResolvedValueOnce(true);
+
+      const tinyPoolConfig = [
+        {
+          value: JSON.stringify({
+            isActive: true,
+            qrisUniqueAmountEnabled: true,
+            qrisUniqueAmountMaxOffset: 2,
+          }),
+        },
+      ];
+
+      vi.mocked(cloudflareD1.queryD1)
+        .mockResolvedValueOnce([]) // activating recovery
+        .mockResolvedValueOnce([]) // 7-day auto-cancel
+        .mockResolvedValueOnce([]) // pending stale
+        .mockResolvedValueOnce(tinyPoolConfig)
+        .mockResolvedValueOnce([]) // M5 duplicate
+        .mockResolvedValueOnce([{ amount: 199001 }, { amount: 199002 }]) // pool full
+        .mockResolvedValueOnce([]) // emergency: activating recovery
+        .mockResolvedValueOnce([]) // emergency: 7-day auto-cancel
+        .mockResolvedValueOnce([
+          {
+            id: 'ORD-POOL-OLD',
+            buyer_name: 'Lama',
+            buyer_email: 'lama@test.com',
+            desired_slug: 'lama-site',
+          },
+        ]) // emergency: pending tua
+        .mockResolvedValueOnce([]) // UPDATE expired
+        .mockResolvedValueOnce([]) // releaseCouponRedemption
+        .mockResolvedValueOnce([{ amount: 199001 }]) // resolveOrderAmount retry
+        .mockResolvedValueOnce([]) // INSERT order
+        .mockResolvedValueOnce([]); // INSERT order_items
+
+      const res = await createOrder({
+        buyerName: 'Nanda',
+        buyerEmail: 'nanda@test.com',
+        buyerWhatsapp: '628123456789',
+        desiredSlug: 'nanda-design',
+        templateId: 'os-desktop',
+        amount: 199000,
+      });
+
+      expect(res.success).toBe(true);
+      const expiredEmailCall = fetchMock.mock.calls.find(([, init]) =>
+        String((init as RequestInit)?.body || '').includes('ORD-POOL-OLD')
+      );
+      expect(expiredEmailCall).toBeDefined();
+      const bodyStr = String((expiredEmailCall?.[1] as RequestInit)?.body || '');
+      expect(bodyStr).not.toContain('24 jam');
+      expect(bodyStr).toContain('kode unik pembayaran sedang penuh');
+
+      vi.unstubAllGlobals();
+      unsetEnv('NOTIFICATION_PROVIDER');
+      unsetEnv('NOTIFICATION_API_KEY');
+      unsetEnv('NOTIFICATION_DEFAULT_FROM');
+    });
+  });
+
+  describe('generateSlugFromName & validateOrderForProofUpload (T-114)', () => {
+    it('menghasilkan slug tanpa tanda hubung di akhir meski terpotong di batas panjang', () => {
+      expect(generateSlugFromName('Budi Santoso Kreatif Indonesi Studio')).toBe(
+        'budi-santoso-kreatif-indonesi'
+      );
+      expect(generateSlugFromName('Budi Santoso Kreatif Indonesi Studio').endsWith('-')).toBe(false);
+      expect(generateSlugFromName('---')).toBe('portfolio');
+      expect(generateSlugFromName('Li')).toBe('li-site');
+    });
+
+    it('menolak upload file ke R2 bila order tidak ada atau status terminal', async () => {
+      vi.mocked(cloudflareD1.queryD1)
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ status: 'canceled' }])
+        .mockResolvedValueOnce([{ status: 'pending_payment' }]);
+
+      expect(await validateOrderForProofUpload('ORD-NONE')).toEqual({
+        allowed: false,
+        statusCode: 404,
+        error: 'Pesanan tidak ditemukan',
+      });
+      expect(await validateOrderForProofUpload('ORD-CANC')).toEqual({
+        allowed: false,
+        statusCode: 400,
+        error: 'Pesanan dengan status "canceled" tidak dapat mengunggah bukti bayar',
+      });
+      expect(await validateOrderForProofUpload('ORD-PEND')).toEqual({
+        allowed: true,
+      });
+    });
+  });
+
+  describe('T-050, T-052, T-114 tambahan', () => {
+    it('T-050: activateOrder tetap sukses & mengirim email saat INSERT audit_logs gagal', async () => {
+      process.env.NOTIFICATION_PROVIDER = 'resend';
+      process.env.NOTIFICATION_API_KEY = 're_test_key';
+      process.env.NOTIFICATION_DEFAULT_FROM = 'halo@example.com';
+
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const order = {
+        id: 'ORD-AUD',
+        desired_slug: 'audit-fail',
+        buyer_name: 'Nanda',
+        buyer_email: 'nanda@test.com',
+        buyer_whatsapp: '628123456789',
+        amount: 199000,
+        payment_proof_url: 'https://proof.png',
+        status: 'waiting_verification',
+      };
+
+      vi.mocked(cloudflareD1.queryD1)
+        .mockResolvedValueOnce([order]) // lock
+        .mockResolvedValueOnce([{ id: 'ORD-AUD' }]) // UPDATE status = 'activated'
+        .mockRejectedValueOnce(new Error('audit_logs table unavailable')); // INSERT audit_logs fails
+
+      const res = await activateOrder('ORD-AUD');
+
+      expect(res.success).toBe(true);
+      expect(res.message).toContain('Berhasil mengaktifkan');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0][0]).toBe('https://api.resend.com/emails');
+
+      vi.unstubAllGlobals();
+      unsetEnv('NOTIFICATION_PROVIDER');
+      unsetEnv('NOTIFICATION_API_KEY');
+      unsetEnv('NOTIFICATION_DEFAULT_FROM');
+    });
+
+    it('T-052 & T-114: alertLateProofConflict memakai format 62 & notifikasi bukti bayar memuat semua template', async () => {
+      process.env.TELEGRAM_BOT_TOKEN = 'tg_test_token';
+      process.env.TELEGRAM_ADMIN_CHAT_ID = '12345';
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+      vi.stubGlobal('fetch', fetchMock);
+
+      // 1) Alert late proof dengan nomor 08xx -> harus jadi wa.me/62...
+      vi.mocked(cloudflareD1.queryD1)
+        .mockResolvedValueOnce([
+          {
+            id: 'ORD-WA0',
+            status: 'expired',
+            amount: 199001,
+            desired_slug: 'wa-nol',
+            buyer_name: 'Nanda',
+            buyer_whatsapp: '0812-3456-7890',
+          },
+        ])
+        .mockResolvedValueOnce([{ id: 'ORD-OTHER' }]);
+
+      await uploadPaymentProof('ORD-WA0', 'https://proof.png');
+      const alertPayload = JSON.parse(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body));
+      expect(alertPayload.text).toContain('https://wa.me/6281234567890');
+
+      // 2) Upload bukti multi-template -> Telegram menampilkan semua nama template
+      fetchMock.mockClear();
+      vi.mocked(cloudflareD1.queryD1)
+        .mockResolvedValueOnce([
+          {
+            id: 'ORD-MULTI-TG',
+            status: 'pending_payment',
+            template_id: 'os-desktop',
+            amount: 358201,
+            desired_slug: 'multi-site',
+            buyer_name: 'Nanda',
+            buyer_whatsapp: '081234567890',
+          },
+        ])
+        .mockResolvedValueOnce([{ status: 'waiting_verification' }])
+        .mockResolvedValueOnce([
+          { id: 'itm-1', order_id: 'ORD-MULTI-TG', template_id: 'os-desktop', template_name: 'macOS Desktop', list_price: 199000, discount_amount: 19900, final_price: 179100, created_at: '' },
+          { id: 'itm-2', order_id: 'ORD-MULTI-TG', template_id: 'infinite-canvas', template_name: 'Infinite Canvas', list_price: 199000, discount_amount: 19900, final_price: 179100, created_at: '' },
+        ]);
+
+      const okRes = await uploadPaymentProof('ORD-MULTI-TG', 'https://proof.png');
+      expect(okRes.success).toBe(true);
+      const tgPayload = JSON.parse(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body));
+      expect(tgPayload.text).toContain('macOS Desktop + Infinite Canvas');
+
+      vi.unstubAllGlobals();
+      unsetEnv('TELEGRAM_BOT_TOKEN');
+      unsetEnv('TELEGRAM_ADMIN_CHAT_ID');
+    });
+
+    it('T-053: order expired berkupon yang kuotanya habis tetap masuk waiting_verification & memberi catatan di Telegram', async () => {
+      process.env.TELEGRAM_BOT_TOKEN = 'tg_test_token';
+      process.env.TELEGRAM_ADMIN_CHAT_ID = '12345';
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+      vi.stubGlobal('fetch', fetchMock);
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      vi.mocked(slugService.isSlugAvailable).mockResolvedValueOnce(true);
+      vi.mocked(cloudflareD1.queryD1)
+        .mockResolvedValueOnce([
+          {
+            id: 'ORD-LATE-COUPON',
+            status: 'expired',
+            template_id: 'os-desktop',
+            amount: 179101,
+            discount_total: 19900,
+            coupon_code: 'HEMAT10',
+            desired_slug: 'late-kupon',
+            buyer_name: 'Nanda Late',
+            buyer_email: 'nanda@test.com',
+            buyer_whatsapp: '6281234567890',
+          },
+        ]) // SELECT order
+        .mockResolvedValueOnce([]) // amount conflict check
+        .mockResolvedValueOnce([{ status: 'waiting_verification' }]) // UPDATE orders
+        .mockResolvedValueOnce([
+          {
+            id: 'cpn-1',
+            code: 'HEMAT10',
+            kind: 'percent',
+            value: 10,
+            min_subtotal: 0,
+            max_discount: null,
+            applies_to: null,
+            starts_at: null,
+            ends_at: null,
+            max_redemptions: 1,
+            max_per_email: null,
+            is_active: 1,
+            archived_at: null,
+          },
+        ]) // getCouponByCode
+        .mockResolvedValueOnce([]) // reserveCouponRedemption: INSERT OR IGNORE
+        .mockResolvedValueOnce([]) // reserveCouponRedemption: SELECT verify -> empty (quota exhausted)
+        .mockResolvedValueOnce([]); // getOrderItems
+
+      const res = await uploadPaymentProof('ORD-LATE-COUPON', 'https://proof.png');
+      expect(res.success).toBe(true);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const tgPayload = JSON.parse(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body));
+      expect(tgPayload.text).toContain(
+        '⚠️ Kupon melewati kuota — harga diskon tetap dihormati, tidak perlu refund'
+      );
+
+      warnSpy.mockRestore();
+      vi.unstubAllGlobals();
+      unsetEnv('TELEGRAM_BOT_TOKEN');
+      unsetEnv('TELEGRAM_ADMIN_CHAT_ID');
+    });
+
+    it('T-096: createOrder menyimpan termsAcceptedAt & uploadPaymentProof menolak/mengisi terms_accepted_at sesuai opsi', async () => {
+      vi.mocked(slugService.isSlugAvailable).mockResolvedValueOnce(true);
+      const query = vi.mocked(cloudflareD1.queryD1);
+      query
+        .mockResolvedValueOnce([]) // activating recovery
+        .mockResolvedValueOnce([]) // 7-day auto-cancel
+        .mockResolvedValueOnce([]) // pending stale
+        .mockResolvedValueOnce(activePaymentConfigRows)
+        .mockResolvedValueOnce([]) // M5 duplicate
+        .mockResolvedValueOnce([]) // getBasePrice
+        .mockResolvedValueOnce([]) // used unique offsets
+        .mockResolvedValueOnce([]) // INSERT orders
+        .mockResolvedValueOnce([]); // INSERT order_items
+
+      const acceptedAt = '2026-12-15T10:00:00.000Z';
+      const created = await createOrder({
+        buyerName: 'Nanda',
+        buyerEmail: 'nanda@test.com',
+        buyerWhatsapp: '628123456789',
+        desiredSlug: 'nanda-terms',
+        templateIds: ['os-desktop'],
+        termsAcceptedAt: acceptedAt,
+      });
+
+      expect(created.success).toBe(true);
+      expect(created.order?.terms_accepted_at).toBe(acceptedAt);
+      const insertCall = query.mock.calls.find(([sql]) => String(sql).includes('INSERT INTO orders'));
+      expect(String(insertCall?.[0])).toContain('terms_accepted_at');
+      expect(insertCall?.[1]).toContain(acceptedAt);
+
+      // validateOrderForProofUpload menolak bila requireTermsAccepted=true & order belum punya terms_accepted_at
+      query.mockResolvedValueOnce([{ status: 'pending_payment', terms_accepted_at: null }]);
+      const invalidCheck = await validateOrderForProofUpload('ORD-TERMS', {
+        requireTermsAccepted: true,
+        hasTermsAccepted: false,
+      });
+      expect(invalidCheck.allowed).toBe(false);
+      expect(invalidCheck.statusCode).toBe(400);
+
+      // uploadPaymentProof menolak bila requireTermsAccepted=true & belum disetujui
+      query.mockResolvedValueOnce([
+        { id: 'ORD-TERMS', status: 'pending_payment', terms_accepted_at: null, desired_slug: 'nanda-terms' },
+      ]);
+      const rejectedUpload = await uploadPaymentProof(
+        'ORD-TERMS',
+        'https://proof.png',
+        {},
+        { requireTermsAccepted: true, termsAcceptedAt: null }
+      );
+      expect(rejectedUpload.success).toBe(false);
+      expect(rejectedUpload.error).toContain('Syarat & Ketentuan');
+
+      // uploadPaymentProof mengisi terms_accepted_at lewat COALESCE bila masih NULL
+      query
+        .mockResolvedValueOnce([
+          {
+            id: 'ORD-TERMS',
+            status: 'pending_payment',
+            terms_accepted_at: null,
+            desired_slug: 'nanda-terms',
+            buyer_name: 'Nanda',
+            buyer_whatsapp: '628123456789',
+          },
+        ])
+        .mockResolvedValueOnce([{ status: 'waiting_verification' }]);
+      const okUpload = await uploadPaymentProof(
+        'ORD-TERMS',
+        'https://proof.png',
+        {},
+        { requireTermsAccepted: true, termsAcceptedAt: acceptedAt }
+      );
+      expect(okUpload.success).toBe(true);
+      const updateCall = query.mock.calls.find(([sql]) =>
+        String(sql).includes('COALESCE(terms_accepted_at, ?)')
+      );
+      expect(updateCall?.[1]).toContain(acceptedAt);
     });
   });
 });

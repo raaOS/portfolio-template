@@ -7,9 +7,11 @@ import {
   activateOrder,
   cancelOrder,
   createOrder,
+  generateSlugFromName,
   getAdminOrders,
   reopenOrder,
   sweepExpiredOrders,
+  validateBuyerIdentity,
 } from '@/lib/services/orderService';
 
 export async function GET(request: NextRequest) {
@@ -44,7 +46,7 @@ export async function GET(request: NextRequest) {
   } catch (error: unknown) {
     console.error('[GET /api/admin/orders] Error:', error);
     return NextResponse.json(
-      { success: false, error: error instanceof Error ? error.message : 'Internal Server Error' },
+      { success: false, error: 'Gagal memuat daftar pesanan.' },
       { status: 500 }
     );
   }
@@ -65,8 +67,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await request.json();
-    const { orderId, action, cancelReason, allowExpired, proofUrl } = body;
+    let body: Record<string, unknown>;
+    try {
+      body = (await request.json()) as Record<string, unknown>;
+    } catch {
+      return NextResponse.json({ success: false, error: 'Payload JSON tidak valid' }, { status: 400 });
+    }
+    const { orderId, action, cancelReason, allowExpired, proofUrl } = body ?? {};
 
     // Alur B (chat-first): seller membuat order dari panel setelah deal di
     // WhatsApp, lalu menyalin link checkout ke pembeli. Jalur admin ini sengaja
@@ -75,28 +82,25 @@ export async function POST(request: NextRequest) {
     if (action === 'create') {
       const { buyerName, buyerEmail, buyerWhatsapp, desiredSlug, templateId, templateIds, couponCode } = body;
 
-      if (!buyerName || !buyerEmail || !buyerWhatsapp) {
-        return NextResponse.json(
-          { success: false, error: 'Nama, email, dan WhatsApp pembeli wajib diisi' },
-          { status: 400 }
-        );
+      const identityError = validateBuyerIdentity({ buyerName, buyerEmail, buyerWhatsapp });
+      if (identityError) {
+        return NextResponse.json({ success: false, error: identityError }, { status: 400 });
       }
+      const safeBuyerName = (buyerName as string).trim();
+      const safeBuyerEmail = (buyerEmail as string).trim();
+      const safeBuyerWhatsapp = (buyerWhatsapp as string).trim();
+      const safeDesiredSlug = typeof desiredSlug === 'string' ? desiredSlug.trim() : '';
 
       // Slug opsional — auto-generate dari nama pembeli (sama dengan checkout publik).
-      const slug = desiredSlug
-        ? String(desiredSlug).trim().toLowerCase()
-        : String(buyerName)
-            .trim()
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/^-|-$/g, '')
-            .slice(0, 30) || 'portfolio';
+      const slug = safeDesiredSlug
+        ? safeDesiredSlug.toLowerCase()
+        : generateSlugFromName(safeBuyerName);
 
       const result = await createOrder(
         {
-          buyerName,
-          buyerEmail,
-          buyerWhatsapp,
+          buyerName: safeBuyerName,
+          buyerEmail: safeBuyerEmail,
+          buyerWhatsapp: safeBuyerWhatsapp,
           desiredSlug: slug,
           templateId: typeof templateId === 'string' && templateId.trim() ? templateId.trim() : undefined,
           templateIds: Array.isArray(templateIds)
@@ -130,7 +134,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    if (!orderId || !action) {
+    if (typeof orderId !== 'string' || !orderId.trim() || typeof action !== 'string' || !action.trim()) {
       return NextResponse.json(
         { success: false, error: 'Parameter orderId dan action wajib diisi' },
         { status: 400 }
@@ -151,7 +155,10 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === 'cancel') {
-      const result = await cancelOrder(orderId, cancelReason);
+      const result = await cancelOrder(
+        orderId,
+        typeof cancelReason === 'string' ? cancelReason : undefined
+      );
       if (!result.success) {
         return NextResponse.json({ success: false, error: result.message }, { status: 400 });
       }
@@ -170,7 +177,7 @@ export async function POST(request: NextRequest) {
   } catch (error: unknown) {
     console.error('[POST /api/admin/orders] Error:', error);
     return NextResponse.json(
-      { success: false, error: error instanceof Error ? error.message : 'Internal Server Error' },
+      { success: false, error: 'Gagal memproses permintaan pesanan.' },
       { status: 500 }
     );
   }

@@ -39,7 +39,9 @@ test-results/
 # Local AI/tooling state
 .claude/settings.local.json
 .zcode/
+.commandcode/
 .playwright-cli/
+.tmp/
 .tmp/playwright-npm-cache/
 
 # Local scratchpad (debug/one-offs)

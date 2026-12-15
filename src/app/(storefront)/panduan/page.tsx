@@ -27,7 +27,6 @@ const LOOK_APPS = [
 ] as const;
 
 const INBOX_APPS = [
-  ['Pesan Masuk', 'Pesan dari pengunjung lewat form kontak.'],
   ['Feedback', 'Masukan yang dikirim pengunjung.'],
   ['WhatsApp & Notif', 'Notifikasi masuk ke WhatsApp/kanal yang kamu atur.'],
 ] as const;
@@ -52,9 +51,10 @@ export default function PanduanPage() {
           akan melihat desktop admin berisi kumpulan aplikasi.
         </p>
         <p>
-          Lupa password? Klik tautan <strong>Lupa password</strong> di halaman login,
-          atau minta reset ke kami lewat email di bawah. Jangan berikan password ke
-          siapa pun.
+          Lupa password? Hubungi kami (owner) untuk reset password lewat email atau WhatsApp
+          resmi — atau gunakan tautan <strong>Lupa password</strong> di halaman login jika
+          fitur reset lewat email diaktifkan di situsmu. Jangan berikan password ke siapa
+          pun.
         </p>
 
         <h2>2. Mengisi konten</h2>
@@ -138,7 +138,7 @@ export default function PanduanPage() {
         <h2>5. Kapan menghubungi kami</h2>
         <ul>
           <li>Website menampilkan error atau tidak bisa dibuka.</li>
-          <li>Lupa password dan tombol reset tidak mengirim email.</li>
+          <li>Lupa password dan butuh bantuan reset (atau fitur reset lewat email belum aktif).</li>
           <li>Ingin mengaktifkan fitur media (R2), AI, atau notifikasi.</li>
           <li>Ingin mengganti template atau menambah halaman di luar template.</li>
         </ul>

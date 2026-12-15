@@ -113,4 +113,12 @@ describe('POST /api/admin/about/desktop', () => {
       'default-site'
     );
   });
+
+  it('rejects invalid desktopPreferences field types with 400', async () => {
+    const res = await POST(
+      buildPostRequest({ desktopPreferences: { layout: 'invalid-layout' } })
+    );
+    expect(res.status).toBe(400);
+    expect(aboutServiceUpdateMock).not.toHaveBeenCalled();
+  });
 });

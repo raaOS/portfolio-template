@@ -16,9 +16,26 @@ vi.mock('@/crud/shared/settings/site', () => ({
   getSiteSetting: vi.fn(async (_siteId: string, key: string) =>
     store.has(key) ? store.get(key) : null
   ),
-  setSiteSetting: vi.fn(async (_siteId: string, key: string, value: unknown) => {
-    store.set(key, structuredClone(value));
-  }),
+  commitVersionedSiteSettings: vi.fn(
+    async (params: {
+      siteId: string;
+      versionKey: string;
+      expectedVersion: number;
+      nextVersion: number;
+      entries: Array<{ key: string; value: unknown }>;
+    }) => {
+      const current = store.get(params.versionKey);
+      const currentVersion = typeof current === 'number' ? current : 0;
+      if (currentVersion !== params.expectedVersion) {
+        return false;
+      }
+      for (const entry of params.entries) {
+        store.set(entry.key, structuredClone(entry.value));
+      }
+      store.set(params.versionKey, params.nextVersion);
+      return true;
+    }
+  ),
 }));
 
 import {
@@ -131,5 +148,20 @@ describe('magazineLayoutService', () => {
     expect(resetScaf.ok).toBe(true);
     if (!resetScaf.ok) return;
     expect(resetScaf.state.published?.pages[0].blocks[1].content.text).toBe('Studio Tes');
+  });
+
+  it('menjaga CAS atomik saat dua saveMagazineDraft dijalankan bersamaan pada baseVersion sama', async () => {
+    const initial = await getMagazineState();
+    const docA = createScaffoldDoc({ siteName: 'Tab A', year: 2026 });
+    const docB = createScaffoldDoc({ siteName: 'Tab B', year: 2026 });
+
+    const [resA, resB] = await Promise.all([
+      saveMagazineDraft(docA, initial.version),
+      saveMagazineDraft(docB, initial.version),
+    ]);
+
+    expect([resA, resB].filter((r) => r.ok)).toHaveLength(1);
+    expect([resA, resB].filter((r) => !r.ok && r.status === 409)).toHaveLength(1);
+    expect(store.get(MAGAZINE_SETTING_KEYS.version)).toBe(initial.version + 1);
   });
 });

@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { PublicShell } from '@/components/landing/PublicChrome';
+import { isStorefrontDeployment } from '@/lib/storefront';
 
 export const metadata: Metadata = {
   title: 'Syarat & Ketentuan',
@@ -20,6 +22,8 @@ export const metadata: Metadata = {
  * halaman tampil tanpa gaya dan tautannya nyasar.
  */
 export default function SyaratKetentuanPage() {
+  if (!isStorefrontDeployment()) notFound();
+
   return (
     <PublicShell>
       <div className="lp-doc">
@@ -32,10 +36,12 @@ export default function SyaratKetentuanPage() {
 
         <h2>1. Tentang layanan</h2>
         <p>
-          Make it Better Studio (&ldquo;kami&rdquo;) menjual template website portfolio siap
-          pakai berupa source code, termasuk setup dan deployment ke Cloudflare yang kami
-          kerjakan penuh: akun email dan akun Cloudflare untuk website Anda kami buatkan
-          sendiri dan kami rawat di sana. Kontak resmi kami: m4keitbetter@gmail.com.
+          Make it Better Studio (&ldquo;kami&rdquo;) menyediakan layanan{' '}
+          <strong>managed service</strong> website portfolio: Anda memperoleh lisensi
+          pemakaian website siap pakai beserta akses panel admin mandiri, sementara{' '}
+          <em>source code</em> template tetap menjadi milik kami. Setup, pembuatan akun
+          email dan akun Cloudflare untuk website Anda, serta deployment ke Cloudflare kami
+          kerjakan penuh. Kontak resmi kami: m4keitbetter@gmail.com.
         </p>
 
         <h2>2. Harga &amp; pemesanan</h2>
@@ -72,10 +78,11 @@ export default function SyaratKetentuanPage() {
         <h2>4. Pembatalan &amp; refund</h2>
         <ul>
           <li>
-            <strong>Sebelum aktivasi:</strong> Anda boleh membatalkan kapan saja lewat
-            halaman pesanan atau dengan menghubungi kami. Sudah bayar tetapi pesanan
-            dibatalkan → uang dikembalikan penuh; potongan hanya biaya transfer/QRIS yang
-            benar-benar terpakai (jika ada), dengan bukti mutasi.
+            <strong>Sebelum aktivasi:</strong> Anda boleh membatalkan kapan saja selama
+            status menunggu pembayaran dengan menghubungi kami lewat WhatsApp atau email
+            (m4keitbetter@gmail.com). Sudah bayar tetapi pesanan dibatalkan → uang
+            dikembalikan penuh; potongan hanya biaya transfer/QRIS yang benar-benar terpakai
+            (jika ada), dengan bukti mutasi.
           </li>
           <li>
             <strong>Dalam 7 hari sejak website online:</strong> refund penuh bila website tidak
@@ -125,11 +132,12 @@ export default function SyaratKetentuanPage() {
           </li>
         </ul>
 
-        <h2>6. Source code</h2>
+        <h2>6. Lisensi pemakaian &amp; source code</h2>
         <p>
-          Sekali bayar, Anda memperoleh source code template untuk dipakai pada website Anda
-          sendiri. Dilarang menjual ulang atau mendistribusikan ulang template tersebut
-          sebagai produk.
+          Pembayaran sekali memberi Anda lisensi pemakaian website portfolio beserta panel
+          admin untuk portofolio pribadi Anda sendiri. <em>Source code</em> template tetap
+          menjadi milik Make it Better Studio — Anda dilarang menyalin, menjual ulang, atau
+          mendistribusikan ulang template tersebut sebagai produk.
         </p>
 
         <h2>7. Perubahan ketentuan</h2>

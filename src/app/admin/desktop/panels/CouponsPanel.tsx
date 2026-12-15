@@ -5,6 +5,9 @@ import { TicketPercent, Plus, Save, RefreshCw, Archive, Pencil, X, Wand2 } from 
 import { getWritableCsrfToken } from '@/lib/security/client-csrf';
 import { formatIdr } from '@/constants/pricing';
 import { TEMPLATES } from '@/lib/templates/registry';
+import { useConfirm } from '@/components/admin/ConfirmDialog';
+
+const ORDERABLE_TEMPLATES = TEMPLATES.filter((template) => template.orderable !== false);
 
 /**
  * Panel Kupon (v1.3.93) — CRUD kupon diskon checkout. OWNER ONLY.
@@ -133,6 +136,7 @@ function couponStatusLabel(coupon: CouponRow): { label: string; tone: string } {
 }
 
 export default function CouponsPanel() {
+  const { confirm } = useConfirm();
   const [coupons, setCoupons] = useState<CouponRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -261,7 +265,14 @@ export default function CouponsPanel() {
   };
 
   const archive = async (coupon: CouponRow) => {
-    if (!window.confirm(`Arsipkan kupon ${coupon.code}? Kupon tidak bisa dipakai lagi, riwayat tetap tersimpan.`)) {
+    const ok = await confirm({
+      title: `Arsipkan kupon ${coupon.code}?`,
+      message: 'Kupon tidak bisa dipakai lagi, namun riwayat pemakaiannya tetap tersimpan.',
+      confirmText: 'Arsipkan',
+      cancelText: 'Batal',
+      tone: 'danger',
+    });
+    if (!ok) {
       return;
     }
     setBusyId(coupon.id);
@@ -521,7 +532,7 @@ export default function CouponsPanel() {
                   Berlaku untuk template
                 </span>
                 <div className="flex flex-wrap gap-2">
-                  {TEMPLATES.map((template) => {
+                  {ORDERABLE_TEMPLATES.map((template) => {
                     const active = form.appliesTo.includes(template.id);
                     return (
                       <button
@@ -665,21 +676,27 @@ export default function CouponsPanel() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => openEdit(coupon)}
-                            className="rounded-lg border border-gray-200 bg-white p-1.5 text-gray-600 hover:bg-gray-50"
-                            title="Ubah kupon"
-                          >
-                            <Pencil size={14} />
-                          </button>
                           {!coupon.archived_at && (
                             <button
+                              type="button"
+                              onClick={() => openEdit(coupon)}
+                              className="rounded-lg border border-gray-200 bg-white p-1.5 text-gray-600 hover:bg-gray-50"
+                              title="Ubah kupon"
+                              aria-label={`Ubah kupon ${coupon.code}`}
+                            >
+                              <Pencil size={14} aria-hidden="true" />
+                            </button>
+                          )}
+                          {!coupon.archived_at && (
+                            <button
+                              type="button"
                               onClick={() => void archive(coupon)}
                               disabled={busyId === coupon.id}
                               className="rounded-lg border border-gray-200 bg-white p-1.5 text-rose-600 hover:bg-rose-50 disabled:opacity-50"
                               title="Arsipkan kupon"
+                              aria-label={`Arsipkan kupon ${coupon.code}`}
                             >
-                              <Archive size={14} />
+                              <Archive size={14} aria-hidden="true" />
                             </button>
                           )}
                         </div>

@@ -127,13 +127,17 @@ Alurnya:
 
 1. Cloudflare memanggil handler `scheduled` di `.open-next/worker.js` — handler itu **disisipkan ke dalam objek `export default`** oleh `scripts/cloudflare/prepare-opennext-worker-output.js` setelah tiap `npm run cf:build`, karena OpenNext tidak menyediakan `scheduled` sendiri. Bentuknya sengaja bukan named export (`export function scheduled()`); workerd hanya membaca handler dari objek `export default`, sehingga bentuk named export **diabaikan** — terbukti pada run pertama 2026-10-04 01:00 WIB yang gagal dengan `Handler does not export a scheduled() function`.
 2. Handler `scheduled` memanggil `POST /api/cron/daily` lewat service binding `WORKER_SELF_REFERENCE` (request internal, tidak melewati internet publik), membawa header `x-cron-secret`.
-3. Endpoint tersebut (`src/app/api/cron/daily/route.ts`) membandingkan header dengan env `CRON_SECRET` secara *timing-safe*, lalu menjalankan `sweepExpiredOrders()` — menandai order yang lewat masa berlakunya. Sweeper punya guard 10 menit di dalamnya sehingga pemanggilan berulang tidak membakar kuota D1.
+3. Endpoint tersebut (`src/app/api/cron/daily/route.ts`) membandingkan header dengan env `CRON_SECRET` secara *timing-safe*, lalu menjalankan:
+   - `sweepExpiredOrders()` (hanya di storefront/owner deployment) — menandai order yang lewat masa berlakunya (guard 10 menit mencegah pemborosan kuota D1).
+   - `runDailyBackup()` — backup D1 harian otomatis ke R2 (kegagalan backup tidak menggagalkan respons cron).
+   - `pruneAuditLogs()` — memangkas log audit lama (> 90 hari, maks 1000 entri).
+   - `probeWorkerHealth()` + `recordWorkerHealth()` (khusus `OWNER_MODE=true`) — deteksi dini Error 1102 / CPU limit.
 
 Catatan operasional:
 
 - Jika `CRON_SECRET` kosong, run harian **dilewati dengan peringatan log** (bukan error) dan endpoint menjawab 500. Isi `CRON_SECRET` di `.env.local` lalu jalankan `npm run cf:secrets` untuk mengaktifkan.
 - Cek log Worker (observability aktif) dengan filter `[cron]` untuk memastikan run terakhir menjawab 200.
-- Backup D1/R2 **bukan** bagian dari cron ini — lihat `docs/operations/backup-restore-runbook.md`.
+- Untuk backup R2 penuh serta prosedur restore/drill manual, lihat `docs/operations/backup-restore-runbook.md`.
 
 ## Rotasi Rahasia (Worker Secrets)
 

@@ -32,10 +32,12 @@ vi.mock('@/lib/services/aiChatService', () => ({
 
 import { POST } from './route';
 
+const VISITOR = '3f2b8c1e-1234-4abc-9def-0123456789ab';
+
 describe('POST /api/chat/send', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    delete (process.env as Record<string, string | undefined>).FEATURE_AI;
+    vi.unstubAllEnvs();
     mocks.checkDataRateLimit.mockResolvedValue({ allowed: true, retryAfter: 0 });
     mocks.addVisitorMessage.mockResolvedValue({
       id: 'msg-1',
@@ -44,7 +46,7 @@ describe('POST /api/chat/send', () => {
       timestamp: 1000,
     });
     mocks.getSession.mockResolvedValue({
-      visitorId: 'v1',
+      visitorId: VISITOR,
       aiMode: true,
       lastActive: 1000,
       lastAdminReplyTime: 0,
@@ -64,7 +66,31 @@ describe('POST /api/chat/send', () => {
     const body = await response.json();
 
     expect(response.status).toBe(400);
-    expect(body.error).toBe('Missing required fields');
+    expect(body.error).toBe('Invalid visitorId or message');
+  });
+
+  it('returns 400 when visitorId is too short or malformed', async () => {
+    const response = await POST(
+      new Request('http://localhost/api/chat/send', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ message: 'Hello', visitorId: 'v1' }),
+      }) as never
+    );
+
+    expect(response.status).toBe(400);
+  });
+
+  it('returns 400 when message exceeds 2000 characters', async () => {
+    const response = await POST(
+      new Request('http://localhost/api/chat/send', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ message: 'a'.repeat(2001), visitorId: VISITOR }),
+      }) as never
+    );
+
+    expect(response.status).toBe(400);
   });
 
   it('returns 429 when rate limited', async () => {
@@ -74,7 +100,7 @@ describe('POST /api/chat/send', () => {
       new Request('http://localhost/api/chat/send', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ message: 'Hello', visitorId: 'v1' }),
+        body: JSON.stringify({ message: 'Hello', visitorId: VISITOR }),
       }) as never
     );
     const body = await response.json();
@@ -90,7 +116,7 @@ describe('POST /api/chat/send', () => {
       new Request('http://localhost/api/chat/send', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ message: 'Hello', visitorId: 'v1' }),
+        body: JSON.stringify({ message: 'Hello', visitorId: VISITOR }),
       }) as never
     );
     const body = await response.json();
@@ -98,25 +124,25 @@ describe('POST /api/chat/send', () => {
     expect(response.status).toBe(200);
     expect(body.success).toBe(true);
     expect(body.message.id).toBe('msg-1');
-    expect(mocks.addVisitorMessage).toHaveBeenCalledWith('v1', 'Hello');
+    expect(mocks.addVisitorMessage).toHaveBeenCalledWith(VISITOR, 'Hello');
     expect(mocks.generateResponse).not.toHaveBeenCalled();
   });
 
   it('generates AI reply when feature flag and session allow it', async () => {
-    (process.env as Record<string, string | undefined>).FEATURE_AI = 'true';
+    vi.stubEnv('FEATURE_AI', 'true');
 
     const response = await POST(
       new Request('http://localhost/api/chat/send', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ message: 'Hello', visitorId: 'v1' }),
+        body: JSON.stringify({ message: 'Hello', visitorId: VISITOR }),
       }) as never
     );
 
     expect(response.status).toBe(200);
-    expect(mocks.setTypingStatus).toHaveBeenCalledWith('v1', 10_000);
+    expect(mocks.setTypingStatus).toHaveBeenCalledWith(VISITOR, 10_000);
     expect(mocks.generateResponse).toHaveBeenCalled();
-    expect(mocks.addAiReply).toHaveBeenCalledWith('v1', 'AI reply');
+    expect(mocks.addAiReply).toHaveBeenCalledWith(VISITOR, 'AI reply');
   });
 
   it('returns 500 on unexpected errors', async () => {
@@ -126,7 +152,7 @@ describe('POST /api/chat/send', () => {
       new Request('http://localhost/api/chat/send', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ message: 'Hello', visitorId: 'v1' }),
+        body: JSON.stringify({ message: 'Hello', visitorId: VISITOR }),
       }) as never
     );
     const body = await response.json();

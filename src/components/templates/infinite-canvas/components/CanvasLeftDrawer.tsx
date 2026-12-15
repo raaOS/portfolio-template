@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   X,
   User,
@@ -20,7 +20,7 @@ import {
   Lightbulb,
   Sparkles,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import FullPageChat from '@/components/chat/FullPageChat';
 import { FlowchartProcess } from '@/components/ui/FlowchartProcess';
@@ -35,6 +35,7 @@ import type { ContactData } from '@/types/contact';
 import type { Testimonial } from '@/types/testimonial';
 import type { SiteProfileHeader } from '@/types/template';
 import { buildWhatsAppLink } from '@/utils/whatsappLink';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 export type CanvasLeftPanelType = 'about' | 'wa' | 'contact' | 'notes';
 
@@ -74,7 +75,21 @@ export function CanvasLeftDrawer({
   site,
 }: CanvasLeftDrawerProps) {
   const { locale } = useLanguage();
+  const prefersReducedMotion = useReducedMotion();
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
+  const [failedSkillIds, setFailedSkillIds] = useState<Record<string, true>>({});
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useModalA11y(Boolean(activePanel), panelRef);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   // Local Sticky Notes state with localStorage persistence
   const [notes, setNotes] = useState<QuickNote[]>(() => {
@@ -89,7 +104,7 @@ export function CanvasLeftDrawer({
     return [
       {
         id: '1',
-        text: 'Halo! Selamat datang di Portfolio Infinite Canvas.\n\nJelajahi 10 karya terpilih di kanvas dengan drag dan scroll zoom. Klik salah satu karya untuk melihat detail proyek.',
+        text: 'Halo! Selamat datang di Portfolio Infinite Canvas.\n\nJelajahi karya terpilih di kanvas dengan drag dan scroll zoom. Klik salah satu karya untuk melihat detail proyek.',
         date: 'Baru Saja',
         color: NOTE_COLORS[0],
       },
@@ -115,12 +130,13 @@ export function CanvasLeftDrawer({
 
   // Close on Escape key
   useEffect(() => {
+    if (!activePanel) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  }, [activePanel, onClose]);
 
   const handleAddNote = () => {
     if (!newNoteText.trim()) return;
@@ -128,7 +144,7 @@ export function CanvasLeftDrawer({
     const newNote: QuickNote = {
       id: Date.now().toString(),
       text: newNoteText.trim(),
-      date: 'Baru Saja',
+      date: locale === 'en' ? 'Just now' : 'Baru Saja',
       color: randomColor,
     };
     setNotes((prev) => [newNote, ...prev]);
@@ -144,11 +160,11 @@ export function CanvasLeftDrawer({
   const profileRole =
     about?.hero?.title && about.hero.title !== profileName
       ? about.hero.title
-      : about?.professional?.motto?.badge || 'Creative Professional';
+      : about?.professional?.motto?.badge || (locale === 'en' ? 'Creative Professional' : 'Profesional Kreatif');
   const profileBio =
     about?.professional?.bio?.content ||
     about?.professional?.motto?.quote ||
-    'Selamat datang di portofolio interaktif saya.';
+    '';
   const avatarUrl =
     site?.avatarUrl ||
     (about?.hero?.backgroundTrail?.[0]
@@ -158,22 +174,44 @@ export function CanvasLeftDrawer({
       : undefined);
   const isAvailable = about?.hero?.availability?.status !== 'booked';
   const availabilityText =
-    about?.hero?.availability?.text || (isAvailable ? 'Available for new projects' : 'Currently booked');
+    about?.hero?.availability?.text ||
+    (isAvailable
+      ? locale === 'en'
+        ? 'Available for new projects'
+        : 'Tersedia untuk proyek baru'
+      : locale === 'en'
+        ? 'Currently booked'
+        : 'Sedang booked');
 
-  // Contact info
-  const email = contact?.info?.email || 'contact@example.com';
-  const phone = contact?.info?.phone || '';
-  const address = contact?.info?.address || '';
+  // Contact info (jujur: jangan pakai email/WA placeholder palsu)
+  const email = contact?.info?.email?.trim() || '';
+  const phone = contact?.info?.phone?.trim() || '';
+  const address = contact?.info?.address?.trim() || '';
   const waUrl = buildWhatsAppLink(
     contact?.info?.socialMedia?.whatsapp || phone,
-    'Halo! Saya tertarik dengan karya di portofolio Anda dan ingin berdiskusi lebih lanjut.'
-  ) || '#';
+    locale === 'en'
+      ? 'Hello! I am interested in your portfolio work and would like to discuss further.'
+      : 'Halo! Saya tertarik dengan karya di portofolio Anda dan ingin berdiskusi lebih lanjut.'
+  );
+  const hasSocialLinks = Boolean(
+    contact?.info?.socialMedia &&
+      Object.values(contact.info.socialMedia).some((value) => Boolean(value))
+  );
 
   const copyEmail = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(email);
+    if (!navigator.clipboard || !email) return;
+    try {
+      void navigator.clipboard.writeText(email).catch(() => {});
       setCopiedEmail(true);
-      setTimeout(() => setCopiedEmail(false), 2000);
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = setTimeout(() => {
+        setCopiedEmail(false);
+        copyTimerRef.current = null;
+      }, 2000);
+    } catch {
+      // Clipboard unavailable
     }
   };
 
@@ -231,26 +269,37 @@ export function CanvasLeftDrawer({
     <AnimatePresence>
       {activePanel && (
         <>
-          {/* Backdrop Blur Overlay */}
-          <motion.div
+          {/* Backdrop Blur Overlay (inert, tidak menambah tab stop) */}
+          <motion.button
             key="left-drawer-backdrop"
+            type="button"
+            tabIndex={-1}
+            aria-hidden="true"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.22 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.22 }}
             onClick={onClose}
-            className="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs cursor-pointer"
-            aria-hidden="true"
+            className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm cursor-pointer border-0 p-0"
           />
 
           {/* Left Slide Drawer */}
           <motion.div
             key="left-drawer-panel"
-            initial={{ x: '-100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '-100%' }}
-            transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-            className="fixed top-0 left-0 bottom-0 z-50 w-full max-w-md sm:max-w-lg bg-white/95 dark:bg-neutral-900/95 backdrop-blur-2xl border-r border-neutral-200 dark:border-neutral-800 flex flex-col select-text"
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={panelTitles[activePanel].title}
+            tabIndex={-1}
+            initial={prefersReducedMotion ? { opacity: 0 } : { x: '-100%' }}
+            animate={prefersReducedMotion ? { opacity: 1 } : { x: 0 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { x: '-100%' }}
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : { type: 'spring', damping: 28, stiffness: 300 }
+            }
+            className="fixed top-0 left-0 bottom-0 z-50 w-full max-w-md sm:max-w-lg bg-white/95 dark:bg-neutral-900/95 backdrop-blur-2xl border-r border-neutral-200 dark:border-neutral-800 flex flex-col select-text outline-none"
           >
             {/* macOS Window Title Bar */}
             <div className="flex items-center justify-between px-4 py-3 border-b border-black/10 dark:border-white/10 bg-gray-100/90 dark:bg-neutral-800/90 backdrop-blur-md select-none shrink-0">
@@ -259,7 +308,7 @@ export function CanvasLeftDrawer({
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label="Tutup panel"
+                  aria-label={locale === 'en' ? 'Close panel' : 'Tutup panel'}
                   style={{ width: 12, height: 12, minWidth: 12, minHeight: 12, maxWidth: 12, maxHeight: 12 }}
                   className="relative p-0 m-0 border-0 rounded-full bg-[#FF5F57] hover:brightness-95 active:brightness-90 flex items-center justify-center cursor-pointer outline-none ring-1 ring-black/15 focus-visible:ring-2 focus-visible:ring-black/60 focus-visible:ring-offset-1 shrink-0"
                 >
@@ -268,7 +317,7 @@ export function CanvasLeftDrawer({
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label="Tutup panel"
+                  aria-label={locale === 'en' ? 'Minimize panel' : 'Minimalkan panel'}
                   style={{ width: 12, height: 12, minWidth: 12, minHeight: 12, maxWidth: 12, maxHeight: 12 }}
                   className="relative p-0 m-0 border-0 rounded-full bg-[#FEBC2E] hover:brightness-95 active:brightness-90 flex items-center justify-center cursor-pointer outline-none ring-1 ring-black/15 focus-visible:ring-2 focus-visible:ring-black/60 focus-visible:ring-offset-1 shrink-0"
                 >
@@ -277,7 +326,7 @@ export function CanvasLeftDrawer({
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label="Tutup panel"
+                  aria-label={locale === 'en' ? 'Collapse panel' : 'Lipat panel'}
                   style={{ width: 12, height: 12, minWidth: 12, minHeight: 12, maxWidth: 12, maxHeight: 12 }}
                   className="relative p-0 m-0 border-0 rounded-full bg-[#28C840] hover:brightness-95 active:brightness-90 flex items-center justify-center cursor-pointer outline-none ring-1 ring-black/15 focus-visible:ring-2 focus-visible:ring-black/60 focus-visible:ring-offset-1 shrink-0"
                 >
@@ -294,8 +343,9 @@ export function CanvasLeftDrawer({
               <button
                 type="button"
                 onClick={onClose}
+                aria-label={locale === 'en' ? 'Close panel' : 'Tutup panel'}
                 className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/60 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
-                title="Tutup (Esc)"
+                title={locale === 'en' ? 'Close (Esc)' : 'Tutup (Esc)'}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -308,15 +358,13 @@ export function CanvasLeftDrawer({
                 <div className="space-y-6">
                   {/* Profile Card */}
                   <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 p-5 rounded-2xl bg-neutral-50 dark:bg-neutral-800/50 border border-neutral-200 dark:border-neutral-700/60">
-                    {avatarUrl ? (
+                    {avatarUrl && failedAvatarUrl !== avatarUrl ? (
                       <div className="relative w-20 h-20 rounded-2xl overflow-hidden border border-neutral-200 dark:border-neutral-700 shrink-0">
                         <img
                           src={avatarUrl}
                           alt={profileName}
                           className="w-full h-full object-cover"
-                          onError={(e) => {
-                            (e.target as HTMLElement).style.display = 'none';
-                          }}
+                          onError={() => setFailedAvatarUrl(avatarUrl)}
                         />
                       </div>
                     ) : (
@@ -362,14 +410,14 @@ export function CanvasLeftDrawer({
                             key={skill.id}
                             className="flex items-center gap-2 p-2 rounded-xl bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200/70 dark:border-neutral-700/60"
                           >
-                            {skill.iconUrl ? (
+                            {skill.iconUrl && !failedSkillIds[skill.id] ? (
                               <img
                                 src={skill.iconUrl}
                                 alt={skill.name}
                                 className="w-5 h-5 object-contain rounded shrink-0"
-                                onError={(e) => {
-                                  (e.target as HTMLElement).style.display = 'none';
-                                }}
+                                onError={() =>
+                                  setFailedSkillIds((prev) => ({ ...prev, [skill.id]: true }))
+                                }
                               />
                             ) : (
                               <div className="w-5 h-5 rounded bg-neutral-200 dark:bg-neutral-700 flex items-center justify-center text-[9px] font-bold text-neutral-800 dark:text-neutral-200 shrink-0">
@@ -479,33 +527,52 @@ export function CanvasLeftDrawer({
               {/* 2. WA (WHATSAPP & TESTIMONIALS) PANEL */}
               {activePanel === 'wa' && (
                 <div className="space-y-6">
-                  {/* WhatsApp Direct Hero Card */}
-                  <div className="p-5 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent border border-emerald-500/30 dark:border-emerald-500/20 space-y-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-emerald-500 flex items-center justify-center text-white">
-                        <MessageCircle className="w-5 h-5 fill-white" />
-                      </div>
+                  {/* WhatsApp Direct (baris tenang tanpa kartu gradient/ikon berwarna) */}
+                  <div className="space-y-3 pb-5 border-b border-neutral-200 dark:border-neutral-800">
+                    <div className="flex items-start gap-3">
+                      <MessageCircle
+                        className="mt-0.5 w-4 h-4 shrink-0 text-neutral-700 dark:text-neutral-300"
+                        aria-hidden="true"
+                      />
                       <div>
-                        <h3 className="text-sm font-bold text-neutral-900 dark:text-white">Chat Langsung WhatsApp</h3>
-                        <p className="text-xs text-neutral-500 dark:text-neutral-400">Respon cepat dalam hitungan jam</p>
+                        <h3 className="text-sm font-semibold text-neutral-900 dark:text-white">
+                          {locale === 'en' ? 'WhatsApp Direct Chat' : 'Chat Langsung WhatsApp'}
+                        </h3>
+                        <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                          {locale === 'en'
+                            ? 'Direct messaging channel'
+                            : 'Saluran pesan langsung'}
+                        </p>
                       </div>
                     </div>
                     <p className="text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed">
-                      Hubungi saya langsung di WhatsApp untuk mendiskusikan penawaran proyek, kolaborasi kreatif, atau sekadar menyapa.
+                      {locale === 'en'
+                        ? 'Contact me directly on WhatsApp to discuss project inquiries, creative collaborations, or just say hello.'
+                        : 'Hubungi saya langsung di WhatsApp untuk mendiskusikan penawaran proyek, kolaborasi kreatif, atau sekadar menyapa.'}
                     </p>
-                    <a
-                      href={waUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition cursor-pointer"
-                    >
-                      <MessageCircle className="w-4 h-4 fill-white" />
-                      <span>Mulai Obrolan WhatsApp ↗</span>
-                    </a>
+                    {waUrl ? (
+                      <a
+                        href={waUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-lg bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-950 font-semibold text-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:focus-visible:ring-white"
+                      >
+                        <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                        <span>
+                          {locale === 'en' ? 'Start WhatsApp Chat ↗' : 'Mulai Obrolan WhatsApp ↗'}
+                        </span>
+                      </a>
+                    ) : (
+                      <p className="rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800/60 px-3 py-2.5 text-xs italic text-neutral-500 dark:text-neutral-400">
+                        {locale === 'en'
+                          ? 'WhatsApp contact has not been configured yet.'
+                          : 'Nomor WhatsApp belum diatur.'}
+                      </p>
+                    )}
                   </div>
 
                   {/* Client Testimonials Section */}
-                  {testimonials && testimonials.length > 0 && (
+                  {testimonials && testimonials.length > 0 ? (
                     <div className="space-y-3">
                       <div className="flex items-center gap-2">
                         <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
@@ -534,6 +601,10 @@ export function CanvasLeftDrawer({
                         ))}
                       </div>
                     </div>
+                  ) : (
+                    <p className="text-xs italic text-neutral-500 dark:text-neutral-400">
+                      {locale === 'en' ? 'No testimonials yet.' : 'Belum ada testimoni.'}
+                    </p>
                   )}
                 </div>
               )}
@@ -562,8 +633,17 @@ export function CanvasLeftDrawer({
                         <button
                           type="button"
                           onClick={copyEmail}
+                          aria-label={
+                            copiedEmail
+                              ? locale === 'en'
+                                ? 'Email copied'
+                                : 'Email disalin'
+                              : locale === 'en'
+                                ? 'Copy email'
+                                : 'Salin email'
+                          }
                           className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/60 dark:hover:bg-neutral-700 transition-colors cursor-pointer"
-                          title="Salin Email"
+                          title={locale === 'en' ? 'Copy email' : 'Salin Email'}
                         >
                           {copiedEmail ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
                         </button>
@@ -576,7 +656,9 @@ export function CanvasLeftDrawer({
                           <Phone className="w-4 h-4" />
                         </div>
                         <div>
-                          <span className="text-[10px] font-mono uppercase text-neutral-400 block">Telepon / WhatsApp</span>
+                          <span className="text-[10px] font-mono uppercase text-neutral-400 block">
+                            {locale === 'en' ? 'Phone / WhatsApp' : 'Telepon / WhatsApp'}
+                          </span>
                           <a
                             href={`tel:${phone}`}
                             className="text-xs font-semibold text-neutral-900 dark:text-white hover:underline"
@@ -593,18 +675,28 @@ export function CanvasLeftDrawer({
                           <MapPin className="w-4 h-4" />
                         </div>
                         <div>
-                          <span className="text-[10px] font-mono uppercase text-neutral-400 block">Lokasi</span>
+                          <span className="text-[10px] font-mono uppercase text-neutral-400 block">
+                            {locale === 'en' ? 'Location' : 'Lokasi'}
+                          </span>
                           <span className="text-xs font-semibold text-neutral-900 dark:text-white">{address}</span>
                         </div>
                       </div>
                     )}
+
+                    {!email && !phone && !address && !hasSocialLinks && (
+                      <p className="text-xs italic text-neutral-500 dark:text-neutral-400">
+                        {locale === 'en'
+                          ? 'Direct contact details are not available yet.'
+                          : 'Detail kontak langsung belum tersedia.'}
+                      </p>
+                    )}
                   </div>
 
                   {/* Social Media Links */}
-                  {contact?.info?.socialMedia && (
+                  {hasSocialLinks && contact?.info?.socialMedia && (
                     <div className="space-y-2">
                       <h4 className="text-xs font-mono uppercase tracking-wider text-neutral-500 dark:text-neutral-400 font-semibold">
-                        Media Sosial & Jejaring
+                        {locale === 'en' ? 'Social Media & Links' : 'Media Sosial & Jejaring'}
                       </h4>
                       <div className="flex flex-wrap gap-2">
                         {Object.entries(contact.info.socialMedia)
@@ -643,12 +735,17 @@ export function CanvasLeftDrawer({
                   {/* Add New Note input */}
                   <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-800/50 border border-neutral-200 dark:border-neutral-700/60 space-y-2.5">
                     <h4 className="text-xs font-mono uppercase tracking-wider text-neutral-500 dark:text-neutral-400 font-semibold">
-                      Tambah Catatan Cepat
+                      {locale === 'en' ? 'Add Quick Note' : 'Tambah Catatan Cepat'}
                     </h4>
                     <textarea
-                      placeholder="Tulis memo atau catatan pengingat di sini..."
+                      placeholder={
+                        locale === 'en'
+                          ? 'Write a memo or reminder note here...'
+                          : 'Tulis memo atau catatan pengingat di sini...'
+                      }
                       rows={3}
-                      value={newNoteText} aria-label="Catatan cepat"
+                      value={newNoteText}
+                      aria-label={locale === 'en' ? 'Quick note' : 'Catatan cepat'}
                       onChange={(e) => setNewNoteText(e.target.value)}
                       className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white resize-none"
                     />
@@ -656,30 +753,31 @@ export function CanvasLeftDrawer({
                       type="button"
                       onClick={handleAddNote}
                       disabled={!newNoteText.trim()}
-                      className="flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white text-xs font-semibold transition-colors cursor-pointer"
+                      className="flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-lg bg-amber-800 hover:bg-amber-900 dark:bg-amber-400 dark:hover:bg-amber-300 disabled:opacity-50 text-white dark:text-neutral-950 text-xs font-semibold transition-colors cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      <span>Simpan Catatan</span>
+                      <span>{locale === 'en' ? 'Save Note' : 'Simpan Catatan'}</span>
                     </button>
                   </div>
 
                   {/* Notes Grid */}
                   <div className="space-y-3">
                     <h4 className="text-xs font-mono uppercase tracking-wider text-neutral-500 dark:text-neutral-400 font-semibold">
-                      Daftar Memo ({notes.length})
+                      {locale === 'en' ? `Memos (${notes.length})` : `Daftar Memo (${notes.length})`}
                     </h4>
                     {notes.map((note) => (
                       <div
                         key={note.id}
-                        className={`relative p-4 rounded-xl border transition-transform.5 ${note.color}`}
+                        className={`relative p-4 rounded-xl border transition-transform duration-300 ${note.color}`}
                       >
                         <div className="flex items-center justify-between pb-2 mb-2 border-b border-black/10">
-                          <span className="text-[10px] font-mono opacity-60 uppercase font-semibold">{note.date}</span>
+                          <span className="text-[10px] font-mono opacity-75 uppercase font-semibold">{note.date}</span>
                           <button
                             type="button"
                             onClick={() => handleDeleteNote(note.id)}
-                            className="p-1 rounded text-black/40 hover:text-black/80 hover:bg-black/5 transition-colors cursor-pointer"
-                            title="Hapus Catatan"
+                            aria-label={locale === 'en' ? 'Delete note' : 'Hapus catatan'}
+                            className="p-1 rounded text-black/60 hover:text-black hover:bg-black/5 transition-colors cursor-pointer"
+                            title={locale === 'en' ? 'Delete Note' : 'Hapus Catatan'}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

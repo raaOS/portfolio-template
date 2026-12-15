@@ -65,6 +65,19 @@ export default function ProjectCardPinterest({
   const Component: React.ElementType = onClick ? 'div' : interactive ? Link : 'div';
   const hrefProps =
     !onClick && interactive ? { href: buildTenantProjectDetailHref(pathname, slug) } : {};
+  const buttonA11yProps = onClick
+    ? {
+        role: 'button' as const,
+        tabIndex: 0,
+        'aria-label': localizedTitle,
+        onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onClick();
+          }
+        },
+      }
+    : {};
   const isInteractive = interactive || !!onClick;
 
   const handleClick = () => {
@@ -93,10 +106,11 @@ export default function ProjectCardPinterest({
   return (
     <Component
       {...hrefProps}
+      {...buttonA11yProps}
       onClick={handleClick}
       onClickCapture={handleClickCapture}
       data-project-card
-      className={`project-card relative z-0 mb-0 block md:mb-6 ${isInteractive ? 'group cursor-pointer hover:z-10' : ''}`}
+      className={`project-card relative z-0 mb-0 block md:mb-6 ${isInteractive ? 'group cursor-pointer hover:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:focus-visible:ring-white focus-visible:ring-offset-2 rounded-sm' : ''}`}
     >
       {/* Outer: scale saja (tanpa overflow-hidden agar rounded tidak hilang saat hover)
                 Inner: overflow-hidden + rounded untuk clip gambar */}

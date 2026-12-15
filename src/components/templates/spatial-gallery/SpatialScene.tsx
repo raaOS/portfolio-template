@@ -24,6 +24,7 @@ import type { Project } from '@/types/projects'
 import type { SpatialGalleryConfig } from '@/types/about'
 import { resolveStorageUrl } from '@/lib/urlResolver'
 import { getVideoPosterSource, isVideoSource } from '@/lib/mediaPreview'
+import { ErrorBoundary } from '@/components/shared/ErrorBoundary'
 
 const DEFAULT_MODEL_URL = '/models/helmet.glb'
 
@@ -64,7 +65,13 @@ const tmpCenter = new Vector2()
 const GRID_Z = -5.2
 const GRID_VISIBLE_H = 2 * (6.5 - GRID_Z) * Math.tan((50 * Math.PI) / 360)
 
-function GridPlane({ targetCenterUv }: { targetCenterUv: React.MutableRefObject<XY> }) {
+function GridPlane({
+  targetCenterUv,
+  prefersReducedMotion = false,
+}: {
+  targetCenterUv: React.MutableRefObject<XY>
+  prefersReducedMotion?: boolean
+}) {
   const meshRef = useRef<Mesh>(null)
   const size = useThree((state) => state.size)
   const aspect = Math.max(0.25, size.width / Math.max(1, size.height))
@@ -93,6 +100,7 @@ function GridPlane({ targetCenterUv }: { targetCenterUv: React.MutableRefObject<
     if (!mesh) return
     const material = mesh.material as ShaderMaterial
     material.uniforms.uTime.value = state.clock.getElapsedTime()
+    material.uniforms.uScrollSpeed.value = prefersReducedMotion ? 0 : 0.01
     material.uniforms.uAspect.value = aspect
     tmpCenter.set(targetCenterUv.current.x, targetCenterUv.current.y)
     ;(material.uniforms.uCenter.value as Vector2).lerp(tmpCenter, 0.08)
@@ -493,6 +501,7 @@ export function SpatialCanvas(props: {
   tubeCols: number
   projects: Project[]
   spatialGalleryConfig?: SpatialGalleryConfig
+  prefersReducedMotion?: boolean
   onImageHoverStart: (name: string, event: ThreeEvent<PointerEvent>) => void
   onImageHoverMove: (event: ThreeEvent<PointerEvent>) => void
   onImageHoverEnd: () => void
@@ -512,6 +521,7 @@ export function SpatialCanvas(props: {
     tubeCols,
     projects,
     spatialGalleryConfig,
+    prefersReducedMotion = false,
     onImageHoverStart,
     onImageHoverMove,
     onImageHoverEnd,
@@ -538,7 +548,7 @@ export function SpatialCanvas(props: {
           <directionalLight position={[5, 8, 5]} intensity={1.5} />
           <pointLight position={[0, 0, 4]} intensity={0.8} />
           <Environment files="/assets/3d/adamsbridge.hdr" />
-          <GridPlane targetCenterUv={targetCenterUv} />
+          <GridPlane targetCenterUv={targetCenterUv} prefersReducedMotion={prefersReducedMotion} />
           <ImageTube
             scrollTargetRef={tubeScrollTarget}
             spinVelocityRef={tubeSpinVelocity}
@@ -555,7 +565,9 @@ export function SpatialCanvas(props: {
             onImageClick={onImageClick}
             projects={projects}
           />
-          <CenterModel tubeAngleRef={tubeAngle} config={spatialGalleryConfig} />
+          <ErrorBoundary fallback={null}>
+            <CenterModel tubeAngleRef={tubeAngle} config={spatialGalleryConfig} />
+          </ErrorBoundary>
         </Suspense>
       </Canvas>
 

@@ -269,13 +269,10 @@ export function useAdminProjects() {
 
   useRealtimeSync({
     onUpdate: () => {
-      console.log('[AdminProjects] Real-time update detected, refreshing...');
       void refreshProjects(true);
       void refreshCommentCounts();
     },
-    onUnavailable: () => {
-      console.log('[AdminProjects] Real-time sync unavailable, using manual refresh');
-    },
+    onUnavailable: () => {},
     enabled: typeof window !== 'undefined',
   });
 

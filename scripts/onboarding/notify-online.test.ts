@@ -25,6 +25,9 @@ const ENV_KEYS = [
   'NOTIFICATION_PROVIDER',
   'NOTIFICATION_API_KEY',
   'NOTIFICATION_DEFAULT_FROM',
+  'NEXT_PUBLIC_APP_URL',
+  'NEXT_PUBLIC_SITE_URL',
+  'NEXT_PUBLIC_SUPPORT_EMAIL',
 ] as const;
 
 const savedEnv: Record<string, string | undefined> = {};
@@ -114,12 +117,46 @@ describe('sendWebsiteOnlineEmail', () => {
     expect(payload.subject).toContain('Sudah Online');
     // Subject TIDAK menebak alamat `<slug>.workers.dev` palsu.
     expect(payload.subject).not.toContain('budi-site');
-    // Isi jujur: hanya URL live yang diberikan portal, tanpa alamat lain.
+    // Isi jujur: hanya URL live yang diberikan portal, tanpa alamat lain untuk link website klien,
+    // sementara footer legal memakai base URL storefront owner + email kontak resmi.
     expect(payload.text).toContain(url);
     expect(payload.text).toContain('ORD-9');
     expect(payload.text).toContain('WhatsApp');
     expect(payload.html).toContain(`href="${url}"`);
-    expect(payload.text).not.toMatch(/makeitbetter\.my\.id/);
+    expect(payload.text).toContain('https://makeitbetter.my.id/syarat-ketentuan');
+    expect(payload.text).toContain('https://makeitbetter.my.id/kebijakan-privasi');
+    expect(payload.text).toContain('support@makeitbetter.my.id');
+    expect(payload.html).toContain('href="https://makeitbetter.my.id/syarat-ketentuan"');
+    expect(payload.html).toContain('href="https://makeitbetter.my.id/kebijakan-privasi"');
+    expect(payload.html).toContain('mailto:support@makeitbetter.my.id');
+    expect(payload.html).not.toContain(`${url}/syarat-ketentuan`);
+    expect(payload.html).not.toContain(`${url}/kebijakan-privasi`);
+  });
+
+  it('menghormati NEXT_PUBLIC_SITE_URL dan NEXT_PUBLIC_SUPPORT_EMAIL pada footer legal', async () => {
+    setResendEnv();
+    process.env.NEXT_PUBLIC_SITE_URL = 'https://storefront.example';
+    process.env.NEXT_PUBLIC_SUPPORT_EMAIL = 'cs@storefront.example';
+    queryMock.mockResolvedValueOnce([]); // UPDATE pencatatan
+    queryMock.mockResolvedValueOnce([
+      { id: 'ORD-10', buyer_email: 'pembeli@test.com', buyer_name: 'Siti' },
+    ]);
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const clientUrl = 'https://siti-porto.acct.workers.dev';
+    const result = await sendWebsiteOnlineEmail({ slug: 'siti-porto', websiteUrl: clientUrl });
+
+    expect(result.sent).toBe(true);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const payload = JSON.parse(String(init.body));
+    expect(payload.text).toContain('https://storefront.example/syarat-ketentuan');
+    expect(payload.text).toContain('https://storefront.example/kebijakan-privasi');
+    expect(payload.text).toContain('cs@storefront.example');
+    expect(payload.html).toContain('href="https://storefront.example/syarat-ketentuan"');
+    expect(payload.html).toContain('href="https://storefront.example/kebijakan-privasi"');
+    expect(payload.html).toContain('mailto:cs@storefront.example');
+    expect(payload.html).not.toContain(`${clientUrl}/syarat-ketentuan`);
   });
 
   it('tidak melempar saat Resend menolak (HTTP 500)', async () => {

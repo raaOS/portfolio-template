@@ -26,6 +26,25 @@ describe('GET /api/media', () => {
     expect(await response.text()).toBe('Invalid media source');
   });
 
+  it.each([
+    '/r2/assets/../secret.json',
+    '/r2/assets/%2e%2e/secret.json',
+    '/r2/assets\\secret.json',
+    '/r2/assets//evil.com/x.png',
+  ])('returns 403 for traversal or double-slash path %s', async (badUrl) => {
+    const request = new NextRequest(
+      `http://localhost/api/media?url=${encodeURIComponent(badUrl)}`
+    );
+    const response = await GET(request);
+    expect(response.status).toBe(403);
+  });
+
+  it('returns 400 for malformed percent-encoding', async () => {
+    const request = new NextRequest('http://localhost/api/media?url=%2Fr2%2Fassets%2F%E0%A4%A');
+    const response = await GET(request);
+    expect(response.status).toBe(400);
+  });
+
   it('returns 404 when upstream fetch fails', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: false });
     vi.stubGlobal('fetch', fetchMock);

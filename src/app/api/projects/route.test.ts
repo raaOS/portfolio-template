@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
   validateAdminRequestMock,
+  isOwnerModeMock,
   getProjectsSqlMock,
   createProjectSqlMock,
   enforceProjectCreateQuotaMock,
@@ -13,6 +14,7 @@ const {
   validateSiteMutationRequestMock,
 } = vi.hoisted(() => ({
   validateAdminRequestMock: vi.fn(),
+  isOwnerModeMock: vi.fn(),
   getProjectsSqlMock: vi.fn(),
   createProjectSqlMock: vi.fn(),
   enforceProjectCreateQuotaMock: vi.fn(),
@@ -26,6 +28,10 @@ const {
 
 vi.mock('@/lib/auth', () => ({
   validateAdminRequest: validateAdminRequestMock,
+}));
+
+vi.mock('@/lib/ownerMode', () => ({
+  isOwnerMode: isOwnerModeMock,
 }));
 
 vi.mock('@/lib/admin/siteMutationAuth', () => ({
@@ -118,6 +124,7 @@ function buildPost(body: unknown): Request {
 describe('GET /api/projects', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    isOwnerModeMock.mockReturnValue(false);
     resolveProjectSiteIdMock.mockReturnValue('default-site');
     getProjectsSqlMock.mockResolvedValue({
       projects: [mockProject],
@@ -143,6 +150,22 @@ describe('GET /api/projects', () => {
   it('uses SQL service even when legacy fresh flag is present', async () => {
     await GET(buildGet('?fresh=true') as never);
     expect(getProjectsSqlMock).toHaveBeenCalledWith('default-site', 'published');
+  });
+
+  it('rejects cross-site GET when not in owner mode', async () => {
+    resolveProjectSiteIdMock.mockReturnValue('other-site');
+    isOwnerModeMock.mockReturnValue(false);
+    const response = await GET(buildGet('?siteId=other-site') as never);
+    expect(response.status).toBe(403);
+    expect(getProjectsSqlMock).not.toHaveBeenCalled();
+  });
+
+  it('allows cross-site GET when in owner mode', async () => {
+    resolveProjectSiteIdMock.mockReturnValue('other-site');
+    isOwnerModeMock.mockReturnValue(true);
+    const response = await GET(buildGet('?siteId=other-site') as never);
+    expect(response.status).toBe(200);
+    expect(getProjectsSqlMock).toHaveBeenCalledWith('other-site', 'published');
   });
 
   it('returns server error on service failure', async () => {

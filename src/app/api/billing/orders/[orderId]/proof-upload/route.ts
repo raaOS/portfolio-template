@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyOrderAccessToken, uploadPaymentProof } from '@/lib/services/orderService';
-import { checkAdminAuth } from '@/lib/auth';
+import {
+  expireOrderIfStale,
+  uploadPaymentProof,
+  validateOrderForProofUpload,
+  verifyOrderAccessToken,
+} from '@/lib/services/orderService';
+import { bootstrapD1Schema } from '@/lib/cloudflareD1';
+import { validateAdminRequest } from '@/lib/auth';
+import { getPublicBaseUrl } from '@/lib/constants';
 import { enforceRequestRateLimit } from '@/lib/security/request';
 import { uploadToR2, isR2StorageConfigured, deleteFromR2 } from '@/lib/r2Storage';
 import { mediaDisabled } from '@/lib/api-response';
@@ -40,7 +47,7 @@ export async function POST(
       );
     }
 
-    const isAdmin = checkAdminAuth(request);
+    const isAdmin = await validateAdminRequest(request, { checkCsrf: false });
 
     let formData: FormData;
     try {
@@ -53,6 +60,10 @@ export async function POST(
     if (!isAdmin && !(token && (await verifyOrderAccessToken(orderId, token)))) {
       return NextResponse.json({ error: 'Token akses tidak valid' }, { status: 401 });
     }
+
+    const termsAcceptedRaw = formData.get('termsAccepted');
+    const hasTermsAccepted = termsAcceptedRaw === 'true' || termsAcceptedRaw === '1';
+    const termsAcceptedAt = hasTermsAccepted ? new Date().toISOString() : null;
 
     const file = formData.get('file');
     if (!(file instanceof File)) {
@@ -71,9 +82,18 @@ export async function POST(
       return NextResponse.json({ error: 'Ukuran bukti maksimal 5 MB' }, { status: 413 });
     }
 
-    const buffer = new Uint8Array(await file.arrayBuffer());
-    const randomSuffix = crypto.randomBytes(4).toString('hex');
-    const key = `orders/${orderId}/proof-${Date.now()}-${randomSuffix}.${extension}`;
+    await bootstrapD1Schema();
+    await expireOrderIfStale(orderId);
+    const eligibility = await validateOrderForProofUpload(orderId, {
+      requireTermsAccepted: !isAdmin,
+      hasTermsAccepted,
+    });
+    if (!eligibility.allowed) {
+      return NextResponse.json(
+        { error: eligibility.error || 'Pesanan tidak dapat mengunggah bukti bayar' },
+        { status: eligibility.statusCode || 400 }
+      );
+    }
 
     // Deferred R2 (v1.3.78): cek sebelum upload supaya pesan 503 konsisten
     // (dulu jatuh ke 500 generik lewat catch karena uploadToR2 melempar).
@@ -81,13 +101,17 @@ export async function POST(
       return mediaDisabled();
     }
 
+    const buffer = new Uint8Array(await file.arrayBuffer());
+    const randomSuffix = crypto.randomBytes(4).toString('hex');
+    const key = `orders/${orderId}/proof-${Date.now()}-${randomSuffix}.${extension}`;
+
     let uploaded: { key: string; url: string } | null = null;
     try {
       uploaded = await uploadToR2({
         key,
         body: buffer,
         contentType: file.type,
-        cacheControl: 'public, max-age=31536000, immutable',
+        cacheControl: 'private, no-store',
       });
     } catch (err) {
       console.error('[proof-upload] uploadToR2 failed:', err);
@@ -100,10 +124,19 @@ export async function POST(
       );
     }
 
-    const result = await uploadPaymentProof(orderId, uploaded.url, {
-      TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
-      TELEGRAM_ADMIN_CHAT_ID: process.env.TELEGRAM_ADMIN_CHAT_ID,
-    });
+    const result = await uploadPaymentProof(
+      orderId,
+      uploaded.url,
+      {
+        TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
+        TELEGRAM_ADMIN_CHAT_ID: process.env.TELEGRAM_ADMIN_CHAT_ID,
+        APP_BASE_URL: getPublicBaseUrl(),
+      },
+      {
+        termsAcceptedAt,
+        requireTermsAccepted: !isAdmin,
+      }
+    );
 
     if (!result.success) {
       // PM8 (audit 2026-12-10): file sudah terunggah ke R2 tapi order

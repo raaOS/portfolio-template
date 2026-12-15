@@ -4,6 +4,7 @@ import { createScaffoldDoc } from '@/lib/magazine/scaffold';
 
 const {
   validateSiteMutationRequestMock,
+  requireTemplateEditorAccessMock,
   getMagazineStateMock,
   saveMagazineDraftMock,
   publishMagazineMock,
@@ -12,6 +13,7 @@ const {
   logAdminActivityMock,
 } = vi.hoisted(() => ({
   validateSiteMutationRequestMock: vi.fn(),
+  requireTemplateEditorAccessMock: vi.fn(),
   getMagazineStateMock: vi.fn(),
   saveMagazineDraftMock: vi.fn(),
   publishMagazineMock: vi.fn(),
@@ -26,6 +28,10 @@ vi.mock('@/crud/shared/config', () => ({
 
 vi.mock('@/lib/admin/siteMutationAuth', () => ({
   validateSiteMutationRequest: validateSiteMutationRequestMock,
+}));
+
+vi.mock('@/lib/templates/previewAccess', () => ({
+  requireTemplateEditorAccess: requireTemplateEditorAccessMock,
 }));
 
 vi.mock('@/lib/admin/siteRequestContext', () => ({
@@ -59,8 +65,42 @@ describe('/api/admin/leafthrough routes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     validateSiteMutationRequestMock.mockResolvedValue({ role: 'admin' });
+    requireTemplateEditorAccessMock.mockResolvedValue(null);
     logAdminActivityMock.mockResolvedValue(undefined);
     revalidateSiteContentPathsMock.mockResolvedValue(undefined);
+  });
+
+  it('menolak request tanpa entitlement leafthrough (403)', async () => {
+    const { NextResponse } = await import('next/server');
+    requireTemplateEditorAccessMock.mockImplementation(async () =>
+      NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    );
+
+    expect((await GET(makeRequest('http://localhost/api/admin/leafthrough', 'GET'))).status).toBe(
+      403
+    );
+    expect(
+      (
+        await PUT(
+          makeRequest('http://localhost/api/admin/leafthrough', 'PUT', JSON.stringify({}))
+        )
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await PUBLISH_POST(
+          makeRequest('http://localhost/api/admin/leafthrough/publish', 'POST', JSON.stringify({}))
+        )
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await RESET_POST(
+          makeRequest('http://localhost/api/admin/leafthrough/reset', 'POST', JSON.stringify({}))
+        )
+      ).status
+    ).toBe(403);
+    expect(requireTemplateEditorAccessMock).toHaveBeenCalledWith('site-test', 'leafthrough');
   });
 
   it('menolak request tanpa sesi admin (401)', async () => {

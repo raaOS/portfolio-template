@@ -1,14 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const { sweepExpiredOrdersMock, runDailyBackupMock, probeWorkerHealthMock, recordWorkerHealthMock, isOwnerModeMock } =
-  vi.hoisted(() => ({
-    sweepExpiredOrdersMock: vi.fn().mockResolvedValue(undefined),
-    runDailyBackupMock: vi.fn().mockResolvedValue({ ran: true, key: 'backup.json' }),
-    probeWorkerHealthMock: vi.fn(),
-    recordWorkerHealthMock: vi.fn().mockResolvedValue(undefined),
-    isOwnerModeMock: vi.fn().mockReturnValue(false),
-  }));
+const {
+  sweepExpiredOrdersMock,
+  runDailyBackupMock,
+  pruneAuditLogsMock,
+  probeWorkerHealthMock,
+  recordWorkerHealthMock,
+  isOwnerModeMock,
+  isStorefrontDeploymentMock,
+  logOperationalEventMock,
+} = vi.hoisted(() => ({
+  sweepExpiredOrdersMock: vi.fn().mockResolvedValue(undefined),
+  runDailyBackupMock: vi.fn().mockResolvedValue({ ran: true, key: 'backup.json' }),
+  pruneAuditLogsMock: vi.fn().mockResolvedValue({ removed: 0, remaining: 0 }),
+  probeWorkerHealthMock: vi.fn(),
+  recordWorkerHealthMock: vi.fn().mockResolvedValue(undefined),
+  isOwnerModeMock: vi.fn().mockReturnValue(false),
+  isStorefrontDeploymentMock: vi.fn().mockReturnValue(true),
+  logOperationalEventMock: vi.fn(),
+}));
 
 vi.mock('@/lib/services/orderService', () => ({
   sweepExpiredOrders: sweepExpiredOrdersMock,
@@ -18,8 +29,20 @@ vi.mock('@/lib/services/d1BackupService', () => ({
   runDailyBackup: runDailyBackupMock,
 }));
 
+vi.mock('@/lib/services/auditLogger', () => ({
+  pruneAuditLogs: pruneAuditLogsMock,
+}));
+
 vi.mock('@/lib/ownerMode', () => ({
   isOwnerMode: isOwnerModeMock,
+}));
+
+vi.mock('@/lib/storefront', () => ({
+  isStorefrontDeployment: isStorefrontDeploymentMock,
+}));
+
+vi.mock('@/lib/observability/operationalLog', () => ({
+  logOperationalEvent: logOperationalEventMock,
 }));
 
 vi.mock('@/lib/workerHealthProbe', () => ({
@@ -61,7 +84,9 @@ describe('POST /api/cron/daily', () => {
     vi.resetAllMocks();
     sweepExpiredOrdersMock.mockResolvedValue(undefined);
     runDailyBackupMock.mockResolvedValue({ ran: true, key: 'backup.json' });
+    pruneAuditLogsMock.mockResolvedValue({ removed: 0, remaining: 0 });
     isOwnerModeMock.mockReturnValue(false);
+    isStorefrontDeploymentMock.mockReturnValue(true);
     probeWorkerHealthMock.mockResolvedValue(HEALTH_RESULT);
     recordWorkerHealthMock.mockResolvedValue(undefined);
     delete (process.env as Partial<NodeJS.ProcessEnv>).CRON_SECRET;
@@ -241,5 +266,34 @@ describe('POST /api/cron/daily', () => {
     // boleh membebani Worker owner demi dashboard owner.
     expect(body.workerHealthRecorded).toBeNull();
     expect(body.workerHealthRecordError).toBeNull();
+  });
+
+  it('skips sweepExpiredOrders on client deployments', async () => {
+    process.env.CRON_SECRET = 'test-secret';
+    isOwnerModeMock.mockReturnValue(false);
+    isStorefrontDeploymentMock.mockReturnValue(false);
+
+    const response = await POST(buildRequest({ 'x-cron-secret': 'test-secret' }) as never);
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.expiredOrdersSwept).toBe(false);
+    expect(sweepExpiredOrdersMock).not.toHaveBeenCalled();
+  });
+
+  it('reports backup and prune failures in response and operational log', async () => {
+    process.env.CRON_SECRET = 'test-secret';
+    runDailyBackupMock.mockRejectedValueOnce(new Error('R2 down'));
+    pruneAuditLogsMock.mockRejectedValueOnce(new Error('D1 busy'));
+
+    const response = await POST(buildRequest({ 'x-cron-secret': 'test-secret' }) as never);
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.backupOk).toBe(false);
+    expect(body.backupError).toBe('Daily backup failed');
+    expect(body.pruneAuditLogsOk).toBe(false);
+    expect(body.pruneAuditLogsError).toBe('Audit log prune failed');
+    expect(logOperationalEventMock).toHaveBeenCalledTimes(2);
   });
 });

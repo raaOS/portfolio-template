@@ -22,6 +22,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
+import { getWritableCsrfToken } from '@/lib/security/client-csrf';
 import {
   ADMIN_DATA_GC_TIME,
   ADMIN_DATA_STALE_TIME,
@@ -167,7 +168,7 @@ export default function DesignPhilosophyForm() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-csrf-token': csrfToken,
+          'x-csrf-token': getWritableCsrfToken(csrfToken),
         },
         credentials: 'include',
         body: JSON.stringify(formData),

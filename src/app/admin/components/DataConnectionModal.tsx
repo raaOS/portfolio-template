@@ -19,14 +19,19 @@ interface HealthStatus {
 export default function DataConnectionModal({ onCancel }: DataConnectionModalProps) {
   const [health, setHealth] = useState<HealthStatus | null>(null);
   useEffect(() => {
-    fetch('/api/health')
+    const controller = new AbortController();
+    fetch('/api/health', { signal: controller.signal })
       .then((res) => res.json())
       .then((data) => {
-        setHealth(data);
+        if (!controller.signal.aborted) {
+          setHealth(data);
+        }
       })
-      .catch(() => {
+      .catch((err: unknown) => {
+        if ((err as Error)?.name === 'AbortError') return;
         setHealth({ status: 'error', timestamp: new Date().toISOString() });
       });
+    return () => controller.abort();
   }, []);
 
   const isConnected =

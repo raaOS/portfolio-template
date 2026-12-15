@@ -64,7 +64,7 @@ async function safeCollect<T>(
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'unknown error';
     console.warn(`[storage-stats] ${label} failed: ${msg}`);
-    warnings.push(`${label}: ${msg}`);
+    warnings.push(`${label}: gagal memuat data. Periksa log server.`);
     return fallback;
   }
 }
@@ -167,8 +167,14 @@ async function runStats(): Promise<StorageStatsResponse> {
       });
     }
   }
+  const sitePrefix = SITE_ID === 'default-site' ? 'assets' : `sites/${SITE_ID}`;
+  const wallpapersPrefix = `${sitePrefix}/wallpapers/`;
+  const projectsPrefix = `${sitePrefix}/projects/`;
+  const iconsPrefix = `${sitePrefix}/icons-library/`;
+  const explorerPrefix = `${sitePrefix}/explorer/`;
+
   const explorerManagedRefs = explorerRefs.filter((ref) =>
-    ref.storagePath?.startsWith('assets/explorer/')
+    ref.storagePath?.startsWith(explorerPrefix)
   );
   const explorerLegacyRefs = explorerRefs.filter((ref) =>
     ref.storagePath?.startsWith('assets/media/')
@@ -178,14 +184,17 @@ async function runStats(): Promise<StorageStatsResponse> {
   // buildCategory's await chain via Promise.all here.
   let categories: CategoryStats[];
   if (!isR2StorageConfigured()) {
+    console.warn(
+      `[storage-stats] Cloudflare R2 env tidak lengkap (${getMissingR2EnvKeys().join(', ')}).`
+    );
     warnings.push(
-      `Cloudflare R2 env tidak lengkap (${getMissingR2EnvKeys().join(', ')}). R2 counts disabled.`
+      'Penyimpanan media R2 belum aktif atau konfigurasi belum lengkap. Hitungan R2 dinonaktifkan.'
     );
     categories = [
       {
         id: 'wallpapers',
         label: 'Desktop Wallpaper',
-        prefix: 'assets/wallpapers/',
+        prefix: wallpapersPrefix,
         d1: countByKind(wallpaperRefs),
         r2: emptyCounts(),
         orphans: 0,
@@ -197,7 +206,7 @@ async function runStats(): Promise<StorageStatsResponse> {
       {
         id: 'projects',
         label: 'Project Assets',
-        prefix: 'assets/projects/',
+        prefix: projectsPrefix,
         d1: countByKind(projectRefs),
         r2: emptyCounts(),
         orphans: 0,
@@ -209,7 +218,7 @@ async function runStats(): Promise<StorageStatsResponse> {
       {
         id: 'hardSkillIcons',
         label: 'Hard Skill & Dock Icons',
-        prefix: 'assets/icons-library/',
+        prefix: iconsPrefix,
         d1: countByKind(iconRefs),
         r2: emptyCounts(),
         orphans: 0,
@@ -221,7 +230,7 @@ async function runStats(): Promise<StorageStatsResponse> {
       {
         id: 'explorer',
         label: 'Explorer Files',
-        prefix: 'assets/explorer/',
+        prefix: explorerPrefix,
         d1: countByKind(explorerManagedRefs),
         r2: emptyCounts(),
         orphans: 0,
@@ -248,27 +257,27 @@ async function runStats(): Promise<StorageStatsResponse> {
       buildCategory({
         id: 'wallpapers',
         label: 'Desktop Wallpaper',
-        prefix: 'assets/wallpapers/',
+        prefix: wallpapersPrefix,
         references: wallpaperRefs,
         includeVideoSidecars: true,
       }),
       buildCategory({
         id: 'projects',
         label: 'Project Assets',
-        prefix: 'assets/projects/',
+        prefix: projectsPrefix,
         references: projectRefs,
         includeVideoSidecars: true,
       }),
       buildCategory({
         id: 'hardSkillIcons',
         label: 'Hard Skill & Dock Icons',
-        prefix: 'assets/icons-library/',
+        prefix: iconsPrefix,
         references: iconRefs,
       }),
       buildCategory({
         id: 'explorer',
         label: 'Explorer Files',
-        prefix: 'assets/explorer/',
+        prefix: explorerPrefix,
         references: explorerManagedRefs,
         // FIX (BUG-2): Explorer videos produce sidecar files (-preview.mp4,
         // .jpg poster) via the upload pipeline, same as projects/wallpapers.
@@ -332,7 +341,7 @@ export async function GET(req: NextRequest) {
     console.error('[storage-stats] error:', e);
     return NextResponse.json(
       {
-        error: e instanceof Error ? e.message : 'Failed to compute storage stats',
+        error: 'Failed to compute storage stats',
       },
       { status: 500 }
     );

@@ -4,7 +4,10 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { BASE_PRICE, formatIdr } from '@/constants/pricing';
+import { DEFAULT_BUNDLE_TIERS, type BundleTier } from '@/lib/services/checkoutPricing';
 import { TEMPLATES } from '@/lib/templates/registry';
+
+const ORDERABLE_TEMPLATES = TEMPLATES.filter((t) => t.orderable !== false);
 
 /**
  * Form checkout (client). Gerbang `isStorefrontDeployment()` ada di
@@ -58,8 +61,9 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
     message: string;
   }>({ slug: '', state: 'idle', message: '' });
   const [selectedIds, setSelectedIds] = useState<string[]>(() => {
-    const known = TEMPLATES.find((t) => t.id === initialTemplateId);
-    return [known ? known.id : TEMPLATES[0].id];
+    const known = ORDERABLE_TEMPLATES.find((t) => t.id === initialTemplateId);
+    const fallback = ORDERABLE_TEMPLATES[0]?.id ?? TEMPLATES[0].id;
+    return [known ? known.id : fallback];
   });
   const [couponInput, setCouponInput] = useState('');
   const [couponApplied, setCouponApplied] = useState<string | null>(null);
@@ -68,9 +72,13 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [paymentActive, setPaymentActive] = useState(true);
+  const [termsAccepted, setTermsAccepted] = useState(false);
 
   // Harga tampil fallback; sumber sebenarnya adalah respons quote (D1 owner).
   const [basePrice, setBasePrice] = useState(BASE_PRICE);
+  const [bundleTiers, setBundleTiers] = useState<BundleTier[]>(() =>
+    [...DEFAULT_BUNDLE_TIERS].sort((a, b) => a.minItems - b.minItems)
+  );
 
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const name = e.target.value;
@@ -81,7 +89,8 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
       .trim()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
-      .slice(0, 24);
+      .slice(0, 24)
+      .replace(/-+$/g, '');
 
     if (clean) {
       const suggestions = [clean, `${clean}-portfolio`, `karya-${clean}`];
@@ -107,6 +116,11 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
         }
         if (typeof data.basePrice === 'number' && data.basePrice > 0) {
           setBasePrice(data.basePrice);
+        }
+        if (Array.isArray(data.bundleTiers)) {
+          setBundleTiers(
+            [...data.bundleTiers].sort((a: BundleTier, b: BundleTier) => a.minItems - b.minItems)
+          );
         }
       } catch {
         // Keep default
@@ -232,7 +246,7 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
   const subtotal = quote?.subtotal ?? basePrice * selectedIds.length;
   const couponNotice = useMemo(() => {
     if (!quote) return null;
-    if (quote.couponMessage) return quote.couponMessage;
+    if (quote.couponMessage) return couponApplied ? quote.couponMessage : null;
     if (quote.appliedSource === 'bundle' && couponApplied) {
       return 'Kupon valid, tetapi diskon bundel otomatis lebih besar — diskon bundel yang dipakai (tidak ditumpuk).';
     }
@@ -244,7 +258,16 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
     }
     return null;
   }, [quote, couponApplied]);
-  const couponError = Boolean(quote?.couponMessage);
+  const couponError = Boolean(couponApplied && quote?.couponMessage);
+  const bundleHint = useMemo(() => {
+    if (bundleTiers.length === 0) return null;
+    const sorted = [...bundleTiers].sort((a, b) => a.minItems - b.minItems);
+    const parts = sorted.map(
+      (tier, idx) =>
+        `${idx === sorted.length - 1 ? `${tier.minItems}+` : tier.minItems} template hemat ${tier.percent}%`
+    );
+    return `Beli ${parts.join(', ')}.`;
+  }, [bundleTiers]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -252,6 +275,11 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
 
     if (!paymentActive) {
       setErrorMessage('Pembayaran sedang tidak aktif. Silakan coba lagi nanti.');
+      return;
+    }
+
+    if (couponError) {
+      setErrorMessage(quote?.couponMessage || 'Kode kupon tidak valid.');
       return;
     }
 
@@ -270,6 +298,11 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
       return;
     }
 
+    if (!termsAccepted) {
+      setErrorMessage('Anda harus menyetujui Syarat & Ketentuan serta Kebijakan Privasi.');
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -283,6 +316,7 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
           desiredSlug: desiredSlug.trim().toLowerCase(),
           templateIds: selectedIds,
           couponCode: couponApplied || undefined,
+          termsAccepted: true,
         }),
       });
 
@@ -324,7 +358,7 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
           </div>
 
           <ul className="checkout-includes">
-            <li>Source code template lengkap</li>
+            <li>Website portfolio siap pakai (managed service)</li>
             <li>Admin panel self-service</li>
             <li>Setup dan deploy ke Cloudflare</li>
             <li>Media pipeline (R2 + kompresi otomatis)</li>
@@ -454,8 +488,13 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
 
           <fieldset className="checkout-field checkout-templates">
             <legend>Pilih template (boleh lebih dari satu)</legend>
+            {bundleHint && (
+              <p className="checkout-hint" style={{ marginBottom: 8 }}>
+                {bundleHint}
+              </p>
+            )}
             <div className="checkout-template-grid">
-              {TEMPLATES.map((t) => {
+              {ORDERABLE_TEMPLATES.map((t) => {
                 const active = selectedIds.includes(t.id);
                 return (
                   <button
@@ -514,7 +553,7 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
             </div>
             {couponNotice && (
               <div
-                role="status"
+                role={couponError ? 'alert' : 'status'}
                 aria-live="polite"
                 className={`checkout-coupon-note${couponError ? ' error' : ''}`}
               >
@@ -550,27 +589,45 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
             </p>
           </div>
 
-          {errorMessage && <div className="checkout-error">{errorMessage}</div>}
+          {errorMessage && (
+            <div role="alert" className="checkout-error">
+              {errorMessage}
+            </div>
+          )}
 
           {!paymentActive && !errorMessage && (
             <div className="checkout-warning">Pembayaran sedang tidak aktif.</div>
           )}
 
-          <button type="submit" disabled={loading || !paymentActive} className="checkout-btn">
+          <label className="checkout-consent-label">
+            <input
+              type="checkbox"
+              checked={termsAccepted}
+              onChange={(e) => {
+                setTermsAccepted(e.target.checked);
+                if (e.target.checked) setErrorMessage('');
+              }}
+            />
+            <span>
+              Saya telah membaca dan menyetujui{' '}
+              <Link href="/syarat-ketentuan" target="_blank" rel="noopener noreferrer">
+                Syarat &amp; Ketentuan
+              </Link>{' '}
+              dan{' '}
+              <Link href="/kebijakan-privasi" target="_blank" rel="noopener noreferrer">
+                Kebijakan Privasi
+              </Link>{' '}
+              Make it Better Studio.
+            </span>
+          </label>
+
+          <button
+            type="submit"
+            disabled={loading || !paymentActive || couponError || !termsAccepted}
+            className="checkout-btn"
+          >
             {loading ? 'Memproses...' : `Pesan — ${formatIdr(total)}`}
           </button>
-
-          <p className="checkout-consent">
-            Dengan memesan, Anda menyetujui{' '}
-            <Link href="/syarat-ketentuan" target="_blank" rel="noopener noreferrer">
-              Syarat &amp; Ketentuan
-            </Link>{' '}
-            dan{' '}
-            <Link href="/kebijakan-privasi" target="_blank" rel="noopener noreferrer">
-              Kebijakan Privasi
-            </Link>{' '}
-            Make it Better Studio.
-          </p>
         </form>
       </div>
 
@@ -920,22 +977,34 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
           cursor: not-allowed;
         }
 
-        .checkout-consent {
-          margin-top: 12px;
-          font-size: 11.5px;
-          line-height: 1.6;
-          color: #94a3b8;
-          text-align: center;
+        .checkout-consent-label {
+          display: flex;
+          align-items: flex-start;
+          gap: 10px;
+          margin-top: 4px;
+          font-size: 12.5px;
+          line-height: 1.55;
+          color: #cbd5e1;
+          cursor: pointer;
         }
 
-        .checkout-consent :global(a) {
-          color: #cbd5e1;
+        .checkout-consent-label input[type='checkbox'] {
+          margin-top: 3px;
+          width: 16px;
+          height: 16px;
+          flex-shrink: 0;
+          accent-color: #fff;
+          cursor: pointer;
+        }
+
+        .checkout-consent-label :global(a) {
+          color: #fff;
           text-decoration: underline;
           text-underline-offset: 2px;
         }
 
-        .checkout-consent :global(a:hover) {
-          color: #fff;
+        .checkout-consent-label :global(a:hover) {
+          opacity: 0.85;
         }
       `}</style>
     </div>

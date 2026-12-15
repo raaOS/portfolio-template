@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
-import dynamic from 'next/dynamic';
+import { notFound } from 'next/navigation';
 import { loadHomepageData } from '@/lib/loaders';
-import { getPublishedMagazine } from '@/lib/services/magazineLayoutService';
+import { createScaffoldDoc } from '@/lib/magazine/scaffold';
+import { getPublishedMagazineSafe } from '@/lib/services/magazineLayoutService';
+import { canRenderPreviewTemplate } from '@/lib/templates/previewAccess';
 import { SITE_ID } from '@/crud/shared/config';
 import LeafThroughSite from '@/components/templates/leafthrough/LeafThroughSite';
 
 export const revalidate = 300;
-
-const LeafThroughDemo = dynamic(() => import('@/components/templates/leafthrough/LeafThroughDemo'));
 
 export const metadata: Metadata = {
   title: 'LeafThrough — Demo Majalah Portofolio 3D',
@@ -16,34 +16,24 @@ export const metadata: Metadata = {
 };
 
 export default async function LeafThroughPreviewPage() {
-  let payload: {
-    doc: NonNullable<Awaited<ReturnType<typeof getPublishedMagazine>>>;
-    siteName: string;
-    homepageData: Awaited<ReturnType<typeof loadHomepageData>>;
-  } | null = null;
-
-  try {
-    const published = await getPublishedMagazine();
-    if (published) {
-      const homepageData = await loadHomepageData(SITE_ID);
-      const siteName = homepageData.aboutData.hero?.title?.trim() || 'Portfolio';
-      payload = { doc: published, siteName, homepageData };
-    }
-  } catch (error) {
-    console.warn('[preview/leafthrough] Fallback ke demo statis:', error);
+  if (!(await canRenderPreviewTemplate(SITE_ID, 'leafthrough'))) {
+    notFound();
   }
 
-  if (payload) {
-    return (
-      <LeafThroughSite
-        doc={payload.doc}
-        siteName={payload.siteName}
-        projects={payload.homepageData.projects || []}
-        about={payload.homepageData.aboutData}
-        contact={payload.homepageData.contactData}
-      />
-    );
-  }
+  const [published, homepageData] = await Promise.all([
+    getPublishedMagazineSafe(),
+    loadHomepageData(SITE_ID),
+  ]);
+  const siteName = homepageData.aboutData.hero?.title?.trim() || 'Portfolio';
+  const doc = published ?? createScaffoldDoc({ siteName });
 
-  return <LeafThroughDemo />;
+  return (
+    <LeafThroughSite
+      doc={doc}
+      siteName={siteName}
+      projects={homepageData.projects || []}
+      about={homepageData.aboutData}
+      contact={homepageData.contactData}
+    />
+  );
 }

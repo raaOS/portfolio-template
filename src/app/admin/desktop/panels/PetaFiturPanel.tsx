@@ -8,7 +8,7 @@
 // ═══════════════════════════════════════════════════════════════════
 import { Check, Minus } from 'lucide-react';
 
-type TemplateKey = 'os-desktop' | 'infinite-canvas' | 'spatial-gallery';
+type TemplateKey = 'os-desktop' | 'infinite-canvas' | 'spatial-gallery' | 'leafthrough';
 
 interface PetaRow {
   app: string;
@@ -18,6 +18,7 @@ interface PetaRow {
   os: boolean;
   canvas: boolean;
   spatial: boolean;
+  leafthrough: boolean;
   catatan?: string;
 }
 
@@ -25,24 +26,25 @@ const TEMPLATES: { key: TemplateKey; label: string }[] = [
   { key: 'os-desktop', label: 'macOS' },
   { key: 'infinite-canvas', label: 'Canvas' },
   { key: 'spatial-gallery', label: 'Spatial' },
+  { key: 'leafthrough', label: 'Majalah' },
 ];
 
 const ROWS: PetaRow[] = [
-  { app: 'Proyek Karya', zona: 'Konten & Berkas', konten: 'Project + media + detail (narasi, galeri, komentar)', os: true, canvas: true, spatial: true },
-  { app: 'Info Profil', zona: 'Konten & Berkas', konten: 'Hero, bio, motto, availability, soft skills, philosophy', os: true, canvas: true, spatial: true },
-  { app: 'Pengalaman', zona: 'Konten & Berkas', konten: 'Riwayat kerja / CV', os: true, canvas: true, spatial: true },
-  { app: 'Keahlian', zona: 'Konten & Berkas', konten: 'Hard skills', os: true, canvas: true, spatial: true },
-  { app: 'Loader Animasi', zona: 'Tampilan', konten: 'Loader boot homepage', os: true, canvas: true, spatial: true },
-  { app: 'WhatsApp & Notif', zona: 'Komunikasi', konten: 'Testimoni klien (+ pengaturan WA/notifikasi)', os: true, canvas: true, spatial: true, catatan: 'Testimoni: chat di macOS, list di Canvas & Spatial' },
-  { app: 'Info Kontak', zona: 'Komunikasi', konten: 'Email, telepon, alamat, sosmed + chat visitor', os: true, canvas: true, spatial: true },
-  { app: 'Tampilan (Appearance)', zona: 'Tampilan', konten: 'Wallpaper (macOS) + Objek 3D tengah (Spatial)', os: true, canvas: false, spatial: true, catatan: 'Split: Canvas tidak memakai keduanya' },
-  { app: 'Sistem Dock', zona: 'Tampilan', konten: 'Ikon, label, sembunyikan dock', os: true, canvas: false, spatial: false, catatan: 'Eksklusif macOS (keputusan owner)' },
-  { app: 'Widget & Catatan', zona: 'Tampilan', konten: 'Sticky notes dari database', os: true, canvas: false, spatial: false },
-  { app: 'File Explorer', zona: 'Konten & Berkas', konten: 'Virtual file system (folder & file)', os: true, canvas: false, spatial: false },
-  { app: 'Arsip Galeri', zona: 'Konten & Berkas', konten: 'Arsip file galeri', os: true, canvas: false, spatial: false },
-  { app: 'Event Pages', zona: 'Konten & Berkas', konten: 'Landing page event per folder', os: true, canvas: false, spatial: false },
-  { app: 'Label & Tag', zona: 'Konten & Berkas', konten: 'Kategori filter proyek (halaman /projects)', os: true, canvas: false, spatial: false },
-  { app: 'Feedback', zona: 'Komunikasi', konten: 'Feedback exit-intent pengunjung', os: true, canvas: false, spatial: false },
+  { app: 'Proyek Karya', zona: 'Konten & Berkas', konten: 'Project + media + detail (narasi, galeri, komentar)', os: true, canvas: true, spatial: true, leafthrough: true },
+  { app: 'Info Profil', zona: 'Konten & Berkas', konten: 'Hero, bio, motto, availability, soft skills, philosophy', os: true, canvas: true, spatial: true, leafthrough: true },
+  { app: 'Pengalaman', zona: 'Konten & Berkas', konten: 'Riwayat kerja / CV', os: true, canvas: true, spatial: true, leafthrough: true },
+  { app: 'Keahlian', zona: 'Konten & Berkas', konten: 'Hard skills', os: true, canvas: true, spatial: true, leafthrough: true },
+  { app: 'Loader Animasi', zona: 'Tampilan', konten: 'Loader boot homepage', os: true, canvas: true, spatial: true, leafthrough: true },
+  { app: 'WhatsApp & Notif', zona: 'Komunikasi', konten: 'Testimoni klien (+ pengaturan WA/notifikasi)', os: true, canvas: true, spatial: true, leafthrough: true, catatan: 'Testimoni: chat di macOS, list di Canvas, Spatial & Majalah' },
+  { app: 'Info Kontak', zona: 'Komunikasi', konten: 'Email, telepon, alamat, sosmed + chat visitor', os: true, canvas: true, spatial: true, leafthrough: true },
+  { app: 'Tampilan (Appearance)', zona: 'Tampilan', konten: 'Wallpaper (macOS) + Objek 3D tengah (Spatial)', os: true, canvas: false, spatial: true, leafthrough: false, catatan: 'Split: Canvas & Majalah tidak memakai keduanya' },
+  { app: 'Sistem Dock', zona: 'Tampilan', konten: 'Ikon, label, sembunyikan dock', os: true, canvas: false, spatial: false, leafthrough: false, catatan: 'Eksklusif macOS (keputusan owner)' },
+  { app: 'Widget & Catatan', zona: 'Tampilan', konten: 'Sticky notes dari database', os: true, canvas: false, spatial: false, leafthrough: false },
+  { app: 'File Explorer', zona: 'Konten & Berkas', konten: 'Virtual file system (folder & file)', os: true, canvas: false, spatial: false, leafthrough: false },
+  { app: 'Arsip Galeri', zona: 'Konten & Berkas', konten: 'Arsip file galeri', os: true, canvas: false, spatial: false, leafthrough: false },
+  { app: 'Event Pages', zona: 'Konten & Berkas', konten: 'Landing page event per folder', os: true, canvas: false, spatial: false, leafthrough: false },
+  { app: 'Label & Tag', zona: 'Konten & Berkas', konten: 'Kategori filter proyek (halaman /projects)', os: true, canvas: false, spatial: false, leafthrough: false },
+  { app: 'Feedback', zona: 'Komunikasi', konten: 'Feedback exit-intent pengunjung', os: true, canvas: false, spatial: false, leafthrough: false },
 ];
 
 function Cell({ ok }: { ok: boolean }) {
@@ -65,7 +67,7 @@ export default function PetaFiturPanel() {
       </p>
 
       <div className="overflow-x-auto rounded-lg border border-gray-200">
-        <table className="w-full min-w-[560px] border-collapse text-left text-xs">
+        <table className="w-full min-w-[620px] border-collapse text-left text-xs">
           <thead>
             <tr className="bg-gray-50 text-[10px] uppercase tracking-wide text-gray-500">
               <th className="px-3 py-2 font-semibold">App CRUD</th>
@@ -93,6 +95,7 @@ export default function PetaFiturPanel() {
                 <td className="px-2 py-2 text-center"><Cell ok={row.os} /></td>
                 <td className="px-2 py-2 text-center"><Cell ok={row.canvas} /></td>
                 <td className="px-2 py-2 text-center"><Cell ok={row.spatial} /></td>
+                <td className="px-2 py-2 text-center"><Cell ok={row.leafthrough} /></td>
               </tr>
             ))}
           </tbody>

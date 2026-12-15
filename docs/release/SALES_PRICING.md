@@ -22,7 +22,7 @@ Semua pembeli mendapat paket yang sama:
 - CRUD project.
 - Upload cover dan gallery sesuai quota.
 - Preview/public site dengan slug sendiri.
-- Reset password dibantu owner (tanpa self-service).
+- Reset password dibantu owner via CLI (`reset-customer-password.ts`); reset mandiri via email hanya aktif bila provider email Resend dikonfigurasi di situs klien.
 - Quota default dari env:
   - `PROJECT_LIMIT`
   - `STORAGE_MB`
@@ -31,7 +31,7 @@ Semua pembeli mendapat paket yang sama:
 
 ## Add-on Quota
 
-Custom quota per site adalah sumber upsell yang aman karena sudah dicatat di D1 (`site_quota_overrides`).
+Custom quota per site adalah sumber upsell yang aman karena sudah dicatat di D1 (`site_quota_overrides`) — misalnya override kuota storage lewat `npx tsx scripts/cloudflare/set-site-status.ts --client <folder-arsip> --storage-mb <N> --apply`.
 
 Contoh add-on yang bisa dijual:
 

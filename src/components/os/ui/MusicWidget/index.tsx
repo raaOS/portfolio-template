@@ -88,6 +88,7 @@ export default function MusicPlayerWidget() {
   const resetWidgetState = useCallback(() => {
     setSearchQuery('');
     setSearchResults([]);
+    setIsSearching(false);
     setViewMode('init');
     setSelectedTrackId(null);
   }, []);
@@ -100,26 +101,37 @@ export default function MusicPlayerWidget() {
   useEffect(() => {
     if (!trimmedSearchQuery) return;
 
+    const controller = new AbortController();
+    let active = true;
+
     const delayDebounce = setTimeout(async () => {
       setIsSearching(true);
       try {
-        const res = await fetch(`/api/music/search?q=${encodeURIComponent(trimmedSearchQuery)}`);
-        const data = (await res.json()) as MusicSearchResponse;
-        if (data.results) {
-          setSearchResults(data.results);
-          setViewMode('results');
-        } else {
-          setSearchResults([]);
-          setViewMode('results');
+        const res = await fetch(`/api/music/search?q=${encodeURIComponent(trimmedSearchQuery)}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          throw new Error(`Music search failed (${res.status})`);
         }
+        const data = (await res.json()) as MusicSearchResponse;
+        if (!active || controller.signal.aborted) return;
+        setSearchResults(data.results ?? []);
+        setViewMode('results');
       } catch (err) {
+        if ((err as Error)?.name === 'AbortError' || !active) return;
         console.error(err);
       } finally {
-        setIsSearching(false);
+        if (active && !controller.signal.aborted) {
+          setIsSearching(false);
+        }
       }
     }, 500);
 
-    return () => clearTimeout(delayDebounce);
+    return () => {
+      active = false;
+      clearTimeout(delayDebounce);
+      controller.abort();
+    };
   }, [trimmedSearchQuery]);
 
   useEffect(() => {
@@ -159,12 +171,14 @@ export default function MusicPlayerWidget() {
     if (!value.trim()) {
       setViewMode('init');
       setSearchResults([]);
+      setIsSearching(false);
     }
   }, []);
 
   const handleClearSearch = useCallback(() => {
     setSearchQuery('');
     setSearchResults([]);
+    setIsSearching(false);
     setViewMode('init');
   }, []);
 

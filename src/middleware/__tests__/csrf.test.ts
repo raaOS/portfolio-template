@@ -52,10 +52,7 @@ describe('checkCSRF middleware', () => {
       '/api/analytics',
       '/api/chat/send',
       '/api/translate',
-      '/api/admin/login',
-      '/api/admin/logout',
       '/api/auth/login',
-      '/api/auth/logout',
       '/api/setup',
     ])('allows %s POST without csrf_token cookie (visitor fresh)', (pathname) => {
       const result = checkCSRF(buildRequest(pathname, 'POST'));
@@ -72,6 +69,7 @@ describe('checkCSRF middleware', () => {
       '/api/hard-skills',
       '/api/gallery/featured',
       '/api/settings',
+      '/api/auth/logout',
     ])('rejects %s PUT without csrf_token cookie', (pathname) => {
       const result = checkCSRF(buildRequest(pathname, 'PUT'));
       expect(result.isValid).toBe(false);

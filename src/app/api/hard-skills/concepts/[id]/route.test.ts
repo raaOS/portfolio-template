@@ -165,5 +165,15 @@ describe('/api/hard-skills/concepts/[id]', () => {
 
       expect(response.status).toBe(500);
     });
+
+    it('rejects invalid concept id format with 400', async () => {
+      validateSiteMutationRequestMock.mockResolvedValue({ role: 'admin' });
+      const request = new NextRequest('http://localhost/api/hard-skills/concepts/bad', {
+        method: 'DELETE',
+      });
+      const response = await DELETE(request, buildCtx('../evil'));
+      expect(response.status).toBe(400);
+      expect(conceptServiceMock.deleteConcept).not.toHaveBeenCalled();
+    });
   });
 });

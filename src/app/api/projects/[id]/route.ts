@@ -12,6 +12,8 @@ import {
 } from '@/lib/admin/projectSiteContext';
 import { validateSiteMutationRequest } from '@/lib/admin/siteMutationAuth';
 import { validateAdminRequest } from '@/lib/auth';
+import { isOwnerMode } from '@/lib/ownerMode';
+import { SITE_ID } from '@/crud/shared/config';
 import { revalidateSiteProjectPaths } from '@/lib/admin/siteRequestContext';
 import { buildCommentPath } from '@/lib/projectEngagement';
 
@@ -52,6 +54,9 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
     // PERF FIX: Fetch langsung by id — sebelumnya load SEMUA project
     // lalu .find() yang inefficient buat banyak project.
     const siteId = resolveProjectSiteId(request);
+    if (siteId !== SITE_ID && !isOwnerMode()) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
     const project = await projectSqlService.getProjectByIdSql(siteId, id);
 
     if (!project) {
@@ -79,7 +84,7 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
     const { id } = params;
     const rawBody = await request.json();
     const siteId = resolveProjectSiteId(request, rawBody);
-    if (!(await validateSiteMutationRequest(request, siteId))) {
+    if (!(await validateSiteMutationRequest(request, siteId, { checkCsrf: true }))) {
       return NextResponse.json({ error: 'Unauthorized or invalid CSRF token' }, { status: 401 });
     }
 
@@ -149,7 +154,9 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
         ];
 
         await commentsRef.set(combinedComments);
-        console.log(`[API/Projects/[id]] Successfully appended comments to ${updatedProject.slug}`);
+        if (process.env.NODE_ENV !== 'production') {
+          console.log(`[API/Projects/[id]] Successfully appended comments to ${updatedProject.slug}`);
+        }
       } catch (commentError) {
         console.error('Failed to append comments:', commentError);
         commentsPersistWarning = 'Project saved, but generated comments failed to persist.';
@@ -189,7 +196,7 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ id
     const params = await props.params;
     const { id } = params;
     const siteId = resolveProjectSiteId(request);
-    if (!(await validateSiteMutationRequest(request, siteId))) {
+    if (!(await validateSiteMutationRequest(request, siteId, { checkCsrf: true }))) {
       return NextResponse.json({ error: 'Unauthorized or invalid CSRF token' }, { status: 401 });
     }
 

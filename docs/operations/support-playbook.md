@@ -18,9 +18,7 @@ owner:
 4. Baca ulang tidak cocok? **Jangan dilaporkan sukses** — ulangi, lalu eskalasi (§9)
    bila tetap gagal.
 
-Contoh: setelah `PUT /api/admin/sites` → jalankan `GET /api/admin/sites` dan pastikan
-kolom `status` benar-benar berubah. Setelah deploy → buka URL-nya dari browser, jangan
-hanya melihat log `wrangler` sukses.
+Contoh: setelah `npx tsx scripts/cloudflare/set-site-status.ts --client <folder-arsip> --status suspended --apply` → jalankan ulang tanpa `--status` (`npx tsx scripts/cloudflare/set-site-status.ts --client <folder-arsip>`) dan pastikan kolom `status` benar-benar berubah. Setelah deploy → buka URL-nya dari browser, jangan hanya melihat log `wrangler` sukses.
 
 ## Prasyarat Operator
 
@@ -116,9 +114,10 @@ Client melaporkan tidak bisa login di `/admin/login` (tidak ada halaman login pe
 ### Langkah Diagnosa
 
 1. **Cek status site:**
-   - Cek kolom `status` pada tabel `sites` di D1 klien — bisa lewat API `GET /api/admin/sites`
-     (cookie admin situs klien) atau query D1 langsung.
-   - Jika status `suspended`, site tidak bisa diakses. Lihat bagian Suspend/Activate.
+   - Cek kolom `status` pada tabel `sites` di D1 klien lewat CLI resmi:
+     `npx tsx scripts/cloudflare/set-site-status.ts --client <folder-arsip>`
+     (rute `/api/admin/sites` khusus `OWNER_MODE=true` dan membalas 404 di deployment klien).
+   - Jika status `suspended`, site tidak bisa diakses. Lihat bagian Suspend/Activate (§6).
 
 2. **Cek akun panel client:**
    - Portal onboarding sudah men-seed email + password admin — datanya ada di
@@ -139,7 +138,7 @@ Client melaporkan tidak bisa login di `/admin/login` (tidak ada halaman login pe
 
 5. **Password salah:**
    - Jangan minta password client.
-   - Tidak ada reset password self-service — password klien direset manual oleh owner.
+   - Jalur utama adalah reset owner-assisted via `npx tsx scripts/cloudflare/reset-customer-password.ts <folder-arsip> --email admin@klien.com --generate` (reset mandiri lewat `/api/auth/forgot-password` hanya aktif jika `NOTIFICATION_PROVIDER=resend` terkonfigurasi di situs klien).
 
 ### Eskalasi
 
@@ -168,8 +167,7 @@ Pembeli melaporkan tidak menerima email order (struk), email konfirmasi pembayar
    - Email dari Resend kadang masuk spam jika domain pengirim belum verified SPF/DKIM.
 
 3. **Cek alamat email di order:**
-   - Cek kolom `buyer_email` di tabel `orders` (D1) atau lewat API `GET /api/admin/orders`
-     — panel Pesanan di `/admin` sudah dihapus.
+   - Cek di panel **Pesanan** (`/admin/system/orders`) pada deployment owner, atau kolom `buyer_email` di tabel `orders` (D1 owner) / API `GET /api/admin/orders`.
    - Typo alamat membuat email terkirim tapi tidak pernah sampai.
 
 4. **Cek status order:**
@@ -217,8 +215,7 @@ Client melaporkan upload media gagal di panel `/admin` situs klien.
 
 4. **Cek batas media per project:**
    - Default dari env `MEDIA_PER_PROJECT` (bawaan 50 media per project).
-   - Bisa di-override per site lewat `PUT /api/admin/sites` (field `quotaOverride`, tersimpan di
-     tabel `site_quota_overrides`).
+   - Override per site tersimpan di tabel `site_quota_overrides` di D1 klien (untuk kuota storage, atur lewat `set-site-status.ts --client <folder-arsip> --storage-mb <N> --apply`).
 
 5. **Video presign gagal:**
    - Cek Cloudflare R2 env: `CLOUDFLARE_R2_BUCKET`, `CLOUDFLARE_R2_ACCESS_KEY_ID`, `CLOUDFLARE_R2_SECRET_ACCESS_KEY`.
@@ -244,8 +241,7 @@ Client mendapat pesan quota penuh saat upload media atau buat project baru.
 ### Langkah Diagnosa
 
 1. **Cek usage vs limit:**
-   - `GET /api/admin/sites` (dengan cookie admin situs klien) memuat `quota` (usage+limit
-     efektif) dan `quotaOverride` untuk setiap site di D1 itu.
+   - Login ke `/admin` situs klien → popout status di menubar (`GET /api/admin/storage-stats`), atau jalankan `npx tsx scripts/cloudflare/set-site-status.ts --client <folder-arsip>` untuk melihat `storage_mb` override di D1 klien.
    - Bandingkan usage aktual vs limit efektif.
 
 2. **Jenis quota:**
@@ -254,16 +250,21 @@ Client mendapat pesan quota penuh saat upload media atau buat project baru.
    - **Media per project**: jumlah media per project (default dari env `MEDIA_PER_PROJECT`, bawaan 50).
 
 3. **Solusi:**
-   - **Quota override**: `PUT /api/admin/sites` dengan field `quotaOverride` — set custom quota per site (hanya menaikkan limit di atas default).
+   - **Quota override storage (jalur resmi CLI):**
+     ```bash
+     # Dry-run dulu, lalu tambahkan --apply untuk menulis ke D1 klien
+     npx tsx scripts/cloudflare/set-site-status.ts --client <folder-arsip> --storage-mb 10000
+     npx tsx scripts/cloudflare/set-site-status.ts --client <folder-arsip> --storage-mb 10000 --apply
+     ```
    - **Hapus media/project**: client bisa hapus draft project atau media yang tidak dipakai untuk mengurangi usage.
 
 4. **Peringatan penurunan quota:**
-   - Menurunkan quota hanya bisa jika usage aktual tidak melebihi limit baru.
+   - Menurunkan quota hanya aman jika usage aktual tidak melebihi limit baru.
    - Jika usage melebihi, usage harus dikurangi dulu sebelum limit diturunkan.
 
 ### Eskalasi
 
-Tidak perlu eskalasi ke developer. Masalah quota bisa ditangani operator sepenuhnya via `PUT /api/admin/sites` (field `quotaOverride`).
+Tidak perlu eskalasi ke developer. Masalah quota storage bisa ditangani owner sepenuhnya via `scripts/cloudflare/set-site-status.ts`.
 
 ## 5. Site Tidak Tampil di Public
 
@@ -275,7 +276,7 @@ Client melaporkan site mereka tidak bisa diakses di alamat website milik klien
 ### Langkah Diagnosa
 
 1. **Cek status site:**
-   - `GET /api/admin/sites` → pastikan status `active`, bukan `suspended`.
+   - Jalankan `npx tsx scripts/cloudflare/set-site-status.ts --client <folder-arsip>` → pastikan status `active`, bukan `suspended`.
 
 2. **Cek project published:**
    - Site tanpa project published akan menampilkan empty state.
@@ -302,14 +303,14 @@ Eskalasi ke developer jika:
 
 ### Suspend Site
 
-Tidak ada panel pusat — ubah status site lewat API (cookie admin situs klien):
+Deployment klien berjalan dengan `OWNER_MODE=false` (route `/api/admin/sites` membalas 404 di URL klien). Ubah status situs klien lewat jalur resmi CLI owner menggunakan kredensial di `arsip-klien/<folder-arsip>/config.env`:
 
 ```bash
-curl -X PUT <production-url>/api/admin/sites \
-  -H "Content-Type: application/json" \
-  -H "Cookie: admin_token=<token>" \
-  -H "x-csrf-token: <csrf>" \
-  -d '{"id":"<site-id>","status":"suspended"}'
+# Dry-run (cek rencana perubahan tanpa menulis ke D1)
+npx tsx scripts/cloudflare/set-site-status.ts --client <folder-arsip> --status suspended
+
+# Terapkan ke D1 klien + verifikasi baca balik
+npx tsx scripts/cloudflare/set-site-status.ts --client <folder-arsip> --status suspended --apply
 ```
 
 Impact suspend:
@@ -319,14 +320,10 @@ Impact suspend:
 
 ### Activate Site
 
-Sama seperti suspend, ubah status ke `active`.
+Sama seperti suspend, ubah status ke `active`:
 
 ```bash
-curl -X PUT <production-url>/api/admin/sites \
-  -H "Content-Type: application/json" \
-  -H "Cookie: admin_token=<token>" \
-  -H "x-csrf-token: <csrf>" \
-  -d '{"id":"<site-id>","status":"active"}'
+npx tsx scripts/cloudflare/set-site-status.ts --client <folder-arsip> --status active --apply
 ```
 
 ### Kapan Suspend
@@ -366,7 +363,7 @@ Jangan restore ke production database tanpa approval eksplisit dan flag `--allow
 3. **Setelah aktivasi, lewat 7 hari:** tanpa refund uang. Kompensasi berupa perbaikan,
    penyesuaian konten, atau kredit layanan sesuai kasus (keputusan owner).
 4. **Pelanggaran konten (melanggar hukum / ketentuan layanan):** tanpa refund; site dapat
-   disuspend (jalur `PUT /api/admin/sites`).
+   disuspend (jalur `scripts/cloudflare/set-site-status.ts --client <folder-arsip> --status suspended --apply`).
 5. **SLA respons:** balasan ≤ 1×24 jam pada hari kerja; penyelesaian kasus teknis
    ≤ 3 hari kerja.
 
@@ -388,7 +385,7 @@ dipertahankan (rekonsiliasi bayar telat + pembeli masih bisa membuka halaman ord
 ### Prosedur operasional (berlaku sekarang)
 
 - Cek status order lewat panel **Pesanan** (`/admin/system/orders`) atau `GET /api/admin/orders` — keduanya menampilkan data tabel `orders` yang sama.
-- Jika perlu aktivasi manual: aktifkan ordernya lewat jalur yang tersedia (API/Telegram), atau ubah status site ke `active` via `PUT /api/admin/sites`.
+- Jika perlu aktivasi manual: aktifkan ordernya lewat panel **Pesanan** (`/admin/system/orders`) / Telegram, atau aktifkan kembali status site via `npx tsx scripts/cloudflare/set-site-status.ts --client <folder-arsip> --status active --apply`.
 - Jangan ubah data pembayaran langsung di D1 tanpa melalui API/portal.
 - Refund hanya diproses **owner** (tidak ada tombol otomatis di sistem): catat keputusan +
   alasan ke `audit_logs`, lalu proses pengembalian dana di kanal pembayaran yang dipakai
@@ -402,11 +399,11 @@ dipertahankan (rekonsiliasi bayar telat + pembeli masih bisa membuka halaman ord
 | Login gagal (password salah) | ✅ Reset manual via `reset-customer-password.ts` | — |
 | Login gagal (CSRF) | ✅ Clear cookies | — |
 | Login gagal (rate limit) | ✅ Tunggu cooldown | ❌ Jika cooldown tidak pulih |
-| Upload gagal (quota) | ✅ Upgrade/hapus media | — |
+| Upload gagal (quota) | ✅ Upgrade via `set-site-status.ts` / hapus media | — |
 | Upload gagal (R2 error) | — | ❌ Selalu eskalasi |
 | Site tidak tampil | ✅ Cek status + project | ❌ Jika health check gagal |
-| Quota penuh | ✅ Override/upgrade | — |
-| Suspend/activate | ✅ Via API `PUT /api/admin/sites` | — |
+| Quota penuh | ✅ Override via `set-site-status.ts` | — |
+| Suspend/activate | ✅ Via CLI `set-site-status.ts` | — |
 | Restore | ✅ Jika ke staging | ❌ Jika ke production |
 | Billing issue | ✅ Aktivasi manual sementara | ❌ Jika webhook/state machine error |
 

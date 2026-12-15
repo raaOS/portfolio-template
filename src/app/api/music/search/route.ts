@@ -1,4 +1,7 @@
 import { NextResponse } from 'next/server';
+import { enforceRequestRateLimit } from '@/lib/security/request';
+
+export const dynamic = 'force-dynamic';
 
 interface YouTubeRun {
   text?: string;
@@ -47,11 +50,23 @@ interface MusicSearchResult {
 }
 
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const query = searchParams.get('q');
+  const rateLimit = await enforceRequestRateLimit(request, 'music_search', 15, 60_000, 60_000);
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests' },
+      { status: 429, headers: { 'Retry-After': String(rateLimit.retryAfter) } }
+    );
+  }
 
-  if (!query) {
-    return NextResponse.json({ error: 'Missing query parameter q' }, { status: 400 });
+  const { searchParams } = new URL(request.url);
+  const rawQuery = searchParams.get('q');
+  const query = typeof rawQuery === 'string' ? rawQuery.trim() : '';
+
+  if (!query || query.length > 100) {
+    return NextResponse.json(
+      { error: !query ? 'Missing query parameter q' : 'Query parameter q exceeds 100 characters' },
+      { status: 400 }
+    );
   }
 
   try {
@@ -64,6 +79,7 @@ export async function GET(request: Request) {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'Accept-Language': 'en-US,en;q=0.9',
       },
+      signal: AbortSignal.timeout(8000),
     });
 
     if (!response.ok) {

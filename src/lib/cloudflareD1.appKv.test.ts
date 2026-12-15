@@ -103,4 +103,21 @@ describe('setD1Value — kompatibilitas dua bentuk tabel app_kv', () => {
     expect(insert?.params[0]).toBe('rateLimits');
     expect(insert?.params[1]).toBe('rateLimits');
   });
+
+  it('compareAndSetD1Value membandingkan raw JSON saat expectedIsRawJson aktif dan menghapus saat null', async () => {
+    mockAppKvColumns(SHARED_SCHEMA_COLUMNS);
+    const { compareAndSetD1Value } = await import('./cloudflareD1');
+
+    const rawPretty = '{\n  "a": 1\n}';
+    await compareAndSetD1Value('doc', rawPretty, { a: 2 }, { expectedIsRawJson: true });
+
+    const update = sentQueries().find((query) => query.sql.includes('UPDATE app_kv'));
+    expect(update).toBeDefined();
+    expect(update?.params[3]).toBe(rawPretty);
+
+    await compareAndSetD1Value('doc', rawPretty, null, { expectedIsRawJson: true });
+    const del = sentQueries().find((query) => query.sql.includes('DELETE FROM app_kv'));
+    expect(del).toBeDefined();
+    expect(del?.params).toEqual(['doc', rawPretty]);
+  });
 });

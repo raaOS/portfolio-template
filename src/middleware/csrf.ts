@@ -68,10 +68,7 @@ export function checkCSRF(request: NextRequest) {
     }
 
     const allowlistPaths = [
-      '/api/admin/login',
-      '/api/admin/logout',
       '/api/auth/login',
-      '/api/auth/logout',
       '/api/auth/forgot-password',
       '/api/auth/reset-password',
       '/api/setup',

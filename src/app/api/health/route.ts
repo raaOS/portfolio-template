@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { enforceRequestRateLimit } from '@/lib/security/request';
+import { checkInMemoryRateLimit } from '@/lib/dataRateLimit';
+import { getClientIP } from '@/lib/security/request';
 import { APP_VERSION } from '@/lib/constants';
 import { isOwnerMode } from '@/lib/ownerMode';
 
@@ -14,7 +15,12 @@ function isCloudflareRuntime(request: NextRequest): boolean {
 
 export async function GET(request: NextRequest) {
   try {
-    const rateLimit = await enforceRequestRateLimit(request, 'health', 10, 60_000, 300_000);
+    const rateLimit = checkInMemoryRateLimit(
+      `health:${getClientIP(request)}`,
+      10,
+      60_000,
+      300_000
+    );
     if (!rateLimit.allowed) {
       return NextResponse.json(
         { status: 'rate_limited', retryAfter: rateLimit.retryAfter },

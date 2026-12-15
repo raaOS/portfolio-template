@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { getGoogleAiApiKeyMock, guardAdminAiRequestMock } = vi.hoisted(() => ({
-  getGoogleAiApiKeyMock: vi.fn(),
-  guardAdminAiRequestMock: vi.fn(),
-}));
+const { getGoogleAiApiKeyMock, getResolvedAiConfigForRequestMock, guardAdminAiRequestMock } =
+  vi.hoisted(() => ({
+    getGoogleAiApiKeyMock: vi.fn(),
+    getResolvedAiConfigForRequestMock: vi.fn(),
+    guardAdminAiRequestMock: vi.fn(),
+  }));
 
 vi.mock('../_shared', () => ({
   getGoogleAiApiKey: getGoogleAiApiKeyMock,
+  getResolvedAiConfigForRequest: getResolvedAiConfigForRequestMock,
   guardAdminAiRequest: guardAdminAiRequestMock,
 }));
 
@@ -39,6 +42,7 @@ describe('POST /api/ai/generate-notif-message', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     getGoogleAiApiKeyMock.mockReturnValue('test-key');
+    getResolvedAiConfigForRequestMock.mockResolvedValue(null);
     guardAdminAiRequestMock.mockResolvedValue(null);
   });
 

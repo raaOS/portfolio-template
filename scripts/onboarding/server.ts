@@ -9,7 +9,14 @@ import { hashPasswordScrypt } from '../../src/crud/shared/auth/password';
 import { clientUrls, deployClient, ensureR2Bucket, resolveWorkersSubdomain, upsertConfigEnv, workersDevUrl } from './client-deploy';
 import { probeClientHealth } from './portal-status';
 import { sendWebsiteOnlineEmail, listOrderSlugs, listPurchasedTemplates } from './notify-online';
-import { attachWorkerDomain, findWorkerDomain, buildDomainHandoverMessage, guardWorkerDomainAttach } from './custom-domain';
+import {
+  attachWorkerDomain,
+  findWorkerDomain,
+  buildDomainHandoverMessage,
+  guardWorkerDomainAttach,
+  normalizeDomain,
+  updateHandoverForCustomDomain,
+} from './custom-domain';
 import {
   findArchiveForSlug,
   createArchiveDir,
@@ -17,8 +24,17 @@ import {
   guardCrossClientSlug,
 } from './onboard-reuse';
 import { verifyAppKvWritable } from './app-kv-preflight';
-import { parseEnv, upsertEnvFile } from './env-file';
+import { parseEnv } from './env-file';
 import { finalizeDeferredMediaInD1 } from './r2-finalize';
+import {
+  cfApi,
+  d1Query,
+  normalizeWhatsappDigits,
+  parseOwnerWhatsappSetting,
+  pickExactD1DatabaseUuid,
+  seedDeferredR2Settings,
+  validateOnboardInput,
+} from './cf-api';
 import {
   DEFAULT_TEMPLATE_PRICE,
   TEMPLATE_ADMIN_FILTER_VERSION,
@@ -48,6 +64,8 @@ import {
   verifyVaultPassword,
 } from './portal-vault';
 import {
+  buildWizardUrl,
+  isAllowedPortalHost,
   isSafeArchiveFolderName,
   listClientSummaries,
   partitionDeployTargets,
@@ -129,63 +147,7 @@ interface ProvisionPayload {
   adminPassword?: string;
 }
 
-// Helper fetch to Cloudflare API
-async function cfApi(url: string, token: string, options: RequestInit = {}) {
-  const res = await fetch(`https://api.cloudflare.com/client/v4${url}`, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
-  });
-  const data = (await res.json()) as {
-    success: boolean;
-    errors?: Array<{ message: string; code?: number }>;
-    result?: unknown;
-  };
-  return { ok: res.ok && data.success, status: res.status, data };
-}
-
-/**
- * Jalankan satu statement D1 dengan BINDING PARAMETER (`?`).
- *
- * Audit 2026-10-08 (temuan #5): SQL disusun lewat interpolasi string
- * (`${JSON.stringify(value)}` / kutip manual) — teks berupa potongan SQL bisa
- * mematahkan statement. Semua nilai kini masuk lewat `params`.
- *
- * LEMPAR ERROR kalau statement gagal (audit temuan #2: dulu hasil tulis D1
- * diabaikan sehingga database kosong pun dilaporkan sukses).
- */
-async function d1Query(
-  accountId: string,
-  apiToken: string,
-  databaseId: string,
-  sql: string,
-  params: Array<string | number | null> = []
-): Promise<Array<Record<string, unknown>>> {
-  const res = await cfApi(`/accounts/${accountId}/d1/database/${databaseId}/query`, apiToken, {
-    method: 'POST',
-    body: JSON.stringify({ sql, params }),
-  });
-
-  const statements = Array.isArray(res.data?.result)
-    ? (res.data.result as Array<{
-        success?: boolean;
-        error?: string;
-        results?: Array<Record<string, unknown>>;
-      }>)
-    : [];
-  const first = statements[0];
-  const statementError = first && first.success === false ? first.error || '' : '';
-  const topError = res.data?.errors?.map((e) => e.message).filter(Boolean).join('; ') || '';
-
-  if (!res.ok || statementError || topError) {
-    throw new Error(`Query D1 gagal: ${statementError || topError || `HTTP ${res.status}`}`);
-  }
-
-  return Array.isArray(first?.results) ? first.results : [];
-}
+// cfApi & d1Query diimpor dari ./cf-api (termasuk .catch(() => null) pada res.json).
 
 // ───────────────────────────────────────────────────────────────────────────
 // Pembelian / aktivasi template (portal owner)
@@ -255,6 +217,42 @@ async function readOwnerBasePrice(ctx: OwnerBillingContext): Promise<number> {
     }
   }
   return DEFAULT_TEMPLATE_PRICE;
+}
+
+/** Baca `platform_settings.owner_whatsapp` dari D1 owner, lalu fallback ke `.env.local` / env. */
+async function resolveOwnerWhatsappNumber(): Promise<string> {
+  const ownerCtx = readOwnerBillingContext();
+  if (ownerCtx) {
+    try {
+      const rows = await d1Query(
+        ownerCtx.accountId,
+        ownerCtx.apiToken,
+        ownerCtx.databaseId,
+        'SELECT value FROM platform_settings WHERE key = ? LIMIT 1',
+        ['owner_whatsapp']
+      );
+      const fromD1 = parseOwnerWhatsappSetting(rows[0]?.value);
+      if (fromD1) return fromD1;
+    } catch {
+      // Best-effort — jatuh ke env di bawah.
+    }
+  }
+
+  try {
+    if (fs.existsSync(ENV_LOCAL_PATH)) {
+      const fileEnv = parseEnv(fs.readFileSync(ENV_LOCAL_PATH, 'utf-8'));
+      const fromFile = normalizeWhatsappDigits(
+        fileEnv.ADMIN_WHATSAPP || fileEnv.NEXT_PUBLIC_ADMIN_WA
+      );
+      if (fromFile) return fromFile;
+    }
+  } catch {
+    // Abaikan kesalahan baca .env.local.
+  }
+
+  return normalizeWhatsappDigits(
+    process.env.ADMIN_WHATSAPP || process.env.NEXT_PUBLIC_ADMIN_WA || ''
+  );
 }
 
 function generateTemplateOrderId(): string {
@@ -393,10 +391,15 @@ async function provisionClient(
   payload: ProvisionPayload,
   onProgress: (step: number, message: string, detail?: string) => void
 ) {
-  const { clientName, clientSlug, templateKey, accountId, apiToken, adminEmail } = payload;
-  // Password admin BELUM diputuskan di sini: kalau re-provision slug lama, password
-  // lama dipertahankan (lihat resolveProvisionedAdminPassword — audit MEDIUM M4).
-  const explicitPassword = (payload.adminPassword || '').trim();
+  const {
+    clientName,
+    clientSlug,
+    templateKey,
+    accountId,
+    apiToken,
+    adminEmail,
+    adminPassword: explicitPassword,
+  } = validateOnboardInput(payload);
   const siteId = clientSlug;
   const dbName = `db-${clientSlug}`;
   const r2BucketName = `media-${clientSlug}`;
@@ -435,10 +438,16 @@ async function provisionClient(
   if (createDbRes.ok && createDbRes.data.result) {
     databaseId = (createDbRes.data.result as { uuid: string }).uuid;
   } else {
-    // Check if database already exists
-    const listDbRes = await cfApi(`/accounts/${accountId}/d1/database?name=${dbName}`, apiToken);
-    if (listDbRes.ok && Array.isArray(listDbRes.data.result) && listDbRes.data.result[0]) {
-      databaseId = (listDbRes.data.result[0] as { uuid: string }).uuid;
+    // Check if database already exists (exact match `name === dbName`)
+    const listDbRes = await cfApi(
+      `/accounts/${accountId}/d1/database?name=${encodeURIComponent(dbName)}`,
+      apiToken
+    );
+    const matchedDbId = listDbRes.ok
+      ? pickExactD1DatabaseUuid(listDbRes.data.result, dbName)
+      : '';
+    if (matchedDbId) {
+      databaseId = matchedDbId;
     } else {
       throw new Error(
         `Gagal membuat Database D1: ${createDbRes.data?.errors?.[0]?.message || 'Kesalahan API D1'}`
@@ -742,65 +751,18 @@ async function provisionClient(
   let wizardToken = '';
   let wizardUrl = '';
   if (r2Pending) {
-    wizardToken = crypto.randomBytes(32).toString('hex');
-    const wizardHash = crypto.createHash('sha256').update(wizardToken).digest('hex');
-    const seededAt = new Date().toISOString();
-    const upsertSettingSql = `
-      INSERT INTO site_settings (id, site_id, setting_key, setting_value, updated_at)
-      VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT(site_id, setting_key)
-      DO UPDATE SET setting_value = excluded.setting_value, updated_at = excluded.updated_at;
-    `;
-    const wizardSettings: Array<[string, string]> = [
-      ['media_pending', 'true'],
-      ['wizard_token_hash', wizardHash],
-      ['wizard_token_created_at', seededAt],
-    ];
-    for (const [key, value] of wizardSettings) {
-      await d1Query(accountId, apiToken, databaseId, upsertSettingSql, [
-        `setting_${siteId}_${key}`,
-        siteId,
-        key,
-        value,
-        seededAt,
-      ]);
-    }
-    // Verifikasi tulis (audit 2026-10-08 temuan #2: tulis D1 tidak boleh
-    // dianggap sukses tanpa dibaca balik).
-    const pendingRows = await d1Query(
-      accountId,
-      apiToken,
-      databaseId,
-      `SELECT setting_value FROM site_settings WHERE site_id = ? AND setting_key = 'media_pending' LIMIT 1`,
-      [siteId]
-    );
-    if (pendingRows.length === 0) {
-      throw new Error('Verifikasi STEP 4d gagal — flag media_pending tidak tersimpan.');
-    }
-
-    // Nomor WA owner untuk tombol "Kabari Owner via WA" di wizard. Ditulis ke
-    // platform_settings (bukan site_settings) dengan format persis yang dibaca
-    // getOwnerWhatsapp: JSON { number } (pricingConfigService.ts:115-140) —
-    // ronde-3 temuan #12: bentuk salah = link WA kosong diam-diam.
-    const ownerWa = String(
-      process.env.ADMIN_WHATSAPP || process.env.NEXT_PUBLIC_ADMIN_WA || ''
-    ).replace(/\D/g, '');
-    if (ownerWa) {
-      const seedWaSql = `
-        INSERT INTO platform_settings (key, value, updated_at)
-        VALUES ('owner_whatsapp', ?, ?)
-        ON CONFLICT(key)
-        DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at;
-      `;
-      await d1Query(accountId, apiToken, databaseId, seedWaSql, [
-        JSON.stringify({ number: ownerWa, updatedAt: seededAt }),
-        seededAt,
-      ]);
-    } else {
+    const ownerWa = await resolveOwnerWhatsappNumber();
+    if (!ownerWa) {
       console.warn(
-        '⚠️ ADMIN_WHATSAPP/NEXT_PUBLIC_ADMIN_WA kosong di .env.local — tombol WA wizard klien ini tidak akan berisi nomor.'
+        '⚠️ owner_whatsapp belum ada di D1 owner maupun .env.local (ADMIN_WHATSAPP/NEXT_PUBLIC_ADMIN_WA) — tombol WA wizard klien ini tidak akan berisi nomor.'
       );
     }
+    const seededR2 = await seedDeferredR2Settings({
+      siteId,
+      query: (sql, params) => d1Query(accountId, apiToken, databaseId, sql, params),
+      ownerWhatsapp: ownerWa,
+    });
+    wizardToken = seededR2.wizardToken;
   }
 
   // STEP 5: Pengarsipan Folder Klien (Isolasi Total)
@@ -856,10 +818,10 @@ async function provisionClient(
     controlledEnv.WIZARD_TOKEN = wizardToken;
   }
   const hasWorkersSubdomain = Boolean(subdomain || prevEnv.WORKERS_SUBDOMAIN);
-  // R2_PENDING difilter dari sisa kunci lama (ronde-2 temuan F8): klien yang
-  // sudah difinalisasi lalu di-re-provision tidak boleh "hidup lagi" pending.
+  // R2_PENDING & WIZARD_TOKEN difilter dari sisa kunci lama (ronde-2 temuan F8 & C-11):
+  // klien yang sudah difinalisasi lalu di-re-provision tidak boleh menghidupkan flag/token lama.
   const leftoverKeys = Object.keys(prevEnv)
-    .filter((k) => !(k in controlledEnv) && k !== 'R2_PENDING')
+    .filter((k) => !(k in controlledEnv) && k !== 'R2_PENDING' && k !== 'WIZARD_TOKEN')
     .sort();
 
   const envContent = [
@@ -980,13 +942,8 @@ function sendJson(
   res.end(JSON.stringify(payload));
 }
 
-function isAllowedPortalHost(req: http.IncomingMessage): boolean {
-  const host = String(req.headers.host || '').toLowerCase();
-  return host === `localhost:${PORT}` || host === `127.0.0.1:${PORT}`;
-}
-
 function requirePortalHost(req: http.IncomingMessage, res: http.ServerResponse): boolean {
-  if (isAllowedPortalHost(req)) return true;
+  if (isAllowedPortalHost(req.headers.host, PORT)) return true;
   sendJson(res, 403, { success: false, message: 'Host tidak diizinkan.' });
   return false;
 }
@@ -1053,13 +1010,9 @@ const server = http.createServer(async (req, res) => {
   }
 
   const url = req.url?.split('?')[0] || '/';
-  const sensitiveUrl =
-    url.startsWith('/api/vault/') ||
-    url === '/api/client-detail' ||
-    url === '/api/client-secrets';
 
-  // Cegah DNS rebinding: endpoint brankas hanya boleh dipanggil lewat host loopback.
-  if (sensitiveUrl && !requirePortalHost(req, res)) return;
+  // Cegah DNS rebinding: seluruh endpoint API portal hanya boleh dipanggil lewat host loopback.
+  if (url.startsWith('/api/') && !requirePortalHost(req, res)) return;
 
   // Static files
   if (url === '/' || url === '/index.html') {
@@ -1079,49 +1032,45 @@ const server = http.createServer(async (req, res) => {
 
   // API: Verify Token
   if (url === '/api/verify' && req.method === 'POST') {
-    let body = '';
-    req.on('data', (chunk) => (body += chunk));
-    req.on('end', async () => {
-      try {
-        const { accountId, apiToken } = JSON.parse(body);
-        if (!accountId || !apiToken) {
-          res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ success: false, message: 'Account ID dan API Token wajib diisi.' }));
-          return;
-        }
-
-        const tokenRes = await cfApi('/user/tokens/verify', apiToken);
-        if (!tokenRes.ok) {
-          res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(
-            JSON.stringify({
-              success: false,
-              message: 'API Token tidak valid. Pastikan token sudah dibuat dengan izin D1, R2, dan Workers (Edit).',
-            })
-          );
-          return;
-        }
-
-        const accountRes = await cfApi(`/accounts/${accountId}`, apiToken);
-        if (!accountRes.ok) {
-          res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(
-            JSON.stringify({
-              success: false,
-              message: 'Account ID salah atau tidak cocok dengan token yang dimasukkan.',
-            })
-          );
-          return;
-        }
-
-        const accountName = (accountRes.data.result as { name?: string })?.name || 'Cloudflare Account';
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ success: true, accountName }));
-      } catch (err) {
-        res.writeHead(500, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ success: false, message: (err as Error).message }));
+    try {
+      const payload = await readJsonBody(req);
+      const accountId = typeof payload.accountId === 'string' ? payload.accountId.trim() : '';
+      const apiToken = typeof payload.apiToken === 'string' ? payload.apiToken.trim() : '';
+      if (!accountId || !apiToken) {
+        sendJson(res, 400, { success: false, message: 'Account ID dan API Token wajib diisi.' });
+        return;
       }
-    });
+
+      const tokenRes = await cfApi('/user/tokens/verify', apiToken);
+      if (!tokenRes.ok) {
+        sendJson(res, 200, {
+          success: false,
+          message: 'API Token tidak valid. Pastikan token sudah dibuat dengan izin D1, R2, dan Workers (Edit).',
+        });
+        return;
+      }
+
+      const accountRes = await cfApi(`/accounts/${accountId}`, apiToken);
+      if (!accountRes.ok) {
+        sendJson(res, 200, {
+          success: false,
+          message: 'Account ID salah atau tidak cocok dengan token yang dimasukkan.',
+        });
+        return;
+      }
+
+      const accountName = (accountRes.data.result as { name?: string })?.name || 'Cloudflare Account';
+      sendJson(res, 200, { success: true, accountName });
+    } catch (err) {
+      const msg = (err as Error).message;
+      if (msg === 'TOO_LARGE') {
+        sendJson(res, 413, { success: false, message: 'Permintaan terlalu besar.' });
+      } else if (msg === 'INVALID') {
+        sendJson(res, 400, { success: false, message: 'Format permintaan tidak valid.' });
+      } else {
+        sendJson(res, 500, { success: false, message: msg });
+      }
+    }
     return;
   }
 
@@ -1146,107 +1095,132 @@ const server = http.createServer(async (req, res) => {
       deployInProgress = false;
     };
 
-    let body = '';
-    req.on('data', (chunk) => (body += chunk));
-    // BB5 (audit 2026-12-10): tanpa handler error/close, tab browser ditutup
-    // di tengah upload membuat 'end' tidak pernah dipanggil → lock deploy
-    // macet permanen sampai restart portal. releaseProvisionLock idempoten,
-    // jadi aman dipanggil dari jalur normal maupun abort.
-    req.on('error', () => releaseProvisionLock());
-    req.on('close', () => releaseProvisionLock());
-    req.on('end', async () => {
-      try {
-        const payload = JSON.parse(body) as ProvisionPayload;
+    try {
+      const rawPayload = await readJsonBody(req);
+      const payload = rawPayload as unknown as ProvisionPayload;
 
-        res.writeHead(200, {
-          'Content-Type': 'text/event-stream',
-          'Cache-Control': 'no-cache',
-          Connection: 'keep-alive',
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+      });
+
+      let streamClosed = false;
+      res.on('close', () => {
+        streamClosed = true;
+      });
+      res.on('error', () => {
+        streamClosed = true;
+      });
+
+      const sendEvent = (type: string, data: unknown) => {
+        if (streamClosed || res.writableEnded || res.destroyed) return;
+        try {
+          res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
+        } catch {
+          streamClosed = true;
+        }
+      };
+
+      try {
+        const result = await provisionClient(payload, (step, message, detail) => {
+          sendEvent('progress', { step, message, detail });
         });
 
-        const sendEvent = (type: string, data: unknown) => {
-          res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
-        };
+        // STEP 7: Build & deploy
+        sendEvent('progress', {
+          step: 6,
+          message: 'Build & deploy website ke Cloudflare Worker...',
+          detail: 'Proses build bisa memakan waktu beberapa menit.',
+        });
 
+        let deployed = false;
+        let deployError = '';
+        let websiteUrl = result.websiteUrl;
+        let deployR2Pending = result.r2Pending;
         try {
-          const result = await provisionClient(payload, (step, message, detail) => {
-            sendEvent('progress', { step, message, detail });
+          const outcome = await deployClient({
+            rootDir: ROOT_DIR,
+            configPath: path.join(ROOT_DIR, result.archiveFolder, 'config.env'),
+            dryRun: false,
+            run: runCommandStreaming,
+            onLog: (line) => sendEvent('log', { text: line }),
           });
-
-          // STEP 7: Build & deploy — sebelumnya TIDAK PERNAH ada di portal ini
-          // padahal kartu sukses, surat serah terima, dan pesan WhatsApp semuanya
-          // mengklaim website sudah online. (Audit business flow 2026-10-06, C2.)
-          sendEvent('progress', {
-            step: 6,
-            message: 'Build & deploy website ke Cloudflare Worker...',
-            detail: 'Proses build bisa memakan waktu beberapa menit.',
-          });
-
-          let deployed = false;
-          let deployError = '';
-          let websiteUrl = result.websiteUrl;
-          try {
-            const outcome = await deployClient({
-              rootDir: ROOT_DIR,
-              configPath: path.join(ROOT_DIR, result.archiveFolder, 'config.env'),
-              dryRun: false,
-              run: runCommandStreaming,
-              onLog: (line) => sendEvent('log', { text: line }),
-            });
-            deployed = outcome.ok;
-            if (!outcome.ok) {
-              deployError = outcome.error || 'Build & deploy gagal.';
-            } else if (outcome.websiteUrl) {
-              websiteUrl = outcome.websiteUrl;
-            }
-          } catch (deployErr) {
-            deployError = (deployErr as Error).message || 'Build & deploy gagal.';
+          deployed = outcome.ok;
+          if (!outcome.ok) {
+            deployError = outcome.error || 'Build & deploy gagal.';
+          } else {
+            if (outcome.websiteUrl) websiteUrl = outcome.websiteUrl;
+            deployR2Pending = outcome.r2Pending ?? false;
           }
-
-          // PK2 — kabar jujur ke pembeli HANYA setelah deploy benar-benar sukses.
-          // Email "Pembayaran Terverifikasi" (tanpa link) sudah dikirim saat
-          // aktivasi; email ini berisi URL live yang sebenarnya. Best-effort:
-          // kegagalan email tidak mengubah status deploy.
-          let onlineEmailNote = '';
-          if (deployed) {
-            try {
-              const emailResult = await sendWebsiteOnlineEmail({ slug: payload.clientSlug, websiteUrl });
-              onlineEmailNote = emailResult.reason;
-              if (emailResult.sent) {
-                sendEvent('progress', {
-                  step: 7,
-                  message: 'Email "Website Sudah Online" terkirim ke pembeli.',
-                });
-              }
-            } catch (emailErr) {
-              onlineEmailNote = `Email "Sudah Online" gagal: ${(emailErr as Error).message}`;
-            }
-          }
-
-          sendEvent('progress', {
-            step: 7,
-            message: deployed ? 'Selesai! Website sudah online.' : 'Selesai — tetapi deploy gagal.',
-          });
-          sendEvent('complete', {
-            ...result,
-            websiteUrl,
-            adminUrl: `${websiteUrl}/admin`,
-            deployed,
-            deployError,
-            onlineEmailNote,
-          });
-        } catch (provisionErr) {
-          sendEvent('error', { message: (provisionErr as Error).message });
-        } finally {
-          res.end();
+        } catch (deployErr) {
+          deployError = (deployErr as Error).message || 'Build & deploy gagal.';
         }
-      } catch (err) {
-        res.writeHead(500, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ success: false, message: (err as Error).message }));
-      } finally {
-        releaseProvisionLock();
+
+        let finalWizardUrl = result.wizardUrl;
+        if (deployR2Pending && websiteUrl && result.wizardUrl) {
+          const tokenPart = result.wizardUrl.match(/\?onboard=([^&]+)/)?.[1] || '';
+          if (tokenPart) {
+            finalWizardUrl = `${websiteUrl.replace(/\/+$/, '')}/?onboard=${tokenPart}`;
+          }
+        } else if (!deployR2Pending) {
+          finalWizardUrl = '';
+        }
+
+        let onlineEmailNote = '';
+        if (deployed) {
+          try {
+            const emailResult = await sendWebsiteOnlineEmail({ slug: result.clientSlug, websiteUrl });
+            onlineEmailNote = emailResult.reason;
+            if (emailResult.sent) {
+              sendEvent('progress', {
+                step: 7,
+                message: 'Email "Website Sudah Online" terkirim ke pembeli.',
+              });
+            }
+          } catch (emailErr) {
+            onlineEmailNote = `Email "Sudah Online" gagal: ${(emailErr as Error).message}`;
+          }
+        }
+
+        sendEvent('progress', {
+          step: 7,
+          message: deployed ? 'Selesai! Website sudah online.' : 'Selesai — tetapi deploy gagal.',
+        });
+        sendEvent('complete', {
+          ...result,
+          r2Pending: deployR2Pending,
+          wizardUrl: finalWizardUrl,
+          websiteUrl,
+          adminUrl: `${websiteUrl}/admin`,
+          deployed,
+          deployError,
+          onlineEmailNote,
+        });
+      } catch (provisionErr) {
+        sendEvent('error', { message: (provisionErr as Error).message });
       }
-    });
+    } catch (err) {
+      const msg = (err as Error).message;
+      if (!res.headersSent) {
+        if (msg === 'TOO_LARGE') {
+          sendJson(res, 413, { success: false, message: 'Permintaan terlalu besar.' });
+        } else if (msg === 'INVALID') {
+          sendJson(res, 400, { success: false, message: 'Format permintaan tidak valid.' });
+        } else {
+          sendJson(res, 500, { success: false, message: msg });
+        }
+      }
+    } finally {
+      releaseProvisionLock();
+      if (!res.writableEnded && !res.destroyed) {
+        try {
+          res.end();
+        } catch {
+          /* koneksi sudah hilang */
+        }
+      }
+    }
     return;
   }
 
@@ -1544,7 +1518,7 @@ const server = http.createServer(async (req, res) => {
       // Arsip disinkronkan supaya re-provision tidak mengembalikan template lama.
       let archiveSynced = false;
       try {
-        upsertEnvFile(envPath, { ACTIVE_TEMPLATE_KEY: templateKey });
+        upsertConfigEnv(envPath, { ACTIVE_TEMPLATE_KEY: templateKey });
         archiveSynced =
           (parseEnv(fs.readFileSync(envPath, 'utf-8')).ACTIVE_TEMPLATE_KEY || '') === templateKey;
       } catch {
@@ -1791,171 +1765,182 @@ const server = http.createServer(async (req, res) => {
 
   // API: Connect Custom Domain
   if (url === '/api/custom-domain' && req.method === 'POST') {
-    let body = '';
-    req.on('data', (chunk) => (body += chunk));
-    req.on('end', async () => {
-      try {
-        const { folderName, customDomain } = JSON.parse(body);
+    try {
+      const body = await readJsonBody(req);
+      const folderName = typeof body.folderName === 'string' ? body.folderName.trim() : '';
+      const rawDomain = typeof body.customDomain === 'string' ? body.customDomain : '';
 
-        if (!folderName || !customDomain) {
-          res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ success: false, message: 'Pilih klien dan masukkan nama domain.' }));
-          return;
-        }
-
-        let domain = customDomain.trim().toLowerCase();
-        domain = domain.replace(/^https?:\/\//, '').replace(/\/+$/, '');
-
-        // Validate domain format
-        const domainRegex = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
-        if (!domainRegex.test(domain)) {
-          res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ success: false, message: 'Format domain tidak valid. Contoh yang benar: budipratama.com atau portofolio.budi.com' }));
-          return;
-        }
-
-        const envPath = path.join(ARCHIVE_DIR, folderName, 'config.env');
-        if (!fs.existsSync(envPath)) {
-          res.writeHead(404, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ success: false, message: 'Berkas arsip klien tidak ditemukan di laptop.' }));
-          return;
-        }
-
-        const env = parseEnv(fs.readFileSync(envPath, 'utf-8'));
-        const accountId = env.CLOUDFLARE_ACCOUNT_ID;
-        const apiToken = env.CLOUDFLARE_API_TOKEN;
-        const clientSlug = env.CUSTOMER_SLUG;
-        const clientName = env.CUSTOMER_NAME || folderName;
-
-        if (!accountId || !apiToken || !clientSlug) {
-          res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ success: false, message: 'Kredensial Cloudflare klien pada arsip tidak lengkap.' }));
-          return;
-        }
-
-        // Sambungkan hostname ke Worker klien (API Workers Custom Domain).
-        // Cloudflare membuat DNS record + sertifikat HTTPS otomatis.
-        // Guard duplikat (audit MEDIUM M5, 2026-10-06): kalau hostname menempel di
-        // Worker LAIN, attach DITOLAK (dulu diam-diam memindahkan domain); kalau sudah
-        // menempel di worker ini → idempoten, tanpa PUT ulang.
-        let attached: { hostname: string; service: string; zoneName: string };
-        try {
-          const guard = await guardWorkerDomainAttach(cfApi, {
-            accountId,
-            apiToken,
-            hostname: domain,
-            service: clientSlug,
-          });
-          attached =
-            guard.alreadyAttached && guard.existing
-              ? guard.existing
-              : await attachWorkerDomain(cfApi, {
-                  accountId,
-                  apiToken,
-                  hostname: domain,
-                  service: clientSlug,
-                });
-        } catch (err) {
-          res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ success: false, message: (err as Error).message }));
-          return;
-        }
-
-        // Update config.env
-        let envRaw = fs.readFileSync(envPath, 'utf-8');
-        if (envRaw.includes('CUSTOM_DOMAIN=')) {
-          envRaw = envRaw.replace(/CUSTOM_DOMAIN=".*"/, `CUSTOM_DOMAIN="${domain}"`);
-        } else {
-          envRaw += `\nCUSTOM_DOMAIN="${domain}"\n`;
-        }
-        fs.writeFileSync(envPath, envRaw, 'utf-8');
-
-        // Update SURAT_SERAH_TERIMA.txt if exists
-        const suratPath = path.join(ARCHIVE_DIR, folderName, 'SURAT_SERAH_TERIMA.txt');
-        if (fs.existsSync(suratPath)) {
-          let suratRaw = fs.readFileSync(suratPath, 'utf-8');
-          if (!suratRaw.includes('Custom Domain')) {
-            suratRaw = suratRaw.replace(
-              /• Alamat Website\s*:.*/,
-              `• Alamat Website   : https://${domain} (custom domain)\n• Custom Domain    : ${domain}`
-            );
-            fs.writeFileSync(suratPath, suratRaw, 'utf-8');
-          }
-        }
-
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(
-          JSON.stringify({
-            success: true,
-            domain,
-            status: 'active',
-            zoneName: attached.zoneName,
-            service: attached.service,
-            clientName,
-            clientSlug,
-            adminEmail: env.ADMIN_EMAIL || '',
-            whatsappMessage: buildDomainHandoverMessage({ clientName, domain }),
-            message: 'Custom domain tersambung ke Worker klien — DNS & HTTPS dibuat otomatis Cloudflare.',
-          })
-        );
-      } catch (err) {
-        res.writeHead(500, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ success: false, message: (err as Error).message }));
+      if (!folderName || !rawDomain.trim()) {
+        sendJson(res, 400, { success: false, message: 'Pilih klien dan masukkan nama domain.' });
+        return;
       }
-    });
+      if (!isSafeArchiveFolderName(folderName)) {
+        sendJson(res, 400, { success: false, message: 'Nama folder klien tidak valid.' });
+        return;
+      }
+
+      const domain = normalizeDomain(rawDomain);
+      const domainRegex =
+        /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
+      if (!domainRegex.test(domain)) {
+        sendJson(res, 400, {
+          success: false,
+          message:
+            'Format domain tidak valid. Contoh yang benar: budipratama.com atau portofolio.budi.com',
+        });
+        return;
+      }
+
+      const envPath = resolveArchiveConfigPath(ARCHIVE_DIR, folderName);
+      if (!envPath) {
+        sendJson(res, 404, {
+          success: false,
+          message: 'Berkas arsip klien tidak ditemukan di laptop.',
+        });
+        return;
+      }
+
+      const env = parseEnv(fs.readFileSync(envPath, 'utf-8'));
+      const accountId = env.CLOUDFLARE_ACCOUNT_ID;
+      const apiToken = env.CLOUDFLARE_API_TOKEN;
+      const clientSlug = env.CUSTOMER_SLUG;
+      const clientName = env.CUSTOMER_NAME || folderName;
+
+      if (!accountId || !apiToken || !clientSlug) {
+        sendJson(res, 400, {
+          success: false,
+          message: 'Kredensial Cloudflare klien pada arsip tidak lengkap.',
+        });
+        return;
+      }
+
+      let attached: { hostname: string; service: string; zoneName: string };
+      try {
+        const guard = await guardWorkerDomainAttach(cfApi, {
+          accountId,
+          apiToken,
+          hostname: domain,
+          service: clientSlug,
+        });
+        attached =
+          guard.alreadyAttached && guard.existing
+            ? guard.existing
+            : await attachWorkerDomain(cfApi, {
+                accountId,
+                apiToken,
+                hostname: domain,
+                service: clientSlug,
+              });
+      } catch (err) {
+        sendJson(res, 400, { success: false, message: (err as Error).message });
+        return;
+      }
+
+      const nextWebsiteUrl = `https://${domain}`;
+      const nextAdminUrl = `${nextWebsiteUrl}/admin`;
+      upsertConfigEnv(envPath, {
+        CUSTOM_DOMAIN: domain,
+        WEBSITE_URL: nextWebsiteUrl,
+        ADMIN_URL: nextAdminUrl,
+      });
+
+      const suratPath = path.join(path.dirname(envPath), 'SURAT_SERAH_TERIMA.txt');
+      if (fs.existsSync(suratPath)) {
+        const suratRaw = fs.readFileSync(suratPath, 'utf-8');
+        fs.writeFileSync(suratPath, updateHandoverForCustomDomain(suratRaw, domain), 'utf-8');
+      }
+
+      sendJson(res, 200, {
+        success: true,
+        domain,
+        status: 'active',
+        zoneName: attached.zoneName,
+        service: attached.service,
+        clientName,
+        clientSlug,
+        adminEmail: env.ADMIN_EMAIL || '',
+        whatsappMessage: buildDomainHandoverMessage({ clientName, domain }),
+        message: 'Custom domain tersambung ke Worker klien — DNS & HTTPS dibuat otomatis Cloudflare.',
+      });
+    } catch (err) {
+      const msg = (err as Error).message;
+      if (msg === 'TOO_LARGE') {
+        sendJson(res, 413, { success: false, message: 'Permintaan terlalu besar.' });
+      } else if (msg === 'INVALID') {
+        sendJson(res, 400, { success: false, message: 'Format permintaan tidak valid.' });
+      } else {
+        sendJson(res, 500, { success: false, message: msg });
+      }
+    }
     return;
   }
 
   // API: Check Custom Domain Status
   if (url === '/api/custom-domain/status' && req.method === 'POST') {
-    let body = '';
-    req.on('data', (chunk) => (body += chunk));
-    req.on('end', async () => {
-      try {
-        const { folderName, customDomain } = JSON.parse(body);
-        const envPath = path.join(ARCHIVE_DIR, folderName, 'config.env');
-        if (!fs.existsSync(envPath)) {
-          res.writeHead(404, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ success: false, message: 'Arsip tidak ditemukan.' }));
-          return;
-        }
-        const env = parseEnv(fs.readFileSync(envPath, 'utf-8'));
-        const accountId = env.CLOUDFLARE_ACCOUNT_ID;
-        const apiToken = env.CLOUDFLARE_API_TOKEN;
-        const clientSlug = env.CUSTOMER_SLUG;
-        const domain = (customDomain || env.CUSTOM_DOMAIN || '').trim().toLowerCase();
+    try {
+      const body = await readJsonBody(req);
+      const folderName = typeof body.folderName === 'string' ? body.folderName.trim() : '';
+      const rawDomain = typeof body.customDomain === 'string' ? body.customDomain : '';
 
-        if (!domain) {
-          res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ success: false, message: 'Klien belum memiliki custom domain.' }));
-          return;
-        }
-
-        const found = await findWorkerDomain(cfApi, {
-          accountId,
-          apiToken,
-          hostname: domain,
-        });
-
-        if (!found) {
-          res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(
-            JSON.stringify({
-              success: false,
-              status: 'not_found',
-              message: `Domain ${domain} belum tersambung ke Worker ${clientSlug}.`,
-            })
-          );
-          return;
-        }
-
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ success: true, status: 'active', zoneName: found.zoneName, service: found.service }));
-      } catch (err) {
-        res.writeHead(500, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ success: false, message: (err as Error).message }));
+      if (!isSafeArchiveFolderName(folderName)) {
+        sendJson(res, 400, { success: false, message: 'Nama folder klien tidak valid.' });
+        return;
       }
-    });
+      const envPath = resolveArchiveConfigPath(ARCHIVE_DIR, folderName);
+      if (!envPath) {
+        sendJson(res, 404, { success: false, message: 'Arsip tidak ditemukan.' });
+        return;
+      }
+
+      const env = parseEnv(fs.readFileSync(envPath, 'utf-8'));
+      const accountId = env.CLOUDFLARE_ACCOUNT_ID;
+      const apiToken = env.CLOUDFLARE_API_TOKEN;
+      const clientSlug = env.CUSTOMER_SLUG;
+      if (!accountId || !apiToken || !clientSlug) {
+        sendJson(res, 400, {
+          success: false,
+          message: 'Kredensial Cloudflare klien pada arsip tidak lengkap.',
+        });
+        return;
+      }
+
+      const domain = normalizeDomain(rawDomain || env.CUSTOM_DOMAIN || '');
+      if (!domain) {
+        sendJson(res, 400, { success: false, message: 'Klien belum memiliki custom domain.' });
+        return;
+      }
+
+      const found = await findWorkerDomain(cfApi, {
+        accountId,
+        apiToken,
+        hostname: domain,
+      });
+
+      if (!found) {
+        sendJson(res, 200, {
+          success: false,
+          status: 'not_found',
+          message: `Domain ${domain} belum tersambung ke Worker ${clientSlug}.`,
+        });
+        return;
+      }
+
+      sendJson(res, 200, {
+        success: true,
+        status: 'active',
+        zoneName: found.zoneName,
+        service: found.service,
+      });
+    } catch (err) {
+      const msg = (err as Error).message;
+      if (msg === 'TOO_LARGE') {
+        sendJson(res, 413, { success: false, message: 'Permintaan terlalu besar.' });
+      } else if (msg === 'INVALID') {
+        sendJson(res, 400, { success: false, message: 'Format permintaan tidak valid.' });
+      } else {
+        sendJson(res, 500, { success: false, message: msg });
+      }
+    }
     return;
   }
 
@@ -2044,10 +2029,13 @@ const server = http.createServer(async (req, res) => {
 
       // Klasifikasikan seksi dan butir pembaruan rilis terbaru
       const isSpatialSec = (t: string) => /spatial|spasial|gallery|galeri/i.test(t);
-      const isCanvasSec = (t: string) => /canvas|kanvas/i.test(t) && !isSpatialSec(t);
+      const isLeafThroughSec = (t: string) => /leafthrough|majalah|magazine/i.test(t);
+      const isCanvasSec = (t: string) =>
+        /canvas|kanvas/i.test(t) && !isSpatialSec(t) && !isLeafThroughSec(t);
       const isDesktopSec = (t: string) => /macos|desktop|mac os|🖥️/i.test(t);
 
       const spatialPoints: string[] = [];
+      const leafThroughPoints: string[] = [];
       const canvasPoints: string[] = [];
       const desktopPoints: string[] = [];
       const systemPoints: string[] = [];
@@ -2061,6 +2049,8 @@ const server = http.createServer(async (req, res) => {
 
           if (isSpatialSec(sec.title)) {
             spatialPoints.push(point);
+          } else if (isLeafThroughSec(sec.title)) {
+            leafThroughPoints.push(point);
           } else if (isCanvasSec(sec.title)) {
             canvasPoints.push(point);
           } else if (isDesktopSec(sec.title)) {
@@ -2089,12 +2079,13 @@ const server = http.createServer(async (req, res) => {
       const waDesktopPoints = [...desktopPoints, ...systemPoints];
       const waCanvasPoints = [...canvasPoints, ...systemPoints];
       const waSpatialPoints = [...spatialPoints, ...systemPoints];
+      const waLeafThroughPoints = [...leafThroughPoints, ...systemPoints];
 
       const whatsappMessages = {
         'os-desktop': createWaMessage('macOS Desktop', waDesktopPoints),
         'infinite-canvas': createWaMessage('Infinite Canvas', waCanvasPoints),
         'spatial-gallery': createWaMessage('3D Spatial Gallery', waSpatialPoints),
-        'leafthrough': createWaMessage('LeafThrough (Majalah 3D)', systemPoints),
+        'leafthrough': createWaMessage('LeafThrough (Majalah 3D)', waLeafThroughPoints),
         'general': createWaMessage('', allPoints),
       };
 
@@ -2366,19 +2357,23 @@ const server = http.createServer(async (req, res) => {
             text: `✓ BERHASIL! Website ${clientName} telah diperbarui ke versi template terbaru: ${outcome.websiteUrl}`,
           });
 
-          // Deferred R2 (v1.3.78): finalisasi media — tulis flag D1 dulu,
-          // baru hapus flag config.env. Gagal tulis D1 = flag tetap true =
-          // klik "Selesaikan Setup" berikutnya menulis ulang (self-healing).
-          if (wasR2Pending) {
+          // Deferred R2 (v1.3.78): finalisasi media HANYA bila deploy ini memang
+          // membuktikan R2 sudah aktif (`!outcome.r2Pending`). Jika masih 10042,
+          // pertahankan R2_PENDING & WIZARD_TOKEN agar tidak memutus wizard klien.
+          if (wasR2Pending && !outcome.r2Pending) {
             try {
               const finalizeNote = await finalizeDeferredMediaInD1(env);
-              upsertConfigEnv(envPath, { R2_PENDING: '' });
+              upsertConfigEnv(envPath, { R2_PENDING: '', WIZARD_TOKEN: '' });
               sendEvent('log', { text: `📦 Deferred R2: ${finalizeNote}` });
             } catch (finalizeErr) {
               sendEvent('log', {
-                text: `⚠️ Deferred R2: finalisasi flag gagal — ${(finalizeErr as Error).message}. Klik "Selesaikan Setup" lagi untuk menulis ulang.`,
+                text: `⚠️ Deferred R2: finalisasi flag gagal — ${(finalizeErr as Error).message}. Klik "Update Klien Ini" lagi untuk menulis ulang.`,
               });
             }
+          } else if (wasR2Pending && outcome.r2Pending) {
+            sendEvent('log', {
+              text: 'ℹ️ Deferred R2: R2 masih belum diaktifkan klien — flag pending & link wizard dipertahankan.',
+            });
           }
 
           // PK2 — retry deploy pertama dari kartu sukses onboarding:
@@ -2413,7 +2408,15 @@ const server = http.createServer(async (req, res) => {
             clientSlug: outcome.slug || clientSlug,
             success: true,
             url: outcome.websiteUrl,
+            r2Pending: Boolean(outcome.r2Pending),
             emailNote,
+          } as {
+            clientName: string;
+            clientSlug: string;
+            success: boolean;
+            url?: string;
+            error?: string;
+            emailNote?: string;
           });
         } else {
           const errDetail = outcome.error || 'Deploy gagal';
@@ -2497,6 +2500,7 @@ const server = http.createServer(async (req, res) => {
           const envPath = path.join(ARCHIVE_DIR, folderName, 'config.env');
           const env = fs.existsSync(envPath) ? parseEnv(fs.readFileSync(envPath, 'utf-8')) : {};
           const urls = clientUrls(env, folderName);
+          const r2Pending = env.R2_PENDING === 'true';
           return {
             id: folderName,
             clientName: env.CUSTOMER_NAME || folderName,
@@ -2505,6 +2509,8 @@ const server = http.createServer(async (req, res) => {
             adminUrl: urls.adminUrl,
             customDomain: env.CUSTOM_DOMAIN || '',
             templateKey: env.ACTIVE_TEMPLATE_KEY || 'os-desktop',
+            r2Pending,
+            wizardUrl: r2Pending ? buildWizardUrl(env, urls.websiteUrl) : '',
             // Alamat pertama = yang tampil di UI; cadangan = workers.dev yang selalu
             // hidup selama Worker ada, supaya DNS yang belum menyebar tidak membuat
             // status "Offline" palsu (kejadian 2026-10-26).

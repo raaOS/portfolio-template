@@ -124,6 +124,27 @@ function checkLocalRateLimit(
   return { allowed: true };
 }
 
+/**
+ * In-memory rate limiter tanpa baca/tulis D1.
+ * Dipakai oleh `/api/health` agar D1 outage tidak memicu 429 fail-closed
+ * dan menutupi status `503 degraded`.
+ */
+export function checkInMemoryRateLimit(
+  key: string,
+  maxAttempts: number,
+  windowMs: number,
+  blockMs: number,
+  options: DataRateLimitOptions = {}
+): { allowed: boolean; retryAfter?: number } {
+  const safePath = key.replace(/[.#$/[\]]/g, '_');
+  return checkLocalRateLimit(safePath, maxAttempts, windowMs, blockMs, options.record !== false);
+}
+
+export function resetInMemoryRateLimit(key: string): void {
+  const safePath = key.replace(/[.#$/[\]]/g, '_');
+  localLimits.delete(safePath);
+}
+
 export async function checkDataRateLimit(
   key: string,
   maxAttempts: number,

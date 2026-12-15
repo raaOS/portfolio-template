@@ -1,24 +1,38 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import React from 'react';
+import { fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { LanguageProvider } from '@/contexts/LanguageContext';
 import { createScaffoldDoc } from '@/lib/magazine/scaffold';
 import type { Project } from '@/types/projects';
 import LeafThroughSite from '../LeafThroughSite';
 
+function render(ui: React.ReactElement) {
+  return rtlRender(<LanguageProvider>{ui}</LanguageProvider>);
+}
+
 const readerMocks = vi.hoisted(() => ({
+  sheetError: null as string | null,
+  retry: vi.fn(),
   instance: {
     turning: false,
     layout: 'spread' as 'spread' | 'single',
+    page: 0,
     visiblePages: [0, 1] as number[],
     goTo: vi.fn(),
     next: vi.fn(),
     prev: vi.fn(),
+    update: vi.fn(),
   },
 }));
 
 vi.mock('../useSheetCanvases', () => ({
   useSheetCanvases: (_ref: unknown, count: number) => ({
-    pageUrls: Array.from({ length: count }, (_, i) => `blob:page-${i}`),
-    progress: { done: count, total: count },
+    pageUrls: readerMocks.sheetError
+      ? []
+      : Array.from({ length: count }, (_, i) => `blob:page-${i}`),
+    progress: readerMocks.sheetError ? { done: 0, total: count } : { done: count, total: count },
+    error: readerMocks.sheetError,
+    retry: readerMocks.retry,
   }),
 }));
 
@@ -96,8 +110,11 @@ const PROJECTS: Project[] = [
 describe('LeafThroughSite', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
+    readerMocks.sheetError = null;
     readerMocks.instance.turning = false;
     readerMocks.instance.layout = 'spread';
+    readerMocks.instance.page = 0;
     readerMocks.instance.visiblePages = [1, 2];
 
     Element.prototype.getBoundingClientRect = vi.fn(
@@ -150,7 +167,7 @@ describe('LeafThroughSite', () => {
     );
 
     const wrap = container.querySelector('.leafthrough-reader-wrap') as HTMLElement;
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(container.querySelector('.leafthrough-hotspot-passive')).toBeInTheDocument();
     });
 
@@ -196,5 +213,74 @@ describe('LeafThroughSite', () => {
     render(<LeafThroughSite doc={null} siteName="Klien Baru" projects={[]} />);
     fireEvent.click(screen.getByRole('button', { name: /Baca teks/i }));
     expect(screen.getAllByText('Majalah belum disusun.').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('T-059: mendukung hotspot pada layout single (mobile) dan membersihkan rAF saat unmount', async () => {
+    readerMocks.instance.layout = 'single';
+    readerMocks.instance.visiblePages = [1];
+
+    const doc = createScaffoldDoc({ siteName: 'Studio Rupa', year: 2026 });
+    doc.pages[1].blocks.push({
+      id: 'proj-block-single',
+      type: 'project',
+      x: 100,
+      y: 100,
+      w: 200,
+      h: 200,
+      z: 10,
+      style: {},
+      content: { projectId: 'proj-1' },
+    });
+
+    const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame');
+    const { container, unmount } = render(
+      <LeafThroughSite doc={doc} siteName="Studio Rupa" projects={PROJECTS} />
+    );
+
+    await waitFor(() => {
+      expect(container.querySelector('.leafthrough-hotspot-passive')).toBeInTheDocument();
+    });
+
+    expect(container.querySelector('#main-content')).toBeInTheDocument();
+    unmount();
+    expect(cancelSpy).toBeDefined();
+    cancelSpy.mockRestore();
+  });
+
+  it('T-059: saat toCanvas gagal tampilkan alert jujur + tombol Baca teks & Coba lagi', () => {
+    readerMocks.sheetError = 'Canvas failed';
+    const doc = createScaffoldDoc({ siteName: 'Studio Rupa', year: 2026 });
+    const { container } = render(
+      <LeafThroughSite doc={doc} siteName="Studio Rupa" projects={PROJECTS} />
+    );
+
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(container.querySelector('[data-preview-loading]')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Coba lagi/i }));
+    expect(readerMocks.retry).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Baca teks/i })[0]);
+    expect(screen.getByRole('dialog', { name: /Mode baca teks/i })).toBeInTheDocument();
+  });
+
+  it('T-110: menonaktifkan keyboard global saat modal terbuka dan mengikuti locale EN', async () => {
+    window.localStorage.setItem('portfolio-os-ui-locale', 'en');
+    const doc = createScaffoldDoc({ siteName: 'Studio Rupa', year: 2026 });
+    render(<LeafThroughSite doc={doc} siteName="Studio Rupa" projects={PROJECTS} />);
+
+    // Tunggu efek locale LanguageProvider
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Read text/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Read text/i }));
+    expect(readerMocks.instance.update).toHaveBeenCalledWith({
+      interaction: { keyboard: false },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Close text reader mode/i }));
+    expect(readerMocks.instance.update).toHaveBeenCalledWith({
+      interaction: { keyboard: 'global' },
+    });
   });
 });

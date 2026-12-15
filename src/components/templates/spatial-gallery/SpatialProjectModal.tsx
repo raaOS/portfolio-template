@@ -77,6 +77,7 @@ export function SpatialProjectModal({ project, onClose }: SpatialProjectModalPro
 
   return (
     <div
+      data-spatial-project-modal
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-3 backdrop-blur-sm md:p-6"
       onClick={onClose}
       role="dialog"

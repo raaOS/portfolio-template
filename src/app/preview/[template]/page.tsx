@@ -3,8 +3,10 @@ import { notFound, redirect } from 'next/navigation';
 import { loadHomepageData } from '@/lib/loaders';
 import { mapD1ToTemplateData } from '@/lib/templates/dataMapper';
 import { getTemplate } from '@/lib/templates/registry';
+import { canRenderPreviewTemplate } from '@/lib/templates/previewAccess';
 import { SITE_ID } from '@/crud/shared/config';
 import { DEFAULT_SITE_URL } from '@/lib/constants';
+import { getPublishedCanvasSafe } from '@/lib/services/infiniteCanvasLayoutService';
 import InfiniteCanvasRenderer from '@/components/templates/infinite-canvas/InfiniteCanvasRenderer';
 
 export const revalidate = 300;
@@ -87,6 +89,12 @@ export default async function PreviewPage({
     notFound();
   }
 
+  // Di situs klien, hanya template aktif atau yang sudah dibeli yang boleh
+  // dirender (storefront tetap bebas demo semua template).
+  if (!(await canRenderPreviewTemplate(SITE_ID, templateSlug))) {
+    notFound();
+  }
+
   // Load data
   const homepageData = await loadHomepageData(SITE_ID);
   const templateData = mapD1ToTemplateData({
@@ -103,8 +111,10 @@ export default async function PreviewPage({
 
   // Render template berdasarkan slug
   switch (templateSlug) {
-    case 'infinite-canvas':
-      return <InfiniteCanvasRenderer data={templateData} />;
+    case 'infinite-canvas': {
+      const canvasDoc = await getPublishedCanvasSafe(SITE_ID);
+      return <InfiniteCanvasRenderer data={templateData} doc={canvasDoc} />;
+    }
     case 'spatial-gallery':
       const { default: SpatialGalleryRenderer } = await import(
         '@/components/templates/spatial-gallery/SpatialGalleryRenderer'
@@ -118,20 +128,16 @@ export default async function PreviewPage({
       return <OSDesktopRenderer data={templateData} />;
     case 'leafthrough': {
       // Preview pembeli: tampilkan layout published milik site owner; bila
-      // belum ada, fallback ke demo artwork statis (bukan halaman kosong).
-      const { default: LeafThroughRenderer } = await import(
-        '@/components/templates/leafthrough/LeafThroughRenderer'
-      );
-      const { getPublishedMagazineSafe } = await import(
-        '@/lib/services/magazineLayoutService'
-      );
-      const doc = await getPublishedMagazineSafe();
-      if (!doc) {
-        const { default: LeafThroughDemo } = await import(
-          '@/components/templates/leafthrough/LeafThroughDemo'
-        );
-        return <LeafThroughDemo />;
-      }
+      // belum ada, fallback ke scaffold 4 halaman + data portofolio demo.
+      const [{ default: LeafThroughRenderer }, { getPublishedMagazineSafe }, { createScaffoldDoc }] =
+        await Promise.all([
+          import('@/components/templates/leafthrough/LeafThroughRenderer'),
+          import('@/lib/services/magazineLayoutService'),
+          import('@/lib/magazine/scaffold'),
+        ]);
+      const publishedDoc = await getPublishedMagazineSafe();
+      const siteName = templateData.site.title || templateData.site.slug || 'Portfolio';
+      const doc = publishedDoc ?? createScaffoldDoc({ siteName });
       return <LeafThroughRenderer data={templateData} doc={doc} />;
     }
     default:

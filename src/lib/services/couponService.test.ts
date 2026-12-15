@@ -21,6 +21,7 @@ import {
   evaluateCoupon,
   getCouponStatus,
   reserveCouponRedemption,
+  updateCoupon,
   validateCouponInput,
   type CouponRecord,
 } from './couponService';
@@ -153,6 +154,33 @@ describe('evaluateCoupon', () => {
     const result = await evaluateCoupon('HEMAT10', items);
     expect(result.usable).toBe(false);
   });
+
+  it('menolak lebih awal bila batas pemakaian per email sudah penuh (T-051)', async () => {
+    queryMock
+      .mockResolvedValueOnce([coupon({ max_redemptions: null, max_per_email: 1 })])
+      .mockResolvedValueOnce([{ cnt: 1 }]);
+
+    const result = await evaluateCoupon('HEMAT10', items, new Date(), 'Buyer@Example.com');
+
+    expect(result.usable).toBe(false);
+    expect(result.reason).toBe(PUBLIC_COUPON_ERROR);
+    expect(queryMock).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining('LOWER(buyer_email) = ?'),
+      ['cpn-1', 'buyer@example.com']
+    );
+  });
+
+  it('mengizinkan bila pemakaian per email masih di bawah batas (T-051)', async () => {
+    queryMock
+      .mockResolvedValueOnce([coupon({ max_redemptions: null, max_per_email: 2 })])
+      .mockResolvedValueOnce([{ cnt: 1 }]);
+
+    const result = await evaluateCoupon('HEMAT10', items, new Date(), 'buyer@example.com');
+
+    expect(result.usable).toBe(true);
+    expect(result.discount).toBe(19_900);
+  });
 });
 
 describe('reserveCouponRedemption', () => {
@@ -174,6 +202,7 @@ describe('reserveCouponRedemption', () => {
     expect(insertSql).toContain('INSERT OR IGNORE INTO coupon_redemptions');
     expect(insertSql).toContain('SELECT COUNT(*) FROM coupon_redemptions');
     expect(insertSql).toContain('LOWER(buyer_email)');
+    expect(insertSql).toContain('is_active = 1 AND archived_at IS NULL');
     // Email dinormalkan lowercase agar batas per-email tidak bisa diakali.
     expect(queryMock.mock.calls[0][1]).toContain('buyer@example.com');
   });
@@ -186,5 +215,21 @@ describe('reserveCouponRedemption', () => {
       discount: 19_900,
     });
     expect(ok).toBe(false);
+  });
+});
+
+describe('updateCoupon', () => {
+  it('menolak perubahan pada kupon yang sudah diarsipkan', async () => {
+    queryMock.mockResolvedValueOnce([{ archived_at: '2026-12-01T00:00:00.000Z' }]);
+
+    const res = await updateCoupon('cpn-1', {
+      code: 'HEMAT10',
+      kind: 'percent',
+      value: 10,
+      isActive: true,
+    });
+
+    expect(res.success).toBe(false);
+    expect(res.error).toContain('diarsipkan');
   });
 });

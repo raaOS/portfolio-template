@@ -1,16 +1,37 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const { validateAdminRequestMock, generateViralMetricsMock, generateGenZCommentsMock } = vi.hoisted(
-  () => ({
-    validateAdminRequestMock: vi.fn(),
-    generateViralMetricsMock: vi.fn(),
-    generateGenZCommentsMock: vi.fn(),
-  })
-);
+const {
+  validateAdminRequestMock,
+  enforceRequestRateLimitMock,
+  getResolvedAiConfigMock,
+  resolveRequestSiteIdMock,
+  generateViralMetricsMock,
+  generateGenZCommentsMock,
+} = vi.hoisted(() => ({
+  validateAdminRequestMock: vi.fn(),
+  enforceRequestRateLimitMock: vi.fn(),
+  getResolvedAiConfigMock: vi.fn(),
+  resolveRequestSiteIdMock: vi.fn(),
+  generateViralMetricsMock: vi.fn(),
+  generateGenZCommentsMock: vi.fn(),
+}));
 
 vi.mock('@/lib/auth', () => ({
   validateAdminRequest: validateAdminRequestMock,
+}));
+
+vi.mock('@/lib/security/request', () => ({
+  enforceRequestRateLimit: enforceRequestRateLimitMock,
+}));
+
+vi.mock('@/lib/admin/siteRequestContext', () => ({
+  resolveRequestSiteId: resolveRequestSiteIdMock,
+}));
+
+vi.mock('@/lib/services/aiGatewayService', () => ({
+  getResolvedAiConfig: getResolvedAiConfigMock,
+  callUniversalAiCompletion: vi.fn(),
 }));
 
 vi.mock('@/lib/magic', () => ({
@@ -34,7 +55,11 @@ const mockComments = [{ id: 'c-1', text: 'Keren!', name: 'Test', likes: 5, repli
 describe('POST /api/admin/projects/magic-complete', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllEnvs();
     validateAdminRequestMock.mockResolvedValue(true);
+    enforceRequestRateLimitMock.mockResolvedValue({ allowed: true, retryAfter: 0 });
+    resolveRequestSiteIdMock.mockResolvedValue('default-site');
+    getResolvedAiConfigMock.mockResolvedValue(null);
     generateViralMetricsMock.mockReturnValue(mockMetrics);
     generateGenZCommentsMock.mockReturnValue(mockComments);
   });
@@ -43,6 +68,25 @@ describe('POST /api/admin/projects/magic-complete', () => {
     validateAdminRequestMock.mockResolvedValue(false);
     const res = await POST(buildPostRequest({ slug: 'my-project' }));
     expect(res.status).toBe(401);
+  });
+
+  it('returns 429 when rate limited', async () => {
+    enforceRequestRateLimitMock.mockResolvedValue({ allowed: false, retryAfter: 60 });
+    const res = await POST(buildPostRequest({ slug: 'my-project' }));
+    expect(res.status).toBe(429);
+  });
+
+  it('falls back to mock generator when FEATURE_AI is false', async () => {
+    vi.stubEnv('FEATURE_AI', 'false');
+    getResolvedAiConfigMock.mockResolvedValue({
+      enabled: true,
+      provider: 'gemini',
+      apiKey: 'secret-key',
+    });
+    const res = await POST(buildPostRequest({ slug: 'my-project' }));
+    expect(res.status).toBe(200);
+    expect(getResolvedAiConfigMock).not.toHaveBeenCalled();
+    expect(generateGenZCommentsMock).toHaveBeenCalled();
   });
 
   it('performs pure in-memory generation with generated metrics and mock comments', async () => {

@@ -220,7 +220,7 @@ async function buildPlan(
     // Order lama kadang belum punya template_id (sebelum kolom itu dipakai).
     // Anggap itu pembelian pertama klien → jangan bikin order kedua.
     orderExists = orderRows.some(
-      (row) => row.template_id === templateKey || row.template_id == null
+      (row) => row.template_id === templateKey || row.template_id === null || row.template_id === undefined
     );
   }
 

@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { sweepExpiredOrders } from '@/lib/services/orderService';
 import { runDailyBackup } from '@/lib/services/d1BackupService';
+import { pruneAuditLogs } from '@/lib/services/auditLogger';
 import { isOwnerMode } from '@/lib/ownerMode';
+import { isStorefrontDeployment } from '@/lib/storefront';
+import { logOperationalEvent } from '@/lib/observability/operationalLog';
 import { probeWorkerHealth, recordWorkerHealth } from '@/lib/workerHealthProbe';
 
 /**
@@ -40,15 +43,50 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: 'Invalid secret' }, { status: 401 });
     }
 
-    // Menandai order kedaluwarsa. Aman dipanggil berulang: ada guard 10 menit
-    // di dalam sweepExpiredOrders() sehingga D1 tidak diboroskan.
-    await sweepExpiredOrders();
+    // Menandai order kedaluwarsa (hanya di storefront/owner deployment).
+    // Aman dipanggil berulang: ada guard 10 menit di dalam sweepExpiredOrders().
+    let expiredOrdersSwept = false;
+    if (isStorefrontDeployment() || isOwnerMode()) {
+      await sweepExpiredOrders();
+      expiredOrdersSwept = true;
+    }
 
     // Backup D1 harian. Kegagalan backup TIDAK boleh menggagalkan run cron.
+    let backupOk = true;
+    let backupError: string | null = null;
     try {
       await runDailyBackup();
     } catch (err) {
+      backupOk = false;
+      backupError = 'Daily backup failed';
       console.error('[cron/daily] backup failed:', err instanceof Error ? err.message : err);
+      logOperationalEvent({
+        event: 'd1.query_error',
+        level: 'error',
+        status: 'failure',
+        request,
+        entityType: 'cron_daily_backup',
+        message: 'Daily D1 backup failed',
+      });
+    }
+
+    // Pangkas log audit lama (> 90 hari, maks 1000 entri) agar D1 tetap ringkas.
+    let pruneAuditLogsOk = true;
+    let pruneAuditLogsError: string | null = null;
+    try {
+      await pruneAuditLogs();
+    } catch (err) {
+      pruneAuditLogsOk = false;
+      pruneAuditLogsError = 'Audit log prune failed';
+      console.error('[cron/daily] pruneAuditLogs failed:', err instanceof Error ? err.message : err);
+      logOperationalEvent({
+        event: 'd1.query_error',
+        level: 'error',
+        status: 'failure',
+        request,
+        entityType: 'cron_daily_prune',
+        message: 'Daily audit log prune failed',
+      });
     }
 
     // Probe kesehatan Worker harian — deteksi dini Error 1102 / CPU limit.
@@ -81,15 +119,32 @@ export async function POST(request: NextRequest) {
         try {
           await recordWorkerHealth(workerHealth);
           workerHealthRecorded = true;
-          console.log(
-            `[cron/daily] worker health: cache HIT ${workerHealth.cacheHit}/${workerHealth.concurrency} ` +
+          logOperationalEvent({
+            event: 'monitor.synthetic_check',
+            status: workerHealth.passed ? 'success' : 'warning',
+            request,
+            entityType: 'worker_health',
+            message:
+              `[cron/daily] worker health: cache HIT ${workerHealth.cacheHit}/${workerHealth.concurrency} ` +
               `(${Math.round(workerHealth.cacheHitRatio * 100)}%), ` +
               `${workerHealth.ok}/${workerHealth.concurrency} sukses, ` +
               `${workerHealth.failed1102}x 1102, ${workerHealth.timedOut} timeout, ` +
               `p95 ${workerHealth.p95TtfbMs ?? '-'}ms, ` +
               `${workerHealth.durationMs}ms (${workerHealth.transport}) ` +
-              `-> ${workerHealth.passed ? 'SEHAT' : 'TANDA MERAH'}`
-          );
+              `-> ${workerHealth.passed ? 'SEHAT' : 'TANDA MERAH'}`,
+            metadata: {
+              cacheHit: workerHealth.cacheHit,
+              concurrency: workerHealth.concurrency,
+              cacheHitRatio: workerHealth.cacheHitRatio,
+              ok: workerHealth.ok,
+              failed1102: workerHealth.failed1102,
+              timedOut: workerHealth.timedOut,
+              p95TtfbMs: workerHealth.p95TtfbMs,
+              durationMs: workerHealth.durationMs,
+              transport: workerHealth.transport,
+              passed: workerHealth.passed,
+            },
+          });
         } catch (err) {
           // Hasil probe SAH, tapi tidak tersimpan. Jangan disembunyikan: tanpa
           // pesan ini portal akan memajang angka lama sebagai angka hari ini.
@@ -103,6 +158,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       ok: true,
       ranAt: new Date().toISOString(),
+      expiredOrdersSwept,
+      backupOk,
+      backupError,
+      pruneAuditLogsOk,
+      pruneAuditLogsError,
       workerHealth,
       workerHealthRecorded,
       workerHealthRecordError,

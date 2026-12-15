@@ -48,6 +48,13 @@ export function ProjectInteractionBar({
     type: 'success' | 'info' | 'warning' | 'error';
   }>({ isOpen: false, title: '', type: 'success' });
   const commentCount = comments.reduce((acc, c) => acc + 1 + (c.replies?.length || 0), 0);
+  const detailPath = projectSlug ? buildTenantProjectDetailHref(pathname, projectSlug) : '';
+  const shareUrl =
+    typeof window !== 'undefined'
+      ? detailPath
+        ? new URL(detailPath, window.location.origin).toString()
+        : window.location.href
+      : detailPath;
   const isVertical = orientation === 'vertical';
   const buttonClassName = (activeClass: string, inactiveClass: string) =>
     `flex items-center rounded-full p-1.5 transition duration-200 ${
@@ -152,6 +159,7 @@ export function ProjectInteractionBar({
           type="button"
           onClick={onTranslate}
           disabled={translateLoading}
+          aria-label={translations ? 'Restore original' : 'Translate with AI'}
           className={`${isVertical ? 'flex-col gap-0.5' : 'gap-1'} flex items-center rounded-full p-1.5 transition duration-200 disabled:opacity-50 ${
             translations
               ? 'text-purple-600 hover:text-gray-400'
@@ -187,17 +195,21 @@ export function ProjectInteractionBar({
       <ShareSheet
         isOpen={isShareOpen}
         onClose={() => setIsShareOpen(false)}
-        url={typeof window !== 'undefined' ? window.location.href : ''}
+        url={shareUrl}
         title={title}
         onCopyLink={() => {
-          if (typeof window !== 'undefined') {
-            navigator.clipboard.writeText(window.location.href);
-            setNotification({
-              isOpen: true,
-              title: 'Link Copied',
-              message: 'Project link copied to clipboard',
-              type: 'success',
-            });
+          if (typeof window !== 'undefined' && shareUrl) {
+            try {
+              void navigator.clipboard?.writeText?.(shareUrl)?.catch?.(() => {});
+              setNotification({
+                isOpen: true,
+                title: 'Link Copied',
+                message: 'Project link copied to clipboard',
+                type: 'success',
+              });
+            } catch {
+              // Clipboard unavailable
+            }
           }
         }}
       />

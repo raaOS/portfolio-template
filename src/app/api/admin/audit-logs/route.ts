@@ -34,7 +34,7 @@ async function readKvBlob(): Promise<MergedLog[]> {
     .orderByChild('timestamp')
     .limitToLast(MAX_LOGS)
     .once('value');
-  const data = snapshot.val();
+  const data = snapshot.val<Record<string, { action?: unknown; timestamp?: unknown; metadata?: Record<string, unknown> }> | null>();
   if (!data) return [];
 
   return Object.keys(data).map((key) => ({

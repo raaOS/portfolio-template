@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { Plus } from 'lucide-react';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
+import { getWritableCsrfToken } from '@/lib/security/client-csrf';
 import { HardSkill } from '@/types/hardSkill';
 import { useHardSkills } from '../../hooks/useHardSkills';
 import SkillEditor from './SkillEditor';
@@ -32,7 +33,7 @@ export default function HardSkillsManager() {
     try {
       const res = await fetch('/api/utils/search-icon', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken || '' },
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': getWritableCsrfToken(csrfToken) },
         body: JSON.stringify({ query: editForm.name }),
       });
       if (res.ok) {
@@ -53,7 +54,7 @@ export default function HardSkillsManager() {
     try {
       const res = await fetch('/api/ai/suggest-skills', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken || '' },
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': getWritableCsrfToken(csrfToken) },
         body: JSON.stringify({ skillName: editForm.name }),
       });
       if (res.ok) {

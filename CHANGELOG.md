@@ -3,6 +3,107 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.5.3] - 2026-12-16
+
+### Audit Menyeluruh 11 Area — Hardening Keamanan, Onboarding, Data/Backup, & Stabilitas UI
+
+- **Onboarding & Portal Klien:** Cegah finalisasi prematur *deferred R2* saat R2 klien masih belum aktif (`10042`), tampilkan link wizard & tombol **Cek Status R2** di portal (`index.html`), validasi slug/template lebih awal + dukungan `leafthrough` di CLI, baca WA owner aktif dari D1 owner, exact match nama D1, format kutip seragam di `config.env`, proteksi host portal di semua route, dan dukungan tab changelog 4 template.
+- **Data, Cadangan & Pemulihan:** Perbaiki bug sisa `restore-d1.ts` (hindari bentrok ID database restore saat `--client`, tambah self-healing `ALTER TABLE` sebelum reset tabel), teruskan `--site-id` di skrip audit wallpaper/project, kenali side-car `video-posters/` & `video-previews/` serta log order di audit integritas, saring tabel internal `_cf_%` di backup D1, rapikan urutan hapus R2 setelah simpan D1, dan CAS raw JSON di `database.ts`.
+- **API & Keamanan:** Perketat validasi `siteId` mutasi/baca pada route admin & AI, scope `/api/admin/icons` per site, tambah guard `FEATURE_AI` + Zod + timeout 30s + proteksi SSRF/path traversal pada endpoint AI & media/R2, pindah rate limit `/api/health` ke memori agar gangguan D1 jujur mengembalikan `503`, laporkan status backup/prune di cron harian, dan sanitasi pesan error admin agar tidak membocorkan detail internal.
+- **Pembayaran, Order & Kupon:** Sertakan `cancel_reason` di API status order, tampilkan tier diskon bundel dinamis di `/checkout`, buat pencatatan `audit_logs` non-fatal saat aktivasi order, cek `max_per_email` lebih awal + validasi kupon aktif di reservasi, normalisasi nomor `wa.me` `0` → `62`, fail-closed webhook Telegram saat chat ID kosong, serta perbaiki aksesibilitas & warna status error bukti bayar.
+- **Panel Admin & Builder:** Tambah guard kepemilikan template di server untuk `/admin/system/{canvas,magazine}` dan 6 endpoint API-nya, terapkan CAS atomik SQL di layanan Canvas & Majalah, tampilkan & izinkan hapus kartu yatim di Canvas Builder, perbaiki pemilih media Explorer di Editor Majalah, buka akses `/admin/lupa-password` & `/reset-password` di layout admin, tambah `AbortController` + CSRF konsisten + konfirmasi UI `useConfirm`/`useToast`, dan lengkapi aksesibilitas modal/kontrol admin.
+- **UI Pengunjung (4 Template & Publik):** Perbaiki tombol `Escape` & tambah dukungan sentuh + ErrorBoundary + `reduced-motion` di `spatial-gallery`, dukung hotspot mode `single` (mobile) + error state + lokalisasi + focus trap di `leafthrough`, perbaiki kontrol sentuh/wheel/Escape/email kosong/kontras/i18n di `infinite-canvas`, perbaiki tombol Reload Desktop + empty state CV/About di `os-desktop`, perbaiki keyboard a11y & share link detail proyek, dan lengkapi target `#main-content` serta `sitemap.ts`.
+- **Kesehatan Kode & Cakupan Tes:** Bersihkan `any` di `database.ts` & ref Lottie, strict equality (`===`/`!==`), sanitasi rich-text editor, cleanup timer/RAF/listener, hapus `console.log` debug client, dan tambah 5 suite tes route billing/kupon/entitlement.
+- **Eksekusi 19 Keputusan Owner (115/115 Tuntas):**
+  - Unggah otomatis aset FFmpeg WASM (`ffmpeg-core.js`/`.wasm`) ke bucket R2 klien saat deploy aktif (`FFMPEG_ASSETS_UPLOADED`), tambah CLI `scripts/cloudflare/set-site-status.ts` (suspend/aktifkan/override kuota), hapus `wrangler.customer.toml`, `projectService.ts` legacy KV, serta selaraskan seluruh dokumen operasional & `env-inventory.md`.
+  - Tambah panel admin owner-only **Pembayaran** (`/admin/system/payment` + API `/api/admin/payment-config`), hapus menu rusak "Asisten AI", selaraskan Explorer media-only + root `sites/${SITE_ID}/explorer`, pensiunkan auth legacy `admin_token`/`password`/`pin`, dan hapus route mati/debug.
+  - Tambah checkbox persetujuan S&K + Privasi wajib di `/checkout` & `/orders/[orderId]` (tercatat di `orders.terms_accepted_at`), proteksi `Origin`/`Referer` & batas payload `/api/analytics`, peringatan Telegram late-payment kupon, pembatasan `/syarat-ketentuan` & `/kebijakan-privasi` ke storefront + footer legal di email online, serta penyelarasan teks hukum/UU PDP dan halaman `/harga`, `/fitur`, `/panduan`.
+  - Tambah daftar karya keyboard `sr-only` di `spatial-gallery`, hapus statistik karangan di `os-desktop`, hapus tombol Search palsu + `/contact` sadar template, ganti fallback `/preview/leafthrough` ke `LeafThroughSite` scaffold demo, serta lengkapi halaman `404` dengan pesan & tautan beranda.
+- **Verifikasi akhir:** `tsc` 0 error, `eslint src` 0 error/warning, **223 file / 1.760 tes PASS**. **Belum deploy.**
+
+## [1.5.2] - 2026-12-14
+
+### Infinite Canvas — Centerpiece Gaya Struk Editorial
+
+- **Titik pusat kanvas kini berupa struk kertas**, bukan sekadar nama + bio: co-brand kecil (`*** SELECTED WORKS ***`, atau `role × nama` bila role tersedia), wordmark nama besar lowercase, status ketersediaan, tiga tools aktif, nomor struk, total karya, instruksi interaksi, lokasi/kontak, dan monogram inisial.
+- **Semua isi dari data runtime** — `site.title`, `about.hero` (role + availability), `hardSkills` aktif, jumlah `projects`, dan `contact.info`. Tidak ada harga, statistik, atau klaim karangan.
+- **Tepi atas/bawah bergerigi** (CSS mask), garis putus-putus, dan tipografi mono meniru kertas struk; warna kertas hangat tetap kontras di mode terang maupun gelap.
+- **Tidak mengganggu kanvas:** kertas menangkap pointer sehingga klik tidak menembus ke kartu di bawahnya, tetapi drag/zoom tetap diteruskan ke kanvas. Kartu yang di-hover tetap naik di atas struk (`hover:z-30`).
+- **Responsif & aksesibel:** lebar `min(84vw, 20rem)`, teks utama 10–14 px, status memakai teks (bukan warna saja), tanda `***` dekoratif disembunyikan dari screen reader, dan label mengikuti LanguageSwitch ID/EN. Tanpa animasi baru — `prefers-reduced-motion` aman.
+- **Sinkron dengan Builder Canvas:** `EditorStage`, `EditorCard`, dan `PreviewDialog` kini menampilkan struk centerpiece, ukuran kartu berbasis rasio (`224/288/320 px`), serta warna latar/grid yang identik dengan halaman publik; dokumen `draft` & `published` D1 (`default-site`) disinkronkan ke formasi kanonis.
+- **Pop-up profil About Me dari struk (`CanvasAboutModal`):** klik struk di tengah kanvas membuka pop-up kartu kertas editorial rasio tetap `4:5` ukuran besar (maks `56rem` / `95dvh` di desktop, tombol tutup `✕` berada di luar kertas, Polaroid berpenjepit paperclip, tabel identitas Nama/Peran/Status, highlight bertanda lingkaran tangan, tab **Tentang | Keahlian | Pengalaman | Filosofi** dengan indikator slider, serta tanpa scrollbar tampak); animasi geser hover pada struk dihapus agar tidak bergetar saat diklik.
+- Verifikasi: `tsc` 0 error, `eslint src` 0 error, **181 file / 1505 test PASS**. **Belum commit, belum deploy.**
+
+## [1.5.1] - 2026-12-14
+
+### Infinite Canvas — Semua CRUD Konten di Dalam Builder
+
+- **Builder Canvas kini punya dua tab utama: Kanvas | Konten.** Tab Kanvas tetap berisi editor tata letak (CardList, stage, Inspector, undo/redo, zoom, Pratinjau, Reset, Publish). Tab Konten membuka workspace baru di header yang sama.
+- **Tab Konten memusatkan seluruh CRUD konten canvas:** sidebar kiri berisi **Karya, Profil, Skills, Pengalaman, Kontak, Testimoni, Loader**. Panel admin yang sudah ada dirender langsung (dynamic import `ssr:false`) di satu scroll container (`data-lenis-prevent`) — tanpa window/portal tambahan dan tanpa nested scroll.
+- **Satu sumber CRUD.** Untuk template `infinite-canvas`, tujuh app admin lama disembunyikan (`templateScope: ['os-desktop', 'spatial-gallery', 'leafthrough']`) supaya tidak ada dua tempat edit. Template lain tidak berubah; app **Canvas** tetap `templateScope: ['infinite-canvas']`.
+- **Penyesuaian panel agar nyaman di-embed:** `AdminExperienceClient` & `AdminContactClient` menerima `hideHeader` (header tidak dobel); `AdminTestimonialClient` menggulir scroll container builder saat edit, bukan `window.scrollTo`; reset draft Canvas memakai `useConfirm()` alih-alih `window.confirm`.
+- **Bug kecil ditemukan saat smoke test & diperbaiki:** fallback `src/data/experience.json` tidak punya `id`, memicu warning React "unique key" saat placeholder panel Pengalaman tampil di builder. Enam `id` fallback ditambahkan.
+- **Bentuk toggle switch diperbaiki:** aturan global `button { min-height: 44px; min-width: 44px }` ikut memperbesar track switch 56×28 menjadi 56×44 sehingga terlihat membuat. Track visual kini dipisah ke `<span>` 56×28 di dalam tombol setinggi 44px — touch target tetap 44px, bentuk pil benar. Perbaikan yang sama diterapkan pada switch Asisten AI (44×24).
+- Tombol **Edit konten project** di Inspector tetap membuka `ProjectForm`; tab Karya menyediakan CRUD penuh (create/delete/reorder/upload).
+- Tidak ada endpoint atau tabel baru — semua memakai API panel existing; data lama tidak dihapus.
+- Verifikasi: `tsc` 0 error, `eslint src` 0 error, **181 file / 1502 test PASS** (2 test baru untuk tab Konten), targeted test tab + registry **16 PASS**.
+- Smoke test browser (dev server lokal + login owner): tab **Kanvas | Konten** tampil, ketujuh panel memuat data D1 asli (Karya, Profil, Skills, Pengalaman, Kontak, Testimoni, Loader), edit Testimoni menggulir container builder, dan **Edit konten project** dari Inspector membuka `ProjectForm`. **Belum commit, belum deploy.**
+
+## [1.5.0] - 2026-12-13
+
+### Infinite Canvas — CRUD Dirombak Menjadi Builder Editor (Draft/Publish)
+
+- **Mode admin & visitor di dalam kanvas dihapus.** Semua pengaturan (posisi, rotasi, tempelan, zoom awal, grid, pilihan karya) pindah ke **app admin baru “Canvas”** bergaya builder seperti editor Majalah/LeafThrough.
+- **Dokumen canvas draft/published/version** disimpan di `site_settings` (`infinite-canvas.layout.draft|published|version`) — tanpa tabel/endpoint baru untuk data. Autosave, Pratinjau, Publish, Reset, dan konflik versi (409) tersedia.
+- **Builder mengatur tata letak + konten:** pilih manual maksimal 10 karya, atur X/Y, rotasi, tempelan (auto/paperclip/tape/pin/none), urutan layer, zoom awal, dan grid; tombol **Edit konten project** membuka form project yang sudah ada (tanpa menduplikasi CRUD).
+- **Impor otomatis data lama:** koordinat `canvas-*`, rotasi, tempelan, dan zoom lama dibaca dari `about`, di-clamp, lalu dipakai sebagai draft awal; formasi kanonis menjadi fallback.
+- **Renderer publik hanya membaca dokumen published** (fallback kanonis bila belum pernah publish). Tidak ada lagi `useAdminAuth`, drag/rotate admin, Simpan Posisi, atau localStorage posisi di kanvas pengunjung.
+- **API baru:** `GET/PUT /api/admin/infinite-canvas`, `POST .../publish`, `POST .../reset` (auth situs + CSRF + audit + revalidate `/` & `/preview/infinite-canvas`).
+- **App admin “Canvas”** (`templateScope: ['infinite-canvas']`, `ownerVisible: true`) + panel + route `/admin/system/canvas`.
+- Catatan implementasi: pratinjau di builder memakai stage editor (bukan chrome publik penuh); data lama di `about` tidak dihapus, hanya dimigrasikan.
+- Verifikasi: `tsc` 0, `eslint src` 0, **181 file / 1499 test PASS**; renderer publik di browser: 10 kartu, tanpa UI admin/slider, 0 error.
+
+## [1.4.8] - 2026-12-13
+
+### Infinite Canvas — Soft Bounds + Zoom Awal yang Diatur Admin
+
+- **Ruang kerja berbatas lunak:** kartu tidak bisa disimpan di luar ±1200 × ±1000. Koordinat lama yang liar (mis. x≈3400) di-clamp saat load, jadi karya tidak lagi hilang dari demo.
+- **Kamera ikut berbatas:** pan/drag/zoom dijaga mengikuti sebaran kartu + margin 160 px — pengunjung tidak bisa berhenti di ruang kosong jauh dari karya. Mini-map memakai batas dunia yang sama sehingga kotak viewport selalu akurat.
+- **Zoom awal pengunjung bisa diatur admin** lewat kontrol `[−] 85% [+]` di admin bar (rentang 40%–150%). Perubahan langsung diterapkan ke kamera dan disimpan bersama tombol **Simpan Posisi** ke `about.infiniteCanvasConfig.initialZoom` — tanpa tabel/endpoint baru.
+- **Preview publik tetap membaca zoom awal**; prop `ignoreSavedPositions` hanya mengabaikan posisi kartu.
+- **Perbaikan penting:** `desktopIconPositionSchema` (`.strict()`) kini mengizinkan `rotate`, sehingga penyimpanan rotasi v1.4.7 benar-benar diterima API (sebelumnya berisiko ditolak 400).
+- **Kartu karya bergaya bingkai foto:** bingkai putih **bersudut tajam** (tanpa radius) dengan border bawah lebih tebal; judul + tipe di kiri, tahun di kanan, semuanya di dalam kartu (caption luar dihapus). Jendela foto memakai rasio asli, juga tanpa radius.
+- **Tempelan fisik otomatis & override:** tiap kartu mendapat paperclip/tape/pin dari hash `project.id` (anti-tetangga-sama, deterministik), jadi kartu baru langsung berbeda tanpa setup. Di mode admin ada tombol kecil untuk siklus **otomatis → paperclip → tape → pin → tanpa tempelan**; pilihan disimpan bersama posisi/rotasi (`attachment`) lewat Simpan Posisi.
+- **Formasi kartu tidak lagi melingkar:** sebaran default diganti menjadi acak deterministik (seed tetap) dengan rotasi 4°–12° dan jarak anti-tabrakan; area centerpiece & dock tetap kosong. Admin punya tombol **Acak** untuk mengocok ulang posisi + rotasi sebelum disimpan.
+- **Perbaikan cache lokal:** posisi admin dulu ditulis dengan key `project-1` tetapi dibaca `canvas-project-1`, sehingga cache tidak pernah terpakai.
+- Verifikasi: `tsc` 0, `eslint src` 0, **177 file / 1480 test PASS**; uji browser mode admin: zoom 85%→95%, kamera ter-clamp pada `translate(855px, 741px)` di scale 0.95, payload simpan `initialZoom: 0.95`, tombol Acak mengubah formasi, bingkai putih + 3 gaya tempelan tampil campur, override tersimpan `attachment: 'tape'`, 0 error console.
+
+## [1.4.7] - 2026-12-13
+
+### Infinite Canvas — Rotasi Bebas Kartu Karya (Mode Admin)
+
+- **Gagang rotasi per kartu** di mode admin (pojok kiri-atas, ikon ↻). Drag memutar kartu mengelilingi pusatnya, bebas 360°; **Shift** = snap 15°.
+- **Bisa keyboard tanpa drag:** fokus gagang, `ArrowLeft/ArrowRight` = ±5° (Shift ±15°), `Home` = 0°; elemen memakai `role="slider"` + `aria-valuenow/min/max`.
+- **Sudut ikut tersimpan** bersama posisi (`canvas-<id>` → `{x, y, rotate}`) lewat jalur `about.desktopPreferences.iconPositions` yang sudah ada — tanpa tabel/endpoint baru. Data lama tanpa `rotate` tetap valid dan memakai rotasi formasi default.
+- **Umpan balik:** badge derajat muncul saat memutar; admin bar menjelaskan "tarik kartu = posisi · gagang ↻ = rotasi".
+- Mode visitor tidak menampilkan gagang; rotasi hasil simpan tetap tampil.
+- Verifikasi: `tsc` 0, `eslint src` 0, **175 file / 1464 test PASS**; uji browser mode admin (sesi disimulasikan): rotasi drag 2° → −27°, kartu ber-transform rotasi, payload simpan berisi `rotate: -27`, 0 error console.
+
+## [1.4.6] - 2026-12-13
+
+### Infinite Canvas Demo Polish — Identitas, Caption, Peta Mini & Dock Ikon
+
+- **Demo tidak lagi tampak kosong.** Preview publik kini memakai formasi kanonis; sebelumnya koordinat kartu tersimpan di D1 (x ≈ 3400) membuat hanya 1–3 karya masuk viewport. Site klien tetap menghormati posisi tersimpan.
+- **Kartu benar-benar terpusat pada koordinatnya** — inline `rotate(...)` dulu menimpa kelas `-translate-*` sehingga semua kartu bergeser setengah ukuran.
+- **Identitas di pusat kanvas:** nama, peran, dan status ketersediaan mengisi ruang kosong; ada state jujur saat belum ada karya.
+- **Kartu galeri:** caption judul + tipe selalu terlihat (tidak bergantung hover), shadow/hairline, lift 2 px saat hover, skeleton loading netral, dan fallback "Media tidak tersedia".
+- **Peta mini kanvas** di pojok: posisi 10 karya + kotak viewport, setiap titik bisa diklik/diketik untuk melompat (target 24 px).
+- **Dock jadi ikon glyph** dengan tooltip hover/focus, target 44 px, `aria-pressed`, dan focus ring — tetap terbaca pembaca layar.
+- **Drawer kiri & slide-over:** semantik `role="dialog"` + `aria-modal`, focus trap, scroll lock, backdrop inert; hero gradient WhatsApp dan kotak ikon berwarna dihapus.
+- **Responsif mobile:** language switch tidak lagi tertutup pill zoom; mini-map dan hint tidak lagi menimpa dock.
+- **Bug kelas Tailwind:** `border-neutral-250` (border hilang), `top-18`, `w-76/w-84`, `backdrop-blur-xs`, `transition-transform.5` diperbaiki.
+- Verifikasi: `tsc` 0 error, `eslint src` 0 error, **175 file / 1462 test PASS**, screenshot Playwright desktop 1440×900 + mobile 390×844.
+
 ## [1.4.5] - 2026-12-11
 
 ### Hero Demo Live: Hanya Tombol ✕ yang Menutup

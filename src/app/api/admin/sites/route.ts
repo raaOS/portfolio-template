@@ -307,7 +307,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error('[API Admin Sites GET] Error:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to load sites' },
+      { error: 'Failed to load sites' },
       { status: 500 }
     );
   }
@@ -372,7 +372,7 @@ export async function POST(request: NextRequest) {
     if (mutationResponse) return mutationResponse;
 
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to create site' },
+      { error: 'Failed to create site' },
       { status: 500 }
     );
   }
@@ -484,7 +484,7 @@ export async function PUT(request: NextRequest) {
     if (mutationResponse) return mutationResponse;
 
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to update site' },
+      { error: 'Failed to update site' },
       { status: 500 }
     );
   }
@@ -543,6 +543,11 @@ export async function DELETE(request: NextRequest) {
 
     const deleteTables = [
       'site_quota_overrides',
+      'site_template_entitlements',
+      'site_settings',
+      'site_custom_domains',
+      'site_analytics',
+      'site_users',
       'media_assets',
       'project_narratives',
       'submissions',
@@ -589,7 +594,7 @@ export async function DELETE(request: NextRequest) {
       metadata: { error: summarizeError(error) },
     });
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to delete site' },
+      { error: 'Failed to delete site' },
       { status: 500 }
     );
   }

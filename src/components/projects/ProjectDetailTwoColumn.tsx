@@ -200,6 +200,7 @@ export default function ProjectDetailTwoColumn({
                 onShare={handleProjectShare}
                 onTranslate={translateAll}
                 onScrollToComments={handleScrollToComments}
+                title={displayProject.title}
                 orientation="vertical"
                 projectSlug={project.slug}
               />
@@ -228,7 +229,9 @@ export default function ProjectDetailTwoColumn({
                     )}
                   </div>
                   <button
+                    type="button"
                     onClick={() => setIsCommentsOpen(false)}
+                    aria-label={isEnglish ? 'Close reviews' : 'Tutup ulasan'}
                     className="flex h-7 w-7 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800 dark:hover:text-gray-200"
                   >
                     <svg
@@ -371,6 +374,7 @@ export default function ProjectDetailTwoColumn({
                       onShare={handleProjectShare}
                       onTranslate={translateAll}
                       onScrollToComments={handleScrollToComments}
+                      title={displayProject.title}
                       orientation="vertical"
                       projectSlug={project.slug}
                     />
@@ -401,7 +405,9 @@ export default function ProjectDetailTwoColumn({
                           )}
                         </div>
                         <button
+                          type="button"
                           onClick={() => setIsCommentsOpen(false)}
+                          aria-label={isEnglish ? 'Close reviews' : 'Tutup ulasan'}
                           className="flex h-7 w-7 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800 dark:hover:text-gray-200"
                         >
                           <svg

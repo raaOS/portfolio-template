@@ -8,6 +8,8 @@ import {
   SiteContextError,
   stripSiteContext,
 } from '@/lib/admin/siteRequestContext';
+import { getAdminSiteContext, ProjectQuotaError } from '@/lib/admin/projectSiteContext';
+import { enforceSiteStorageQuota } from '@/lib/product/siteStorageUsage';
 
 
 /**
@@ -35,7 +37,11 @@ import {
  */
 
 const ALLOWED_FOLDERS = new Set(['wallpapers']);
-const ALLOWED_EXTENSIONS = new Set(['mp4', 'webm', 'mov']);
+const ALLOWED_VIDEO_TYPES = new Map([
+  ['video/mp4', 'mp4'],
+  ['video/webm', 'webm'],
+  ['video/quicktime', 'mov'],
+]);
 // Match dengan `MAX_WALLPAPER_FILE_SIZE` di
 // `WallpaperManager.tsx` dan `MAX_CLIENT_COMPRESS_SIZE` di
 // `BackgroundUploadContext.tsx`. Ceiling 60 MB:
@@ -86,7 +92,7 @@ export async function POST(req: NextRequest) {
     const payload = stripSiteContext(body) as PresignRequestBody;
     const folder = payload.folder ?? '';
     const filename = payload.filename ?? '';
-    const contentType = payload.contentType ?? '';
+    const contentType = (payload.contentType ?? '').trim().toLowerCase();
     const size = Number(payload.size ?? 0);
 
     if (!ALLOWED_FOLDERS.has(folder)) {
@@ -98,10 +104,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!contentType.startsWith('video/')) {
+    const mappedExt = ALLOWED_VIDEO_TYPES.get(contentType);
+    if (!mappedExt) {
       return NextResponse.json(
         {
-          error: 'Direct upload hanya untuk video',
+          error: 'Direct upload hanya untuk video (MP4, WebM, atau QuickTime)',
         },
         { status: 400 }
       );
@@ -116,8 +123,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const sourceExt = (filename.split('.').pop() || 'mp4').toLowerCase();
-    const ext = ALLOWED_EXTENSIONS.has(sourceExt) ? sourceExt : 'mp4';
+    if (siteId !== 'default-site') {
+      const site = await getAdminSiteContext(siteId);
+      if (site.status !== 'active') {
+        throw new ProjectQuotaError('Site is not active', 'SITE_INACTIVE', {
+          siteId: site.siteId,
+          status: site.status,
+        });
+      }
+      await enforceSiteStorageQuota(site.siteId, size, site.quota);
+    }
+
+    const ext = mappedExt;
     const base = sanitizeBaseName(filename || 'wallpaper');
     const key =
       siteId === 'default-site'
@@ -144,10 +161,16 @@ export async function POST(req: NextRequest) {
     if (e instanceof SiteContextError) {
       return NextResponse.json({ error: e.message }, { status: e.status });
     }
+    if (e instanceof ProjectQuotaError) {
+      return NextResponse.json(
+        { error: e.message, errorCode: e.errorCode, details: e.details },
+        { status: e.errorCode === 'SITE_NOT_FOUND' ? 404 : 403 }
+      );
+    }
     console.error('Presign error:', e);
     return NextResponse.json(
       {
-        error: e instanceof Error ? e.message : 'Failed to issue presigned URL',
+        error: 'Failed to issue presigned URL',
       },
       { status: 500 }
     );

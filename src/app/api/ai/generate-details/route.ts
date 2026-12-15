@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getGoogleAiApiKey, getOpenRouterApiKey, guardAdminAiRequest } from '../_shared';
+import { z } from 'zod';
+import {
+  getGoogleAiApiKey,
+  getOpenRouterApiKey,
+  getResolvedAiConfigForRequest,
+  guardAdminAiRequest,
+} from '../_shared';
 import { createHash } from 'node:crypto';
 import { CacheManager } from '@/lib/cache/CacheManager';
 import { deleteD1Value, getD1Value, isD1Configured, setD1Value } from '@/lib/cloudflareD1';
@@ -103,20 +109,28 @@ async function writeCachedDetails(cacheKey: string, data: Record<string, unknown
   }
 }
 
-interface GenerateDetailsRequest {
-  imageUrl?: string;
-  imageBase64?: string;
-  style?: string;
-  maxTitleWords?: number;
-  sentenceCount?: number;
-}
+const generateDetailsSchema = z.object({
+  imageUrl: z.string().trim().max(2048).optional(),
+  imageBase64: z.string().max(MAX_BASE64_CHARS + 256).optional(),
+  style: z.string().trim().min(1).max(100).default('estetik'),
+  maxTitleWords: z.coerce.number().int().min(1).max(20).default(5),
+  sentenceCount: z.coerce.number().int().min(1).max(10).default(2),
+});
 
 export async function POST(req: NextRequest) {
   const guardResponse = await guardAdminAiRequest(req, 'ai_details');
   if (guardResponse) return guardResponse;
 
-  const googleAiApiKey = getGoogleAiApiKey();
-  const openRouterApiKey = getOpenRouterApiKey();
+  const aiConfig = await getResolvedAiConfigForRequest(req);
+  const googleAiApiKey =
+    aiConfig?.enabled && aiConfig.provider === 'gemini' && aiConfig.apiKey
+      ? aiConfig.apiKey
+      : getGoogleAiApiKey();
+  const openRouterApiKey =
+    aiConfig?.enabled && aiConfig.provider === 'openrouter' && aiConfig.apiKey
+      ? aiConfig.apiKey
+      : getOpenRouterApiKey();
+
   if (!googleAiApiKey && !openRouterApiKey) {
     return NextResponse.json(
       { error: 'AI provider not configured. Set AI_PROVIDER and AI_API_KEY.' },
@@ -125,13 +139,18 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const {
-      imageUrl,
-      imageBase64,
-      style = 'estetik',
-      maxTitleWords = 5,
-      sentenceCount = 2,
-    } = (await req.json()) as GenerateDetailsRequest;
+    const rawBody = await req.json().catch(() => null);
+    if (!rawBody || typeof rawBody !== 'object') {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
+    const parsedBody = generateDetailsSchema.safeParse(rawBody);
+    if (!parsedBody.success) {
+      return NextResponse.json(
+        { error: 'Invalid request payload', details: parsedBody.error.flatten() },
+        { status: 400 }
+      );
+    }
+    const { imageUrl, imageBase64, style, maxTitleWords, sentenceCount } = parsedBody.data;
 
     if (!imageUrl && !imageBase64) {
       return NextResponse.json({ error: 'Image URL or Base64 is required' }, { status: 400 });
@@ -239,14 +258,14 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(parsed);
   } catch (error: unknown) {
-    if (error instanceof Error && error.name === 'AbortError') {
+    if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
       return NextResponse.json(
         { error: 'AI request timed out. Please try again.' },
         { status: 504 }
       );
     }
     console.error('AI Generate Error:', error);
-    const errorMsg = error instanceof Error ? error.message : 'Internal Server Error';
-    return NextResponse.json({ error: errorMsg }, { status: 500 });
+
+    return NextResponse.json({ error: 'Failed to generate project details' }, { status: 500 });
   }
 }

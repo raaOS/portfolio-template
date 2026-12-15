@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { useGeolocation, useAdminLogin } from '../_hooks';
-import { LocationStatusPanel, LoginForm, HelpModal } from '../_components';
+import { useAdminLogin } from '../_hooks';
+import { LoginForm } from '../_components';
 import dynamic from 'next/dynamic';
+import type { LottieRefCurrentProps } from 'lottie-react';
 import { useReducedMotion } from 'motion/react';
 
 const Lottie = dynamic(() => import('lottie-react'), { ssr: false });
@@ -11,13 +12,13 @@ const Lottie = dynamic(() => import('lottie-react'), { ssr: false });
 function LoginEyeIcon() {
   const [animationData, setAnimationData] = useState<unknown>(null);
   const prefersReducedMotion = useReducedMotion();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const lottieRef = useRef<any>(null);
+  const lottieRef = useRef<LottieRefCurrentProps | null>(null);
 
   useEffect(() => {
-    const instance = lottieRef.current;
     return () => {
-      instance?.destroy?.();
+      // Lottie dimuat async via next/dynamic + fetch, jadi ref baru terisi setelah mount.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      lottieRef.current?.destroy?.();
     };
   }, []);
 
@@ -71,63 +72,43 @@ function LoginEyeIcon() {
 }
 
 export default function AdminLoginClient() {
-  const [showHelpModal, setShowHelpModal] = useState(false);
-
   const {
-    location,
-    status: locationStatus,
-    error: locationError,
-    isEnabled,
-    requestLocation,
-    formatAccuracy,
-    refreshPage,
-  } = useGeolocation();
-
-  const { email, setEmail, password, setPassword, showPassword, setShowPassword, loading, error, handleSubmit } =
-    useAdminLogin(location);
+    email,
+    setEmail,
+    password,
+    setPassword,
+    showPassword,
+    setShowPassword,
+    loading,
+    error,
+    passwordResetEnabled,
+    handleSubmit,
+  } = useAdminLogin();
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
       <div className="w-full max-w-md space-y-8">
         <div className="text-center">
           <LoginEyeIcon />
-          <h2 className="mt-2 text-center text-3xl font-extrabold text-gray-900">Admin Login</h2>
+          <h2 className="mt-2 text-center text-3xl font-extrabold text-gray-900">Login Admin</h2>
           <p className="mt-2 text-center text-sm text-gray-600">
-            Enter your admin password to access the dashboard
+            Masuk dengan email dan password admin Anda
           </p>
         </div>
 
-        {/* Location Status Indicator */}
-        <LocationStatusPanel
-          status={locationStatus}
-          location={location}
-          error={locationError}
-          formatAccuracy={formatAccuracy}
-          onRetry={() => {
-            // Clear error and retry
-            requestLocation();
-          }}
-          onRefresh={refreshPage}
-          onShowHelp={() => setShowHelpModal(true)}
-        />
-
-        {/* Login Form */}
         <LoginForm
           email={email}
           password={password}
           showPassword={showPassword}
           loading={loading}
           error={error}
-          isEnabled={isEnabled}
+          passwordResetEnabled={passwordResetEnabled}
           onEmailChange={setEmail}
           onPasswordChange={setPassword}
           onTogglePassword={() => setShowPassword(!showPassword)}
           onSubmit={handleSubmit}
         />
       </div>
-
-      {/* Help Modal */}
-      <HelpModal isOpen={showHelpModal} onClose={() => setShowHelpModal(false)} />
     </div>
   );
 }

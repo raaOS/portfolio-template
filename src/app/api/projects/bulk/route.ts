@@ -1,24 +1,50 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { validateAdminRequest } from '@/lib/auth';
+import { z } from 'zod';
+import { validateSiteMutationRequest } from '@/lib/admin/siteMutationAuth';
 import { projectSqlService } from '@/lib/services/project/projectSqlService';
 import { resolveProjectSiteId } from '@/lib/admin/projectSiteContext';
 import { revalidateSiteProjectPaths } from '@/lib/admin/siteRequestContext';
 
+const bulkProjectSchema = z.object({
+  action: z.enum(['delete', 'publish', 'draft', 'reorder'], {
+    error: 'Invalid action',
+  }),
+  ids: z
+    .array(z.string().min(1))
+    .min(1, 'No project IDs provided')
+    .max(200, 'Too many project IDs (max 200)'),
+});
+
 export async function POST(request: NextRequest) {
   try {
-    if (!(await validateAdminRequest(request))) {
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 });
+    }
+
+    const siteId = resolveProjectSiteId(
+      request,
+      typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : undefined
+    );
+
+    if (!(await validateSiteMutationRequest(request, siteId))) {
       return NextResponse.json({ error: 'Unauthorized or invalid CSRF token' }, { status: 401 });
     }
 
-    const body = await request.json();
-    const { action, ids } = body;
-    const siteId = resolveProjectSiteId(request, body);
-
-    if (!ids || !Array.isArray(ids) || ids.length === 0) {
-      return NextResponse.json({ error: 'No project IDs provided' }, { status: 400 });
+    const parsed = bulkProjectSchema.safeParse(body);
+    if (!parsed.success) {
+      const firstError = parsed.error.issues[0]?.message || 'Invalid bulk payload';
+      const idsIssue = parsed.error.issues.find((i) => i.path[0] === 'ids');
+      return NextResponse.json(
+        { error: idsIssue ? 'No project IDs provided' : firstError },
+        { status: 400 }
+      );
     }
 
+    const { action, ids } = parsed.data;
     let success = false;
 
     if (action === 'delete') {
@@ -30,8 +56,6 @@ export async function POST(request: NextRequest) {
       });
     } else if (action === 'reorder') {
       success = await projectSqlService.bulkUpdateProjectsSql(siteId, { ids, reorder: true });
-    } else {
-      return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
     }
 
     if (!success) {

@@ -348,5 +348,13 @@ describe('/api/explorer', () => {
 
       expect(response.status).toBe(404);
     });
+
+    it('rejects invalid node id format with 400', async () => {
+      validateAdminRequestMock.mockResolvedValue(true);
+      const request = new NextRequest('http://localhost/api/explorer?id=../bad');
+      const response = await DELETE(request);
+      expect(response.status).toBe(400);
+      expect(explorerServiceMock.deleteNode).not.toHaveBeenCalled();
+    });
   });
 });

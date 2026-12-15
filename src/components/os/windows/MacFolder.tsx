@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
+import type { LottieRefCurrentProps } from 'lottie-react';
 import { useReducedMotion } from 'motion/react';
 
 const Lottie = dynamic(() => import('lottie-react'), { ssr: false });
@@ -63,13 +64,13 @@ const MacFolder = ({
 
   const [logoAnimationData, setLogoAnimationData] = useState<unknown>(null);
   const prefersReducedMotion = useReducedMotion();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const lottieRef = useRef<any>(null);
+  const lottieRef = useRef<LottieRefCurrentProps | null>(null);
 
   useEffect(() => {
-    const instance = lottieRef.current;
     return () => {
-      instance?.destroy?.();
+      // Lottie dimuat async via next/dynamic + fetch, jadi ref baru terisi setelah mount.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      lottieRef.current?.destroy?.();
     };
   }, []);
 

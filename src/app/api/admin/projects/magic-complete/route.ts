@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateGenZComments, generateViralMetrics } from '@/lib/magic';
 import type { Comment } from '@/lib/magic';
-import { validateAdminRequest } from '@/lib/auth';
-import { getGoogleAiApiKey, getOpenRouterApiKey } from '../../../ai/_shared';
+import {
+  getResolvedAiConfigForRequest,
+  guardAdminAiRequest,
+} from '../../../ai/_shared';
+import { callUniversalAiCompletion, type SiteAiConfig } from '@/lib/services/aiGatewayService';
 import {
   fetchLocalMediaAsBase64,
   fetchRemoteMediaAsBase64,
@@ -19,14 +22,22 @@ async function generateAiCommentsWithFallback(params: {
   cover?: string;
   imageBase64?: string;
   reqUrl: string;
+  aiConfig: SiteAiConfig | null;
 }): Promise<Comment[]> {
-  const googleAiApiKey = getGoogleAiApiKey();
-  const openRouterApiKey = getOpenRouterApiKey();
-
-  if (!googleAiApiKey && !openRouterApiKey) {
-    console.log('[AI Comments] No API keys configured. Using local mock generator.');
+  if (
+    process.env.FEATURE_AI === 'false' ||
+    !params.aiConfig ||
+    !params.aiConfig.enabled ||
+    !params.aiConfig.apiKey
+  ) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.log('[AI Comments] AI disabled or not configured. Using local mock generator.');
+    }
     return generateGenZComments(params.slug, params.count, params.tone, params.reply);
   }
+
+  const googleAiApiKey = params.aiConfig.provider === 'gemini' ? params.aiConfig.apiKey : '';
+  const openRouterApiKey = params.aiConfig.provider === 'openrouter' ? params.aiConfig.apiKey : '';
 
   try {
     // 1. Process cover image/video if available
@@ -157,7 +168,9 @@ async function generateAiCommentsWithFallback(params: {
             const candidateText = data.candidates?.[0]?.content?.parts?.[0]?.text;
             text = typeof candidateText === 'string' ? candidateText : '';
             if (text) {
-              console.log(`[AI Comments] Comments generated via Google AI ${model}`);
+              if (process.env.NODE_ENV !== 'production') {
+                console.log(`[AI Comments] Comments generated via Google AI ${model}`);
+              }
               break;
             }
           } else {
@@ -220,7 +233,9 @@ async function generateAiCommentsWithFallback(params: {
           const content = data.choices?.[0]?.message?.content;
           text = typeof content === 'string' ? content : '';
           if (text) {
-            console.log('[AI Comments] Comments generated via OpenRouter');
+            if (process.env.NODE_ENV !== 'production') {
+              console.log('[AI Comments] Comments generated via OpenRouter');
+            }
           }
         }
       } catch (err) {
@@ -228,6 +243,18 @@ async function generateAiCommentsWithFallback(params: {
       } finally {
         clearTimeout(timeoutId);
       }
+    }
+
+    // Fallback to other configured universal providers (OpenAI, Groq, Custom)
+    if (!text && !googleAiApiKey && !openRouterApiKey) {
+      const universalResult = await callUniversalAiCompletion({
+        configOverride: params.aiConfig,
+        messages: [{ role: 'user', content: prompt }],
+        jsonMode: true,
+        temperature: 0.5,
+        maxTokens: 1200,
+      });
+      text = universalResult.content;
     }
 
     if (!text) {
@@ -312,9 +339,10 @@ async function generateAiCommentsWithFallback(params: {
 }
 
 export async function POST(req: NextRequest) {
-  if (!(await validateAdminRequest(req))) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = await guardAdminAiRequest(req, 'ai_magic_complete', {
+    allowWhenAiDisabled: true,
+  });
+  if (denied) return denied;
 
   try {
     const {
@@ -343,6 +371,9 @@ export async function POST(req: NextRequest) {
     const finalCommentCount = typeof commentCount === 'number' ? commentCount : 5;
     const finalReply = typeof reply === 'boolean' ? reply : true;
 
+    const aiConfig =
+      process.env.FEATURE_AI === 'false' ? null : await getResolvedAiConfigForRequest(req);
+
     // Generate context-aware AI comments (or fall back to mock comments)
     const newComments = await generateAiCommentsWithFallback({
       slug: commentSlug,
@@ -354,6 +385,7 @@ export async function POST(req: NextRequest) {
       cover,
       imageBase64,
       reqUrl: req.url,
+      aiConfig,
     });
 
     return NextResponse.json({

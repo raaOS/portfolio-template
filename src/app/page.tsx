@@ -18,6 +18,7 @@ import InfiniteCanvasRenderer from '@/components/templates/infinite-canvas/Infin
 import SpatialGalleryRenderer from '@/components/templates/spatial-gallery/SpatialGalleryRenderer';
 import HomepageLoaderGate from '@/components/shared/HomepageLoaderGate';
 import { getPublishedMagazineSafe } from '@/lib/services/magazineLayoutService';
+import { getPublishedCanvasSafe } from '@/lib/services/infiniteCanvasLayoutService';
 
 export const revalidate = 60;
 
@@ -127,9 +128,16 @@ export default async function Home() {
   // Loader mati → flag false → boot native berjalan seperti biasa.
   const suppressBoot = loaderConfig?.enabled === true;
 
+  const publishedCanvas =
+    activeTemplateKey === 'infinite-canvas' ? await getPublishedCanvasSafe(SITE_ID) : null;
+
   const renderer =
     activeTemplateKey === 'infinite-canvas' ? (
-      <InfiniteCanvasRenderer data={templateData} suppressIntro={suppressIntro} />
+      <InfiniteCanvasRenderer
+        data={templateData}
+        doc={publishedCanvas}
+        suppressIntro={suppressIntro}
+      />
     ) : activeTemplateKey === 'spatial-gallery' ? (
       <SpatialGalleryRenderer data={templateData} suppressIntro={suppressIntro} />
     ) : (

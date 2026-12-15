@@ -33,10 +33,15 @@ import {
   listR2ObjectKeys,
 } from '../../src/lib/r2Storage';
 import { extractStoragePath } from '../../src/lib/urlResolver';
-import { projectService } from '../../src/lib/services/projectService';
+import { projectSqlService } from '../../src/lib/services/project/projectSqlService';
 import { extractProjectAssets } from '../../src/lib/services/project/projectStorage';
+import { expandKnownVideoSidecars, readArgValue } from './backup-common';
 
-const PREFIX = 'assets/projects/';
+const TARGET_SITE_ID = readArgValue(process.argv.slice(2), '--site-id')?.trim() || 'default-site';
+const PREFIX =
+  TARGET_SITE_ID !== 'default-site'
+    ? `sites/${TARGET_SITE_ID}/projects/`
+    : 'assets/projects/';
 
 interface ReportRow {
   key: string;
@@ -70,7 +75,7 @@ async function audit(): Promise<AuditResult> {
     );
   }
 
-  const { projects } = await projectService.getProjects(undefined, true);
+  const { projects } = await projectSqlService.getProjectsSql(TARGET_SITE_ID);
 
   const referencedKeys = new Set<string>();
   const refByProject: Array<{ id: string; slug?: string; url: string; key: string }> = [];
@@ -84,20 +89,8 @@ async function audit(): Promise<AuditResult> {
       referencedKeys.add(key);
       refByProject.push({ id: p.id, slug: p.slug, url, key });
 
-      // For video assets the upload pipeline also writes side-car
-      // files with predictable names. Poster bisa `.jpg` (server
-      // ffmpeg → mjpeg) atau `.webp` (server sharp transcode dari
-      // client-captured JPG di flow direct-to-R2). Preview clip
-      // (`<base>-preview.mp4`) hanya muncul kalau pipeline tidak
-      // skipPreview. Track semua varian yang mungkin sebagai
-      // referenced supaya cleanup tidak menghapus side-car yang
-      // beneran terpakai.
-      const videoMatch = key.match(/^(.*)\.(mp4|webm|mov)$/i);
-      if (videoMatch) {
-        const base = videoMatch[1];
-        referencedKeys.add(`${base}-preview.mp4`);
-        referencedKeys.add(`${base}.jpg`);
-        referencedKeys.add(`${base}.webp`);
+      for (const sidecar of expandKnownVideoSidecars(key)) {
+        referencedKeys.add(sidecar);
       }
     }
   }

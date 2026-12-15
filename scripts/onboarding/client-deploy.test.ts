@@ -14,11 +14,14 @@ import {
   buildClientEnvPlan,
   clientUrls,
   collectOwnerBlankKeys,
+  deployClient,
+  ensureClientFfmpegAssets,
   ensureR2Bucket,
   isSafeCustomerSlug,
   readOwnerEnvKeys,
   renderHandoverNote,
   rewriteNextEnvFile,
+  upsertConfigEnv,
   verifySiteLiveness,
   workersDevUrl,
   writeWranglerClientConfig,
@@ -544,5 +547,437 @@ describe('workersDevUrl (cadangan health-check Status Board)', () => {
     expect(workersDevUrl({ CUSTOMER_SLUG: 'andi' })).toBe('https://andi.workers.dev');
     expect(workersDevUrl({}, 'andi')).toBe('https://andi.workers.dev');
     expect(workersDevUrl({})).toBe('');
+  });
+});
+
+describe('deployClient r2Pending flag (T-023)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('mengembalikan r2Pending=true saat R2_PENDING=true dan Cloudflare masih 10042', async () => {
+    const root = makeOwnerRoot('STOREFRONT=true\n');
+    const archiveDir = path.join(root, 'arsip-klien', '20261216_uji-r2');
+    mkdirSync(archiveDir, { recursive: true });
+    const configPath = path.join(archiveDir, 'config.env');
+    writeFileSync(
+      configPath,
+      [
+        'CUSTOMER_NAME="Uji R2"',
+        'CUSTOMER_SLUG="uji-r2"',
+        'WORKERS_SUBDOMAIN="acct"',
+        'CLOUDFLARE_ACCOUNT_ID="acc-123"',
+        'CLOUDFLARE_API_TOKEN="tok-123"',
+        'CLOUDFLARE_D1_DATABASE_ID="db-123"',
+        'CLOUDFLARE_D1_API_TOKEN="d1-tok"',
+        'CLOUDFLARE_R2_BUCKET="media-uji-r2"',
+        'CLOUDFLARE_KV_INC_NAMESPACE_ID="kv-inc"',
+        'CLOUDFLARE_KV_TAG_NAMESPACE_ID="kv-tag"',
+        'JWT_SECRET="jwt-secret-12345"',
+        'PASSWORD_SALT="salt-12345"',
+        'R2_PENDING="true"',
+      ].join('\n'),
+      'utf8'
+    );
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (input: string) => {
+        if (input.includes('/r2/buckets')) {
+          return {
+            status: 400,
+            ok: false,
+            json: async () => ({
+              success: false,
+              errors: [{ code: 10042, message: 'Please enable R2' }],
+            }),
+          };
+        }
+        if (input.includes('/api/health')) {
+          return {
+            status: 200,
+            ok: true,
+            json: async () => ({ status: 'ok', database: 'connected' }),
+            text: async () => '{"status":"ok"}',
+          };
+        }
+        return {
+          status: 200,
+          ok: true,
+          json: async () => ({ success: true, result: {} }),
+          text: async () => 'ok',
+        };
+      })
+    );
+
+    const outcome = await deployClient({
+      rootDir: root,
+      configPath,
+      dryRun: false,
+      run: async (cmd) => {
+        if (cmd === 'npm') {
+          mkdirSync(path.join(root, '.open-next', 'cloudflare'), { recursive: true });
+          writeFileSync(
+            path.join(root, '.open-next', 'cloudflare', 'next-env.mjs'),
+            'export const production = {"STOREFRONT":"true"};\n',
+            'utf8'
+          );
+          return { code: 0, output: 'built' };
+        }
+        return { code: 0, output: 'https://uji-r2.acct.workers.dev' };
+      },
+      onLog: () => {},
+    });
+
+    expect(outcome.ok).toBe(true);
+    expect(outcome.r2Pending).toBe(true);
+    expect(readFileSync(configPath, 'utf8')).toContain('R2_PENDING="true"');
+  });
+
+  it('mengembalikan r2Pending=false saat R2_PENDING=true namun R2 sudah aktif', async () => {
+    const root = makeOwnerRoot('STOREFRONT=true\n');
+    const archiveDir = path.join(root, 'arsip-klien', '20261216_uji-r2-ok');
+    mkdirSync(archiveDir, { recursive: true });
+    const configPath = path.join(archiveDir, 'config.env');
+    writeFileSync(
+      configPath,
+      [
+        'CUSTOMER_NAME="Uji R2 Ok"',
+        'CUSTOMER_SLUG="uji-r2-ok"',
+        'WORKERS_SUBDOMAIN="acct"',
+        'CLOUDFLARE_ACCOUNT_ID="acc-123"',
+        'CLOUDFLARE_API_TOKEN="tok-123"',
+        'CLOUDFLARE_D1_DATABASE_ID="db-123"',
+        'CLOUDFLARE_D1_API_TOKEN="d1-tok"',
+        'CLOUDFLARE_R2_BUCKET="media-uji-r2-ok"',
+        'CLOUDFLARE_KV_INC_NAMESPACE_ID="kv-inc"',
+        'CLOUDFLARE_KV_TAG_NAMESPACE_ID="kv-tag"',
+        'JWT_SECRET="jwt-secret-12345"',
+        'PASSWORD_SALT="salt-12345"',
+        'R2_PENDING="true"',
+      ].join('\n'),
+      'utf8'
+    );
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (input: string) => {
+        if (input.includes('/api/health')) {
+          return {
+            status: 200,
+            ok: true,
+            json: async () => ({ status: 'ok', database: 'connected' }),
+            text: async () => '{"status":"ok"}',
+          };
+        }
+        return {
+          status: 200,
+          ok: true,
+          json: async () => ({ success: true, result: { name: 'media-uji-r2-ok' } }),
+          text: async () => 'ok',
+        };
+      })
+    );
+
+    const outcome = await deployClient({
+      rootDir: root,
+      configPath,
+      dryRun: false,
+      run: async (cmd) => {
+        if (cmd === 'npm') {
+          mkdirSync(path.join(root, '.open-next', 'cloudflare'), { recursive: true });
+          writeFileSync(
+            path.join(root, '.open-next', 'cloudflare', 'next-env.mjs'),
+            'export const production = {"STOREFRONT":"true"};\n',
+            'utf8'
+          );
+          return { code: 0, output: 'built' };
+        }
+        return { code: 0, output: 'https://uji-r2-ok.acct.workers.dev' };
+      },
+      onLog: () => {},
+    });
+
+    expect(outcome.ok).toBe(true);
+    expect(outcome.r2Pending).toBe(false);
+  });
+});
+
+describe('upsertConfigEnv (T-040: format kutip ganda config.env)', () => {
+  it('menulis ACTIVE_TEMPLATE_KEY dengan kutip ganda tanpa menghapus baris lain', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'upsert-cfg-'));
+    tempDirs.push(dir);
+    const envPath = path.join(dir, 'config.env');
+    writeFileSync(
+      envPath,
+      '# header\nCUSTOMER_SLUG="budi"\nACTIVE_TEMPLATE_KEY=os-desktop\nWEBSITE_URL="https://budi.workers.dev"\n',
+      'utf8'
+    );
+
+    upsertConfigEnv(envPath, {
+      ACTIVE_TEMPLATE_KEY: 'leafthrough',
+      CUSTOM_DOMAIN: 'budi.com',
+    });
+
+    const content = readFileSync(envPath, 'utf8');
+    expect(content).toContain('# header');
+    expect(content).toContain('CUSTOMER_SLUG="budi"');
+    expect(content).toContain('ACTIVE_TEMPLATE_KEY="leafthrough"');
+    expect(content).not.toContain('ACTIVE_TEMPLATE_KEY=os-desktop');
+    expect(content).toContain('CUSTOM_DOMAIN="budi.com"');
+  });
+});
+
+describe('ensureClientFfmpegAssets & integrasi deployClient (T-025)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function makeFfmpegRoot(files: string[] = ['ffmpeg-core.js', 'ffmpeg-core.wasm']): string {
+    const root = makeOwnerRoot('STOREFRONT=true\n');
+    const ffmpegDir = path.join(root, 'public', 'ffmpeg');
+    mkdirSync(ffmpegDir, { recursive: true });
+    for (const file of files) {
+      writeFileSync(path.join(ffmpegDir, file), `stub-${file}`, 'utf8');
+    }
+    return root;
+  }
+
+  function makeClientConfig(
+    root: string,
+    slug: string,
+    extraLines: string[] = []
+  ): string {
+    const archiveDir = path.join(root, 'arsip-klien', `20261216_${slug}`);
+    mkdirSync(archiveDir, { recursive: true });
+    const configPath = path.join(archiveDir, 'config.env');
+    writeFileSync(
+      configPath,
+      [
+        `CUSTOMER_NAME="Klien ${slug}"`,
+        `CUSTOMER_SLUG="${slug}"`,
+        'WORKERS_SUBDOMAIN="acct"',
+        'CLOUDFLARE_ACCOUNT_ID="acc-123"',
+        'CLOUDFLARE_API_TOKEN="tok-123"',
+        'CLOUDFLARE_D1_DATABASE_ID="db-123"',
+        'CLOUDFLARE_D1_API_TOKEN="d1-tok"',
+        `CLOUDFLARE_R2_BUCKET="media-${slug}"`,
+        'CLOUDFLARE_KV_INC_NAMESPACE_ID="kv-inc"',
+        'CLOUDFLARE_KV_TAG_NAMESPACE_ID="kv-tag"',
+        'JWT_SECRET="jwt-secret-12345"',
+        'PASSWORD_SALT="salt-12345"',
+        ...extraLines,
+      ].join('\n'),
+      'utf8'
+    );
+    return configPath;
+  }
+
+  it('mengunggah ffmpeg-core.js dan ffmpeg-core.wasm ke bucket R2 klien dan menyimpan FFMPEG_ASSETS_UPLOADED', async () => {
+    const root = makeFfmpegRoot();
+    const configPath = makeClientConfig(root, 'uji-ffmpeg');
+    const runMock = vi.fn().mockImplementation(async (cmd: string) => {
+      if (cmd === 'npm') {
+        mkdirSync(path.join(root, '.open-next', 'cloudflare'), { recursive: true });
+        writeFileSync(
+          path.join(root, '.open-next', 'cloudflare', 'next-env.mjs'),
+          'export const production = {"STOREFRONT":"true"};\n',
+          'utf8'
+        );
+      }
+      return { code: 0 };
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (input: string) => {
+        if (input.includes('/api/health')) {
+          return {
+            status: 200,
+            ok: true,
+            json: async () => ({ status: 'ok', database: 'connected' }),
+            text: async () => '{"status":"ok"}',
+          };
+        }
+        return {
+          status: 200,
+          ok: true,
+          json: async () => ({ success: true, result: { name: 'media-uji-ffmpeg' } }),
+          text: async () => 'ok',
+        };
+      })
+    );
+
+    const outcome = await deployClient({
+      rootDir: root,
+      configPath,
+      dryRun: false,
+      run: runMock,
+      onLog: () => {},
+    });
+
+    expect(outcome.ok).toBe(true);
+    const r2Calls = runMock.mock.calls.filter(
+      ([cmd, args]) => cmd === 'npx' && Array.isArray(args) && args[0] === 'wrangler' && args[1] === 'r2'
+    );
+    expect(r2Calls).toHaveLength(2);
+    expect(r2Calls[0]?.[1]).toEqual([
+      'wrangler',
+      'r2',
+      'object',
+      'put',
+      'media-uji-ffmpeg/ffmpeg/ffmpeg-core.js',
+      '--file',
+      path.join(root, 'public', 'ffmpeg', 'ffmpeg-core.js'),
+      '--remote',
+    ]);
+    expect(r2Calls[1]?.[1]).toEqual([
+      'wrangler',
+      'r2',
+      'object',
+      'put',
+      'media-uji-ffmpeg/ffmpeg/ffmpeg-core.wasm',
+      '--file',
+      path.join(root, 'public', 'ffmpeg', 'ffmpeg-core.wasm'),
+      '--remote',
+    ]);
+    expect(r2Calls[0]?.[2]?.env?.CLOUDFLARE_ACCOUNT_ID).toBe('acc-123');
+    expect(r2Calls[0]?.[2]?.env?.CLOUDFLARE_API_TOKEN).toBe('tok-123');
+    expect(readFileSync(configPath, 'utf8')).toContain('FFMPEG_ASSETS_UPLOADED="true"');
+  });
+
+  it('melewati upload jika FFMPEG_ASSETS_UPLOADED=true', async () => {
+    const root = makeFfmpegRoot();
+    const configPath = makeClientConfig(root, 'uji-ffmpeg-skip', ['FFMPEG_ASSETS_UPLOADED="true"']);
+    const runMock = vi.fn().mockResolvedValue({ code: 0 });
+
+    const res = await ensureClientFfmpegAssets({
+      rootDir: root,
+      configPath,
+      config: { FFMPEG_ASSETS_UPLOADED: 'true' },
+      bucketName: 'media-uji-ffmpeg-skip',
+      deployEnv: { CLOUDFLARE_ACCOUNT_ID: 'acc-123', CLOUDFLARE_API_TOKEN: 'tok-123' },
+      run: runMock,
+      onLog: () => {},
+    });
+
+    expect(res.skipped).toBe(true);
+    expect(res.uploaded).toBe(false);
+    expect(runMock).not.toHaveBeenCalled();
+  });
+
+  it('mencatat warning tanpa menggagalkan deploy saat upload R2 gagal', async () => {
+    const root = makeFfmpegRoot();
+    const configPath = makeClientConfig(root, 'uji-ffmpeg-warn');
+    const logs: string[] = [];
+    const runMock = vi.fn().mockImplementation(async (cmd: string, args: string[]) => {
+      if (cmd === 'npm') {
+        mkdirSync(path.join(root, '.open-next', 'cloudflare'), { recursive: true });
+        writeFileSync(
+          path.join(root, '.open-next', 'cloudflare', 'next-env.mjs'),
+          'export const production = {"STOREFRONT":"true"};\n',
+          'utf8'
+        );
+        return { code: 0 };
+      }
+      if (args[1] === 'r2') {
+        return { code: 1 };
+      }
+      return { code: 0 };
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (input: string) => {
+        if (input.includes('/api/health')) {
+          return {
+            status: 200,
+            ok: true,
+            json: async () => ({ status: 'ok', database: 'connected' }),
+            text: async () => '{"status":"ok"}',
+          };
+        }
+        return {
+          status: 200,
+          ok: true,
+          json: async () => ({ success: true, result: { name: 'media-uji-ffmpeg-warn' } }),
+          text: async () => 'ok',
+        };
+      })
+    );
+
+    const outcome = await deployClient({
+      rootDir: root,
+      configPath,
+      dryRun: false,
+      run: runMock,
+      onLog: (line) => logs.push(line),
+    });
+
+    expect(outcome.ok).toBe(true);
+    expect(outcome.notes.some((n) => n.includes('Peringatan FFmpeg R2'))).toBe(true);
+    expect(logs.some((l) => l.includes('[FFMPEG]') && l.includes('gagal'))).toBe(true);
+    expect(readFileSync(configPath, 'utf8')).not.toContain('FFMPEG_ASSETS_UPLOADED="true"');
+  });
+
+  it('tidak mengunggah FFmpeg saat R2 masih pending', async () => {
+    const root = makeFfmpegRoot();
+    const configPath = makeClientConfig(root, 'uji-ffmpeg-pending', ['R2_PENDING="true"']);
+    const runMock = vi.fn().mockImplementation(async (cmd: string) => {
+      if (cmd === 'npm') {
+        mkdirSync(path.join(root, '.open-next', 'cloudflare'), { recursive: true });
+        writeFileSync(
+          path.join(root, '.open-next', 'cloudflare', 'next-env.mjs'),
+          'export const production = {"STOREFRONT":"true"};\n',
+          'utf8'
+        );
+      }
+      return { code: 0 };
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (input: string) => {
+        if (input.includes('/r2/buckets')) {
+          return {
+            status: 400,
+            ok: false,
+            json: async () => ({
+              success: false,
+              errors: [{ code: 10042, message: 'Please enable R2' }],
+            }),
+          };
+        }
+        if (input.includes('/api/health')) {
+          return {
+            status: 200,
+            ok: true,
+            json: async () => ({ status: 'ok', database: 'connected' }),
+            text: async () => '{"status":"ok"}',
+          };
+        }
+        return {
+          status: 200,
+          ok: true,
+          json: async () => ({ success: true, result: {} }),
+          text: async () => 'ok',
+        };
+      })
+    );
+
+    const outcome = await deployClient({
+      rootDir: root,
+      configPath,
+      dryRun: false,
+      run: runMock,
+      onLog: () => {},
+    });
+
+    expect(outcome.ok).toBe(true);
+    expect(outcome.r2Pending).toBe(true);
+    const r2Calls = runMock.mock.calls.filter(
+      ([cmd, args]) => cmd === 'npx' && Array.isArray(args) && args[0] === 'wrangler' && args[1] === 'r2'
+    );
+    expect(r2Calls).toHaveLength(0);
   });
 });

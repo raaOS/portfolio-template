@@ -4,6 +4,7 @@ import {
   buildDomainHandoverMessage,
   findWorkerDomain,
   normalizeDomain,
+  updateHandoverForCustomDomain,
   zoneNameOf,
   type CfApi,
   type CfApiResult,
@@ -166,5 +167,34 @@ describe('buildDomainHandoverMessage', () => {
     expect(msg).toContain('otomatis');
     expect(msg).not.toMatch(/CNAME/i);
     expect(msg).not.toMatch(/record berikut/i);
+  });
+});
+
+describe('updateHandoverForCustomDomain (T-035)', () => {
+  const sample = [
+    '• Alamat Website   : https://budi.acct.workers.dev',
+    '• Alamat Admin     : https://budi.acct.workers.dev/admin',
+    '🌐 Website Kamu:',
+    'https://budi.acct.workers.dev',
+    '🔐 Ruang Admin Pribadi (untuk kelola karya, foto, & profil):',
+    'https://budi.acct.workers.dev/admin',
+  ].join('\n');
+
+  it('memperbarui Alamat Website, Alamat Admin, blok WA, dan menyisipkan Custom Domain', () => {
+    const updated = updateHandoverForCustomDomain(sample, 'budi.my.id');
+    expect(updated).toContain('• Alamat Website   : https://budi.my.id (custom domain)');
+    expect(updated).toContain('• Custom Domain    : budi.my.id');
+    expect(updated).toContain('• Alamat Admin     : https://budi.my.id/admin');
+    expect(updated).toContain('🌐 Website Kamu:\nhttps://budi.my.id');
+    expect(updated).toContain('https://budi.my.id/admin');
+  });
+
+  it('memperbarui domain saat diganti kedua kalinya tanpa menduplikasi baris Custom Domain', () => {
+    const first = updateHandoverForCustomDomain(sample, 'budi.my.id');
+    const second = updateHandoverForCustomDomain(first, 'portofolio.budi.com');
+    expect(second.match(/• Custom Domain/g)).toHaveLength(1);
+    expect(second).toContain('• Custom Domain    : portofolio.budi.com');
+    expect(second).toContain('• Alamat Website   : https://portofolio.budi.com (custom domain)');
+    expect(second).toContain('• Alamat Admin     : https://portofolio.budi.com/admin');
   });
 });

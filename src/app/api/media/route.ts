@@ -7,6 +7,24 @@ export async function GET(request: NextRequest) {
     return new Response('URL required', { status: 400 });
   }
 
+  let decodedUrl: string;
+  try {
+    decodedUrl = decodeURIComponent(url);
+  } catch {
+    return new Response('Invalid URL encoding', { status: 400 });
+  }
+
+  if (
+    url.includes('..') ||
+    url.includes('\\') ||
+    url.includes('//') ||
+    decodedUrl.includes('..') ||
+    decodedUrl.includes('\\') ||
+    decodedUrl.includes('//')
+  ) {
+    return new Response('Invalid media source', { status: 403 });
+  }
+
   const isR2Asset = url.startsWith('/r2/assets/') || url.startsWith('/r2/temp/');
   const isLocalAsset = url.startsWith('/assets/') || url.startsWith('assets/');
 

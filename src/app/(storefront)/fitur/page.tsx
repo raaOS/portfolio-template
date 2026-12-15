@@ -6,7 +6,7 @@ import { isStorefrontDeployment } from '@/lib/storefront';
 export const metadata: Metadata = {
   title: 'Fitur',
   description:
-    'Apa saja yang bisa kamu kelola sendiri lewat admin panel: proyek, profil, pengalaman, keahlian, galeri, wallpaper, dock, widget, loader, pesan, dan notifikasi.',
+    'Apa saja yang bisa kamu kelola sendiri lewat admin panel: proyek, profil, pengalaman, keahlian, galeri, wallpaper, dock, widget, loader, masukan, dan notifikasi.',
 };
 
 const CONTENT_APPS = [
@@ -28,7 +28,6 @@ const LOOK_APPS = [
 ] as const;
 
 const INBOX_APPS = [
-  ['Pesan Masuk', 'Pesan dari pengunjung lewat form kontak.'],
   ['Feedback', 'Masukan yang dikirim pengunjung.'],
   ['WhatsApp & Notif', 'Notifikasi masuk ke WhatsApp atau kanal yang kamu atur.'],
   ['Info Kontak', 'Email, telepon, dan lokasi yang tampil di halaman kontak.'],

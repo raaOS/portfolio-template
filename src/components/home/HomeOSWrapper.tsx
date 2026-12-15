@@ -94,6 +94,7 @@ function HomeOSWrapperInner(props: DesktopEnvironmentProps) {
 
   const [DesktopOS, setDesktopOS] = useState<DesktopComponent | null>(() => cachedDesktopOS);
   const [chunkError, setChunkError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
   const [transitionPhase, setTransitionPhase] = useState<'loading' | 'fading' | 'ready'>(() =>
     cachedDesktopOS ? 'ready' : 'loading'
   );
@@ -101,6 +102,7 @@ function HomeOSWrapperInner(props: DesktopEnvironmentProps) {
   useEffect(() => {
     let cancelled = false;
     const retries = { count: 0 };
+    const timers: Array<ReturnType<typeof setTimeout>> = [];
 
     const loadChunk = () => {
       import('@/components/os/core/DesktopEnvironmentClient')
@@ -112,7 +114,9 @@ function HomeOSWrapperInner(props: DesktopEnvironmentProps) {
               setTransitionPhase('ready');
             } else {
               setTransitionPhase('fading');
-              setTimeout(() => setTransitionPhase('ready'), 100);
+              timers.push(setTimeout(() => {
+                if (!cancelled) setTransitionPhase('ready');
+              }, 100));
             }
           }
         })
@@ -120,7 +124,7 @@ function HomeOSWrapperInner(props: DesktopEnvironmentProps) {
           console.error('[HomeOSWrapper] Failed to load DesktopOS chunk:', err);
           if (!cancelled && retries.count < 1) {
             retries.count++;
-            setTimeout(loadChunk, 2000);
+            timers.push(setTimeout(loadChunk, 2000));
           } else if (!cancelled) {
             setChunkError('Failed to load desktop. Please check your connection and reload.');
           }
@@ -131,6 +135,7 @@ function HomeOSWrapperInner(props: DesktopEnvironmentProps) {
       loadChunk();
       return () => {
         cancelled = true;
+        timers.forEach((t) => clearTimeout(t));
       };
     }
 
@@ -144,19 +149,22 @@ function HomeOSWrapperInner(props: DesktopEnvironmentProps) {
       cancelled = true;
       win.cancelAnimationFrame(rafId);
       if (tid !== null) win.clearTimeout(tid);
+      timers.forEach((t) => clearTimeout(t));
     };
-  }, []);
+  }, [retryCount]);
 
   if (chunkError) {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-black text-white">
         <p className="text-lg font-medium">{chunkError}</p>
         <button
+          type="button"
           onClick={() => {
             setChunkError(null);
             setDesktopOS(null);
             setTransitionPhase('loading');
             cachedDesktopOS = null;
+            setRetryCount((c) => c + 1);
           }}
           className="rounded-lg bg-white/10 px-4 py-2 text-sm transition hover:bg-white/20"
         >

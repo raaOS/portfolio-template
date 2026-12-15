@@ -11,6 +11,11 @@ import PageViewTracker from '@/components/layout/PageViewTracker';
 import R2ActivationWizard from '@/components/onboarding/R2ActivationWizard';
 import { ViewTransitions } from 'next-view-transitions';
 import { APP_VERSION } from '@/lib/constants';
+import { isStorefrontDeployment } from '@/lib/storefront';
+
+const googleVerification =
+  process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim() ||
+  (isStorefrontDeployment() ? 'OUkbKUBgDSUy_uGFSC_hVI_QdgNTZzv1WldX2YWEjIY' : undefined);
 
 import './globals.css';
 
@@ -47,9 +52,7 @@ export const metadata: Metadata = {
       'max-snippet': -1,
     },
   },
-  verification: {
-    google: 'OUkbKUBgDSUy_uGFSC_hVI_QdgNTZzv1WldX2YWEjIY',
-  },
+  ...(googleVerification ? { verification: { google: googleVerification } } : {}),
   openGraph: {
     type: 'website',
     locale: baseSEO.locale,

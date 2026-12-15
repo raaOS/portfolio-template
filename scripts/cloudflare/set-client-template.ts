@@ -34,11 +34,11 @@ import {
   TEMPLATES,
   getTemplate,
 } from '../../src/lib/templates/registry';
-import { parseEnv, upsertEnvFile } from '../onboarding/env-file';
+import { parseEnv } from '../onboarding/env-file';
 import { queryD1ForDatabase } from './backup-common';
 import { checkTemplateVersionGate } from '../onboarding/template-purchase';
 import { probeClientHealth } from '../onboarding/portal-status';
-import { clientUrls, workersDevUrl } from '../onboarding/client-deploy';
+import { clientUrls, upsertConfigEnv, workersDevUrl } from '../onboarding/client-deploy';
 
 const ROOT_DIR = path.resolve(__dirname, '..', '..');
 const ARCHIVE_DIR = path.join(ROOT_DIR, 'arsip-klien');
@@ -252,7 +252,7 @@ async function main() {
   // Sinkronkan arsip. Server onboarding/portal membaca ACTIVE_TEMPLATE_KEY dari
   // sini (mis. saat re-provision / update template); kalau arsip dibiarkan,
   // template bisa kembali ke nilai lama tanpa disadari.
-  upsertEnvFile(envPath, { ACTIVE_TEMPLATE_KEY: nextKey });
+  upsertConfigEnv(envPath, { ACTIVE_TEMPLATE_KEY: nextKey });
   const archiveKey = parseEnv(fs.readFileSync(envPath, 'utf-8')).ACTIVE_TEMPLATE_KEY;
 
   console.log(

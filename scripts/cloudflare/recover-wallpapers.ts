@@ -49,8 +49,10 @@ async function main() {
   const keys = await listR2ObjectKeys({ prefix: PREFIX });
   console.log(`📁 Ditemukan ${keys.length} files di R2.`);
 
-  // 2. Filter mp4/webm/mov (video) dan gambar mandiri
-  const videoKeys = keys.filter((key) => /\.(mp4|webm|mov)$/i.test(key));
+  // 2. Filter mp4/webm/mov (video utama, kecualikan sidecar *-preview.*) dan gambar mandiri
+  const videoKeys = keys.filter(
+    (key) => /\.(mp4|webm|mov)$/i.test(key) && !/-preview\.(mp4|webm|mov)$/i.test(key)
+  );
   const imageKeys = keys.filter((key) => /\.(jpg|jpeg|png|webp|avif)$/i.test(key));
 
   const collection: Wallpaper[] = [];
@@ -134,21 +136,20 @@ async function main() {
   // Jika activeWallpaperId saat ini masih ada di collection baru, pertahankan.
   // Jika tidak, pasang ke video wallpaper pertama yang tersedia.
   let nextActiveId = currentConfig.activeWallpaperId;
+  const previousActiveUrl = currentConfig.collection?.find(
+    (w: Wallpaper) => w.id === nextActiveId
+  )?.url;
   const activeExists = collection.some(
-    (wp) =>
-      wp.id === nextActiveId ||
-      wp.url === currentConfig.collection?.find((w: any) => w.id === nextActiveId)?.url
+    (wp) => wp.id === nextActiveId || (previousActiveUrl !== undefined && wp.url === previousActiveUrl)
   );
 
   if (!activeExists) {
     // Pilih video wallpaper pertama jika ada
     const firstVideo = collection.find((wp) => wp.url.endsWith('.mp4'));
     nextActiveId = firstVideo ? firstVideo.id : collection[0].id;
-  } else {
+  } else if (previousActiveUrl !== undefined) {
     // Cari id baru jika URL cocok tapi ID-nya berubah di mapping R2
-    const matchingNewWp = collection.find(
-      (wp) => wp.url === currentConfig.collection?.find((w: any) => w.id === nextActiveId)?.url
-    );
+    const matchingNewWp = collection.find((wp) => wp.url === previousActiveUrl);
     if (matchingNewWp) {
       nextActiveId = matchingNewWp.id;
     }
@@ -162,7 +163,7 @@ async function main() {
 
   // 7. Update ke D1
   console.log(`💾 Menyimpan ke D1... Active ID: ${nextActiveId}`);
-  const updated = await aboutService.updateAboutData({
+  await aboutService.updateAboutData({
     wallpaperConfig: nextConfig,
   });
 

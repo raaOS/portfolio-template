@@ -21,14 +21,21 @@ const cancelOrder = vi.fn();
 const reopenOrder = vi.fn();
 const createOrder = vi.fn();
 
-vi.mock('@/lib/services/orderService', () => ({
-  getAdminOrders: (...args: unknown[]) => getAdminOrders(...args),
-  sweepExpiredOrders: (...args: unknown[]) => sweepExpiredOrders(...args),
-  activateOrder: (...args: unknown[]) => activateOrder(...args),
-  cancelOrder: (...args: unknown[]) => cancelOrder(...args),
-  reopenOrder: (...args: unknown[]) => reopenOrder(...args),
-  createOrder: (...args: unknown[]) => createOrder(...args),
-}));
+vi.mock('@/lib/services/orderService', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/services/orderService')>(
+    '@/lib/services/orderService'
+  );
+  return {
+    getAdminOrders: (...args: unknown[]) => getAdminOrders(...args),
+    sweepExpiredOrders: (...args: unknown[]) => sweepExpiredOrders(...args),
+    activateOrder: (...args: unknown[]) => activateOrder(...args),
+    cancelOrder: (...args: unknown[]) => cancelOrder(...args),
+    reopenOrder: (...args: unknown[]) => reopenOrder(...args),
+    createOrder: (...args: unknown[]) => createOrder(...args),
+    validateBuyerIdentity: actual.validateBuyerIdentity,
+    generateSlugFromName: actual.generateSlugFromName,
+  };
+});
 
 import { GET, POST } from './route';
 import { validateAdminRequest } from '@/lib/auth';
@@ -70,6 +77,16 @@ describe('GET /api/admin/orders', () => {
 
     const body = await res.json();
     expect(body.success).toBe(true);
+  });
+
+  it('tidak membocorkan error.message mentah ke client saat 500 (T-115)', async () => {
+    getAdminOrders.mockRejectedValueOnce(new Error('SQLITE_ERROR: secret table details'));
+    const res = await GET(buildRequest('http://localhost/api/admin/orders', 'GET'));
+    expect(res.status).toBe(500);
+    const body = await res.json();
+    expect(body.success).toBe(false);
+    expect(body.error).not.toContain('SQLITE_ERROR');
+    expect(body.error).not.toContain('secret table');
   });
 });
 
@@ -169,6 +186,39 @@ describe('POST /api/admin/orders', () => {
       expect(body.success).toBe(false);
       expect(body.error).toContain('Slug tidak tersedia');
     });
+
+    it('auto-slug tidak pernah berakhiran tanda hubung meski nama terpotong di tanda hubung (T-114)', async () => {
+      createOrder.mockResolvedValue({
+        success: true,
+        order: { id: 'ORD-2', desired_slug: 'budi-santoso-kreatif-indonesi', status: 'pending_payment' },
+        accessToken: 'tok',
+      });
+
+      const res = await POST(
+        buildRequest('http://localhost/api/admin/orders', 'POST', {
+          ...createBody,
+          buyerName: 'Budi Santoso Kreatif Indonesi Studio',
+        })
+      );
+      expect(res.status).toBe(200);
+      const passedSlug = createOrder.mock.calls[0][0].desiredSlug as string;
+      expect(passedSlug.endsWith('-')).toBe(false);
+      expect(passedSlug.length).toBeLessThanOrEqual(30);
+    });
+  });
+
+  it('POST tidak membocorkan error.message mentah saat 500 (T-115)', async () => {
+    activateOrder.mockRejectedValueOnce(new Error('D1_INTERNAL: internal failure'));
+    const res = await POST(
+      buildRequest('http://localhost/api/admin/orders', 'POST', {
+        orderId: 'ORD-1',
+        action: 'activate',
+      })
+    );
+    expect(res.status).toBe(500);
+    const body = await res.json();
+    expect(body.success).toBe(false);
+    expect(body.error).not.toContain('D1_INTERNAL');
   });
 });
 

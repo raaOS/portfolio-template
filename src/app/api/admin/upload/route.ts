@@ -6,27 +6,24 @@
 //          DELETE (R2 delete dengan path guard)
 // ═══════════════════════════════════════════════════════════════════
 import { NextRequest, NextResponse } from 'next/server';
-import { validateAdminRequest } from '@/lib/auth';
+import { validateSiteMutationRequest } from '@/lib/admin/siteMutationAuth';
+import { SITE_ID } from '@/crud/shared/config';
 import {
   assertKnownSite,
   resolveRequestSiteId,
   SiteContextError,
 } from '@/lib/admin/siteRequestContext';
 import {
-  buildR2PublicUrl,
   deleteFromR2,
-  headR2Object,
   isR2StorageConfigured,
   uploadToR2,
 } from '@/lib/r2Storage';
 import { mediaDisabled } from '@/lib/api-response';
 import {
-  assertWallpaperImageDimensions,
   extractPngFromIcns,
   extFromContentType,
   sanitizeFilename,
   scopeUploadDirectory,
-  WallpaperImageTooSmallError,
 } from '@/lib/media/uploadHelpers';
 import { getAdminSiteContext, ProjectQuotaError } from '@/lib/admin/projectSiteContext';
 import {
@@ -41,57 +38,9 @@ import {
 // 60 detik di sini cukup untuk image/audio + poster JPG.
 export const maxDuration = 60;
 
-// Image compression contract:
-//   - JPEG, PNG, WebP  -> resize + transcode to WebP q82 (one pipeline, one upload).
-//   - GIF              -> passthrough (sharp would drop animation frames).
-//   - SVG              -> passthrough (vector, already tiny).
-//   - HEIC/HEIF/AVIF   -> resize + transcode to WebP q82 if sharp supports it.
-// The original user-selected file is never written to R2 for compressible
-// images; only the optimized buffer reaches storage.
-const IMAGE_TRANSCODE_TYPES = new Set<string>();
-// Wallpaper-specific tuning. Konteks: wallpaper di-render fullscreen via
-// `object-cover` + scale 1.08 (breathing). Untuk portfolio scale (250
-// visitor/bulan), 4K output (1-2 MB per image) overkill — sebagian besar
-// visitor di 1080p/1440p, dan 4K monitor < 5% market share. 2560px cap
-// (1440p/QHD-ready) + q80 menghasilkan 200-500 KB per image → 4-5× lebih
-// hemat bandwidth, dengan slight upscale (+50%) di 4K monitor yang
-// hampir tidak terlihat untuk static image wallpaper.
-
-interface OptimizedImageResult {
-  buffer: Buffer;
-  contentType: string;
-  extension: string;
-  originalSize: number;
-  optimizedSize: number;
-  width?: number;
-  height?: number;
-}
-
-/**
- * Compresses an image buffer to WebP using sharp.
- *
- * Returns the compressed buffer when smaller than the original; otherwise
- * falls back to the original to avoid pathological cases (e.g. already
- * tiny PNG icons that bloat under WebP). Animated GIFs and SVG are skipped
- * by the caller because they need other handling.
- */
-async function optimizeImageBuffer(
-  inputBuffer: Buffer,
-  inputType: string,
-  _options: { isWallpaper?: boolean } = {}
-): Promise<OptimizedImageResult> {
-  return {
-    buffer: inputBuffer,
-    contentType: inputType,
-    extension: extFromContentType(inputType) || 'bin',
-    originalSize: inputBuffer.length,
-    optimizedSize: inputBuffer.length,
-  };
-}
-
 export async function POST(req: NextRequest) {
   try {
-    if (!(await validateAdminRequest(req))) {
+    if (!(await validateSiteMutationRequest(req, SITE_ID, { checkCsrf: true }))) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -186,18 +135,6 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const is3DModelUpload =
-      contentType === 'model/gltf-binary' ||
-      contentType === 'model/gltf+json' ||
-      file.name.toLowerCase().endsWith('.glb') ||
-      file.name.toLowerCase().endsWith('.gltf');
-
-    if (is3DModelUpload && !contentType.startsWith('model/')) {
-      contentType = file.name.toLowerCase().endsWith('.gltf')
-        ? 'model/gltf+json'
-        : 'model/gltf-binary';
-    }
-
     const isVideoUpload = contentType.startsWith('video/');
     const isImageUpload = contentType.startsWith('image/');
     const isAudioUpload = contentType.startsWith('audio/');
@@ -205,18 +142,9 @@ export async function POST(req: NextRequest) {
     const MAX_IMAGE_BYTES = 30 * 1024 * 1024;
     const MAX_VIDEO_BYTES_FORMDATA = 60 * 1024 * 1024;
     const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
-    const MAX_3D_MODEL_BYTES = 50 * 1024 * 1024;
 
     const currentSize = buffer.length;
 
-    if (is3DModelUpload && currentSize > MAX_3D_MODEL_BYTES) {
-      return NextResponse.json(
-        {
-          error: `Model 3D ${(currentSize / 1024 / 1024).toFixed(1)} MB melewati batas ${MAX_3D_MODEL_BYTES / 1024 / 1024} MB.`,
-        },
-        { status: 413 }
-      );
-    }
     if (isImageUpload && currentSize > MAX_IMAGE_BYTES) {
       return NextResponse.json(
         {
@@ -249,22 +177,15 @@ export async function POST(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const siteId = await resolveRequestSiteId(req);
+    if (!(await validateSiteMutationRequest(req, siteId, { checkCsrf: true }))) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     await assertKnownSite(siteId);
     const rawCustomFilename = searchParams.get('filename');
     const folderParam = searchParams.get('folder');
-    const skipMainVideoOptimization = searchParams.get('skipMainVideoOptimization') === '1';
-    // Client (poster side-car capture di flow direct-to-R2) sudah
-    // generate JPG q82 dari canvas; tidak perlu re-encode ke WebP
-    // di server karena:
-    //   1. WebP transcode merusak side-car convention `<base>.jpg`
-    //      yang dipakai `lib/mediaPreview.ts` untuk derive poster URL.
-    //   2. JPG q82 dari canvas sudah ~80-200 KB di 1080p — sweet spot.
-    //      Re-encode ke WebP hanya hemat ~10-20%, tidak worth break
-    //      kontrak.
-    // Flag ini opt-in supaya tidak break flow image upload reguler
-    // (yang masih benefit dari WebP transcode).
-    const skipImageOptimization = searchParams.get('skipImageOptimization') === '1';
-    const requestedProfile = searchParams.get('profile');
+    if (folderParam && (folderParam.includes('..') || folderParam.includes('\\'))) {
+      return NextResponse.json({ error: 'Forbidden path' }, { status: 403 });
+    }
     const isWallpaperFolder = folderParam === 'wallpapers';
 
     // Wallpaper-specific format restrictions.
@@ -303,42 +224,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // ---------- IMAGE: server-side compression ----------
-    // We compress before deciding the final extension so .jpg uploads can
-    // ship as .webp (= the actual on-disk content) without the client
-    // having to know.
-    let imageStats: {
+    const imageStats: {
       originalSize: number;
       optimizedSize: number;
       width?: number;
       height?: number;
     } | null = null;
     let audioStats: { originalSize: number; optimizedSize: number } | null = null;
-    let optimizedExtensionOverride: string | null = null;
 
-    if (isImageUpload && IMAGE_TRANSCODE_TYPES.has(contentType) && !skipImageOptimization) {
-      // Wallpaper: enforce min 1920x1080 sebelum transcode. Sharp
-      // resize `withoutEnlargement: true` tidak akan upscale sub-1080p
-      // source, jadi output akan pecah di fullscreen. Reject di sini
-      // dengan WallpaperImageTooSmallError yang ditangkap outer catch
-      // sebagai 413.
-      if (isWallpaperFolder) {
-        await assertWallpaperImageDimensions(buffer, 1920, 1080);
-      }
-
-      const optimized = await optimizeImageBuffer(buffer, contentType, {
-        isWallpaper: isWallpaperFolder,
-      });
-      buffer = optimized.buffer;
-      contentType = optimized.contentType;
-      optimizedExtensionOverride = optimized.extension;
-      imageStats = {
-        originalSize: optimized.originalSize,
-        optimizedSize: optimized.optimizedSize,
-        width: optimized.width,
-        height: optimized.height,
-      };
-    } else if (isAudioUpload) {
+    if (isAudioUpload) {
       // Cloudflare Workers cannot run FFmpeg. Preserve original audio bytes;
       // client/tooling-side optimization can be added later if needed.
       audioStats = {
@@ -357,7 +251,7 @@ export async function POST(req: NextRequest) {
         ? 'jpg'
         : 'png'
       : canonicalExt || (isVideoUpload ? 'mp4' : 'bin');
-    const ext = optimizedExtensionOverride || sourceExt;
+    const ext = sourceExt;
     let finalFilename: string;
     let targetDir: string;
 
@@ -411,10 +305,6 @@ export async function POST(req: NextRequest) {
 
     targetDir = scopeUploadDirectory(siteId, targetDir);
     const storagePath = `${targetDir}/${finalFilename}`;
-    let previewPath: string | null = null;
-    let posterPath: string | null = null;
-    let previewBuffer: Buffer | null = null;
-    let posterBuffer: Buffer | null = null;
     let videoStats: {
       originalSize: number;
       optimizedSize: number;
@@ -423,113 +313,23 @@ export async function POST(req: NextRequest) {
     } | null = null;
 
     if (isVideoUpload) {
-      const optimizeVideoForPortfolio = async (
-        _input: Buffer,
-        _options: unknown
-      ): Promise<{
-        buffer: Buffer;
-        previewBuffer: Buffer | null;
-        posterBuffer: Buffer | null;
-        originalSize: number;
-        optimizedSize: number;
-        previewSize: number;
-        posterSize: number;
-      }> => ({
-        buffer: originalBuffer,
-        previewBuffer: null,
-        posterBuffer: null,
+      contentType = file.type || 'application/octet-stream';
+      videoStats = {
         originalSize: originalBuffer.length,
-        optimizedSize: originalBuffer.length,
+        optimizedSize: buffer.length,
         previewSize: 0,
         posterSize: 0,
-      });
-
-      // Determine the encode profile.
-      //   1. Explicit `?profile=` from the client wins (so callers can
-      //      offer "Standard / High / Ultra" UI).
-      //   2. Otherwise default to `high` for wallpapers, `standard` for
-      //      everything else.
-      //
-      // Note: untuk wallpaper, default flow di admin sekarang adalah
-      // direct-to-R2 (presign + PUT) yang sudah meng-compress di
-      // browser via WASM ffmpeg ke profile `high` (1440p). Path ini
-      // hanya kena kalau ada caller yang sengaja POST FormData ke
-      // /api/upload?folder=wallpapers (mis. tooling lama atau script).
-      // Jangan andalkan path ini sebagai jalur utama kompresi
-      // wallpaper karena 60-detik maxDuration Hobby tier akan
-      // bottleneck untuk video besar.
-      const ALLOWED_PROFILES = new Set(['standard', 'high', 'ultra'] as const);
-      type Profile = 'standard' | 'high' | 'ultra';
-      const profile: Profile =
-        requestedProfile && ALLOWED_PROFILES.has(requestedProfile as Profile)
-          ? (requestedProfile as Profile)
-          : isWallpaperFolder
-            ? 'high'
-            : 'standard';
-
-      const optimized = await optimizeVideoForPortfolio(originalBuffer, {
-        // Wallpapers prioritize a small, predictable on-disk size, so
-        // never pass the original through even if the encoder happens
-        // to produce a slightly larger MP4. For other folders keep the
-        // existing behavior to preserve quality on already-optimized
-        // source MP4s.
-        allowOriginalPassthrough: isWallpaperFolder ? false : file.type === 'video/mp4',
-        profile,
-        // Wallpaper TIDAK butuh preview clip 6s — wallpaper diputar
-        // full di desktop background. Preview cuma dipakai untuk
-        // hover preview di explorer/admin, yang tidak relevan untuk
-        // wallpaper. Skip preview encode → cuma main + poster yang
-        // di-generate. Wall-clock turun ~30-40%.
-        skipPreview: isWallpaperFolder,
-      });
-      buffer = skipMainVideoOptimization ? originalBuffer : optimized.buffer;
-      contentType = file.type || 'application/octet-stream';
-      previewBuffer = optimized.previewBuffer;
-      posterBuffer = optimized.posterBuffer;
-      videoStats = {
-        originalSize: optimized.originalSize,
-        optimizedSize: buffer.length,
-        previewSize: optimized.previewSize,
-        posterSize: optimized.posterSize,
       };
-
-      const basePath = storagePath.replace(/\.(mp4|webm|mov)$/i, '');
-      // Preview path hanya di-set kalau preview buffer ada (wallpaper
-      // skip preview, jadi previewPath null → tidak ada upload preview).
-      previewPath = previewBuffer ? `${basePath}-preview.mp4` : null;
-      posterPath = posterBuffer ? `${basePath}.jpg` : null;
     }
 
     const cacheControl = 'public, max-age=31536000, immutable';
-    const uploadBundles = () =>
-      Promise.all([
-        uploadToR2({
-          key: storagePath,
-          body: buffer,
-          contentType,
-          cacheControl,
-        }),
-        ...(previewPath && previewBuffer
-          ? [
-              uploadToR2({
-                key: previewPath,
-                body: previewBuffer,
-                contentType: 'video/mp4',
-                cacheControl,
-              }),
-            ]
-          : []),
-        ...(posterPath && posterBuffer
-          ? [
-              uploadToR2({
-                key: posterPath,
-                body: posterBuffer,
-                contentType: 'image/jpeg',
-                cacheControl,
-              }),
-            ]
-          : []),
-      ]);
+    const uploadMain = () =>
+      uploadToR2({
+        key: storagePath,
+        body: buffer,
+        contentType,
+        cacheControl,
+      });
 
     // AUDIT HIGH: kuota storage per-site kini ditegakkan di jalur upload
     // utama (sebelumnya hanya di jalur presign/direct & project media).
@@ -542,76 +342,18 @@ export async function POST(req: NextRequest) {
     let r2Main: Awaited<ReturnType<typeof uploadToR2>>;
     if (siteQuotaMatch) {
       const site = await getAdminSiteContext(siteQuotaMatch[1]);
-      const incomingBytes =
-        buffer.length + (previewBuffer?.length || 0) + (posterBuffer?.length || 0);
+      const incomingBytes = buffer.length;
       r2Main = await withSiteQuotaLock(site.siteId, async () => {
         await enforceSiteStorageQuotaUnlocked(site.siteId, incomingBytes, site.quota);
-        const [main] = await uploadBundles();
-        return main;
+        return uploadMain();
       });
     } else {
-      [r2Main] = await uploadBundles();
-    }
-
-    // Best-effort cleanup of legacy .webp poster at the same base.
-    //
-    // The old transcode pipeline wrote posters as `<base>.webp`. The
-    // current pipeline writes `<base>.jpg`. When an admin re-uploads
-    // a video to a deterministic key (e.g. via `customFilename`), the
-    // new write does not overwrite the legacy `.webp` because it has
-    // a different extension — it lingers in R2 as an orphan that
-    // audit scripts will flag.
-    //
-    // Why this is safe to do here:
-    //   1. We're inside the video upload branch, so we just wrote a
-    //      new `<base>.mp4` to the same key.
-    //   2. A `<base>.webp` at that same key can only have come from
-    //      a previous upload to that same key (no other code path
-    //      writes that pattern).
-    //   3. We never touch other extensions or other keys.
-    //
-    // Why we tolerate 404:
-    //   New uploads (most cases) won't have a `.webp` at the new
-    //   timestamped key. HEAD returning NotFound is the expected,
-    //   silent fast-path.
-    //
-    // Why this is best-effort, not awaited as a hard dependency:
-    //   The video upload itself already succeeded. If R2 is degraded
-    //   right now and HEAD/DELETE fails for transient reasons, we
-    //   don't want to fail the user's upload. The leftover orphan can
-    //   be picked up by `audit-orphan-projects.ts` later.
-    if (isVideoUpload && posterPath) {
-      const legacyWebpKey = posterPath.replace(/\.jpg$/i, '.webp');
-      // Skip if posterPath wasn't actually .jpg (defensive — current
-      // code always writes .jpg, but the regex above is non-throwing
-      // and could fall through on future change).
-      if (legacyWebpKey !== posterPath) {
-        try {
-          await headR2Object(legacyWebpKey);
-          // HEAD succeeded → file exists → delete.
-          await deleteFromR2(legacyWebpKey);
-        } catch (e: unknown) {
-          const err = e as { name?: string; $metadata?: { httpStatusCode?: number } };
-          const code = err?.$metadata?.httpStatusCode;
-          if (code !== 404 && err?.name !== 'NotFound' && err?.name !== 'NoSuchKey') {
-            // Real error (network, permission). Log and move on.
-            console.warn(
-              '[Upload] Legacy .webp poster cleanup failed (non-fatal):',
-              legacyWebpKey,
-              e
-            );
-          }
-        }
-      }
+      r2Main = await uploadMain();
     }
 
     return NextResponse.json({
       url: r2Main.url,
-      previewUrl: previewPath ? buildR2PublicUrl(previewPath) : undefined,
-      posterUrl: posterPath ? buildR2PublicUrl(posterPath) : undefined,
       storagePath,
-      previewPath: previewPath || undefined,
-      posterPath: posterPath || undefined,
       finalFilename,
       contentType,
       videoStats,
@@ -636,14 +378,6 @@ export async function POST(req: NextRequest) {
 
     console.error('Upload Error:', e);
 
-    // Wallpaper image dimension validation: surface ke client sebagai
-    // 413 Payload Too Large dengan pesan asli supaya admin UI bisa
-    // tampilkan ke admin "image kurang dari 1920x1080, upload yang
-    // lebih besar". 500 generic akan hilangkan info diagnostik ini.
-    if (e instanceof WallpaperImageTooSmallError) {
-      return NextResponse.json({ error: e.message }, { status: 413 });
-    }
-
     return NextResponse.json(
       { error: e instanceof Error ? e.message : 'Upload failed' },
       { status: 500 }
@@ -653,7 +387,7 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
-    if (!(await validateAdminRequest(req))) {
+    if (!(await validateSiteMutationRequest(req, SITE_ID, { checkCsrf: true }))) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -664,12 +398,16 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: 'Missing storage path' }, { status: 400 });
     }
 
-    // Only allow deleting from certain paths for security
-    if (
-      !storagePath.startsWith('assets/') &&
-      !storagePath.startsWith('temp/') &&
-      !/^sites\/[a-zA-Z0-9_-]+\//.test(storagePath)
-    ) {
+    const hasTraversalOrBackup =
+      storagePath.includes('..') ||
+      storagePath.includes('\\') ||
+      storagePath.includes('/backups/');
+    const isAllowedSitePath = storagePath.startsWith(`sites/${SITE_ID}/`);
+    const isAllowedLegacyPath =
+      SITE_ID === 'default-site' &&
+      (storagePath.startsWith('assets/') || storagePath.startsWith('temp/'));
+
+    if (hasTraversalOrBackup || (!isAllowedSitePath && !isAllowedLegacyPath)) {
       return NextResponse.json({ error: 'Forbidden path' }, { status: 403 });
     }
 

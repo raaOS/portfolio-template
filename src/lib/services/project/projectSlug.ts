@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Project Slug — Generator slug unik untuk project baru.
  *
  * Membuat URL-friendly slug dari title project, memastikan keunikan
@@ -32,7 +32,9 @@ export async function generateUniqueSlug(title: string): Promise<string> {
     slug = `${baseSlug}-${timestamp}${random}`;
     attempts++;
 
-    console.log(`[ProjectService] Slug collision detected, retrying with: ${slug}`);
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`[ProjectService] Slug collision detected, retrying with: ${slug}`);
+    }
   }
 
   if (attempts >= MAX_ATTEMPTS) {

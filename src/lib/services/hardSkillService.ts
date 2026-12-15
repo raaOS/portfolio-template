@@ -138,14 +138,14 @@ async function deleteHardSkill(id: string, siteId = 'default-site'): Promise<boo
   const skillToDelete = currentSkills.find((s) => s.id === id);
   if (!skillToDelete) return false;
 
-  if (skillToDelete.iconUrl) {
-    await deleteStorageAsset(skillToDelete.iconUrl, 'HardSkillService');
-  }
-
   const filtered = currentSkills.filter((s) => s.id !== id);
   const success = await saveHardSkills(filtered, `Delete hard skill ID: ${id}`, siteId);
   if (!success) {
     throw new Error('Failed to delete hard skill');
+  }
+
+  if (skillToDelete.iconUrl) {
+    await deleteStorageAsset(skillToDelete.iconUrl, 'HardSkillService', siteId);
   }
   return true;
 }

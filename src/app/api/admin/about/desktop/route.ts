@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { aboutService } from '@/lib/services/aboutService';
 import { invalidateAboutCache } from '@/lib/about';
 import { validateSiteMutationRequest } from '@/lib/admin/siteMutationAuth';
+import type { DesktopPreferences } from '@/types/about';
 import {
   assertKnownSite,
   revalidateSiteContentPaths,
@@ -9,9 +11,25 @@ import {
   SiteContextError,
 } from '@/lib/admin/siteRequestContext';
 
+const desktopPreferencesSchema = z
+  .object({
+    visibleProjectIds: z.array(z.string().max(128)).max(500).optional(),
+    maxIcons: z.number().int().min(0).max(500).optional(),
+    layout: z.enum(['grid', 'scattered']).optional(),
+    iconPositions: z.record(z.string(), z.unknown()).optional(),
+  })
+  .passthrough();
+
+const desktopPayloadSchema = z.object({
+  desktopPreferences: desktopPreferencesSchema,
+});
+
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
     const siteId = await resolveRequestSiteId(request, body);
     const isAuthenticated = await validateSiteMutationRequest(request, siteId);
     if (!isAuthenticated) {
@@ -19,15 +37,22 @@ export async function POST(request: NextRequest) {
     }
     await assertKnownSite(siteId);
 
-    const { desktopPreferences } = body;
-
-    if (!desktopPreferences) {
+    const rawPrefs = (body as Record<string, unknown>).desktopPreferences;
+    if (!rawPrefs || typeof rawPrefs !== 'object' || Array.isArray(rawPrefs)) {
       return NextResponse.json({ error: 'desktopPreferences is required' }, { status: 400 });
+    }
+
+    const parsed = desktopPayloadSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: 'Invalid desktopPreferences payload', details: parsed.error.flatten() },
+        { status: 400 }
+      );
     }
 
     await aboutService.updateAboutData(
       {
-        desktopPreferences,
+        desktopPreferences: parsed.data.desktopPreferences as unknown as DesktopPreferences,
       },
       siteId
     );

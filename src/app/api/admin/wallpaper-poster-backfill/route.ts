@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { validateAdminRequest } from '@/lib/auth';
+import { validateSiteMutationRequest } from '@/lib/admin/siteMutationAuth';
+import { isOwnerMode } from '@/lib/ownerMode';
+import { SITE_ID } from '@/crud/shared/config';
 import {
   assertKnownSite,
   revalidateSiteContentPaths,
@@ -132,6 +135,9 @@ export async function GET(req: NextRequest) {
     }
 
     const siteId = await resolveRequestSiteId(req);
+    if (siteId !== SITE_ID && !isOwnerMode()) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
     await assertKnownSite(siteId);
 
     const about = await aboutService.getAboutData(true, false, siteId);
@@ -167,11 +173,14 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    if (!(await validateAdminRequest(req))) {
+    if (!(await validateSiteMutationRequest(req, SITE_ID, { checkCsrf: true }))) {
       return NextResponse.json({ error: 'Unauthorized or invalid CSRF token' }, { status: 401 });
     }
 
     const siteId = await resolveRequestSiteId(req);
+    if (!(await validateSiteMutationRequest(req, siteId, { checkCsrf: true }))) {
+      return NextResponse.json({ error: 'Unauthorized or invalid CSRF token' }, { status: 401 });
+    }
     await assertKnownSite(siteId);
 
     if (!isR2StorageConfigured()) {

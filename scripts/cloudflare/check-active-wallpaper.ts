@@ -15,7 +15,7 @@ async function checkActiveWallpaper() {
   const activeId = aboutData?.wallpaperConfig?.activeWallpaperId;
   const collection = aboutData?.wallpaperConfig?.collection || [];
 
-  const active = collection.find((w: any) => w.id === activeId);
+  const active = collection.find((w) => w.id === activeId);
   if (!active) {
     console.log('No active wallpaper found in collection!');
     return;
@@ -31,8 +31,9 @@ async function checkActiveWallpaper() {
     try {
       await headR2Object(urlPath);
       console.log(`Video R2 Object exists: ${urlPath}`);
-    } catch (e: any) {
-      console.log(`Video R2 Object MISSING: ${urlPath}. Error: ${e.message}`);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
+      console.log(`Video R2 Object MISSING: ${urlPath}. Error: ${msg}`);
     }
   }
 
@@ -40,8 +41,9 @@ async function checkActiveWallpaper() {
     try {
       await headR2Object(posterPath);
       console.log(`Poster R2 Object exists: ${posterPath}`);
-    } catch (e: any) {
-      console.log(`Poster R2 Object MISSING: ${posterPath}. Error: ${e.message}`);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
+      console.log(`Poster R2 Object MISSING: ${posterPath}. Error: ${msg}`);
     }
   }
 }

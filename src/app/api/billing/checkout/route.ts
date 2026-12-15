@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createOrder } from '@/lib/services/orderService';
+import { createOrder, generateSlugFromName, validateBuyerIdentity } from '@/lib/services/orderService';
 import { isSlugAvailable, validateSlugFormat } from '@/lib/services/slugService';
 import { bootstrapD1Schema } from '@/lib/cloudflareD1';
 import { enforceRequestRateLimit } from '@/lib/security/request';
@@ -83,12 +83,38 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
-    const { buyerName, buyerEmail, buyerWhatsapp, desiredSlug, templateId, templateIds, couponCode } = body;
-
-    if (!buyerName || !buyerEmail || !buyerWhatsapp) {
-      return NextResponse.json({ error: 'Data form checkout tidak lengkap' }, { status: 400 });
+    let body: Record<string, unknown>;
+    try {
+      body = (await request.json()) as Record<string, unknown>;
+    } catch {
+      return NextResponse.json({ error: 'Payload JSON tidak valid' }, { status: 400 });
     }
+    const {
+      buyerName,
+      buyerEmail,
+      buyerWhatsapp,
+      desiredSlug,
+      templateId,
+      templateIds,
+      couponCode,
+      termsAccepted,
+    } = body ?? {};
+
+    if (termsAccepted !== true) {
+      return NextResponse.json(
+        { error: 'Anda harus menyetujui Syarat & Ketentuan serta Kebijakan Privasi.' },
+        { status: 400 }
+      );
+    }
+
+    const identityError = validateBuyerIdentity({ buyerName, buyerEmail, buyerWhatsapp });
+    if (identityError) {
+      return NextResponse.json({ error: identityError }, { status: 400 });
+    }
+    const safeBuyerName = (buyerName as string).trim();
+    const safeBuyerEmail = (buyerEmail as string).trim();
+    const safeBuyerWhatsapp = (buyerWhatsapp as string).trim();
+    const safeDesiredSlug = typeof desiredSlug === 'string' ? desiredSlug.trim() : '';
 
     // v1.3.93: checkout boleh berisi beberapa template sekaligus. Saat
     // `templateIds` ada (array), jalur multi-template dipakai; `templateId`
@@ -107,7 +133,7 @@ export async function POST(request: NextRequest) {
     // Audit 2026-10-06 (MEDIUM): mode intip (record:false) — cek blokir TANPA menghitung
     // percobaan. Kegagalan validasi form tidak lagi mengunci email 24 jam; hitungan hanya
     // dicatat setelah order berhasil dibuat (di bawah).
-    const emailNormalized = String(buyerEmail).trim().toLowerCase();
+    const emailNormalized = safeBuyerEmail.toLowerCase();
     const emailLimitKey = `billing_checkout_email:${emailNormalized}`;
     const emailLimit = await checkDataRateLimit(emailLimitKey, 5, 3_600_000, 86_400_000, {
       record: false,
@@ -120,14 +146,9 @@ export async function POST(request: NextRequest) {
     }
 
     // Auto-generate slug dari nama buyer jika tidak disediakan
-    const slug = desiredSlug
-      ? desiredSlug.trim().toLowerCase()
-      : buyerName
-          .trim()
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/^-|-$/g, '')
-          .slice(0, 30) || 'portfolio';
+    const slug = safeDesiredSlug
+      ? safeDesiredSlug.toLowerCase()
+      : generateSlugFromName(safeBuyerName);
 
     // Skema baru v1.3.93 (kolom rincian di `orders`, tabel `order_items`,
     // `coupons`, `coupon_redemptions`) hanya dipasang oleh `cf:bootstrap` atau
@@ -138,13 +159,14 @@ export async function POST(request: NextRequest) {
 
     const result = await createOrder(
       {
-        buyerName,
-        buyerEmail,
-        buyerWhatsapp,
+        buyerName: safeBuyerName,
+        buyerEmail: safeBuyerEmail,
+        buyerWhatsapp: safeBuyerWhatsapp,
         desiredSlug: slug,
         templateId: typeof templateId === 'string' && templateId.trim() ? templateId.trim() : undefined,
         templateIds: selectedTemplateIds,
         couponCode: typeof couponCode === 'string' && couponCode.trim() ? couponCode.trim() : undefined,
+        termsAcceptedAt: new Date().toISOString(),
       },
       {
         TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,

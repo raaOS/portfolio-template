@@ -13,6 +13,9 @@ export function isAPIRoute(pathname: string): boolean {
 }
 
 export function isStaticAsset(pathname: string): boolean {
+  if (pathname.startsWith('/api/') && !pathname.startsWith('/api/r2/')) {
+    return false;
+  }
   return (
     pathname.startsWith('/_next/') ||
     pathname.startsWith('/static/') ||

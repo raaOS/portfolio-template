@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { AnimatePresence, motion } from 'motion/react';
 import { RotateCcw, ZoomIn, ZoomOut, Grid2X2, Grid3X3, Square } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
+import { useLanguage } from '@/contexts/LanguageContext';
 import type { LottieRefCurrentProps } from 'lottie-react';
 import logoAnimationData from '../../../../../public/lottie/mata.json';
 
@@ -79,10 +80,12 @@ export function CanvasControls({
   zoom,
   className = 'top-6',
   isAdmin = false,
-  loginUrl = '/admin/login?redirect=/preview/infinite-canvas',
+  loginUrl = '/admin/login',
   gridStyle = 'dots',
   onSetGridStyle,
 }: CanvasControlsProps) {
+  const { locale } = useLanguage();
+  const prefersReducedMotion = useReducedMotion();
   const [gridOpen, setGridOpen] = useState(false);
   const gridRef = useRef<HTMLDivElement>(null);
 
@@ -101,13 +104,14 @@ export function CanvasControls({
 
   return (
     <div
-      className={`fixed left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 p-1.5 rounded-full bg-white/95 dark:bg-neutral-900/90 backdrop-blur-md border border-neutral-250 dark:border-white/10 select-none transition duration-300 ${className}`}
+      className={`fixed left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 p-1.5 rounded-full bg-white/95 dark:bg-neutral-900/90 backdrop-blur-md border border-neutral-200 dark:border-white/10 select-none transition duration-300 ${className}`}
     >
       <button
         type="button"
         onClick={onReset}
-        title="Reset Kamera ke Pusat"
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer"
+        aria-label={locale === 'en' ? 'Reset camera to center' : 'Reset kamera ke pusat'}
+        title={locale === 'en' ? 'Reset camera to center' : 'Reset Kamera ke Pusat'}
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:focus-visible:ring-white"
       >
         <RotateCcw className="w-3.5 h-3.5" />
         <span className="hidden sm:inline font-mono text-[11px] font-semibold">RESET</span>
@@ -119,8 +123,9 @@ export function CanvasControls({
         <button
           type="button"
           onClick={onZoomOut}
-          title="Perkecil Kanvas (Zoom Out)"
-          className="flex items-center justify-center px-2.5 py-1.5 rounded-full text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer"
+          aria-label={locale === 'en' ? 'Zoom out canvas' : 'Perkecil kanvas'}
+          title={locale === 'en' ? 'Zoom out' : 'Perkecil Kanvas (Zoom Out)'}
+          className="flex items-center justify-center px-2.5 py-1.5 rounded-full text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:focus-visible:ring-white"
         >
           <ZoomOut className="w-3.5 h-3.5" />
         </button>
@@ -132,8 +137,9 @@ export function CanvasControls({
         <button
           type="button"
           onClick={onZoomIn}
-          title="Perbesar Kanvas (Zoom In)"
-          className="flex items-center justify-center px-2.5 py-1.5 rounded-full text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer"
+          aria-label={locale === 'en' ? 'Zoom in canvas' : 'Perbesar kanvas'}
+          title={locale === 'en' ? 'Zoom in' : 'Perbesar Kanvas (Zoom In)'}
+          className="flex items-center justify-center px-2.5 py-1.5 rounded-full text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:focus-visible:ring-white"
         >
           <ZoomIn className="w-3.5 h-3.5" />
         </button>
@@ -147,9 +153,17 @@ export function CanvasControls({
             <button
               type="button"
               onClick={() => setGridOpen((p) => !p)}
-              title="Pilih Gaya Grid Latar Belakang"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer"
-              aria-label="Pilih gaya grid latar belakang kanvas"
+              title={
+                locale === 'en'
+                  ? 'Select background grid style'
+                  : 'Pilih Gaya Grid Latar Belakang'
+              }
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:focus-visible:ring-white"
+              aria-label={
+                locale === 'en'
+                  ? 'Select canvas background grid style'
+                  : 'Pilih gaya grid latar belakang kanvas'
+              }
               aria-expanded={gridOpen}
             >
               {gridStyle === 'dots' && <Grid2X2 className="w-3.5 h-3.5" />}
@@ -166,7 +180,11 @@ export function CanvasControls({
                   initial={{ opacity: 0, y: -8, scale: 0.9 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -8, scale: 0.9 }}
-                  transition={{ type: 'spring', stiffness: 400, damping: 28 }}
+                  transition={
+                    prefersReducedMotion
+                      ? { duration: 0 }
+                      : { type: 'spring', stiffness: 400, damping: 28 }
+                  }
                   style={{ x: '-50%' }}
                   className="absolute top-full mt-2 left-1/2 min-w-[140px] rounded-lg bg-white/95 dark:bg-neutral-900/95 backdrop-blur-md border border-neutral-200 dark:border-white/10 shadow-lg py-1.5 z-30"
                 >

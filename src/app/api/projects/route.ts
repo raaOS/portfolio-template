@@ -5,7 +5,9 @@ import { projectSqlService } from '@/lib/services/project/projectSqlService';
 import { generateGenZComments } from '@/lib/magic';
 import { db } from '@/lib/database';
 import { CreateProjectSchema, commentSchema } from '@/lib/validations';
-import { success, created, unauthorized, serverError, validationError } from '@/lib/api-response';
+import { success, created, unauthorized, forbidden, serverError, validationError } from '@/lib/api-response';
+import { isOwnerMode } from '@/lib/ownerMode';
+import { SITE_ID } from '@/crud/shared/config';
 import {
   enforceProjectCreateQuota,
   ProjectQuotaError,
@@ -26,6 +28,9 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const siteId = resolveProjectSiteId(request);
+    if (siteId !== SITE_ID && !isOwnerMode()) {
+      return forbidden('Forbidden');
+    }
 
     // SECURITY FIX: Unauthenticated callers can only see published projects.
     // Admin callers retain full status filtering.
@@ -50,7 +55,7 @@ export async function POST(request: NextRequest) {
   try {
     const rawBody = await request.json();
     const siteId = resolveProjectSiteId(request, rawBody);
-    if (!(await validateSiteMutationRequest(request, siteId))) {
+    if (!(await validateSiteMutationRequest(request, siteId, { checkCsrf: true }))) {
       return unauthorized('Invalid or missing CSRF token');
     }
 

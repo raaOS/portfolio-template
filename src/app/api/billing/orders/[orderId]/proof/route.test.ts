@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const { queryD1Mock, verifyTokenMock, checkAdminMock, rateLimitMock, isConfiguredMock, getObjectMock } =
+const { queryD1Mock, verifyTokenMock, validateAdminMock, rateLimitMock, isConfiguredMock, getObjectMock } =
   vi.hoisted(() => ({
     queryD1Mock: vi.fn(),
     verifyTokenMock: vi.fn(),
-    checkAdminMock: vi.fn(),
+    validateAdminMock: vi.fn(),
     rateLimitMock: vi.fn(),
     isConfiguredMock: vi.fn(),
     getObjectMock: vi.fn(),
@@ -13,7 +13,7 @@ const { queryD1Mock, verifyTokenMock, checkAdminMock, rateLimitMock, isConfigure
 
 vi.mock('@/lib/cloudflareD1', () => ({ queryD1: queryD1Mock }));
 vi.mock('@/lib/services/orderService', () => ({ verifyOrderAccessToken: verifyTokenMock }));
-vi.mock('@/lib/auth', () => ({ checkAdminAuth: checkAdminMock }));
+vi.mock('@/lib/auth', () => ({ validateAdminRequest: validateAdminMock }));
 vi.mock('@/lib/security/request', () => ({ enforceRequestRateLimit: rateLimitMock }));
 vi.mock('@/lib/r2Storage', () => ({
   getR2Object: getObjectMock,
@@ -36,7 +36,7 @@ function orderWithProof(url: string) {
 
 function allowAll() {
   rateLimitMock.mockResolvedValue({ allowed: true, retryAfter: 0 });
-  checkAdminMock.mockReturnValue(false);
+  validateAdminMock.mockResolvedValue(false);
   verifyTokenMock.mockResolvedValue(true);
   isConfiguredMock.mockReturnValue(true);
 }
@@ -69,7 +69,7 @@ describe('/api/billing/orders/[orderId]/proof', () => {
     });
 
     it('mengizinkan admin tanpa token order', async () => {
-      checkAdminMock.mockReturnValue(true);
+      validateAdminMock.mockResolvedValue(true);
       orderWithProof(`/r2/orders/${ORDER_ID}/proof-1.jpg`);
       getObjectMock.mockResolvedValue({ ContentType: 'image/jpeg', ContentLength: 10, Body: null });
 
@@ -119,6 +119,29 @@ describe('/api/billing/orders/[orderId]/proof', () => {
       // Private: tidak boleh masuk shared cache/CDN karena berisi PII.
       expect(response.headers.get('cache-control')).toBe('private, max-age=3600');
       expect(getObjectMock).toHaveBeenCalledWith(`orders/${ORDER_ID}/proof-1700000000-abcd1234.jpg`);
+    });
+
+    it('mengonversi Body dengan transformToWebStream() (Node S3 fallback, T-114)', async () => {
+      const webStream = new ReadableStream({
+        start(c) {
+          c.enqueue(new Uint8Array([1, 2, 3]));
+          c.close();
+        },
+      });
+      const transformToWebStream = vi.fn().mockReturnValue(webStream);
+      orderWithProof(`/r2/orders/${ORDER_ID}/proof-1.jpg`);
+      getObjectMock.mockResolvedValue({
+        ContentType: 'image/jpeg',
+        ContentLength: 3,
+        Body: { transformToWebStream },
+      });
+
+      const response = await GET(makeRequest(), routeCtx);
+
+      expect(response.status).toBe(200);
+      expect(transformToWebStream).toHaveBeenCalledTimes(1);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      expect(Array.from(bytes)).toEqual([1, 2, 3]);
     });
 
     it('menebak content-type dari ekstensi bila R2 tidak memberinya', async () => {
@@ -184,6 +207,15 @@ describe('/api/billing/orders/[orderId]/proof', () => {
 
     it('menolak skema berbahaya seperti javascript:', async () => {
       orderWithProof('javascript:alert(1)');
+
+      const response = await GET(makeRequest(), routeCtx);
+
+      expect(response.status).toBe(400);
+      expect(getObjectMock).not.toHaveBeenCalled();
+    });
+
+    it('menolak URL protocol-relative //', async () => {
+      orderWithProof('//evil.example.com/bukti.jpg');
 
       const response = await GET(makeRequest(), routeCtx);
 

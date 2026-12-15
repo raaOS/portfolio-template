@@ -121,9 +121,10 @@ export const chatStore = {
   async getAllMessages(visitorId: string): Promise<ChatMessage[]> {
     const snap = await db.ref(`messages/${visitorId}`).once('value');
     if (!snap.exists()) return [];
-    const messagesMap = snap.val();
+    const messagesMap = snap.val<Record<string, ChatMessage> | null>();
+    if (!messagesMap) return [];
     // Convert object to sorted array
-    return (Object.values(messagesMap) as ChatMessage[]).sort((a, b) => a.timestamp - b.timestamp);
+    return Object.values(messagesMap).sort((a, b) => a.timestamp - b.timestamp);
   },
 
   async setTypingStatus(visitorId: string, durationMs: number): Promise<void> {

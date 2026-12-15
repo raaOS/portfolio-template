@@ -7,7 +7,7 @@
 // Kontak (chat macOS FullPageChat), Testimoni, Skills, dan CV.
 // Overlay DOM murni — TIDAK menyentuh mesin 3D SpatialScene.
 // ═══════════════════════════════════════════════════════════════════
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   X,
   User,
@@ -25,7 +25,7 @@ import {
   Briefcase,
   Languages,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import LanguageSwitch from '@/components/shared/LanguageSwitch';
 import FullPageChat from '@/components/chat/FullPageChat';
@@ -49,14 +49,26 @@ const PANEL_ICONS: Record<SpatialInfoPanelType, React.ReactNode> = {
 
 export function SpatialInfoOverlay({ data }: SpatialInfoOverlayProps) {
   const { locale } = useLanguage();
+  const prefersReducedMotion = useReducedMotion();
   const [activePanel, setActivePanel] = useState<SpatialInfoPanelType | null>(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
+  const [failedSkillIds, setFailedSkillIds] = useState<Record<string, true>>({});
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       // Hormati lightbox/detail project yang mungkin terbuka di atas overlay
-      if (document.querySelector('[class*="z-[100]"]')) return;
+      if (document.querySelector('[data-lightbox-root], [data-spatial-project-modal]')) return;
       setActivePanel(null);
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -146,10 +158,19 @@ export function SpatialInfoOverlay({ data }: SpatialInfoOverlayProps) {
   };
 
   const copyEmail = () => {
-    if (navigator.clipboard && email) {
-      navigator.clipboard.writeText(email);
+    if (!navigator.clipboard || !email) return;
+    try {
+      void navigator.clipboard.writeText(email).catch(() => {});
       setCopiedEmail(true);
-      setTimeout(() => setCopiedEmail(false), 2000);
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = setTimeout(() => {
+        setCopiedEmail(false);
+        copyTimerRef.current = null;
+      }, 2000);
+    } catch {
+      // Clipboard unavailable
     }
   };
 
@@ -194,17 +215,21 @@ export function SpatialInfoOverlay({ data }: SpatialInfoOverlayProps) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.25 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.25 }}
               onClick={() => setActivePanel(null)}
               className="fixed inset-0 z-40 bg-black/45 backdrop-blur-xs cursor-pointer"
               aria-hidden="true"
             />
             <motion.aside
               key="spatial-info-panel"
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 28, stiffness: 280 }}
+              initial={prefersReducedMotion ? { opacity: 0 } : { x: '100%' }}
+              animate={prefersReducedMotion ? { opacity: 1 } : { x: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { x: '100%' }}
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0 }
+                  : { type: 'spring', damping: 28, stiffness: 280 }
+              }
               className="fixed top-0 right-0 bottom-0 z-50 flex w-full max-w-md sm:max-w-lg flex-col border-l border-white/10 bg-neutral-950/95 text-neutral-100 backdrop-blur-2xl select-text"
               role="dialog"
               aria-modal="true"
@@ -239,15 +264,13 @@ export function SpatialInfoOverlay({ data }: SpatialInfoOverlayProps) {
                 {activePanel === 'about' && (
                   <div className="space-y-5">
                     <div className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-4">
-                      {avatarUrl ? (
+                      {avatarUrl && failedAvatarUrl !== avatarUrl ? (
                         <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-white/15">
                           <img
                             src={avatarUrl}
                             alt={profileName}
                             className="h-full w-full object-cover"
-                            onError={(e) => {
-                              (e.target as HTMLElement).style.display = 'none';
-                            }}
+                            onError={() => setFailedAvatarUrl(avatarUrl)}
                           />
                         </div>
                       ) : (
@@ -306,6 +329,15 @@ export function SpatialInfoOverlay({ data }: SpatialInfoOverlayProps) {
                             <button
                               type="button"
                               onClick={copyEmail}
+                              aria-label={
+                                copiedEmail
+                                  ? locale === 'en'
+                                    ? 'Email copied'
+                                    : 'Email disalin'
+                                  : locale === 'en'
+                                    ? 'Copy email'
+                                    : 'Salin email'
+                              }
                               className="rounded-lg p-1.5 text-white/50 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
                               title={locale === 'en' ? 'Copy email' : 'Salin Email'}
                             >
@@ -407,7 +439,12 @@ export function SpatialInfoOverlay({ data }: SpatialInfoOverlayProps) {
                         </div>
                       ))
                     ) : (
-                      <Star className="mx-auto h-6 w-6 text-white/20" />
+                      <div className="flex flex-col items-center gap-2 py-8 text-center text-white/40">
+                        <Star className="h-6 w-6 text-white/20" aria-hidden="true" />
+                        <p className="text-xs italic">
+                          {locale === 'en' ? 'No testimonials yet.' : 'Belum ada testimoni.'}
+                        </p>
+                      </div>
                     )}
                   </div>
                 )}
@@ -429,14 +466,14 @@ export function SpatialInfoOverlay({ data }: SpatialInfoOverlayProps) {
                               key={skill.id}
                               className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-2"
                             >
-                              {skill.iconUrl ? (
+                              {skill.iconUrl && !failedSkillIds[skill.id] ? (
                                 <img
                                   src={skill.iconUrl}
                                   alt={skill.name}
                                   className="h-5 w-5 shrink-0 rounded object-contain"
-                                  onError={(e) => {
-                                    (e.target as HTMLElement).style.display = 'none';
-                                  }}
+                                  onError={() =>
+                                    setFailedSkillIds((prev) => ({ ...prev, [skill.id]: true }))
+                                  }
                                 />
                               ) : (
                                 <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-white/15 text-[9px] font-bold">

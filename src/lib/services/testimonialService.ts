@@ -149,12 +149,10 @@ export const testimonialService = {
 
     if (!testimonial) return false;
 
-    // Cleanup Storage Assets inside Testimonial Chat
     const assetUrls: string[] = [];
     testimonial.messages?.forEach((msg) => {
       if (msg.imageSrc) assetUrls.push(msg.imageSrc);
     });
-    await deleteStorageAssets(assetUrls, 'TestimonialService');
 
     currentData.testimonials = currentData.testimonials.filter((t) => t.id !== normalizedId);
     currentData.lastUpdated = new Date().toISOString();
@@ -166,6 +164,8 @@ export const testimonialService = {
     if (!success) {
       throw new Error('Failed to delete testimonial');
     }
+
+    await deleteStorageAssets(assetUrls, 'TestimonialService', siteId);
     return true;
   },
 };

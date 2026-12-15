@@ -76,6 +76,8 @@ describe('/api/setup', () => {
   describe('deployment tanpa CUSTOMER_SITE_ID', () => {
     beforeEach(() => {
       vi.stubEnv('CUSTOMER_SITE_ID', '   ');
+      vi.stubEnv('OWNER_MODE', 'false');
+      vi.stubEnv('STOREFRONT', 'false');
     });
 
     it('GET tetap memakai verifyDeployment', async () => {
@@ -111,6 +113,54 @@ describe('/api/setup', () => {
       );
 
       expect(res.status).toBe(429);
+      expect(verifyDeploymentMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('deployment owner / storefront tanpa CUSTOMER_SITE_ID (T-077)', () => {
+    beforeEach(() => {
+      vi.stubEnv('CUSTOMER_SITE_ID', '   ');
+    });
+
+    it('menolak POST 404 dan membalas GET selesai saat OWNER_MODE=true', async () => {
+      vi.stubEnv('OWNER_MODE', 'true');
+      vi.stubEnv('STOREFRONT', 'false');
+
+      const postRes = await POST(
+        buildRequest('POST', { adminEmail: 'a@b.com', adminPassword: 'password123' })
+      );
+      expect(postRes.status).toBe(404);
+      expect(rateLimitMock).not.toHaveBeenCalled();
+      expect(seedDeploymentMock).not.toHaveBeenCalled();
+
+      const getRes = await GET(buildRequest('GET'));
+      expect(getRes.status).toBe(200);
+      expect(await getRes.json()).toEqual({
+        isSetupComplete: true,
+        hasSite: true,
+        hasAdmin: true,
+      });
+      expect(verifyDeploymentMock).not.toHaveBeenCalled();
+    });
+
+    it('menolak POST 404 dan membalas GET selesai saat STOREFRONT=true', async () => {
+      vi.stubEnv('OWNER_MODE', 'false');
+      vi.stubEnv('STOREFRONT', 'true');
+
+      const postRes = await POST(
+        buildRequest('POST', { adminEmail: 'a@b.com', adminPassword: 'password123' })
+      );
+      expect(postRes.status).toBe(404);
+      expect(rateLimitMock).not.toHaveBeenCalled();
+      expect(seedDeploymentMock).not.toHaveBeenCalled();
+
+      const getRes = await GET(buildRequest('GET'));
+      expect(getRes.status).toBe(200);
+      expect(await getRes.json()).toEqual({
+        isSetupComplete: true,
+        hasSite: true,
+        hasAdmin: true,
+      });
       expect(verifyDeploymentMock).not.toHaveBeenCalled();
     });
   });

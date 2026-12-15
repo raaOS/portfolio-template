@@ -99,8 +99,11 @@ const MediaVideo = forwardRef<HTMLVideoElement, MediaVideoProps>(
     }, []);
 
     useEffect(() => {
-      requestAnimationFrame(() => setIsMounted(true));
-      return () => setIsMounted(false);
+      const rafId = requestAnimationFrame(() => setIsMounted(true));
+      return () => {
+        cancelAnimationFrame(rafId);
+        setIsMounted(false);
+      };
     }, []);
 
     const setVideoRef = useCallback(

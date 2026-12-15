@@ -123,6 +123,7 @@ export const D1_SCHEMA_QUERIES = [
     payment_proof_url TEXT,
     cancel_reason TEXT,
     access_token_hash TEXT,
+    terms_accepted_at TEXT,
     status TEXT NOT NULL DEFAULT 'pending_payment',
     -- Bukti serah terima: diisi portal onboarding SETELAH deploy sukses.
     -- status 'activated' hanya berarti pembayaran terverifikasi, belum online.

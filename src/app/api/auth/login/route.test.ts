@@ -6,12 +6,14 @@ const {
   authenticateUserMock,
   createLoginResponseMock,
   getClientIPMock,
+  logOperationalEventMock,
 } = vi.hoisted(() => ({
   checkDataRateLimitMock: vi.fn(),
   resetDataRateLimitMock: vi.fn(),
   authenticateUserMock: vi.fn(),
   createLoginResponseMock: vi.fn(),
   getClientIPMock: vi.fn(),
+  logOperationalEventMock: vi.fn(),
 }));
 
 vi.mock('@/lib/dataRateLimit', () => ({
@@ -26,6 +28,10 @@ vi.mock('@/crud/shared/auth/login', () => ({
 
 vi.mock('@/lib/security/request', () => ({
   getClientIP: getClientIPMock,
+}));
+
+vi.mock('@/lib/observability/operationalLog', () => ({
+  logOperationalEvent: logOperationalEventMock,
 }));
 
 import { POST } from './route';
@@ -84,6 +90,9 @@ describe('POST /api/auth/login — rate limit & pesan', () => {
 
     expect(response.status).toBe(401);
     expect(resetDataRateLimitMock).not.toHaveBeenCalled();
+    expect(logOperationalEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'admin.login', status: 'failure' })
+    );
   });
 
   it('login SUKSES -> counter direset (guard brute-force hanya menghitung kegagalan)', async () => {
@@ -97,6 +106,9 @@ describe('POST /api/auth/login — rate limit & pesan', () => {
     expect(resetDataRateLimitMock).toHaveBeenCalledTimes(1);
     expect(resetDataRateLimitMock).toHaveBeenCalledWith('login_9.9.9.9');
     expect(createLoginResponseMock).toHaveBeenCalledWith('token-xyz');
+    expect(logOperationalEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'admin.login', status: 'success' })
+    );
   });
 
   it('login sah TETAP berhasil walau reset counter gagal (reset best-effort)', async () => {

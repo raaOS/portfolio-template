@@ -298,9 +298,10 @@ export default function DesktopBackground({
 
     if (video.readyState >= 1) {
       applyStartTime();
-    } else {
-      video.addEventListener('loadedmetadata', applyStartTime, { once: true });
+      return;
     }
+    video.addEventListener('loadedmetadata', applyStartTime, { once: true });
+    return () => video.removeEventListener('loadedmetadata', applyStartTime);
   }, [videoSrc, activeEntry?.startTime, shouldMountVideo]);
 
   // iOS-style background effect: scales down slightly and blurs when a window is active.

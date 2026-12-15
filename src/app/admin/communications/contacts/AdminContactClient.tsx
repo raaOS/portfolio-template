@@ -7,6 +7,7 @@ import { AdminHeader } from '../../components/components/AdminHeader';
 import { useToast } from '@/contexts/ToastContext';
 import { PhoneCall, Type, Share2, Info, Mail } from 'lucide-react';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
+import { getWritableCsrfToken } from '@/lib/security/client-csrf';
 import {
   ADMIN_DATA_GC_TIME,
   ADMIN_DATA_STALE_TIME,
@@ -15,12 +16,10 @@ import {
   fetchAdminContact,
 } from '../../lib/adminQueries';
 
-export default function AdminContactClient() {
+export default function AdminContactClient({ hideHeader = false }: { hideHeader?: boolean }) {
   const queryClient = useQueryClient();
   const [, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'content' | 'info' | 'socials' | 'labels'>(
-    'content'
-  );
+  const [activeTab, setActiveTab] = useState<'content' | 'info' | 'socials' | 'labels'>('content');
   const { showSuccess, showError } = useToast();
   const { csrfToken } = useAdminAuth();
 
@@ -41,7 +40,7 @@ export default function AdminContactClient() {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          'x-csrf-token': csrfToken || '',
+          'x-csrf-token': getWritableCsrfToken(csrfToken),
         },
         credentials: 'include',
         body: JSON.stringify(updateData),
@@ -76,11 +75,13 @@ export default function AdminContactClient() {
   if (loading) {
     return (
       <>
-        <AdminHeader
-          title="Contact Page"
-          titleIcon={<PhoneCall className="h-5 w-5" aria-hidden />}
-          titleAccent="bg-amber-50 text-amber-700"
-        />
+        {!hideHeader && (
+          <AdminHeader
+            title="Contact Page"
+            titleIcon={<PhoneCall className="h-5 w-5" aria-hidden />}
+            titleAccent="bg-amber-50 text-amber-700"
+          />
+        )}
         <div className="flex-1 space-y-6 p-6">
           <div className="flex items-center justify-center py-12">
             <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-amber-600"></div>
@@ -92,11 +93,13 @@ export default function AdminContactClient() {
 
   return (
     <>
-      <AdminHeader
-        title="Contact Page"
-        titleIcon={<PhoneCall className="h-5 w-5" aria-hidden />}
-        titleAccent="bg-amber-50 text-amber-700"
-      />
+      {!hideHeader && (
+        <AdminHeader
+          title="Contact Page"
+          titleIcon={<PhoneCall className="h-5 w-5" aria-hidden />}
+          titleAccent="bg-amber-50 text-amber-700"
+        />
+      )}
       <div className="flex-1 space-y-6 p-6">
         <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
           {/* Modern Tabs */}
@@ -146,8 +149,8 @@ export default function AdminContactClient() {
               <div className="max-w-2xl">
                 <h3 className="mb-2 text-lg font-medium text-gray-900">Kontak Publik</h3>
                 <p className="mb-6 text-sm text-gray-500">
-                  Kontak yang tampil ke pengunjung (window Contact, tombol chat WhatsApp,
-                  link email). Di situs klien, isinya kontak milik klien tersebut.
+                  Kontak yang tampil ke pengunjung (window Contact, tombol chat WhatsApp, link
+                  email). Di situs klien, isinya kontak milik klien tersebut.
                 </p>
                 <ContactInfoForm
                   info={contactData.info}
@@ -351,12 +354,11 @@ function ContactInfoForm({ info, onUpdate }: ContactInfoFormProps) {
             autoComplete="off"
             className="w-full rounded-lg border border-gray-300 px-4 py-2.5 transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500"
             placeholder={f.placeholder}
-            value={f.value} aria-label={f.label}
+            value={f.value}
+            aria-label={f.label}
             onChange={(e) => f.onChange(e.target.value)}
           />
-          {'hint' in f && f.hint && (
-            <p className="mt-1 text-xs text-gray-500">{f.hint}</p>
-          )}
+          {'hint' in f && f.hint && <p className="mt-1 text-xs text-gray-500">{f.hint}</p>}
         </div>
       ))}
 

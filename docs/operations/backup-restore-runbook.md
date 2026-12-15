@@ -35,25 +35,24 @@ Dari `src/lib/d1-schema.ts` (skema bootstrap produk; `sites`, `projects`, `media
 - `submissions`
 - `ai_generations`
 - `orders`
+- `order_items`
+- `coupons`
+- `coupon_redemptions`
 - `site_custom_domains`
 - `site_analytics`
 - `platform_settings`
 
-> **Catatan verifikasi (2026-10-04, DIPERBARUI 2026-10-05 — sudah diperbaiki atas izin owner):**
+> **Catatan verifikasi (diperbarui 2026-12-16):**
 > `DEFAULT_D1_BACKUP_TABLES` dan `RESTORE_TABLE_ORDER` di `scripts/cloudflare/backup-common.ts`
-> kini memuat **18 tabel gabungan dua skema** (daftar di atas) tanpa `client_access`.
-> `restore-d1.ts` `bootstrapTarget()` juga menjalankan `SHARED_SCHEMA_QUERIES` supaya tabel
-> skema bersama (`site_users`, `site_settings`, `rate_limits`, `portfolio_templates`,
-> `site_template_entitlements`) ikut tercipta di target staging. Verifikasi nyata 2026-10-05:
-> `backup:d1 --dry-run` → 18 tabel / 77 rows / missing kosong; backup → restore dry-run
-> validasi 18/18 tabel cocok. `client_access` dihapus dari daftar karena sudah `DROP TABLE`.
+> memuat **21 tabel gabungan dua skema** (termasuk `order_items`, `coupons`, `coupon_redemptions`), tanpa `client_access`.
+> `restore-d1.ts` `bootstrapTarget()` menjalankan `SHARED_SCHEMA_QUERIES` lebih dulu baru `D1_SCHEMA_QUERIES`
+> (sama dengan portal onboarding sehingga kolom `app_kv.id` dan skema bersama tercipta dengan benar).
 
 R2:
 
-- `sites/{siteId}/projects/`
-- `sites/{siteId}/wallpapers/`
+- `sites/{siteId}/` (seluruh media situs termasuk `projects/`, `wallpapers/`, `explorer/`, `models/`, `media/`, kecuali `backups/`)
 - `ffmpeg/`
-- Opsional: `assets/wallpapers/` untuk data legacy yang masih aktif.
+- Opsional: `orders/` (`--include-orders`), `assets/` (`--include-legacy-assets`), `assets/wallpapers/` (`--include-legacy-wallpapers`)
 
 ## Prasyarat
 
@@ -97,6 +96,12 @@ Backup aktual ke folder lokal:
 npm run backup:d1 -- --out backups/drills/<tanggal>/d1
 ```
 
+Backup klien dari arsip (`arsip-klien/<folder>/config.env`):
+
+```bash
+npm run backup:d1 -- --client <folder-arsip> --out backups/clients/<folder-arsip>/d1
+```
+
 Output utama:
 
 - `d1-backup.json`
@@ -124,6 +129,12 @@ Kalau masih ada wallpaper legacy aktif:
 npm run backup:r2 -- --download --include-legacy-wallpapers --out backups/drills/<tanggal>/r2
 ```
 
+Backup klien dari arsip (`arsip-klien/<folder>/config.env`):
+
+```bash
+npm run backup:d1 -- --client <folder-arsip> --out backups/clients/<folder-arsip>/d1
+```
+
 Output utama:
 
 - `r2-manifest.json`
@@ -148,6 +159,21 @@ Untuk automation non-interactive setelah target dipastikan staging:
 ```bash
 npm run restore:d1 -- --backup backups/drills/<tanggal>/d1/d1-backup.json --target-database-id <staging-or-restore-d1-id> --apply --yes
 ```
+
+Untuk restore D1 klien dari arsip (`arsip-klien/<folder>/config.env`):
+
+```bash
+npm run restore:d1 -- --client <folder-arsip> --backup backups/drills/<tanggal>/d1/d1-backup.json --target-database-id <staging-or-restore-d1-id> --apply
+```
+
+Rollback Worker klien ke versi deploy sebelumnya (jika pembaruan versi bermasalah):
+
+```bash
+npx wrangler rollback --config .open-next/wrangler.client.<slug>.jsonc
+```
+
+**Rutinitas Salinan Off-Site Mingguan (Manual):**
+Backup otomatis harian disimpan di R2 pada akun Cloudflare yang sama. Seminggu sekali, jalankan `npm run backup:d1 -- --out backups/mingguan/<tanggal>` dan `npm run backup:r2 -- --download --include-orders --include-legacy-assets --out backups/mingguan/<tanggal>-r2`, lalu salin ke media eksternal / flashdisk owner.
 
 Guard produksi:
 

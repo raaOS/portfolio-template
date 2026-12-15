@@ -6,11 +6,16 @@
  * from .env.local are never printed.
  */
 
-import crypto from 'crypto';
-import path from 'path';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { D1_SCHEMA_QUERIES } from '../../src/lib/d1-schema';
+import { parseEnv } from '../onboarding/env-file';
+import { resolveArchiveConfigPath } from '../onboarding/portal-clients';
 import {
   D1BackupFile,
+  D1ConfigOverride,
   ensureDir,
   getCurrentD1DatabaseId,
   hasFlag,
@@ -24,13 +29,12 @@ import {
   writeJson,
 } from './backup-common';
 
-loadBackupEnv();
-
 type CountRow = { count: number };
 type TableInfoRow = { name: string };
 
 type Options = {
   outDir: string;
+  clientFolder?: string;
   tables: string[];
   dryRun: boolean;
   json: boolean;
@@ -42,6 +46,7 @@ function printHelp() {
   npx tsx scripts/cloudflare/backup-d1.ts [options]
 
 Options:
+  --client <folder>  Read D1 credentials from arsip-klien/<folder>/config.env.
   --out <dir>        Output directory. Default: backups/d1/<timestamp>
   --tables <list>    Comma-separated table list. Default: product tables.
   --dry-run          Read table counts only; do not write backup files.
@@ -50,14 +55,16 @@ Options:
 
 Examples:
   npm run backup:d1
+  npm run backup:d1 -- --client 01_klien --out backups/clients/01_klien/d1
   npm run backup:d1 -- --out backups/drills/2026-07-07/d1
   npm run backup:d1 -- --dry-run
 `);
 }
 
-function parseArgs(argv: string[]): Options {
+export function parseArgs(argv: string[]): Options {
   return {
     outDir: resolveOutputDir(readArgValue(argv, '--out'), ['backups', 'd1', safeTimestamp()]),
+    clientFolder: readArgValue(argv, '--client'),
     tables: parseTableList(readArgValue(argv, '--tables')),
     dryRun: hasFlag(argv, '--dry-run'),
     json: hasFlag(argv, '--json'),
@@ -65,44 +72,75 @@ function parseArgs(argv: string[]): Options {
   };
 }
 
-async function tableExists(databaseId: string, table: string) {
+async function tableExists(databaseId: string, table: string, override?: D1ConfigOverride) {
   const rows = await queryD1ForDatabase<{ name: string }>(
     databaseId,
     `SELECT name FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1`,
-    [table]
+    [table],
+    override
   );
 
   return rows.length > 0;
 }
 
-async function getColumns(databaseId: string, table: string) {
+async function getColumns(databaseId: string, table: string, override?: D1ConfigOverride) {
   const rows = await queryD1ForDatabase<TableInfoRow>(
     databaseId,
-    `PRAGMA table_info(${quoteIdentifier(table)})`
+    `PRAGMA table_info(${quoteIdentifier(table)})`,
+    [],
+    override
   );
 
   return rows.map((row) => row.name);
 }
 
-async function countRows(databaseId: string, table: string) {
+async function countRows(databaseId: string, table: string, override?: D1ConfigOverride) {
   const rows = await queryD1ForDatabase<CountRow>(
     databaseId,
-    `SELECT COUNT(*) as count FROM ${quoteIdentifier(table)}`
+    `SELECT COUNT(*) as count FROM ${quoteIdentifier(table)}`,
+    [],
+    override
   );
 
   return Number(rows[0]?.count || 0);
 }
 
-async function loadTable(databaseId: string, table: string) {
+async function loadTable(databaseId: string, table: string, override?: D1ConfigOverride) {
   return queryD1ForDatabase<Record<string, unknown>>(
     databaseId,
-    `SELECT * FROM ${quoteIdentifier(table)} ORDER BY rowid ASC`
+    `SELECT * FROM ${quoteIdentifier(table)} ORDER BY rowid ASC`,
+    [],
+    override
   );
 }
 
+export function resolveBackupTarget(clientFolder?: string): {
+  databaseId: string;
+  d1Override?: D1ConfigOverride;
+} {
+  if (!clientFolder) {
+    const databaseId = getCurrentD1DatabaseId();
+    if (!databaseId) throw new Error('CLOUDFLARE_D1_DATABASE_ID is missing.');
+    return { databaseId };
+  }
+
+  const archiveDir = path.resolve(process.cwd(), 'arsip-klien');
+  const configPath = resolveArchiveConfigPath(archiveDir, clientFolder);
+  if (!configPath) {
+    throw new Error(`Arsip klien tidak valid atau tidak ditemukan: ${clientFolder}`);
+  }
+  const clientEnv = parseEnv(fs.readFileSync(configPath, 'utf-8'));
+  const accountId = (clientEnv.CLOUDFLARE_ACCOUNT_ID || '').trim();
+  const apiToken = (clientEnv.CLOUDFLARE_D1_API_TOKEN || clientEnv.CLOUDFLARE_API_TOKEN || '').trim();
+  const databaseId = (clientEnv.CLOUDFLARE_D1_DATABASE_ID || '').trim();
+  if (!accountId || !apiToken || !databaseId) {
+    throw new Error(`Kredensial D1 pada arsip ${clientFolder} tidak lengkap.`);
+  }
+  return { databaseId, d1Override: { accountId, apiToken } };
+}
+
 async function createBackup(options: Options) {
-  const databaseId = getCurrentD1DatabaseId();
-  if (!databaseId) throw new Error('CLOUDFLARE_D1_DATABASE_ID is missing.');
+  const { databaseId, d1Override } = resolveBackupTarget(options.clientFolder);
 
   const generatedAt = new Date().toISOString();
   const schemaHash = crypto
@@ -130,19 +168,19 @@ async function createBackup(options: Options) {
   const missingTables: string[] = [];
 
   for (const table of options.tables) {
-    if (!(await tableExists(databaseId, table))) {
+    if (!(await tableExists(databaseId, table, d1Override))) {
       missingTables.push(table);
       continue;
     }
 
-    const columns = await getColumns(databaseId, table);
-    const rowCount = await countRows(databaseId, table);
+    const columns = await getColumns(databaseId, table, d1Override);
+    const rowCount = await countRows(databaseId, table, d1Override);
 
     backup.manifest.tables.push({ name: table, columns, rowCount });
     backup.manifest.totalRows += rowCount;
 
     if (!options.dryRun) {
-      const rows = await loadTable(databaseId, table);
+      const rows = await loadTable(databaseId, table, d1Override);
       backup.tables[table] = {
         columns,
         rows: rows as never,
@@ -153,6 +191,7 @@ async function createBackup(options: Options) {
   if (options.dryRun) {
     return {
       dryRun: true,
+      clientFolder: options.clientFolder,
       outDir: options.outDir,
       generatedAt,
       tables: backup.manifest.tables,
@@ -169,6 +208,7 @@ async function createBackup(options: Options) {
 
   return {
     dryRun: false,
+    clientFolder: options.clientFolder,
     outDir: options.outDir,
     backupFile,
     manifestFile,
@@ -182,6 +222,7 @@ async function createBackup(options: Options) {
 function printHumanSummary(result: Awaited<ReturnType<typeof createBackup>>) {
   console.log('D1 backup summary');
   console.log(`Mode       : ${result.dryRun ? 'dry-run' : 'written'}`);
+  if (result.clientFolder) console.log(`Client     : ${result.clientFolder}`);
   console.log(`Generated  : ${result.generatedAt}`);
   console.log(`Tables     : ${result.tables.length}`);
   console.log(`Rows       : ${result.totalRows}`);
@@ -214,7 +255,14 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error instanceof Error ? error.message : error);
-  process.exitCode = 1;
-});
+const isEntrypoint =
+  typeof process.argv[1] === 'string' &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isEntrypoint) {
+  loadBackupEnv();
+  main().catch((error) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  });
+}

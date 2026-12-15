@@ -41,8 +41,82 @@ if (fs.existsSync(targetEnvPath)) {
   }
 }
 
+interface D1QueryResponse<T = Record<string, unknown>> {
+  success?: boolean;
+  errors?: Array<{ message?: string }>;
+  result?: Array<{ results?: T[] }>;
+}
+
+interface LegacyGalleryEntry {
+  url?: string;
+  src?: string;
+  [key: string]: unknown;
+}
+
+interface LegacyGalleryItem {
+  src?: string;
+  poster?: string;
+  alt?: string;
+  [key: string]: unknown;
+}
+
+interface LegacyGalleryGroup {
+  items?: LegacyGalleryItem[];
+  [key: string]: unknown;
+}
+
+interface LegacyProjectRecord {
+  id: string;
+  slug: string;
+  title: string;
+  description?: string;
+  cover: string;
+  client?: string;
+  year?: number | string;
+  tags?: string[];
+  autoplay?: boolean;
+  muted?: boolean;
+  loop?: boolean;
+  playsInline?: boolean;
+  coverWidth?: number;
+  coverHeight?: number;
+  likes?: number;
+  shares?: number;
+  allowComments?: boolean;
+  role?: string;
+  timeline?: string;
+  software?: string[];
+  team?: string;
+  type?: string;
+  external_link?: string;
+  order?: number;
+  createdAt?: string;
+  comparison?: {
+    beforeImage: string;
+    afterImage: string;
+    [key: string]: unknown;
+  };
+  gallery?: Array<LegacyGalleryEntry | string>;
+  galleryItems?: LegacyGalleryItem[];
+  galleryGroups?: LegacyGalleryGroup[];
+  narrative?: {
+    concept?: string;
+    process?: string;
+    detail?: string;
+    challenge?: string;
+    solution?: string;
+    impact?: string;
+    result?: string;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
 // Helpers
-async function queryTargetD1<T = Record<string, unknown>>(sql: string, params: any[] = []): Promise<T[]> {
+async function queryTargetD1<T = Record<string, unknown>>(
+  sql: string,
+  params: Array<string | number | boolean | null> = []
+): Promise<T[]> {
   const accountId = targetEnv.CLOUDFLARE_ACCOUNT_ID;
   const databaseId = targetEnv.CLOUDFLARE_D1_DATABASE_ID;
   const apiToken = targetEnv.CLOUDFLARE_D1_API_TOKEN;
@@ -59,14 +133,17 @@ async function queryTargetD1<T = Record<string, unknown>>(sql: string, params: a
     }
   );
 
-  const json = (await res.json()) as any;
+  const json = (await res.json()) as D1QueryResponse<T>;
   if (!res.ok || !json.success) {
     throw new Error(`Target D1 query failed: ${json.errors?.[0]?.message || res.statusText}`);
   }
   return json.result?.[0]?.results ?? [];
 }
 
-async function querySourceD1<T = Record<string, unknown>>(sql: string, params: any[] = []): Promise<T[]> {
+async function querySourceD1<T = Record<string, unknown>>(
+  sql: string,
+  params: Array<string | number | boolean | null> = []
+): Promise<T[]> {
   const accountId = sourceEnv.CLOUDFLARE_R2_ACCOUNT_ID || sourceEnv.CLOUDFLARE_D1_ACCOUNT_ID;
   const databaseId = sourceEnv.CLOUDFLARE_D1_DATABASE_ID;
   const apiToken = sourceEnv.CLOUDFLARE_D1_API_TOKEN;
@@ -83,7 +160,7 @@ async function querySourceD1<T = Record<string, unknown>>(sql: string, params: a
     }
   );
 
-  const json = (await res.json()) as any;
+  const json = (await res.json()) as D1QueryResponse<T>;
   if (!res.ok || !json.success) {
     throw new Error(`Source D1 query failed: ${json.errors?.[0]?.message || res.statusText}`);
   }
@@ -123,7 +200,7 @@ async function main() {
   );
   if (!projectRows[0]) throw new Error('No projects found in source D1!');
 
-  const rawProjects = JSON.parse(projectRows[0].value) as Record<string, any>;
+  const rawProjects = JSON.parse(projectRows[0].value) as Record<string, LegacyProjectRecord>;
   const projectList = Object.values(rawProjects);
   console.log(`📡 Loaded ${projectList.length} projects from source D1.\n`);
 
@@ -131,7 +208,7 @@ async function main() {
   const contentRows = await querySourceD1<{ value: string }>(
     `SELECT value FROM app_kv WHERE key = 'content' LIMIT 1`
   );
-  const rawContent = contentRows[0] ? JSON.parse(contentRows[0].value) : null;
+  const rawContent: unknown = contentRows[0] ? JSON.parse(contentRows[0].value) : null;
 
   const targetSiteId = 'default-site';
   const now = new Date().toISOString();
@@ -142,7 +219,7 @@ async function main() {
   await queryTargetD1(`DELETE FROM media_assets WHERE site_id = ?`, [targetSiteId]);
   await queryTargetD1(`DELETE FROM projects WHERE site_id = ?`, [targetSiteId]);
 
-  const syncedProjectsMap: Record<string, any> = {};
+  const syncedProjectsMap: Record<string, LegacyProjectRecord> = {};
 
   for (let i = 0; i < projectList.length; i++) {
     const orig = projectList[i];
@@ -171,30 +248,34 @@ async function main() {
       };
     }
 
-    let transformedGallery = orig.gallery || [];
-    if (Array.isArray(transformedGallery)) {
-      transformedGallery = transformedGallery.map((g: any) => ({
-        ...g,
-        url: transformAssetUrl(g.url || g.src || g),
-      }));
+    let transformedGallery: LegacyGalleryEntry[] = [];
+    if (Array.isArray(orig.gallery)) {
+      transformedGallery = orig.gallery.map((g) =>
+        typeof g === 'string'
+          ? { url: transformAssetUrl(g) }
+          : {
+            ...g,
+            url: transformAssetUrl(g.url || g.src || ''),
+          }
+      );
     }
 
-    let transformedGalleryItems = orig.galleryItems || [];
-    if (Array.isArray(transformedGalleryItems)) {
-      transformedGalleryItems = transformedGalleryItems.map((item: any) => ({
+    let transformedGalleryItems: LegacyGalleryItem[] = [];
+    if (Array.isArray(orig.galleryItems)) {
+      transformedGalleryItems = orig.galleryItems.map((item) => ({
         ...item,
-        src: transformAssetUrl(item.src),
+        src: transformAssetUrl(item.src || ''),
         poster: item.poster ? transformAssetUrl(item.poster) : item.poster,
       }));
     }
 
-    let transformedGalleryGroups = orig.galleryGroups || [];
-    if (Array.isArray(transformedGalleryGroups)) {
-      transformedGalleryGroups = transformedGalleryGroups.map((group: any) => ({
+    let transformedGalleryGroups: LegacyGalleryGroup[] = [];
+    if (Array.isArray(orig.galleryGroups)) {
+      transformedGalleryGroups = orig.galleryGroups.map((group) => ({
         ...group,
-        items: (group.items || []).map((item: any) => ({
+        items: (group.items || []).map((item) => ({
           ...item,
-          src: transformAssetUrl(item.src),
+          src: transformAssetUrl(item.src || ''),
           poster: item.poster ? transformAssetUrl(item.poster) : item.poster,
         })),
       }));
@@ -300,7 +381,7 @@ async function main() {
             targetSiteId,
             projectId,
             r2Key,
-            item.src,
+            item.src ?? null,
             item.alt || cleanProject.title,
             j,
             orig.createdAt || now,

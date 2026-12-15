@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { validateAdminRequest } from '@/lib/auth';
-import { resolveRequestSiteId } from '@/lib/admin/siteRequestContext';
+import { validateSiteMutationRequest } from '@/lib/admin/siteMutationAuth';
+import { isOwnerMode } from '@/lib/ownerMode';
+import { SITE_ID } from '@/crud/shared/config';
+import { resolveRequestSiteId, SiteContextError } from '@/lib/admin/siteRequestContext';
 import { getSiteSetting } from '@/crud/shared/settings/site';
 import {
   siteAiConfigSchema,
@@ -22,6 +25,9 @@ export async function GET(request: NextRequest) {
     }
 
     const siteId = await resolveRequestSiteId(request);
+    if (siteId !== SITE_ID && !isOwnerMode()) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
     const customConfig = await getSiteSetting<SiteAiConfig>(siteId, 'ai_config');
 
     const hasServerFallback = !!(process.env.AI_API_KEY || '').trim();
@@ -58,6 +64,9 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (error) {
+    if (error instanceof SiteContextError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('[API/Admin/AI/Settings GET] Error:', error);
     return NextResponse.json({ error: 'Gagal mengambil pengaturan AI' }, { status: 500 });
   }
@@ -65,13 +74,15 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const isAuthed = await validateAdminRequest(request);
-    if (!isAuthed) {
+    if (!(await validateSiteMutationRequest(request, SITE_ID, { checkCsrf: true }))) {
       return NextResponse.json({ error: 'Unauthorized or invalid CSRF token' }, { status: 401 });
     }
 
-    const siteId = await resolveRequestSiteId(request);
     const body = await request.json();
+    const siteId = await resolveRequestSiteId(request, body);
+    if (!(await validateSiteMutationRequest(request, siteId, { checkCsrf: true }))) {
+      return NextResponse.json({ error: 'Unauthorized or invalid CSRF token' }, { status: 401 });
+    }
 
     // Jika apiKey tidak diubah (masih masked atau kosong saat ada config lama), pertahankan apiKey lama
     const existing = await getSiteSetting<SiteAiConfig>(siteId, 'ai_config');
@@ -109,9 +120,12 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
+    if (error instanceof SiteContextError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('[API/Admin/AI/Settings POST] Error:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Gagal menyimpan pengaturan AI' },
+      { error: 'Gagal menyimpan pengaturan AI' },
       { status: 500 }
     );
   }
@@ -119,12 +133,14 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    const isAuthed = await validateAdminRequest(request);
-    if (!isAuthed) {
+    if (!(await validateSiteMutationRequest(request, SITE_ID, { checkCsrf: true }))) {
       return NextResponse.json({ error: 'Unauthorized or invalid CSRF token' }, { status: 401 });
     }
 
     const siteId = await resolveRequestSiteId(request);
+    if (!(await validateSiteMutationRequest(request, siteId, { checkCsrf: true }))) {
+      return NextResponse.json({ error: 'Unauthorized or invalid CSRF token' }, { status: 401 });
+    }
     await resetSiteAiConfig(siteId);
 
     return NextResponse.json({
@@ -132,9 +148,12 @@ export async function DELETE(request: NextRequest) {
       message: 'Pengaturan AI dikembalikan ke default server.',
     });
   } catch (error) {
+    if (error instanceof SiteContextError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('[API/Admin/AI/Settings DELETE] Error:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Gagal mereset pengaturan AI' },
+      { error: 'Gagal mereset pengaturan AI' },
       { status: 500 }
     );
   }

@@ -33,9 +33,17 @@ export function getOpenRouterApiKey() {
   return provider === 'openrouter' ? process.env.AI_API_KEY || '' : '';
 }
 
-export async function guardAdminAiRequest(req: NextRequest, scope: string) {
+export async function guardAdminAiRequest(
+  req: NextRequest,
+  scope: string,
+  options: { allowWhenAiDisabled?: boolean } = {}
+) {
   if (!(await validateAdminRequest(req))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  if (!options.allowWhenAiDisabled && process.env.FEATURE_AI !== 'true') {
+    return NextResponse.json({ error: 'AI features are not enabled' }, { status: 403 });
   }
 
   const rateLimit = await enforceRequestRateLimit(

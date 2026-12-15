@@ -83,7 +83,12 @@ export function saveVisitorDesktopSessionPatch(patch: Partial<VisitorDesktopSess
     };
 
     sessionStorage.setItem(VISITOR_DESKTOP_SESSION_KEY, JSON.stringify(next));
-  } catch {}
+  } catch (error) {
+    // Best-effort: sessionStorage bisa penuh atau diblokir oleh pengaturan privasi browser.
+    if (process.env.NODE_ENV === 'development') {
+      console.debug('[visitorSessionState] Gagal menyimpan sesi visitor:', error);
+    }
+  }
 }
 
 export function clearVisitorDesktopSession() {
@@ -91,7 +96,12 @@ export function clearVisitorDesktopSession() {
 
   try {
     sessionStorage.removeItem(VISITOR_DESKTOP_SESSION_KEY);
-  } catch {}
+  } catch (error) {
+    // Best-effort: abaikan bila sessionStorage tidak dapat diakses.
+    if (process.env.NODE_ENV === 'development') {
+      console.debug('[visitorSessionState] Gagal menghapus sesi visitor:', error);
+    }
+  }
 }
 
 function snapshotWindow(windowState: WindowState): VisitorWindowSnapshot | null {

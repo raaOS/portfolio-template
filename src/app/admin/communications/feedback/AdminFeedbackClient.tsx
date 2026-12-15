@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Clock, EyeOff, RefreshCw, Star, Trash2 } from 'lucide-react';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
 import { getWritableCsrfToken } from '@/lib/security/client-csrf';
@@ -77,8 +77,11 @@ export default function AdminFeedbackClient() {
   const [items, setItems] = useState<FeedbackItem[]>([]);
   const [filter, setFilter] = useState<FeedbackFilter>('all');
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const requestIdRef = useRef(0);
 
   const counts = useMemo(() => {
     return items.reduce<Record<string, number>>((acc, item) => {
@@ -89,7 +92,17 @@ export default function AdminFeedbackClient() {
   }, [items]);
 
   const loadFeedback = useCallback(async () => {
-    if (authLoading || !isAdmin) return;
+    if (authLoading) return;
+    if (!isAdmin) {
+      abortControllerRef.current?.abort();
+      setIsLoading(false);
+      return;
+    }
+
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const requestId = ++requestIdRef.current;
 
     setIsLoading(true);
     setError(null);
@@ -97,16 +110,23 @@ export default function AdminFeedbackClient() {
     try {
       const response = await fetch(`/api/feedback?status=${filter}&limit=200`, {
         credentials: 'include',
+        signal: controller.signal,
       });
       const payload = (await response.json()) as ApiResponse<FeedbackListPayload>;
+      if (controller.signal.aborted || requestId !== requestIdRef.current) return;
       if (!response.ok || !payload.success) {
         throw new Error(payload.success ? 'Failed to load feedback' : payload.error);
       }
       setItems(payload.data.feedback);
+      setHasLoaded(true);
     } catch (err) {
+      if ((err as Error)?.name === 'AbortError' || requestId !== requestIdRef.current) return;
+      setHasLoaded(true);
       setError(err instanceof Error ? err.message : 'Failed to load feedback');
     } finally {
-      setIsLoading(false);
+      if (requestId === requestIdRef.current && !controller.signal.aborted) {
+        setIsLoading(false);
+      }
     }
   }, [authLoading, filter, isAdmin]);
 
@@ -115,7 +135,10 @@ export default function AdminFeedbackClient() {
       void loadFeedback();
     }, 0);
 
-    return () => window.clearTimeout(timeoutId);
+    return () => {
+      window.clearTimeout(timeoutId);
+      abortControllerRef.current?.abort();
+    };
   }, [loadFeedback]);
 
   const updateFeedback = async (id: string, status: FeedbackStatus, isPublic?: boolean) => {
@@ -180,10 +203,18 @@ export default function AdminFeedbackClient() {
     }
   };
 
-  if (authLoading || isLoading) {
+  if (authLoading || (isLoading && !hasLoaded)) {
     return (
       <div className="flex min-h-[360px] items-center justify-center">
         <RefreshCw className="h-6 w-6 animate-spin text-gray-400" />
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="rounded-lg border border-amber-200 bg-amber-50 p-6 text-center text-sm text-amber-800">
+        Sesi admin tidak aktif. Silakan masuk kembali untuk mengelola feedback.
       </div>
     );
   }

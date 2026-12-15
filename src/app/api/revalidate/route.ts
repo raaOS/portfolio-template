@@ -49,7 +49,9 @@ export async function POST(request: NextRequest) {
     revalidatePath('/preview/infinite-canvas');
     revalidatePath('/preview/spatial-gallery');
 
-    console.log('[Revalidate] Webhook received & revalidated all paths');
+    if (process.env.NODE_ENV !== 'production') {
+      console.log('[Revalidate] Webhook received & revalidated all paths');
+    }
 
     return NextResponse.json({ revalidated: true, now: Date.now() });
   } catch (err) {

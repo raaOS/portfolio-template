@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { queryD1 } from '@/lib/cloudflareD1';
 import { verifyOrderAccessToken } from '@/lib/services/orderService';
-import { checkAdminAuth } from '@/lib/auth';
+import { validateAdminRequest } from '@/lib/auth';
 import { enforceRequestRateLimit } from '@/lib/security/request';
 import { getR2Object, isR2StorageConfigured } from '@/lib/r2Storage';
 
@@ -36,6 +36,14 @@ const CONTENT_TYPES: Record<string, string> = {
 function contentTypeForKey(key: string) {
   const ext = key.split('.').pop()?.toLowerCase() ?? '';
   return CONTENT_TYPES[ext] || 'application/octet-stream';
+}
+
+function toWebStream(body: unknown): ReadableStream | null {
+  if (!body) return null;
+  if (typeof (body as { transformToWebStream?: unknown }).transformToWebStream === 'function') {
+    return (body as { transformToWebStream: () => ReadableStream }).transformToWebStream();
+  }
+  return body as ReadableStream;
 }
 
 function isNotFoundError(error: unknown) {
@@ -97,7 +105,7 @@ export async function GET(
     }
 
     const token = request.nextUrl.searchParams.get('token');
-    const isAdmin = checkAdminAuth(request);
+    const isAdmin = await validateAdminRequest(request, { checkCsrf: false });
 
     if (!isAdmin && !(token && (await verifyOrderAccessToken(orderId, token)))) {
       return NextResponse.json({ error: 'Token akses tidak valid' }, { status: 401 });
@@ -136,13 +144,13 @@ export async function GET(
       }
       if (object.ETag) headers.set('etag', object.ETag);
 
-      return new NextResponse(object.Body, { status: 200, headers });
+      return new NextResponse(toWebStream(object.Body), { status: 200, headers });
     }
 
-    // Bukan objek R2 internal: URL relatif di situs sendiri atau link eksternal
-    // yang ditempel pembeli. Alihkan saja — jangan ikut di-proxy.
-    const isRelative = proofUrl.startsWith('/');
-    if (!isRelative && !/^https?:\/\//i.test(proofUrl)) {
+    // Bukan objek R2 internal: URL relatif di situs sendiri (tolak protocol-relative //)
+    // atau link eksternal yang ditempel pembeli. Alihkan saja — jangan ikut di-proxy.
+    const isSafeRelative = proofUrl.startsWith('/') && !proofUrl.startsWith('//');
+    if (!isSafeRelative && !/^https?:\/\//i.test(proofUrl)) {
       return NextResponse.json({ error: 'URL bukti tidak valid' }, { status: 400 });
     }
 

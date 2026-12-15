@@ -1198,6 +1198,20 @@
         </div>
       </div>
 
+      <div id="r2-pending-box" style="display: none; margin-bottom: 1rem; padding: 0.875rem 1rem; border-radius: 8px; border: 1px solid #fcd34d; background: #fffbeb; color: #78350f; font-size: 0.8125rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+          <strong>Media R2 Menunggu Aktivasi Klien</strong>
+          <span style="font-size: 0.6875rem; font-weight: 600; background: #fef3c7; border: 1px solid #fde68a; border-radius: 9999px; padding: 0.1rem 0.45rem;">R2 pending</span>
+        </div>
+        <p style="margin: 0.35rem 0 0.5rem 0; line-height: 1.45;">
+          Website sudah online, namun fitur unggah gambar/video baru aktif setelah klien mengaktifkan R2 lewat link wizard ini. Setelah klien selesai aktivasi, gunakan tombol <strong>Update Klien Ini</strong> di tab Update untuk memfinalisasi media.
+        </p>
+        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+          <a id="res-wizard-url" href="#" target="_blank" rel="noopener noreferrer" style="flex: 1; min-width: 180px; font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: #78350f; word-break: break-all; text-decoration: underline;">-</a>
+          <button type="button" class="btn-reset" id="btn-copy-wizard-url" style="width: auto; padding: 0.4rem 0.75rem; font-size: 0.75rem; font-weight: 600;">Salin Link Wizard</button>
+        </div>
+      </div>
+
       <button class="btn-wa" id="btn-copy-wa">
         Salin Format Pesan Serah Terima (WhatsApp)
       </button>
@@ -1222,14 +1236,17 @@
           <span class="section-title" style="border: none; margin: 0; padding: 0;">Ringkasan Kesehatan Klien</span>
           <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.2rem;" id="status-summary-text">Memuat data klien...</div>
         </div>
-        <div style="display: flex; align-items: center; gap: 0.6rem;">
+        <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
           <span id="status-latest-version" class="badge-master" style="margin: 0; background: #111827; color: #ffffff; border: none; font-size: 0.6875rem; padding: 0.15rem 0.45rem; display: none;">-</span>
+          <button type="button" class="btn-reset btn-interactive" id="btn-check-r2-pending" style="width: auto; padding: 0.35rem 0.65rem; font-size: 0.75rem; font-weight: 500;">Cek Status R2</button>
           <button type="button" class="btn-reset btn-interactive" id="btn-refresh-status" style="width: auto; padding: 0.35rem 0.65rem; font-size: 0.75rem; font-weight: 500; display: flex; align-items: center; gap: 0.4rem;">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
             <span>Periksa Ulang</span>
           </button>
         </div>
       </div>
+
+      <div id="r2-pending-check-result" style="display: none; margin-bottom: 1rem; padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-subtle); font-size: 0.8125rem;"></div>
 
       <div id="status-table-wrap" style="overflow-x: auto;">
         <table style="width: 100%; border-collapse: collapse; font-size: 0.8125rem;">
@@ -1373,9 +1390,9 @@
         </div>
         <div id="changelog-body" class="changelog-accordion">
           <div class="changelog-accordion-inner">
-            <!-- 2 Sub-Tabs Log Template -->
+            <!-- 4 Sub-Tabs Log Template -->
             <div class="template-log-tabs">
-              <div style="display: flex; gap: 0.35rem; align-items: center;">
+              <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
                 <button type="button" class="btn-template-tab active" data-tab="infinite-canvas">
                   <span>🎨 Infinite Canvas</span>
                   <span class="badge-tab-count" id="badge-count-canvas">0</span>
@@ -1383,6 +1400,14 @@
                 <button type="button" class="btn-template-tab" data-tab="os-desktop">
                   <span>🖥️ macOS Desktop</span>
                   <span class="badge-tab-count" id="badge-count-desktop">0</span>
+                </button>
+                <button type="button" class="btn-template-tab" data-tab="spatial-gallery">
+                  <span>3D Spatial Gallery</span>
+                  <span class="badge-tab-count" id="badge-count-spatial">0</span>
+                </button>
+                <button type="button" class="btn-template-tab" data-tab="leafthrough">
+                  <span>LeafThrough</span>
+                  <span class="badge-tab-count" id="badge-count-leafthrough">0</span>
                 </button>
               </div>
               <button type="button" id="btn-copy-tab-wa" class="btn-reset btn-interactive" title="Salin pesan WA pembaruan untuk template yang sedang dipilih" style="width: auto; padding: 0.35rem 0.75rem; font-size: 0.75rem; font-weight: 600; display: flex; align-items: center; gap: 0.4rem; background: #047857; color: #ffffff; border-radius: 6px; border: 1px solid #059669;">
@@ -1808,6 +1833,28 @@
       waBtn.textContent = 'Selesaikan deploy dulu sebelum mengirim pesan ke klien';
     }
 
+    const r2Box = document.getElementById('r2-pending-box');
+    const r2Link = document.getElementById('res-wizard-url');
+    const copyWizardBtn = document.getElementById('btn-copy-wizard-url');
+    if (r2Box && r2Link && copyWizardBtn) {
+      if (data.r2Pending && data.wizardUrl) {
+        r2Box.style.display = 'block';
+        r2Link.href = data.wizardUrl;
+        r2Link.textContent = data.wizardUrl;
+        copyWizardBtn.dataset.wizardUrl = data.wizardUrl;
+      } else {
+        r2Box.style.display = 'none';
+        r2Link.href = '#';
+        r2Link.textContent = '-';
+        delete copyWizardBtn.dataset.wizardUrl;
+      }
+    }
+
+    const r2WaSection =
+      data.r2Pending && data.wizardUrl
+        ? `\n\nAktivasi Penyimpanan Media (R2):\nBuka link berikut untuk menyalakan fitur unggah gambar & video di akun Cloudflare Anda:\n${data.wizardUrl}\nKabari saya setelah selesai agar fitur media langsung diaktifkan.`
+        : '';
+
     lastWhatsappText = deployed
       ? `Halo ${data.clientName},
 
@@ -1819,12 +1866,21 @@ ${data.websiteUrl}
 Ruang Kerja Admin:
 ${data.adminUrl}
 Email: ${data.adminEmail}
-Password: ${data.adminPassword}
+Password: ${data.adminPassword}${r2WaSection}
 
 Anda dapat mengelola karya proyek, profil, kontak, dan keahlian secara langsung melalui ruang kerja admin di atas. Panduan penggunaan juga terlampir.`
       : '';
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  const copyWizardBtnEl = document.getElementById('btn-copy-wizard-url');
+  if (copyWizardBtnEl) {
+    copyWizardBtnEl.addEventListener('click', () => {
+      const url = copyWizardBtnEl.dataset.wizardUrl || '';
+      if (!url) return;
+      copyTextToClipboard(url, 'Link wizard aktivasi R2 berhasil disalin!');
+    });
   }
 
   // Retry deploy langsung dari kartu sukses (tanpa pindah tab) — alur ini
@@ -1894,8 +1950,11 @@ Anda dapat mengelola karya proyek, profil, kontak, dan keahlian secara langsung 
       const results = (lastData && lastData.results) || [];
       const okResult = results.find((r) => r.success);
       if (okResult && provisionLastData) {
+        const nextR2Pending = okResult.r2Pending === true;
         showSuccess({
           ...provisionLastData,
+          r2Pending: nextR2Pending,
+          wizardUrl: nextR2Pending ? provisionLastData.wizardUrl : '',
           deployed: true,
           deployError: '',
           websiteUrl: okResult.url || provisionLastData.websiteUrl,
@@ -2195,17 +2254,23 @@ Website bisa dibuka di https://${data.domain} (aktif dalam 5-15 menit). 🚀`;
         : `<span style="color: var(--text-muted);">${c.deployedVersion ? 'v' + c.deployedVersion : 'tidak diketahui'}</span>`;
 
     const domainText = c.customDomain
-      ? `<strong>${c.customDomain}</strong>`
-      : `<span style="color: var(--text-muted);">belum ada (${c.clientSlug}.workers.dev)</span>`;
+      ? `<strong>${escapeHtml(c.customDomain)}</strong>`
+      : `<span style="color: var(--text-muted);">belum ada (${escapeHtml(c.clientSlug)}.workers.dev)</span>`;
+    const r2PendingBadge = c.r2Pending
+      ? ' <span style="font-size: 0.6875rem; color: #92400e; background: #fef3c7; border: 1px solid #fde68a; border-radius: 9999px; padding: 0.05rem 0.4rem; white-space: nowrap;">R2 pending</span>'
+      : '';
+    const wizardBtn = c.r2Pending && c.wizardUrl
+      ? ` <button type="button" class="btn-detail btn-copy-wizard" data-wizard-url="${escapeHtml(c.wizardUrl)}" title="Salin link wizard aktivasi R2 (lalu pakai Update Klien Ini untuk finalisasi)">Salin link wizard</button>`
+      : '';
 
     return `
       <tr style="border-bottom: 1px solid var(--border);">
         <td style="padding: 0.75rem; vertical-align: top;">
-          <div style="font-weight: 600;">${c.clientName}</div>
-          <div style="font-size: 0.75rem; color: var(--text-muted);">${c.clientSlug}</div>
+          <div style="font-weight: 600;">${escapeHtml(c.clientName)}</div>
+          <div style="font-size: 0.75rem; color: var(--text-muted);">${escapeHtml(c.clientSlug)}</div>
         </td>
-        <td style="padding: 0.75rem; vertical-align: top;">${statusBadge}${viaNote}${dbBadge}</td>
-        <td style="padding: 0.75rem; vertical-align: top; color: var(--text-muted);">${latency}</td>
+        <td style="padding: 0.75rem; vertical-align: top;">${statusBadge}${viaNote}${dbBadge}${r2PendingBadge}</td>
+        <td style="padding: 0.75rem; vertical-align: top; color: var(--text-muted);">${escapeHtml(latency)}</td>
         <td style="padding: 0.75rem; vertical-align: top;">${versionBadge}</td>
         <td style="padding: 0.75rem; vertical-align: top;">${renderProbeBadge(c.workerHealth)}</td>
         <td style="padding: 0.75rem; vertical-align: top; font-size: 0.75rem;">${domainText}</td>
@@ -2214,8 +2279,9 @@ Website bisa dibuka di https://${data.domain} (aktif dalam 5-15 menit). 🚀`;
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
             Detail
           </button>
-          <a href="${c.websiteUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--primary, #4f46e5); font-size: 0.75rem; font-weight: 500; text-decoration: none; border-bottom: 1px dotted currentColor; margin-right: 0.75rem;">Kunjungi</a>
-          <a href="${c.adminUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--text-muted); font-size: 0.75rem; font-weight: 500; text-decoration: none; border-bottom: 1px dotted currentColor;">Admin</a>
+          ${wizardBtn}
+          <a href="${escapeHtml(c.websiteUrl)}" target="_blank" rel="noopener noreferrer" style="color: var(--primary, #4f46e5); font-size: 0.75rem; font-weight: 500; text-decoration: none; border-bottom: 1px dotted currentColor; margin-right: 0.75rem;">Kunjungi</a>
+          <a href="${escapeHtml(c.adminUrl)}" target="_blank" rel="noopener noreferrer" style="color: var(--text-muted); font-size: 0.75rem; font-weight: 500; text-decoration: none; border-bottom: 1px dotted currentColor;">Admin</a>
         </td>
       </tr>
     `;
@@ -2294,6 +2360,61 @@ Website bisa dibuka di https://${data.domain} (aktif dalam 5-15 menit). 🚀`;
     });
   }
 
+  const btnCheckR2Pending = document.getElementById('btn-check-r2-pending');
+  const r2CheckResultBox = document.getElementById('r2-pending-check-result');
+  if (statusTableBody) {
+    statusTableBody.addEventListener('click', (event) => {
+      const target = event.target instanceof Element ? event.target.closest('.btn-copy-wizard') : null;
+      if (!target) return;
+      const url = target.getAttribute('data-wizard-url') || '';
+      if (url) copyTextToClipboard(url, 'Link wizard R2 disalin!');
+    });
+  }
+  if (r2CheckResultBox) {
+    r2CheckResultBox.addEventListener('click', (event) => {
+      const target = event.target instanceof Element ? event.target.closest('.btn-copy-wizard') : null;
+      if (!target) return;
+      const url = target.getAttribute('data-wizard-url') || '';
+      if (url) copyTextToClipboard(url, 'Link wizard R2 disalin!');
+    });
+  }
+  if (btnCheckR2Pending && r2CheckResultBox) {
+    btnCheckR2Pending.addEventListener('click', async () => {
+      btnCheckR2Pending.disabled = true;
+      btnCheckR2Pending.textContent = 'Memeriksa R2...';
+      try {
+        const res = await fetch('/api/r2-pending/check', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.message || 'Gagal memeriksa status R2.');
+        }
+        const rows = Array.isArray(data.results) ? data.results : [];
+        r2CheckResultBox.style.display = 'block';
+        if (rows.length === 0) {
+          r2CheckResultBox.innerHTML = '<strong>Tidak ada klien berstatus R2 pending.</strong>';
+          showToast('Tidak ada klien R2 pending.');
+        } else {
+          const items = rows.map((r) => {
+            const badge = r.activated
+              ? '<span style="color: #047857; font-weight: 600;">R2 sudah aktif</span> — buka tab Update dan klik <strong>Update Klien Ini</strong> untuk finalisasi.'
+              : '<span style="color: #92400e; font-weight: 600;">Masih pending</span>' +
+                (r.wizardUrl ? ` — <button type="button" class="btn-detail btn-copy-wizard" data-wizard-url="${escapeHtml(r.wizardUrl)}">Salin link wizard</button>` : '');
+            return `<div style="padding: 0.25rem 0;"><strong>${escapeHtml(r.clientName)}</strong> (${escapeHtml(r.slug)}): ${badge}</div>`;
+          }).join('');
+          r2CheckResultBox.innerHTML = `<div style="font-weight: 600; margin-bottom: 0.35rem;">Hasil cek ${rows.length} klien R2 pending:</div>${items}`;
+          showToast(`Cek selesai: ${rows.filter((r) => r.activated).length}/${rows.length} R2 sudah aktif.`);
+        }
+      } catch (err) {
+        r2CheckResultBox.style.display = 'block';
+        const msg = err && err.message ? err.message : String(err);
+        r2CheckResultBox.innerHTML = `<span style="color: #b91c1c;">${escapeHtml(msg)}</span>`;
+      } finally {
+        btnCheckR2Pending.disabled = false;
+        btnCheckR2Pending.textContent = 'Cek Status R2';
+      }
+    });
+  }
+
   // --- DETAIL KLIEN & BRANKAS ---
   const detailModal = document.getElementById('client-detail-modal');
   const detailModalTitle = document.getElementById('client-detail-title');
@@ -2320,11 +2441,15 @@ Website bisa dibuka di https://${data.domain} (aktif dalam 5-15 menit). 🚀`;
   let credentialHideTimer = null;
   let credentialCountdownTimer = null;
 
+  const TEMPLATE_LABELS = {
+    'os-desktop': 'macOS Desktop',
+    'infinite-canvas': 'Infinite Canvas',
+    'spatial-gallery': '3D Spatial Gallery',
+    'leafthrough': 'LeafThrough (Majalah 3D)',
+  };
+
   function templateLabel(key) {
-    if (key === 'infinite-canvas') return 'Infinite Canvas';
-    if (key === 'spatial-gallery') return '3D Spatial Gallery';
-    if (key === 'leafthrough') return 'LeafThrough (Majalah 3D)';
-    return 'macOS Desktop';
+    return TEMPLATE_LABELS[key] || (key ? String(key) : 'Tidak diketahui');
   }
 
   function detailRow(label, value, options = {}) {
@@ -2967,6 +3092,8 @@ Website bisa dibuka di https://${data.domain} (aktif dalam 5-15 menit). 🚀`;
   const btnCopyTabWaText = document.getElementById('btn-copy-tab-wa-text');
   const badgeCountCanvas = document.getElementById('badge-count-canvas');
   const badgeCountDesktop = document.getElementById('badge-count-desktop');
+  const badgeCountSpatial = document.getElementById('badge-count-spatial');
+  const badgeCountLeafthrough = document.getElementById('badge-count-leafthrough');
 
   let isUpdating = false;
   let isChangelogCollapsed = false;
@@ -2982,12 +3109,6 @@ Website bisa dibuka di https://${data.domain} (aktif dalam 5-15 menit). 🚀`;
   };
 
   // --- Status versi & filter template untuk kartu update ---
-  const TEMPLATE_LABELS = {
-    'os-desktop': 'macOS Desktop',
-    'infinite-canvas': 'Infinite Canvas',
-    'spatial-gallery': 'Spatial Gallery',
-    'leafthrough': 'LeafThrough',
-  };
   let updateTemplateFilter = 'all';
   let updateVersions = {
     latestVersion: null,
@@ -2995,10 +3116,6 @@ Website bisa dibuka di https://${data.domain} (aktif dalam 5-15 menit). 🚀`;
     changelogVersion: null,
     byId: {},       // id arsip -> versi terpasang (dari /api/status)
   };
-
-  function templateLabel(key) {
-    return TEMPLATE_LABELS[key] || (key ? String(key) : 'Tidak diketahui');
-  }
 
   /** Versi terpasang untuk satu arsip, kalau /api/status sudah menjawab. */
   function deployedVersionFor(client) {
@@ -3243,6 +3360,28 @@ Website bisa dibuka di https://${data.domain} (aktif dalam 5-15 menit). 🚀`;
     btnRefreshChangelog.disabled = false;
   });
 
+  const CHANGELOG_WA_STYLES = {
+    'infinite-canvas': { label: 'Salin WA (Canvas)', background: '#047857', borderColor: '#059669' },
+    'os-desktop': { label: 'Salin WA (macOS)', background: '#0f172a', borderColor: '#334155' },
+    'spatial-gallery': { label: 'Salin WA (Spatial)', background: '#1d4ed8', borderColor: '#2563eb' },
+    'leafthrough': { label: 'Salin WA (LeafThrough)', background: '#7c2d12', borderColor: '#9a3412' },
+  };
+
+  function changelogSectionMatchesTab(title, tabKey) {
+    const t = String(title || '');
+    const isSpatialSec = /spatial|spasial|gallery|galeri/i.test(t);
+    const isLeafThroughSec = /leafthrough|majalah|magazine/i.test(t);
+    const isCanvasSec = /canvas|kanvas/i.test(t) && !isSpatialSec && !isLeafThroughSec;
+    const isDesktopSec = /macos|desktop|mac os|🖥️/i.test(t);
+    const isSystemSec = /sistem|admin|keamanan|core|semua klien|umum|⚙️/i.test(t);
+
+    if (isSystemSec) return true;
+    if (tabKey === 'os-desktop') return isDesktopSec;
+    if (tabKey === 'spatial-gallery') return isSpatialSec;
+    if (tabKey === 'leafthrough') return isLeafThroughSec;
+    return isCanvasSec;
+  }
+
   function renderChangelogTab(tabKey) {
     activeChangelogTab = tabKey;
 
@@ -3252,17 +3391,13 @@ Website bisa dibuka di https://${data.domain} (aktif dalam 5-15 menit). 🚀`;
     });
 
     // Update Salin WA button styling and text
+    const waStyle = CHANGELOG_WA_STYLES[tabKey] || CHANGELOG_WA_STYLES['infinite-canvas'];
     if (btnCopyTabWaText) {
-      btnCopyTabWaText.textContent = tabKey === 'os-desktop' ? 'Salin WA (macOS)' : 'Salin WA (Canvas)';
+      btnCopyTabWaText.textContent = waStyle.label;
     }
     if (btnCopyTabWa) {
-      if (tabKey === 'os-desktop') {
-        btnCopyTabWa.style.background = '#0f172a';
-        btnCopyTabWa.style.borderColor = '#334155';
-      } else {
-        btnCopyTabWa.style.background = '#047857';
-        btnCopyTabWa.style.borderColor = '#059669';
-      }
+      btnCopyTabWa.style.background = waStyle.background;
+      btnCopyTabWa.style.borderColor = waStyle.borderColor;
     }
 
     if (!cachedReleases || cachedReleases.length === 0) {
@@ -3270,20 +3405,12 @@ Website bisa dibuka di https://${data.domain} (aktif dalam 5-15 menit). 🚀`;
       return;
     }
 
-    const isCanvasSec = (t) => /canvas|kanvas|3d|🎨/i.test(t);
-    const isDesktopSec = (t) => /macos|desktop|mac os|🖥️/i.test(t);
-    const isSystemSec = (t) => /sistem|admin|keamanan|core|semua klien|umum|⚙️/i.test(t);
-
     let cHtml = '';
 
     cachedReleases.forEach((rel, rIdx) => {
-      const matchingSections = (rel.sections || []).filter((sec) => {
-        if (tabKey === 'os-desktop') {
-          return isDesktopSec(sec.title) || isSystemSec(sec.title);
-        } else {
-          return isCanvasSec(sec.title) || isSystemSec(sec.title);
-        }
-      });
+      const matchingSections = (rel.sections || []).filter((sec) =>
+        changelogSectionMatchesTab(sec.title, tabKey)
+      );
 
       if (matchingSections.length === 0) return;
 
@@ -3333,30 +3460,33 @@ Website bisa dibuka di https://${data.domain} (aktif dalam 5-15 menit). 🚀`;
         lastUpdateWhatsappMessages = changelogData.whatsappMessages || {
           'os-desktop': lastUpdateWhatsappText,
           'infinite-canvas': lastUpdateWhatsappText,
+          'spatial-gallery': lastUpdateWhatsappText,
+          'leafthrough': lastUpdateWhatsappText,
           'general': lastUpdateWhatsappText
         };
 
         cachedReleases = changelogData.releases || [];
 
         // Hitung badge total pembaruan rilis terbaru per template
-        const isCanvasSec = (t) => /canvas|kanvas|3d|🎨/i.test(t);
-        const isDesktopSec = (t) => /macos|desktop|mac os|🖥️/i.test(t);
-        const isSystemSec = (t) => /sistem|admin|keamanan|core|semua klien|umum|⚙️/i.test(t);
-
-        let cCount = 0;
-        let dCount = 0;
+        const tabCounts = {
+          'infinite-canvas': 0,
+          'os-desktop': 0,
+          'spatial-gallery': 0,
+          'leafthrough': 0,
+        };
         if (cachedReleases.length > 0) {
           for (const sec of (cachedReleases[0].sections || [])) {
-            if (isCanvasSec(sec.title)) cCount += sec.items.length;
-            if (isDesktopSec(sec.title)) dCount += sec.items.length;
-            if (isSystemSec(sec.title)) {
-              cCount += sec.items.length;
-              dCount += sec.items.length;
+            for (const key of Object.keys(tabCounts)) {
+              if (changelogSectionMatchesTab(sec.title, key)) {
+                tabCounts[key] += sec.items.length;
+              }
             }
           }
         }
-        if (badgeCountCanvas) badgeCountCanvas.textContent = String(cCount);
-        if (badgeCountDesktop) badgeCountDesktop.textContent = String(dCount);
+        if (badgeCountCanvas) badgeCountCanvas.textContent = String(tabCounts['infinite-canvas']);
+        if (badgeCountDesktop) badgeCountDesktop.textContent = String(tabCounts['os-desktop']);
+        if (badgeCountSpatial) badgeCountSpatial.textContent = String(tabCounts['spatial-gallery']);
+        if (badgeCountLeafthrough) badgeCountLeafthrough.textContent = String(tabCounts['leafthrough']);
 
         renderChangelogTab(activeChangelogTab);
         setChangelogCollapsed(false);

@@ -52,8 +52,9 @@ export const AdminNoteEditor = ({
     if (editorRef.current) {
       editorRef.current.focus();
       document.execCommand(command, false, val);
-      handleContentChange({ currentTarget: editorRef.current });
-      onChange(editorRef.current.innerHTML);
+      const sanitizedHtml = sanitize.richText(editorRef.current.innerHTML);
+      innerContentRef.current = sanitizedHtml;
+      onChange(sanitizedHtml);
     }
   };
 

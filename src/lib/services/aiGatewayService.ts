@@ -21,11 +21,136 @@ export interface SiteAiConfig {
   model?: string;
 }
 
+const BLOCKED_HOST_SUFFIXES = ['.localhost', '.local', '.internal', '.localdomain', '.arpa'];
+
+function parseIpv4Octets(host: string): [number, number, number, number] | null {
+  // Handle pure integer or hex IPv4 if runtime didn't normalize
+  if (/^\d+$/.test(host)) {
+    const num = Number(host);
+    if (!Number.isInteger(num) || num < 0 || num > 0xffffffff) return null;
+    return [(num >>> 24) & 0xff, (num >>> 16) & 0xff, (num >>> 8) & 0xff, num & 0xff];
+  }
+  if (/^0x[0-9a-f]+$/i.test(host)) {
+    const num = Number.parseInt(host, 16);
+    if (!Number.isInteger(num) || num < 0 || num > 0xffffffff) return null;
+    return [(num >>> 24) & 0xff, (num >>> 16) & 0xff, (num >>> 8) & 0xff, num & 0xff];
+  }
+
+  const parts = host.split('.');
+  if (parts.length !== 4) return null;
+  const octets: number[] = [];
+  for (const part of parts) {
+    if (!/^(0|[1-9]\d{0,2}|0x[0-9a-f]{1,2}|0[0-7]{1,3})$/i.test(part)) return null;
+    const val = part.toLowerCase().startsWith('0x')
+      ? Number.parseInt(part, 16)
+      : part.startsWith('0') && part.length > 1
+        ? Number.parseInt(part, 8)
+        : Number(part);
+    if (!Number.isInteger(val) || val < 0 || val > 255) return null;
+    octets.push(val);
+  }
+  return [octets[0], octets[1], octets[2], octets[3]];
+}
+
+function isPrivateOrReservedIpv4(octets: [number, number, number, number]): boolean {
+  const [a, b, c] = octets;
+  if (a === 0) return true; // 0.0.0.0/8
+  if (a === 10) return true; // 10.0.0.0/8
+  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (CGNAT)
+  if (a === 127) return true; // 127.0.0.0/8 (loopback)
+  if (a === 169 && b === 254) return true; // 169.254.0.0/16 (link-local / cloud metadata)
+  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true; // 192.0.0.0/24, 192.0.2.0/24
+  if (a === 192 && b === 168) return true; // 192.168.0.0/16
+  if (a === 198 && (b === 18 || b === 19)) return true; // 198.18.0.0/15 (benchmark)
+  if (a === 198 && b === 51 && c === 100) return true; // 198.51.100.0/24
+  if (a === 203 && b === 0 && c === 113) return true; // 203.0.113.0/24
+  if (a >= 224) return true; // 224.0.0.0/4 multicast & 240.0.0.0/4 reserved
+  return false;
+}
+
+function isPrivateOrBlockedIpv6(host: string): boolean {
+  const normalized = host.toLowerCase().split('%')[0];
+  if (normalized === '::' || normalized === '::1') return true;
+  if (/^(0+:){7}0*[01]$/.test(normalized)) return true;
+  // IPv4-mapped / compatible / NAT64 / 6to4 / Teredo prefixes
+  if (
+    normalized.startsWith('::ffff:') ||
+    normalized.startsWith('::') ||
+    /^(0+:){5}ffff:/i.test(normalized) ||
+    normalized.startsWith('64:ff9b:') ||
+    normalized.startsWith('2002:') ||
+    normalized.startsWith('2001:0:') ||
+    normalized.startsWith('2001:db8:')
+  ) {
+    return true;
+  }
+  // ULA fc00::/7, link-local fe80::/10, multicast ff00::/8, discard 100::/64
+  if (
+    /^f[cd][0-9a-f]{0,2}:/i.test(normalized) ||
+    /^fe[89ab][0-9a-f]?:/i.test(normalized) ||
+    /^ff[0-9a-f]{0,2}:/i.test(normalized) ||
+    /^0*100:/i.test(normalized)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function isAllowedAiBaseUrl(raw?: string): boolean {
+  if (!raw || raw.trim() === '') return true;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
+    const host = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase().replace(/\.$/, '');
+    if (!host) return false;
+    if (host === 'localhost' || BLOCKED_HOST_SUFFIXES.some((s) => host.endsWith(s))) {
+      return false;
+    }
+    if (host.includes(':')) {
+      return !isPrivateOrBlockedIpv6(host);
+    }
+    const ipv4 = parseIpv4Octets(host);
+    if (ipv4) {
+      return !isPrivateOrReservedIpv4(ipv4);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function sanitizeUpstreamAiError(status: number): string {
+  if (status === 401 || status === 403) {
+    return 'Kunci API tidak valid atau tidak memiliki izin.';
+  }
+  if (status === 402) {
+    return 'Saldo atau kuota kredit API tidak mencukupi.';
+  }
+  if (status === 404) {
+    return 'Endpoint atau model AI tidak ditemukan.';
+  }
+  if (status === 429) {
+    return 'Rate limit atau kuota API terlampaui. Coba lagi nanti.';
+  }
+  if (status >= 500) {
+    return 'Layanan provider AI sedang bermasalah. Coba lagi nanti.';
+  }
+  return 'Permintaan ke provider AI gagal diproses.';
+}
+
 export const siteAiConfigSchema = z.object({
   enabled: z.boolean().default(true),
   provider: z.enum(AI_PROVIDERS),
   apiKey: z.string().trim(),
-  baseUrl: z.string().trim().optional(),
+  baseUrl: z
+    .string()
+    .trim()
+    .optional()
+    .refine((val) => isAllowedAiBaseUrl(val), {
+      message: 'Base URL AI harus HTTPS publik dan tidak boleh mengarah ke localhost atau IP privat.',
+    }),
   model: z.string().trim().optional(),
 });
 
@@ -156,8 +281,12 @@ async function callGeminiCompletion(
   config: SiteAiConfig,
   req: AiCompletionRequest
 ): Promise<AiCompletionResponse> {
+  const rawBaseUrl = (config.baseUrl || DEFAULT_BASE_URLS.gemini).replace(/\/+$/, '');
+  if (!isAllowedAiBaseUrl(rawBaseUrl)) {
+    throw new Error('Base URL AI tidak diizinkan.');
+  }
   const model = config.model || DEFAULT_MODELS.gemini;
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const url = `${rawBaseUrl}/models/${encodeURIComponent(model)}:generateContent`;
 
   // Gabungkan system message dan user message menjadi format prompt Gemini
   const promptParts: string[] = [];
@@ -192,8 +321,9 @@ async function callGeminiCompletion(
   });
 
   if (!res.ok) {
-    const errorText = await res.text();
-    throw new Error(`Google Gemini API Error (${res.status}): ${errorText}`);
+    const errorText = await res.text().catch(() => '');
+    console.error('[aiGatewayService] Gemini upstream error:', res.status, errorText.slice(0, 500));
+    throw new Error(`Google Gemini API Error (${res.status}): ${sanitizeUpstreamAiError(res.status)}`);
   }
 
   const data = (await res.json()) as {
@@ -221,6 +351,9 @@ async function callOpenAiCompatibleCompletion(
 ): Promise<AiCompletionResponse> {
   const defaultBaseUrl = DEFAULT_BASE_URLS[config.provider] || 'https://api.openai.com/v1';
   const rawBaseUrl = (config.baseUrl || defaultBaseUrl).replace(/\/+$/, '');
+  if (!isAllowedAiBaseUrl(rawBaseUrl)) {
+    throw new Error('Base URL AI tidak diizinkan.');
+  }
   const endpoint = `${rawBaseUrl}/chat/completions`;
 
   const model = config.model || DEFAULT_MODELS[config.provider] || 'gpt-4o-mini';
@@ -258,8 +391,15 @@ async function callOpenAiCompatibleCompletion(
   });
 
   if (!res.ok) {
-    const errorText = await res.text();
-    throw new Error(`${config.provider.toUpperCase()} API Error (${res.status}): ${errorText}`);
+    const errorText = await res.text().catch(() => '');
+    console.error(
+      `[aiGatewayService] ${config.provider} upstream error:`,
+      res.status,
+      errorText.slice(0, 500)
+    );
+    throw new Error(
+      `${config.provider.toUpperCase()} API Error (${res.status}): ${sanitizeUpstreamAiError(res.status)}`
+    );
   }
 
   const data = (await res.json()) as {

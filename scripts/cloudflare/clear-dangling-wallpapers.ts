@@ -25,8 +25,15 @@ loadEnv({ path: '.env' });
 import { aboutService } from '../../src/lib/services/aboutService';
 import { listR2ObjectKeys, isR2StorageConfigured } from '../../src/lib/r2Storage';
 import { extractStoragePath } from '../../src/lib/urlResolver';
+import { readArgValue } from './backup-common';
 
-const PREFIX = 'assets/wallpapers/';
+function resolveWallpaperPrefix(siteId?: string): string {
+  const id = siteId?.trim();
+  return id && id !== 'default-site' ? `sites/${id}/wallpapers/` : 'assets/wallpapers/';
+}
+
+const TARGET_SITE_ID = readArgValue(process.argv.slice(2), '--site-id')?.trim() || 'default-site';
+const PREFIX = resolveWallpaperPrefix(TARGET_SITE_ID);
 
 interface Wallpaper {
   id: string;
@@ -55,7 +62,7 @@ async function main() {
     process.exit(1);
   }
 
-  const about = await aboutService.getAboutData(true);
+  const about = await aboutService.getAboutData(true, false, TARGET_SITE_ID);
   const cfg = about?.wallpaperConfig;
   const collection: Wallpaper[] = (cfg?.collection || []) as Wallpaper[];
 
@@ -130,13 +137,16 @@ async function main() {
   const activeStillValid = kept.some((w) => w.id === oldActive);
   const newActive = activeStillValid ? oldActive : kept[0]?.id || '';
 
-  await aboutService.updateAboutData({
-    wallpaperConfig: {
-      ...cfg,
-      activeWallpaperId: newActive,
-      collection: kept,
-    },
-  } as Parameters<typeof aboutService.updateAboutData>[0]);
+  await aboutService.updateAboutData(
+    {
+      wallpaperConfig: {
+        ...cfg,
+        activeWallpaperId: newActive,
+        collection: kept,
+      },
+    } as Parameters<typeof aboutService.updateAboutData>[0],
+    TARGET_SITE_ID
+  );
 
   console.log('');
   console.log(`Done. activeWallpaperId = "${newActive}"`);

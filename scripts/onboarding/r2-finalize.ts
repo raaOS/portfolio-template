@@ -11,51 +11,7 @@
  * Sengaja modul sendiri (bukan diekspor dari server.ts) karena server.ts
  * menjalankan `server.listen` saat di-import — CLI tidak boleh memicunya.
  */
-async function cfApi(url: string, token: string, options: RequestInit = {}) {
-  const res = await fetch(`https://api.cloudflare.com/client/v4${url}`, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
-  });
-  const data = (await res.json()) as {
-    success: boolean;
-    errors?: Array<{ message: string; code?: number }>;
-    result?: unknown;
-  };
-  return { ok: res.ok && data.success, status: res.status, data };
-}
-
-async function d1Query(
-  accountId: string,
-  apiToken: string,
-  databaseId: string,
-  sql: string,
-  params: Array<string | number | null> = []
-): Promise<Array<Record<string, unknown>>> {
-  const res = await cfApi(`/accounts/${accountId}/d1/database/${databaseId}/query`, apiToken, {
-    method: 'POST',
-    body: JSON.stringify({ sql, params }),
-  });
-  if (!res.ok) {
-    const detail =
-      res.data.errors
-        ?.map((error) => error.message)
-        .filter(Boolean)
-        .join('; ') || `HTTP ${res.status}`;
-    throw new Error(`Query D1 gagal: ${detail}`);
-  }
-  const statements = Array.isArray(res.data?.result)
-    ? (res.data.result as Array<{ results?: Array<Record<string, unknown>>; error?: string }>)
-    : [];
-  const failed = statements.find((statement) => statement.error);
-  if (failed?.error) {
-    throw new Error(`Query D1 gagal: ${failed.error}`);
-  }
-  return statements.flatMap((statement) => statement.results ?? []);
-}
+import { d1Query } from './cf-api';
 
 export async function finalizeDeferredMediaInD1(env: Record<string, string>): Promise<string> {
   const accountId = env.CLOUDFLARE_ACCOUNT_ID || '';

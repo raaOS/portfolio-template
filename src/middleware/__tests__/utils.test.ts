@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-import { shouldRedirectToHttps } from '../utils';
+import { isStaticAsset, shouldRedirectToHttps } from '../utils';
 
 function buildRequest(url: string, forwardedProto?: string): NextRequest {
   const headers = new Headers();
@@ -47,5 +47,18 @@ describe('shouldRedirectToHttps', () => {
     vi.stubEnv('NODE_ENV', 'development');
 
     expect(shouldRedirectToHttps(buildRequest('http://makeitbetter.my.id/'))).toBe(false);
+  });
+});
+
+describe('isStaticAsset', () => {
+  it('never treats non-r2 /api routes as static even when ending with asset extensions', () => {
+    expect(isStaticAsset('/api/projects/demo.json')).toBe(false);
+    expect(isStaticAsset('/api/analytics/report.txt')).toBe(false);
+  });
+
+  it('still allows /api/r2 media and standard static paths', () => {
+    expect(isStaticAsset('/api/r2/assets/hero.png')).toBe(true);
+    expect(isStaticAsset('/_next/static/chunk.js')).toBe(true);
+    expect(isStaticAsset('/favicon.ico')).toBe(true);
   });
 });

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { queryD1 } from '@/lib/cloudflareD1';
 import { expireOrderIfStale, verifyOrderAccessToken } from '@/lib/services/orderService';
-import { checkAdminAuth } from '@/lib/auth';
+import { validateAdminRequest } from '@/lib/auth';
 import { getPaymentConfig } from '@/lib/services/paymentConfigService';
 import { convertStaticQRISToDynamic, validateStaticMerchantQRIS } from '@/lib/billing/qris';
 import { enforceRequestRateLimit } from '@/lib/security/request';
@@ -25,7 +25,7 @@ export async function GET(
     // Require access token (query param) or admin auth (JWT cookie)
     const token = request.nextUrl.searchParams.get('token');
     const accountIdQuery = request.nextUrl.searchParams.get('accountId');
-    const isAdmin = checkAdminAuth(request);
+    const isAdmin = await validateAdminRequest(request, { checkCsrf: false });
 
     if (!isAdmin && !(token && (await verifyOrderAccessToken(orderId, token)))) {
       return NextResponse.json({ error: 'Token akses tidak valid' }, { status: 401 });

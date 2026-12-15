@@ -7,6 +7,7 @@
  * @module projectStorage
  */
 import { deleteFromR2, isR2StorageConfigured } from '@/lib/r2Storage';
+import { SITE_ID } from '@/crud/shared/config';
 import { extractStoragePath } from '@/lib/urlResolver';
 import type { Project } from '@/types/projects';
 
@@ -56,13 +57,20 @@ export async function purgeStorageAssets(urls: string[]): Promise<void> {
   urls.forEach((url) => {
     const storagePath = extractStoragePath(url);
 
-    if (storagePath && storagePath.startsWith('assets/')) {
+    if (
+      storagePath &&
+      !storagePath.includes('..') &&
+      !storagePath.includes('/backups/') &&
+      (storagePath.startsWith('assets/') || storagePath.startsWith(`sites/${SITE_ID}/`))
+    ) {
       allAssetPathsToPurge.push(storagePath);
     }
   });
 
   if (allAssetPathsToPurge.length > 0) {
-    console.log(`[ProjectService] Bulk purging ${allAssetPathsToPurge.length} storage assets...`);
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`[ProjectService] Bulk purging ${allAssetPathsToPurge.length} storage assets...`);
+    }
     await Promise.allSettled(
       allAssetPathsToPurge.map(async (storagePath) => {
         try {
@@ -95,14 +103,29 @@ function normalizePotentialR2Key(value: string): string | null {
 
 function expandKnownProjectMediaSidecars(key: string): string[] {
   const keys = [key];
-  const videoMatch = key.match(/^(.*)\.(mp4|webm|mov)$/i);
-
-  if (videoMatch && !key.match(/-preview\.(mp4|webm|mov)$/i)) {
-    const base = videoMatch[1];
-    keys.push(`${base}-preview.mp4`, `${base}.jpg`, `${base}.webp`);
+  if (/-preview\.(mp4|webm|mov|m4v)$/i.test(key) || /\/video-previews\//i.test(key)) {
+    return keys;
   }
 
-  return keys;
+  const videoMatch = key.match(/^(.*)\.(mp4|webm|mov|m4v)$/i);
+  if (!videoMatch) {
+    return keys;
+  }
+
+  const base = videoMatch[1];
+  keys.push(`${base}-preview.mp4`, `${base}.jpg`, `${base}.webp`);
+
+  const projectVideoMatch = key.match(/^(.*\/projects)\/videos\/(.+)\.(mp4|webm|mov|m4v)$/i);
+  if (projectVideoMatch) {
+    const [, projectsRoot, nameBase] = projectVideoMatch;
+    keys.push(
+      `${projectsRoot}/video-previews/${nameBase}.mp4`,
+      `${projectsRoot}/video-posters/${nameBase}.jpg`,
+      `${projectsRoot}/video-posters/${nameBase}.webp`
+    );
+  }
+
+  return [...new Set(keys)];
 }
 
 export function extractSiteProjectMediaKey(siteId: string, value: string): string | null {

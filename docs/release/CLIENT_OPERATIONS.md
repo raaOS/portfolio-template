@@ -20,14 +20,16 @@ satu deployment sudah dikhususkan untuk satu klien. Semua login lewat `/admin/lo
 1. Order masuk lewat `/checkout` -> diverifikasi -> diaktifkan (tiket kerja masuk ke
    Telegram admin; lihat `docs/operations/BENGKEL_HANDOFF.md`).
 2. Onboarding lewat portal `PENGELOLA_KLIEN.bat` (Tab "Pendaftaran Klien Baru"):
-   Account ID + API Token dari akun Cloudflare klien -> provisioning D1 `db-<slug>` dan
-   R2 `media-<slug>` -> seed row site + admin user -> deploy.
+   owner membuatkan akun Cloudflare klien (klien hanya mengaktifkan R2 sendiri via
+   wizard `?onboard=<token>` bila R2 belum aktif) -> provisioning D1 `db-<slug>` dan
+   R2 `media-<slug>` (atau mode deferred R2) -> seed row site + admin user -> deploy.
 3. Kirim ke klien:
    - link public site
    - link panel `/admin/login`
    - email + password admin dari `arsip-klien/<slug>/config.env` (kirim lewat jalur privat)
-   - pengingat: kalau lupa password, minta owner reset
-     (`npx tsx scripts/cloudflare/reset-customer-password.ts`)
+   - pengingat: kalau lupa password, jalur utama adalah reset owner-assisted
+     (`npx tsx scripts/cloudflare/reset-customer-password.ts`), kecuali fitur reset
+     lewat email (`/api/auth/forgot-password`) diaktifkan di situs klien.
 
 ## Notifikasi Email ke Pembeli
 
@@ -75,13 +77,12 @@ Jika project masih kosong, UI menampilkan empty state dan tombol tambah project.
 
 Saat client melapor error:
 
-- cek site status (`active` atau `suspended`);
-- cek status site (active/suspended);
+- cek site status (`active` atau `suspended`) via `npx tsx scripts/cloudflare/set-site-status.ts --client <folder-arsip>`;
 - cek quota project/storage/media;
 - cek apakah pembeli masuk lewat `/admin/login` dengan email yang benar;
 - cek apakah media berada di prefix `sites/{siteId}/...`;
-- cek quota override site jika fitur tidak muncul;
-- reset password dari komputermu kalau pembeli lupa (tanpa self-service).
+- cek quota override site (`site_quota_overrides`);
+- reset password lewat CLI owner (`reset-customer-password.ts`) kalau pembeli lupa (kecuali fitur email reset aktif).
 
 ## Boundary
 

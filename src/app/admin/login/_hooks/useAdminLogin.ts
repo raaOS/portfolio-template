@@ -3,9 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 
-import type { LocationData } from './useGeolocation';
-
-export function useAdminLogin(_location: LocationData | null) {
+export function useAdminLogin() {
   const searchParams = useSearchParams();
 
   const [email, setEmail] = useState('');
@@ -14,6 +12,7 @@ export function useAdminLogin(_location: LocationData | null) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [csrfToken, setCsrfToken] = useState<string>('');
+  const [passwordResetEnabled, setPasswordResetEnabled] = useState(false);
 
   // Fetch CSRF token on load
   const fetchCSRF = useCallback(async () => {
@@ -24,6 +23,7 @@ export function useAdminLogin(_location: LocationData | null) {
       if (res.ok) {
         const data = await res.json();
         setCsrfToken(data.csrfToken);
+        setPasswordResetEnabled(Boolean(data.passwordResetEnabled));
       }
     } catch (e) {
       console.error('CSRF fetch error:', e);
@@ -103,7 +103,7 @@ export function useAdminLogin(_location: LocationData | null) {
         // Small delay to discourage brute-force attempts
         await new Promise((resolve) => setTimeout(resolve, 400));
 
-        let message = 'Login failed. Please try again.';
+        let message = 'Login gagal. Silakan coba lagi.';
         if (response.status === 500) {
           // Jangan menuduh "database" di depan pengguna: 500 bisa berasal dari
           // apa pun (baca body gagal, koneksi sesaat, dsb.) dan pengguna tidak
@@ -113,7 +113,7 @@ export function useAdminLogin(_location: LocationData | null) {
           try {
             const data = await response.json();
             if (response.status === 401) {
-              message = data?.error || 'Incorrect password. Please try again.';
+              message = data?.error || 'Email atau password salah. Silakan coba lagi.';
             } else if (data?.error) {
               message = data.error;
             }
@@ -139,6 +139,7 @@ export function useAdminLogin(_location: LocationData | null) {
     setShowPassword,
     loading,
     error,
+    passwordResetEnabled,
     handleSubmit,
   };
 }

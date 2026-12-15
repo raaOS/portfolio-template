@@ -118,6 +118,30 @@ describe('projectStorage site-scoped media cleanup', () => {
     expect(keys.filter((key) => key === 'sites/site-a/projects/gallery/one.webp')).toHaveLength(1);
   });
 
+  it('expands video-posters and video-previews sidecars for presigned project videos', () => {
+    const projectWithPresignedVideo: Project = {
+      ...baseProject,
+      galleryItems: [
+        {
+          kind: 'video',
+          src: 'https://media.example.com/sites/site-a/projects/videos/123-demo.mp4',
+        },
+      ],
+      galleryGroups: [],
+    };
+
+    const keys = extractSiteProjectMediaKeys('site-a', projectWithPresignedVideo);
+
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        'sites/site-a/projects/videos/123-demo.mp4',
+        'sites/site-a/projects/video-previews/123-demo.mp4',
+        'sites/site-a/projects/video-posters/123-demo.jpg',
+        'sites/site-a/projects/video-posters/123-demo.webp',
+      ])
+    );
+  });
+
   it('purges stale site media while keeping media still referenced by the next project', async () => {
     const nextProject: Project = {
       ...baseProject,

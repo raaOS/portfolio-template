@@ -47,7 +47,8 @@ export async function GET(req: NextRequest) {
     }
 
     const object = await getR2Object(key);
-    const filename = key.split('/').pop() || 'backup.json';
+    const rawFilename = key.split('/').pop() || 'backup.json';
+    const filename = rawFilename.replace(/[^A-Za-z0-9._-]/g, '_') || 'backup.json';
 
     return new NextResponse(toWebStream(object.Body), {
       status: 200,

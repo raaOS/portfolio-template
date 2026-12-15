@@ -22,18 +22,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.9,
     },
     {
-      url: `${baseUrl}/preview/os-desktop`,
-      lastModified: new Date(),
-      changeFrequency: 'weekly',
-      priority: 0.9,
-    },
-    {
-      url: `${baseUrl}/preview/infinite-canvas`,
-      lastModified: new Date(),
-      changeFrequency: 'weekly',
-      priority: 0.8,
-    },
-    {
       url: `${baseUrl}/cv`,
       lastModified: new Date(),
       changeFrequency: 'monthly',
@@ -57,6 +45,30 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // menghapus variabel itu sehingga route-nya 404 — jangan diindeks.
   const storefrontUrls: MetadataRoute.Sitemap = isStorefrontDeployment()
     ? [
+        {
+          url: `${baseUrl}/preview/os-desktop`,
+          lastModified: new Date(),
+          changeFrequency: 'weekly',
+          priority: 0.9,
+        },
+        {
+          url: `${baseUrl}/preview/infinite-canvas`,
+          lastModified: new Date(),
+          changeFrequency: 'weekly',
+          priority: 0.8,
+        },
+        {
+          url: `${baseUrl}/preview/spatial-gallery`,
+          lastModified: new Date(),
+          changeFrequency: 'weekly',
+          priority: 0.8,
+        },
+        {
+          url: `${baseUrl}/preview/leafthrough`,
+          lastModified: new Date(),
+          changeFrequency: 'weekly',
+          priority: 0.8,
+        },
         {
           url: `${baseUrl}/fitur`,
           lastModified: new Date(),

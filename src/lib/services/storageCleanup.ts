@@ -6,8 +6,21 @@
  *
  * @module storageCleanup
  */
+import { SITE_ID } from '@/crud/shared/config';
 import { extractStoragePath } from '@/lib/urlResolver';
 import { deleteFromR2, isR2StorageConfigured } from '@/lib/r2Storage';
+
+function isDeletableSiteStoragePath(
+  storagePath: string | null,
+  siteId: string = SITE_ID
+): storagePath is string {
+  if (!storagePath) return false;
+  if (storagePath.includes('..') || storagePath.includes('/backups/') || storagePath.startsWith('backups/')) {
+    return false;
+  }
+  const targetSiteId = siteId.trim() || SITE_ID;
+  return storagePath.startsWith('assets/') || storagePath.startsWith(`sites/${targetSiteId}/`);
+}
 
 /**
  * Safely delete a Storage asset by its public URL.
@@ -15,13 +28,18 @@ import { deleteFromR2, isR2StorageConfigured } from '@/lib/r2Storage';
  *
  * @param url - The public URL of the Storage asset
  * @param label - Optional label for logging (e.g. 'HardSkillService')
+ * @param siteId - Target site ID whose storage prefix is allowed for deletion
  */
-export async function deleteStorageAsset(url: string, label = 'StorageCleanup'): Promise<void> {
+export async function deleteStorageAsset(
+  url: string,
+  label = 'StorageCleanup',
+  siteId: string = SITE_ID
+): Promise<void> {
   if (!url) return;
 
   try {
     const storagePath = extractStoragePath(url);
-    if (storagePath && storagePath.startsWith('assets/')) {
+    if (isDeletableSiteStoragePath(storagePath, siteId)) {
       await deleteFromR2IfConfigured(storagePath);
     }
   } catch (e) {
@@ -40,9 +58,14 @@ async function deleteFromR2IfConfigured(storagePath: string) {
  *
  * @param urls - Array of public URLs to delete
  * @param label - Optional label for logging
+ * @param siteId - Target site ID whose storage prefix is allowed for deletion
  */
-export async function deleteStorageAssets(urls: string[], label = 'StorageCleanup'): Promise<void> {
+export async function deleteStorageAssets(
+  urls: string[],
+  label = 'StorageCleanup',
+  siteId: string = SITE_ID
+): Promise<void> {
   if (urls.length === 0) return;
 
-  await Promise.allSettled(urls.map((url) => deleteStorageAsset(url, label)));
+  await Promise.allSettled(urls.map((url) => deleteStorageAsset(url, label, siteId)));
 }

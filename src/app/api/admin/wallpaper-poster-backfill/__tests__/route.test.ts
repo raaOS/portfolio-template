@@ -17,6 +17,16 @@ vi.mock('@/lib/auth', () => ({
   validateAdminRequest: vi.fn().mockResolvedValue(true),
 }));
 
+const validateSiteMutationRequestMock = vi.fn().mockResolvedValue({ role: 'admin' });
+vi.mock('@/lib/admin/siteMutationAuth', () => ({
+  validateSiteMutationRequest: (...args: unknown[]) => validateSiteMutationRequestMock(...args),
+}));
+
+const isOwnerModeMock = vi.fn().mockReturnValue(false);
+vi.mock('@/lib/ownerMode', () => ({
+  isOwnerMode: () => isOwnerModeMock(),
+}));
+
 vi.mock('@/lib/admin/siteRequestContext', () => ({
   assertKnownSite: vi.fn().mockResolvedValue({ id: 'default-site', slug: null }),
   revalidateSiteContentPaths: vi.fn().mockResolvedValue(undefined),
@@ -99,12 +109,20 @@ describe('GET /api/admin/wallpaper-poster-backfill', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (validateAdminRequest as ReturnType<typeof vi.fn>).mockResolvedValue(true);
+    isOwnerModeMock.mockReturnValue(false);
   });
 
   it('rejects unauthenticated requests', async () => {
     (validateAdminRequest as ReturnType<typeof vi.fn>).mockResolvedValue(false);
     const res = await GET(buildGetRequest());
     expect(res.status).toBe(401);
+  });
+
+  it('rejects cross-site GET when not in owner mode', async () => {
+    const { resolveRequestSiteId } = await import('@/lib/admin/siteRequestContext');
+    (resolveRequestSiteId as ReturnType<typeof vi.fn>).mockResolvedValueOnce('other-site');
+    const res = await GET(buildGetRequest());
+    expect(res.status).toBe(403);
   });
 
   it('returns 0 candidates when collection is empty', async () => {
@@ -138,12 +156,12 @@ describe('GET /api/admin/wallpaper-poster-backfill', () => {
 describe('POST /api/admin/wallpaper-poster-backfill', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    (validateAdminRequest as ReturnType<typeof vi.fn>).mockResolvedValue(true);
+    validateSiteMutationRequestMock.mockResolvedValue({ role: 'admin' });
     isR2StorageConfigured.mockReturnValue(true);
   });
 
   it('rejects unauthenticated requests', async () => {
-    (validateAdminRequest as ReturnType<typeof vi.fn>).mockResolvedValue(false);
+    validateSiteMutationRequestMock.mockResolvedValue(null);
     const res = await POST(buildPostRequest());
     expect(res.status).toBe(401);
     expect(updateAboutData).not.toHaveBeenCalled();

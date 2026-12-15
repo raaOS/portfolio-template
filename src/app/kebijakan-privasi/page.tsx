@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { PublicShell } from '@/components/landing/PublicChrome';
+import { isStorefrontDeployment } from '@/lib/storefront';
 
 export const metadata: Metadata = {
   title: 'Kebijakan Privasi',
@@ -18,6 +20,8 @@ export const metadata: Metadata = {
  * didefinisikan di CSS mana pun → halaman tidak bergaya.
  */
 export default function KebijakanPrivasiPage() {
+  if (!isStorefrontDeployment()) notFound();
+
   return (
     <PublicShell>
       <div className="lp-doc">
@@ -46,17 +50,27 @@ export default function KebijakanPrivasiPage() {
             disimpan sebagai dokumen pendukung verifikasi.
           </li>
           <li>
-            <strong>Akses setup Cloudflare</strong> (Account ID &amp; API token) yang Anda
-            serahkan sendiri untuk pemasangan website — dipakai untuk setup dan maintenance,
-            disimpan pada arsip internal kami.
+            <strong>Setup akun Cloudflare &amp; aktivasi R2:</strong> akun Gmail dan akun
+            Cloudflare untuk website Anda dibuatkan oleh owner kami (Anda tidak menyerahkan
+            Account ID maupun API token). Anda hanya mengaktifkan penyimpanan media (R2)
+            sendiri lewat wizard <code>?onboard=</code> karena Cloudflare mewajibkan
+            verifikasi kartu/PayPal atas nama pemilik akun.
           </li>
           <li>
-            <strong>Konten website Anda</strong> (teks, gambar, video) yang Anda kelola lewat
-            admin panel — disimpan agar website Anda tampil.
+            <strong>Konten website Anda</strong> (teks, gambar, video, chat/komentar) yang
+            dikelola lewat admin panel atau dikirim pengunjung — disimpan agar website Anda
+            tampil.
           </li>
           <li>
-            <strong>Catatan kunjungan umum:</strong> statistik dasar halaman yang dikunjungi
-            untuk keperluan pengembangan produk.
+            <strong>Log audit, pembatas laju, &amp; catatan kunjungan:</strong> alamat IP
+            dan <em>user-agent</em> dicatat dalam log audit keamanan (dipangkas otomatis
+            setelah 90 hari atau maksimal 1.000 entri) serta pembatas laju (<em>rate limiter</em>)
+            untuk mencegah penyalahgunaan, ditambah statistik kunjungan dasar halaman.
+          </li>
+          <li>
+            <strong>Penyimpanan lokal browser (<code>localStorage</code> / <code>sessionStorage</code>):</strong>{' '}
+            digunakan pada situs untuk menyimpan ID pengunjung obrolan (chat) dan nama
+            pengirim komentar agar sesi interaksi tetap tersambung.
           </li>
         </ul>
 
@@ -73,9 +87,12 @@ export default function KebijakanPrivasiPage() {
 
         <h2>4. Di mana data disimpan</h2>
         <p>
-          Infrastruktur Cloudflare sesuai deployment Anda: basis data (D1), penyimpanan file
-          (R2), dan komputasi (Workers). Data pesanan juga tampil di panel admin milik
-          website Anda.
+          Data pesanan dan bukti pembayaran Anda disimpan di basis data Cloudflare D1 dan
+          penyimpanan R2 milik <strong>Make it Better Studio</strong> (bukan di database atau
+          panel admin website klien). Konten website Anda (proyek, profil, komentar/chat,
+          serta media bila R2 diaktifkan) disimpan dan dijalankan pada infrastruktur
+          Cloudflare (Workers, D1, dan R2) di akun Cloudflare yang disiapkan untuk website
+          Anda.
         </p>
 
         <h2>5. Pembayaran</h2>
@@ -85,12 +102,33 @@ export default function KebijakanPrivasiPage() {
           verifikasi pesanan Anda.
         </p>
 
-        <h2>6. Pembagian ke pihak ketiga</h2>
+        <h2>6. Pembagian ke pihak ketiga (Sub-prosesor)</h2>
         <p>
-          Kami tidak menjual atau menyewakan data Anda. Data hanya dibagikan seperlunya untuk
-          menjalankan layanan — misalnya penyedia email (Resend) untuk mengirim notifikasi
-          pesanan, atau bila diwajibkan oleh hukum yang berlaku.
+          Kami tidak menjual atau menyewakan data Anda. Data hanya diproses melalui
+          sub-prosesor berikut seperlunya untuk menjalankan layanan (atau bila diwajibkan
+          hukum yang berlaku):
         </p>
+        <ul>
+          <li>
+            <strong>Cloudflare</strong> — komputasi (Workers), basis data (D1), dan
+            penyimpanan media (R2).
+          </li>
+          <li>
+            <strong>Resend</strong> — pengiriman email notifikasi pesanan serta tautan reset
+            password admin (bila diaktifkan).
+          </li>
+          <li>
+            <strong>Telegram</strong> — notifikasi operasional internal ke admin studio
+            untuk verifikasi pesanan dan aktivasi.
+          </li>
+          <li>
+            <strong>WhatsApp</strong> — komunikasi serah-terima akses dan bantuan pelanggan.
+          </li>
+          <li>
+            <strong>Penyedia AI</strong> — opsional, hanya dipakai bila fitur asisten AI
+            diaktifkan di website Anda.
+          </li>
+        </ul>
 
         <h2>7. Testimoni &amp; publikasi</h2>
         <p>
@@ -104,9 +142,12 @@ export default function KebijakanPrivasiPage() {
           permintaan). Kami tidak memakai cookie iklan pihak ketiga.
         </p>
 
-        <h2>9. Hak Anda</h2>
+        <h2>9. Retensi &amp; hak Anda</h2>
         <p>
-          Anda berhak meminta akses, koreksi, atau penghapusan data Anda melalui{' '}
+          Data chat dan komentar pada website disimpan selama website aktif atau sampai
+          Anda/pengirim meminta penghapusannya. Log audit keamanan dipangkas setelah 90 hari
+          atau maksimal 1.000 entri. Anda berhak meminta akses, koreksi, atau penghapusan
+          data (termasuk data pesanan maupun konten/chat/komentar) melalui kontak resmi{' '}
           <a href="mailto:m4keitbetter@gmail.com">m4keitbetter@gmail.com</a> — kami memproses
           permintaan dalam waktu wajar. Penghapusan website berarti konten dan data di
           deployment tersebut ikut dihapus.
