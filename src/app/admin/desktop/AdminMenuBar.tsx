@@ -1,7 +1,6 @@
 'use client';
 
-import React, { useRef, useState, useSyncExternalStore } from 'react';
-import { Eye, LogOut, Wifi, Database, Settings } from 'lucide-react';
+import React, { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { mutate as mutateSWR } from 'swr';
@@ -17,125 +16,25 @@ import { ActivityLogModal } from '../components/ActivityLogModal';
 import {
   ClearCacheProgressModal,
   type ClearCacheProgressStep,
-  type ClearCacheStepStatus,
 } from '../components/ClearCacheProgressModal';
 import { useToast } from '@/contexts/ToastContext';
 import { useCsrfToken } from '@/hooks/useCsrfToken';
 import { useBackgroundUpload } from '@/contexts/BackgroundUploadContext';
-import { CloudUpload } from 'lucide-react';
+import {
+  createInitialCacheSteps,
+  mapServerStatus,
+  pause,
+  summarizeServerSteps,
+  type ClearCacheResponse,
+} from './adminMenuBar/cacheClear';
+import { useOnlineStatus } from './adminMenuBar/useOnlineStatus';
+import {
+  AdminMenuBarStatusButtons,
+  type OpenPopout,
+} from './adminMenuBar/AdminMenuBarStatusButtons';
 
 interface AdminMenuBarProps {
   onLogout: () => Promise<void>;
-}
-
-type OpenPopout = 'db' | 'net' | 'settings' | 'uploads' | null;
-
-type ServerCacheStep = {
-  name: string;
-  status: 'cleared' | 'skipped' | 'error';
-  detail: string;
-  entriesCleared?: number;
-};
-
-type ClearCacheResponse = {
-  success?: boolean;
-  message?: string;
-  details?: {
-    serverMemory?: ServerCacheStep[];
-    nextFilesystem?: ServerCacheStep[];
-    cloudflareCdn?: ServerCacheStep;
-  };
-};
-
-const CACHE_STEP_DEFINITIONS: Array<Pick<ClearCacheProgressStep, 'id' | 'label'>> = [
-  { id: 'serverRequest', label: 'Hubungi server admin' },
-  { id: 'nextRevalidate', label: 'Revalidate cache Next.js' },
-  { id: 'serverMemory', label: 'Clear in-memory cache service' },
-  { id: 'nextFilesystem', label: 'Clear .next cache lokal' },
-  { id: 'cloudflareCdn', label: 'Purge Cloudflare CDN/R2 edge' },
-  { id: 'reactQuery', label: 'Clear React Query cache' },
-  { id: 'swr', label: 'Clear SWR cache' },
-  { id: 'browserCache', label: 'Clear browser Cache Storage' },
-  { id: 'serviceWorker', label: 'Refresh service worker' },
-  { id: 'uiRefresh', label: 'Refresh tampilan admin' },
-];
-
-function createInitialCacheSteps(): ClearCacheProgressStep[] {
-  return CACHE_STEP_DEFINITIONS.map((step) => ({
-    ...step,
-    status: 'pending',
-  }));
-}
-
-function pause(ms: number) {
-  return new Promise((resolve) => window.setTimeout(resolve, ms));
-}
-
-function mapServerStatus(status?: ServerCacheStep['status']): ClearCacheStepStatus {
-  if (status === 'cleared') return 'done';
-  if (status === 'skipped') return 'skipped';
-  if (status === 'error') return 'error';
-  return 'skipped';
-}
-
-function summarizeServerSteps(steps?: ServerCacheStep[]): {
-  status: ClearCacheStepStatus;
-  detail: string;
-} {
-  if (!steps || steps.length === 0) {
-    return { status: 'skipped', detail: 'Tidak ada cache terdaftar di runtime ini.' };
-  }
-
-  const errored = steps.find((step) => step.status === 'error');
-  if (errored) {
-    return { status: 'error', detail: `${errored.name}: ${errored.detail}` };
-  }
-
-  const skipped = steps.every((step) => step.status === 'skipped');
-  if (skipped) {
-    return {
-      status: 'skipped',
-      detail: steps.map((step) => `${step.name}: ${step.detail}`).join(' | '),
-    };
-  }
-
-  const entriesCleared = steps.reduce((sum, step) => sum + (step.entriesCleared ?? 0), 0);
-  return {
-    status: 'done',
-    detail: `${entriesCleared} entry dibersihkan dari ${steps.length} cache service.`,
-  };
-}
-
-// SSR-safe online status helpers untuk `useSyncExternalStore`.
-//
-// Kenapa pattern ini, bukan `useState(() => navigator.onLine)`?
-// useState initializer tetap dijalankan di server (typeof navigator
-// undefined → return true) DAN di client. Kalau client offline saat
-// hydration, snapshot client (false) ≠ snapshot server (true) → React
-// emit "hydration mismatch" warning untuk attribute className yang
-// di-derive dari `isOnline` (mis. `text-rose-500` vs `text-amber-500`
-// di icon Wifi).
-//
-// `useSyncExternalStore` resmi dari React khusus untuk kasus ini:
-// snapshot server konstan (`true`), snapshot client bisa beda — React
-// akan PATCH client state setelah hydration tanpa mismatch warning.
-function subscribeOnline(callback: () => void) {
-  if (typeof window === 'undefined') return () => {};
-  window.addEventListener('online', callback);
-  window.addEventListener('offline', callback);
-  return () => {
-    window.removeEventListener('online', callback);
-    window.removeEventListener('offline', callback);
-  };
-}
-
-function getOnlineSnapshot() {
-  if (typeof navigator === 'undefined') return true;
-  return navigator.onLine;
-}
-
-function getOnlineServerSnapshot() {
-  return true;
 }
 
 export default function AdminMenuBar({ onLogout }: AdminMenuBarProps) {
@@ -157,23 +56,7 @@ export default function AdminMenuBar({ onLogout }: AdminMenuBarProps) {
   const [isClearingCache, setIsClearingCache] = useState(false);
   // Online status via `useSyncExternalStore` — pattern resmi React untuk
   // baca state browser-only (window/navigator) tanpa hydration mismatch.
-  //
-  // Server snapshot selalu `true` (asumsi online). Client snapshot baca
-  // `navigator.onLine` saat render. Karena SSR menghasilkan markup
-  // berdasarkan server snapshot, lalu hydration React akan PATCH ke
-  // client snapshot di pass berikutnya tanpa warning — itu memang
-  // semantic yang `useSyncExternalStore` enforce.
-  //
-  // Sebelumnya pakai `useState(() => navigator.onLine)` — initializer
-  // jalan di server (return true) dan di client (return navigator.onLine).
-  // Kalau client offline saat hydration, React lihat 'true' di SSR HTML
-  // tapi 'false' di first render client → mismatch attribute (className
-  // Wifi text-rose vs text-amber).
-  const isOnline = useSyncExternalStore(
-    subscribeOnline,
-    getOnlineSnapshot,
-    getOnlineServerSnapshot
-  );
+  const isOnline = useOnlineStatus();
   const { hasActiveUploads, totalProgress, tasks, removeTask } = useBackgroundUpload();
   const totalUploadCount = tasks.length;
   const completedUploadCount = tasks.filter((t) => t.status === 'complete').length;
@@ -426,88 +309,27 @@ export default function AdminMenuBar({ onLogout }: AdminMenuBarProps) {
       </div>
 
       <div className="admin-menubar-right">
-        <button
-          ref={dbAnchorRef}
-          type="button"
-          onClick={() => togglePopout('db')}
-          className={`admin-menubar-status-btn ${
-            openPopout === 'db' ? 'admin-menubar-status-btn-active' : ''
-          }`}
-          title="Cloudflare D1 status"
-          aria-label="Cloudflare D1 status"
-          aria-expanded={openPopout === 'db'}
-        >
-          <Database className={`h-3.5 w-3.5 transition-colors ${dbColorClass}`} />
-        </button>
-
-        <button
-          ref={netAnchorRef}
-          type="button"
-          onClick={() => togglePopout('net')}
-          className={`admin-menubar-status-btn ${
-            openPopout === 'net' ? 'admin-menubar-status-btn-active' : ''
-          }`}
-          title="Network status"
-          aria-label="Network status"
-          aria-expanded={openPopout === 'net'}
-        >
-          <Wifi className={`h-3.5 w-3.5 transition-colors ${netColorClass}`} />
-        </button>
-
-        <button
-          ref={uploadsAnchorRef}
-          type="button"
-          onClick={() => togglePopout('uploads')}
-          className={`admin-menubar-status-btn relative ${cloudIconColorClass} ${
-            openPopout === 'uploads' ? 'admin-menubar-status-btn-active' : ''
-          }`}
-          title={uploadTooltip || 'Background uploads — tidak ada task aktif'}
-          aria-label={
-            tasks.length === 0
-              ? 'Background uploads, no active tasks. Click to view panel.'
-              : `Uploads ${completedUploadCount} of ${totalUploadCount} complete${
-                  erroredUploadCount > 0 ? `, ${erroredUploadCount} failed` : ''
-                }, ${inFlightUploadProgress} percent average. Click to view details.`
-          }
-          aria-expanded={openPopout === 'uploads'}
-        >
-          <CloudUpload className={`h-3.5 w-3.5 ${hasActiveUploads ? 'animate-pulse' : ''}`} />
-          {erroredUploadCount > 0 && (
-            <span
-              className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-rose-500 ring-1 ring-white"
-              aria-hidden="true"
-            />
-          )}
-        </button>
-
-        <span className="admin-menubar-time">{time}</span>
-
-        <button
-          onClick={() => router.push('/')}
-          className="admin-menubar-btn"
-          title="Lihat Website"
-        >
-          <Eye className="h-3.5 w-3.5" />
-        </button>
-        <button
-          ref={settingsAnchorRef}
-          type="button"
-          onClick={() => togglePopout('settings')}
-          className={`admin-menubar-btn ${
-            openPopout === 'settings' ? 'admin-menubar-status-btn-active' : ''
-          }`}
-          title="Pengaturan"
-        >
-          <Settings className="h-3.5 w-3.5" />
-        </button>
-
-        <button
-          onClick={() => void onLogout()}
-          className="admin-menubar-btn admin-menubar-btn-danger"
-          title="Logout"
-        >
-          <LogOut className="h-3.5 w-3.5" />
-        </button>
+        <AdminMenuBarStatusButtons
+          openPopout={openPopout}
+          onToggle={togglePopout}
+          dbAnchorRef={dbAnchorRef}
+          netAnchorRef={netAnchorRef}
+          uploadsAnchorRef={uploadsAnchorRef}
+          settingsAnchorRef={settingsAnchorRef}
+          dbColorClass={dbColorClass}
+          netColorClass={netColorClass}
+          cloudIconColorClass={cloudIconColorClass}
+          uploadTooltip={uploadTooltip}
+          taskCount={tasks.length}
+          completedUploadCount={completedUploadCount}
+          totalUploadCount={totalUploadCount}
+          erroredUploadCount={erroredUploadCount}
+          inFlightUploadProgress={inFlightUploadProgress}
+          hasActiveUploads={hasActiveUploads}
+          time={time}
+          onShowWebsite={() => router.push('/')}
+          onLogout={() => void onLogout()}
+        />
       </div>
 
       <DatabasePopout

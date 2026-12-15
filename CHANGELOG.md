@@ -3,6 +3,23 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.3.101] - 2026-12-02
+
+### Refactor: 4 Panel Admin Overload Dipecah (Tanpa Perubahan Logika)
+
+Empat file admin ≥500 baris dipecah pada batas tanggung jawab yang sudah jelas. Kode **dipindah apa adanya** (bukan ditulis ulang); tidak ada perilaku, teks UI, atau endpoint yang berubah.
+
+| File | Sebelum | Sesudah | Modul baru |
+|---|---|---|---|
+| `admin/system/components/WallpaperManager.tsx` | 870 | **496** | `wallpaper/wallpaperUploadConfig.ts` (konstanta+validasi), `WallpaperEncodeSettings.tsx` (blur+kualitas), `WallpaperUploadZone.tsx` (dropzone) |
+| `admin/desktop/panels/OrdersPanel.tsx` | 819 | **437** | `orders/ordersPanelTypes.ts` (tipe+formatter), `OrderCard.tsx`, `CreateOrderForm.tsx` |
+| `admin/desktop/panels/CouponsPanel.tsx` | 711 | **256** | `coupons/couponTypes.ts` (tipe+WIB helper), `CouponForm.tsx`, `CouponTable.tsx` |
+| `admin/desktop/AdminMenuBar.tsx` | 564 | **357** | `adminMenuBar/cacheClear.ts` (tipe+helper clear cache), `useOnlineStatus.ts`, `AdminMenuBarStatusButtons.tsx` |
+
+**Tidak disentuh (sesuai AGENTS.md §3a/§3b):** `Window.tsx`, `InfiniteCanvasView.tsx`, `BackgroundUploadContext.tsx`, `explorerService.ts`, `MusicPlayerContext.tsx`, `Dock.tsx`.
+
+**Gate:** `npx tsc --noEmit` **0 error**; `eslint` pada 4 file + 4 folder baru **bersih**; `vitest run` **159 file / 1382 test PASS** (termasuk 78 test order/checkout). Total baris gabungan 2.964 → 3.043 (**+79**, hanya deklarasi `export`/tipe yang ikut pindah) — refactor tidak mengurangi jumlah kode, hanya menyebarkannya ke modul yang lebih kecil. **Belum di-deploy.**
+
 ## [1.3.100] - 2026-12-01
 
 ### Hero: Demo Live di HP Layar Penuh + Poster Ditahan Sampai Demo Siap
