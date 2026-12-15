@@ -18,6 +18,22 @@
 
 > **ARCHIVED (Sprint 0-74):** Sprint lama mencatat evolusi dari portofolio pribadi → multi-tenant SaaS → managed service. Log sprint lama masih relevan untuk memahami _why_ keputusan desain, tapi kode dan arsitektur yang dijelaskan sudah **tidak merepresentasikan kondisi terkini**. AI wajib merujuk Sprint 75+ untuk arsitektur current.
 
+## 🌐 Domain Owner — BACA SEBELUM MENYENTUH DNS / CUSTOM DOMAIN
+
+**Sumber kebenaran:** [`docs/agent-context/10_DOMAIN_INVENTORY.md`](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/agent-context/10_DOMAIN_INVENTORY.md)
+
+Owner punya **DUA domain** yang sengaja dipisah dan hanya beda **satu huruf**:
+
+| Domain | Peran | Akun Cloudflare |
+|---|---|---|
+| `makeitbetter.my.id` (**e**) | domain utama / produksi owner — **jangan disentuh** | akun utama owner |
+| `makeitbatter.my.id` (**a**) | domain **uji** untuk gladi resik / calon klien | akun test milik arsip gladi |
+
+- `gladi.makeitbatter.my.id` **dan** root `makeitbatter.my.id` sama-sama menunjuk Worker gladi (root dipasang 2026-10-26, keduanya HTTP 200).
+- **JANGAN** memindahkan zona `makeitbatter.my.id` ke akun utama, menggabungkan, mengganti nama, atau menghapus salah satu domain.
+- Portal menampilkan `belum ada (...)` **bukan berarti** domain tidak terpasang — bisa jadi baris `CUSTOM_DOMAIN` di `arsip-klien/<folder>/config.env` yang hilang. Cek `POST /api/custom-domain/status` (read-only) dulu.
+- Token di repo **tidak berizin** menambah zona (`POST /zones` → 403). Pemindahan zona/nameserver hanya lewat dashboard owner + panel registrar.
+
 ## 📂 Daftar Modul / Log Pekerjaan (Logs)
 
 Berikut adalah daftar aktivitas yang telah atau sedang dikerjakan. Pilih log yang sesuai dengan permintaan user:
@@ -40,6 +56,9 @@ Berikut adalah daftar aktivitas yang telah atau sedang dikerjakan. Pilih log yan
 6. **[Sprint E - Frontend UI Migration & Cleanup](file:///C:/Users/USER/Documents/portfolio-template/docs/tracker/logs/sprint_e_frontend.md)**
    - _Status:_ 🟢 Completed
    - _Isi:_ Memperbaiki _bug_ posisi ikon (_overlap_) dengan mengatur ulang _spacing_ Grid dan mengubah urutan slot (ala macOS).
+7. **[Perbaikan Launcher PENGELOLA_KLIEN.bat](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/fix_launcher_pengelola_klien_2026_10_26.md)**
+   - _Status:_ 🟢 Completed (2026-10-26)
+   - _Isi:_ Menghapus ketergantungan `npx` (penyebab prompt `Ok to proceed? (y)`), memperbaiki dua `&` yang tidak di-escape (`'PORTAL' is not recognized`), menambah `cd /d "%~dp0"`, deteksi portal yang sudah berjalan, dan jendela tidak lagi menutup sendiri saat server gagal. Diuji 4 skenario (normal, cwd lain, port terpakai, `node_modules` hilang).
 
 ## 🛠️ Aturan Pengisian Log
 
@@ -721,3 +740,7 @@ Kustomisasi per-section template `landing-bento` (Pro-only): kontrak settings zo
 175.  **[Backport ke `main`: SecurityError `texImage2D` Video Hero + Klik Lembaran Akurat (v1.3.71, 2026-10-24)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/fix_hero_pick_video_pollution_2026_10_23.md)**
       - _Status:_ 🟢 Completed (backport dari branch `fix/landing-click`; `vitest` magazine-showcase PASS, tsc 0, eslint bersih).
       - _Isi:_ Perbaikan `c17107f` + `34ee75b` + `bfac743` ternyata hanya hidup di branch/worktree dan **tidak pernah masuk `main`**, sehingga `localhost:3000` (main v1.3.70) masih melempar `SecurityError: texImage2D ... cross-origin data` tiap frame dan klik lembaran hero bisa membuka template lain. Backport: media R2 (video & poster hero) lewat proxy same-origin `/r2/`, `crossOrigin="anonymous"`, `previewVideoOf()` menolak URL lintas origin (fallback poster), lapisan video disembunyikan selama pass pick. Tanpa perubahan perilaku lain.
+
+176.  **[Audit Kesiapan Produksi + Perbaikan Bertahap + Portal Detail/Brankas (v1.3.74, 2026-10-25)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/audit_production_readiness_2026_10_24.md)**
+      - _Status:_ 🟢 Completed (rilis **1.3.74** di `main`, sudah di-deploy ke site owner & di-push 2026-10-27) — resource gladi dipertahankan sebagai demo (keputusan owner 2026-10-27).
+      - _Isi:_ Audit read-only penuh lalu perbaikan 4 tahap. **K1 kritis**: database klien hasil onboarding memakai `app_kv` dengan `id TEXT PRIMARY KEY` sementara penulis hanya mengirim `key` → semua tulis gagal (`NOT NULL constraint failed`), login 429, simpan konten mati; kini penulis adaptif (deteksi kolom) + preflight tulis/baca/upsert/hapus sebelum deploy. **Tahap 1**: binding `env.DB` untuk Worker klien (token D1 dihapus dari `vars`), `next-env.mjs` fail-closed, liveness wajib 200 + `status:ok`. **Tahap 2**: backup D1 batal bila satu tabel gagal (tanpa file parsial), kuota upload pakai byte aktual, ekstensi dari content-type, `assets/` selalu di-scope ke site, SVG dipaksa unduh + CSP, header keamanan tidak lagi ganda (HSTS valid), `requireOwnerMode` di route `sites`/entitlement, storage usage abaikan `backups/`, indeks unik `projects(site_id, slug)`. **Tahap 3**: workflow `quality.yml` (tsc+lint+test) dan `pre-deploy` menjalankan gerbang yang sama + wajib `CRON_SECRET`; gerbang menjalankan tes dengan environment **sebelum** `.env.local` dimuat (tanpa itu tes rate-limit menembak D1 asli dan tes notifikasi benar-benar mengirim email). **Portal**: tombol Detail di Status Klien, brankas scrypt (`PORTAL_VAULT_HASH`/`PORTAL_VAULT_SALT`), auto-hide 30 detik, sesi 120 detik, rate-limit 5×, `/api/clients` tidak lagi mengirim `adminPassword`, rahasia hanya lewat allowlist. **Verifikasi 2026-10-26**: tsc 0 error, eslint bersih, `npm run pre-deploy` exit 0 dengan **150 file / 1266 test PASS**. **Deploy 1.3.74 (2026-10-27)**: `npm run deploy` sukses (Version ID `b1d96dd1`), `/api/health` 200 `version=1.3.74` + DB connected 92 ms, HSTS kini tunggal, CI Quality Gate `efc779f` success, push `c58d5be..efc779f`. **Sisa risiko**: `withSiteQuotaLock` per-isolat, validasi dimensi wallpaper masih no-op, `/api/health` publik menampilkan versi/memori, `public/` ~118 MB, portal 4567 perlu restart (brankas asli **sudah** dibuat 2026-10-26), resource gladi dipertahankan sebagai demo (keputusan owner 2026-10-27); resource klien nyata tidak pernah dihapus tanpa permintaan klien.
