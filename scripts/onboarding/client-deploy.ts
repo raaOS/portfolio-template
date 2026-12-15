@@ -623,11 +623,44 @@ export async function ensureR2Bucket(
   };
 }
 
+/**
+ * Cek apakah langganan R2 sudah aktif di akun klien (billing payment method
+ * sudah diisi). Dipakai portal STEP 1 supaya provisioning gagal CEPAT dengan
+ * panduan yang jelas sebelum D1/bucket dibuat — kegagalan 10042 yang lama hanya
+ * muncul di STEP 3, di tengah proses.
+ *
+ * Keputusan owner (2026-10-27): billing R2 WAJIB memakai payment method milik
+ * klien (kartu/PayPal/virtual card), BUKAN kartu owner. Free tier R2 =
+ * 10 GB-month/bulan + egress gratis, jadi kartu klien tidak pernah ditagih
+ * selama kuota media dikunci di bawah 10 GB (lihat MAX_STORAGE_MB).
+ */
+export async function checkR2Subscription(
+  accountId: string,
+  apiToken: string
+): Promise<{ activated: boolean; detail: string }> {
+  const res = await cfFetch(accountId, apiToken, '/r2/buckets?per_page=1');
+  if (res.ok) {
+    return { activated: true, detail: 'Langganan R2 aktif.' };
+  }
+  const firstError = res.json?.errors?.[0];
+  const detail = firstError?.message || `HTTP ${res.status || 'tanpa respons'}`;
+  if (firstError?.code === 10042) {
+    return {
+      activated: false,
+      detail:
+        'R2 belum diaktifkan di akun Cloudflare klien. Minta klien membuka dashboard-nya sendiri ' +
+        '(dash.cloudflare.com) → menu R2 → Enable R2, lalu isi payment method MILIK KLIEN ' +
+        '(kartu, PayPal, Apple Pay, Google Pay, atau UnionPay). Free tier R2 10 GB tidak ditagih ' +
+        '(ada verifikasi verifikasi kecil saat menambah kartu). JANGAN memakai kartu owner — ' +
+        'ketik ulang provisioning setelah klien mengaktifkan R2.',
+    };
+  }
+  return { activated: false, detail: `Tidak bisa memastikan status R2 (${detail}).` };
+}
+
 // ---------------------------------------------------------------------------
 // Build & deploy
-// ---------------------------------------------------------------------------
-
-/** Buang cache build Next supaya tidak ada sisa nilai env klien sebelumnya. */
+// ---------------------------------------------------------------------------/** Buang cache build Next supaya tidak ada sisa nilai env klien sebelumnya. */
 export function cleanNextBuildCache(rootDir: string): void {
   const cacheDir = path.join(rootDir, '.next', 'cache');
   if (fs.existsSync(cacheDir)) {

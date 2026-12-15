@@ -41,6 +41,7 @@
     "cf:bootstrap": "npx tsx scripts/cloudflare/product-bootstrap.ts --apply-schema",
     "cf:seed-demo": "npx tsx scripts/cloudflare/product-bootstrap.ts --seed-demo",
     "cf:live-check": "npx tsx scripts/cloudflare/product-bootstrap.ts --live-check",
+    "cf:monitor-clients": "npx tsx scripts/cloudflare/monitor-client-usage.ts",
     "backup:d1": "npx tsx scripts/cloudflare/backup-d1.ts",
     "backup:r2": "npx tsx scripts/cloudflare/backup-r2-site-media.ts",
     "restore:d1": "npx tsx scripts/cloudflare/restore-d1.ts",

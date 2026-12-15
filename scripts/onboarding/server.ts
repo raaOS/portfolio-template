@@ -6,7 +6,14 @@ import { spawn } from 'child_process';
 import { SHARED_SCHEMA_QUERIES } from '../../src/crud/shared/db/schema';
 import { D1_SCHEMA_QUERIES } from '../../src/lib/d1-schema';
 import { hashPasswordScrypt } from '../../src/crud/shared/auth/password';
-import { clientUrls, deployClient, ensureR2Bucket, resolveWorkersSubdomain, workersDevUrl } from './client-deploy';
+import {
+  clientUrls,
+  checkR2Subscription,
+  deployClient,
+  ensureR2Bucket,
+  resolveWorkersSubdomain,
+  workersDevUrl,
+} from './client-deploy';
 import { probeClientHealth } from './portal-status';
 import { sendWebsiteOnlineEmail, listOrderSlugs } from './notify-online';
 import { attachWorkerDomain, findWorkerDomain, buildDomainHandoverMessage, guardWorkerDomainAttach } from './custom-domain';
@@ -205,6 +212,15 @@ async function provisionClient(
     throw new Error(
       `Account ID salah atau token tidak punya akses ke akun ini. (${verifyAccountRes.data?.errors?.[0]?.message || 'Akun tidak ditemukan'})`
     );
+  }
+
+  // STEP 1b: cek langganan R2 SEBELUM resource apa pun dibuat. Kalau klien
+  // belum Enable R2 (billing belum punya payment method), berhenti di sini
+  // dengan panduan — dulu ini baru kena di STEP 3 setelah D1 terlanjur dibuat.
+  onProgress(1, 'Memverifikasi langganan R2...', 'Billing R2 harus milik klien, bukan kartu owner');
+  const r2Sub = await checkR2Subscription(accountId, apiToken);
+  if (!r2Sub.activated) {
+    throw new Error(`R2 belum aktif di akun klien. ${r2Sub.detail}`);
   }
 
   // STEP 2: Database D1
@@ -692,8 +708,21 @@ const server = http.createServer(async (req, res) => {
         }
 
         const accountName = (accountRes.data.result as { name?: string })?.name || 'Cloudflare Account';
+
+        // Status langganan R2 akun klien (keputusan owner 2026-10-27): billing
+        // R2 milik klien, bukan owner. Owner perlu tahu SEBELUM provisioning
+        // apakah klien sudah Enable R2 dengan payment method-nya sendiri.
+        const r2 = await checkR2Subscription(accountId, apiToken);
+
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ success: true, accountName }));
+        res.end(
+          JSON.stringify({
+            success: true,
+            accountName,
+            r2Activated: r2.activated,
+            r2Message: r2.detail,
+          })
+        );
       } catch (err) {
         res.writeHead(500, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ success: false, message: (err as Error).message }));

@@ -252,7 +252,8 @@ function readPositiveInt(name, fallback) {
 }
 
 function defaultStorageMb() {
-  return readPositiveInt('STORAGE_MB', 5000);
+  // Fallback = MAX_STORAGE_MB (9,9 GB) di src/lib/product/siteQuota.ts.
+  return readPositiveInt('STORAGE_MB', 10137);
 }
 
 async function loadSiteRows() {

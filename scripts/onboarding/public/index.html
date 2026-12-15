@@ -1068,6 +1068,15 @@
         <!-- Section 2: Kredensial Cloudflare Klien -->
         <div class="section-title" style="margin-top: 1.5rem;">2. Kredensial Cloudflare Klien</div>
 
+        <!-- Langkah 0: Aktifkan R2 dengan payment method MILIK KLIEN (keputusan owner 2026-10-27) -->
+        <div class="help-box" style="border-color: #fcd34d; background: #fffbeb;">
+          <strong style="color: #92400e;">Langkah 0 — Aktifkan R2 di akun klien dulu (penting!):</strong>
+          <br>1. R2 wajib punya payment method sebelum bisa dipakai — <strong>wajib milik klien</strong> (kartu kredit/debit, PayPal, Apple Pay, Google Pay, atau UnionPay). <strong>Jangan pernah memakai kartu owner.</strong>
+          <br>2. Minta klien: <strong>dash.cloudflare.com</strong> → menu <strong>R2</strong> → <strong>Enable R2</strong> → isi payment-nya. Tadak ada tagihan selama pemakaian gratis 10 GB (ada verifikasi kecil ~$5 saat menambah kartu, biasanya direfleks).
+          <br>3. Kuota media template sudah dikunci <strong>9,9 GB &lt; 10 GB</strong> free tier R2 (dengan egress gratis) sehingga kartu klien <strong>tidak akan pernah tampak tagihan R2</strong>.
+          <br>4. Portal mengecek status R2 ini di langkah verifikasi — kalau belum aktif, proses berhenti dengan pesan yang jelas.
+        </div>
+
         <div class="help-box">
           <strong>Panduan Pengambilan Kredensial:</strong>
           <br>1. Buka <strong>dash.cloudflare.com</strong> di akun Cloudflare klien.
@@ -1083,6 +1092,12 @@
         <div class="form-group">
           <label for="apiToken">Cloudflare API Token</label>
           <input type="password" id="apiToken" placeholder="Contoh: vX8z9P0a1b2c3d4e5f6g7h8i9j0k1l2m" required>
+        </div>
+
+        <div class="form-group">
+          <button type="button" id="btn-check-r2" style="padding: 0.5rem 0.9rem; font-size: 0.8125rem; font-weight: 600; background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 8px; cursor: pointer;">Cek Status R2 Klien</button>
+          <div id="r2-check-result" style="display: none; margin-top: 0.5rem; font-size: 0.8125rem; line-height: 1.5; border-radius: 8px; padding: 0.6rem 0.75rem; border: 1px solid var(--border);"></div>
+          <div class="input-hint">Memverifikasi token + memastikan langganan R2 akun klien sudah aktif sebelum proses dimulai.</div>
         </div>
 
         <!-- Action Button -->
@@ -1841,6 +1856,60 @@
       }
     })
     .catch(() => {});
+
+  // Langkah 0 — cek status langganan R2 akun klien (tombol "Cek Status R2 Klien").
+  const btnCheckR2 = document.getElementById('btn-check-r2');
+  const r2CheckResult = document.getElementById('r2-check-result');
+  if (btnCheckR2 && r2CheckResult) {
+    btnCheckR2.addEventListener('click', async () => {
+      const accountId = document.getElementById('accountId').value.trim();
+      const apiToken = document.getElementById('apiToken').value.trim();
+      if (!accountId || !apiToken) {
+        r2CheckResult.style.display = 'block';
+        r2CheckResult.style.borderColor = 'var(--error-border)';
+        r2CheckResult.style.background = 'var(--error-bg)';
+        r2CheckResult.style.color = 'var(--error)';
+        r2CheckResult.textContent = 'Isi dulu Account ID dan API Token klien di atas.';
+        return;
+      }
+      btnCheckR2.disabled = true;
+      btnCheckR2.textContent = 'Memeriksa...';
+      try {
+        const res = await fetch('/api/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ accountId, apiToken }),
+        });
+        const data = await res.json();
+        r2CheckResult.style.display = 'block';
+        if (data.success && data.r2Activated) {
+          r2CheckResult.style.borderColor = 'var(--success-border)';
+          r2CheckResult.style.background = 'var(--success-bg)';
+          r2CheckResult.style.color = 'var(--success)';
+          r2CheckResult.textContent = `✓ Token valid (${data.accountName}) — langganan R2 aktif. Bisa lanjut.`;
+        } else if (data.success && !data.r2Activated) {
+          r2CheckResult.style.borderColor = '#fcd34d';
+          r2CheckResult.style.background = '#fffbeb';
+          r2CheckResult.style.color = '#92400e';
+          r2CheckResult.textContent = `⚠ Token valid (${data.accountName}), tapi: ${data.r2Message || 'R2 belum aktif di akun klien.'}`;
+        } else {
+          r2CheckResult.style.borderColor = 'var(--error-border)';
+          r2CheckResult.style.background = 'var(--error-bg)';
+          r2CheckResult.style.color = 'var(--error)';
+          r2CheckResult.textContent = data.message || 'Token tidak valid.';
+        }
+      } catch (err) {
+        r2CheckResult.style.display = 'block';
+        r2CheckResult.style.borderColor = 'var(--error-border)';
+        r2CheckResult.style.background = 'var(--error-bg)';
+        r2CheckResult.style.color = 'var(--error)';
+        r2CheckResult.textContent = `Gagal memeriksa: ${(err && err.message) || 'kesalahan jaringan'}`;
+      } finally {
+        btnCheckR2.disabled = false;
+        btnCheckR2.textContent = 'Cek Status R2 Klien';
+      }
+    });
+  }
 
   // Form Submit: Onboard
   const form = document.getElementById('onboard-form');

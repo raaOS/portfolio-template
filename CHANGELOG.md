@@ -3,6 +3,19 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.3.75] - 2026-10-27
+
+### �d Billing R2 Shift ke Klien + Kuota Media Terkunci 9,9 GB + Monitor Lintas Akun
+
+Keputusan owner: **billing R2 wajib memakai payment method milik klien** (bukan kartu owner) — 10 klien = 10 kartu klien, bukan 10 akun tersangkut di 1 kartu owner. Kartu klien tidak akan pernah ditagih karena kuota media template kini dikunci di bawah free tier R2.
+
+- **Kuota media per deployment dikunci ≤ 9,9 GB.** Free tier R2 = 10 GB-month/bulan dengan egress gratis; selama pemakaian di bawahnya invoice tetap `$0.00` walaupun kartu terpasang. Default `STORAGE_MB` naik 5000 → **10137 MB** dan konstanta baru `MAX_STORAGE_MB` (src/lib/product/siteQuota.ts) dipakai sebagai **cap keras**: default, env, dan override kuota tidak bisa melewatinya. `PUT/POST /api/admin/sites` menolak kuota di atas cap dengan **400 eksplisit** (pesan jujur "maksimal 10137 MB (~9,9 GB)…"), bukan dipotong diam-diam.
+- **Portal onboarding: langkah 0 "aktifkan R2 di akun klien".** Form provisioning diberi kotak panduan kuning (Enable R2 dengan kartu/PayPal/Apple Pay/Google Pay milik klien, catatan verifikasi kecil ~$5, larangan tegas pakai kartu owner) + tombol **"Cek Status R2 Klien"** yang memanggil `/api/verify` (kini juga mengantri `r2Activated`/`r2Message` via `checkR2Subscription()` GET `/r2/buckets`). Provisioning **fail-fast di STEP 1**: kalau R2 belum diaktifkan, proses berhenti dengan panduan lengkap sebelum satu pun resource dibuat (dulu baru kena di STEP 3 setelah D1 terlanjur dibuat).
+- **Monitor pemakaian lintas akun klien** — `scripts/cloudflare/monitor-client-usage.ts` (`npm run cf:monitor-clients`) menjawab "akun mana yang over?" dalam satu tabel: status langganan R2 + storage aktual tiap klien dari Cloudflare GraphQL Analytics (`r2StorageAdaptiveGroups`, sumber yang dipakai invoice) dengan jendela 1–7 hari, klasifikasi OK/PERHATIAN/WASPADA/BAHAYA terhadap cap 9,9 GB, dukungan `--json`, exit code 1 kalau ada akun melewati cap. Token yang belum punya izin *Account Analytics: Read* dilaporkan jujur (tidak menebak angka).
+- **Dokumen ikut diselaraskan:** `.dev.vars.example`, `env-inventory.md`, `support-playbook.md` (default & cap kuota), fallback monitoring sintetis.
+
+**Verifikasi:** `npm test` **151 file / 1272 test PASS** (6 test baru: clamp `getEffectiveSiteQuota`, cap default, penolakan override > 10137 MB di route, plus penyesuaian 3 assertion default kuota lama 5000 → 10137); `tsc --noEmit` 0; eslint bersih; `node --check` JS portal OK. **Uji riil** (akun gladi, read-only): `checkR2Subscription()` langsung ke API Cloudflare → `activated = true`; monitor asli membaca 83 titik metric `r2StorageAdaptiveGroups` → `[OK] 0.0 MB dari cap 9.9 GB`; tombol "Cek Status R2 Klien" dites di browser (merah = pesan jujur) + endpoint hijau `r2Activated=true`. Uji riil menangkap & memperbaiki 2 bug monitor (field GraphQL `sum.storageBytes` → `max.payloadSize` sesuai docs; titik 0-byte terbuang oleh `bytes > prev`) + 1 crash ENOENT arsip tanpa `config.env`.
+
 ## [1.3.74] - 2026-10-26
 
 ### 🛡️ Audit Kesiapan Produksi: Klien Baru Bisa Login, Kunci Tidak Bocor, Gerbang Mutu

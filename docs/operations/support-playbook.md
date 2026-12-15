@@ -232,11 +232,11 @@ Client mendapat pesan quota penuh saat upload media atau buat project baru.
 
 2. **Jenis quota:**
    - **Project limit**: jumlah project per site (default dari env `PROJECT_LIMIT`, bawaan 50).
-   - **Storage (MB)**: total ukuran media per site (default dari env `STORAGE_MB`, bawaan 5000 MB).
+   - **Storage (MB)**: total ukuran media per site (default dari env `STORAGE_MB`, bawaan 10137 MB ≈ 9,9 GB). Cap keras `MAX_STORAGE_MB` (10137 MB) menahan kuota di bawah free tier R2 10 GB per akun klien — override tidak bisa menaikkan di atasnya, jadi billing R2 tetap $0.
    - **Media per project**: jumlah media per project (default dari env `MEDIA_PER_PROJECT`, bawaan 50).
 
 3. **Solusi:**
-   - **Quota override**: `PUT /api/admin/sites` dengan field `quotaOverride` — set custom quota per site (hanya menaikkan limit di atas default).
+   - **Quota override**: `PUT /api/admin/sites` dengan field `quotaOverride` — set custom quota per site (hanya menaikkan limit di atas default, dibatasi `MAX_STORAGE_MB` 9,9 GB).
    - **Hapus media/project**: client bisa hapus draft project atau media yang tidak dipakai untuk mengurangi usage.
 
 4. **Peringatan penurunan quota:**

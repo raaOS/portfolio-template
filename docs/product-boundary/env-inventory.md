@@ -43,7 +43,7 @@ Removed: `FEATURE_CLIENT_DASHBOARD` and `FEATURE_MASTER_DASHBOARD` are **no long
 - `FEATURE_CUSTOM_DOMAIN`
 - `FEATURE_ANALYTICS`
 - `PROJECT_LIMIT`
-- `STORAGE_MB`
+- `STORAGE_MB` (default & cap keras `MAX_STORAGE_MB` = 10137 MB ≈ 9,9 GB, di bawah free tier R2 10 GB)
 - `MEDIA_PER_PROJECT`
 
 ## Product Optional

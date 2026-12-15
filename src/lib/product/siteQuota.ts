@@ -11,6 +11,23 @@ export type SiteQuota = {
   mediaPerProject: number;
 };
 
+/**
+ * Batas ATAS kuota media per deployment (keputusan owner 2026-10-27).
+ *
+ * 1 klien = 1 akun Cloudflare = 1 bucket R2. Free tier R2 = 10 GB-month/bulan
+ * dan egress gratis, jadi selama pemakaian DI BAWAH free tier kartu di akun
+ * klien tidak pernah ditagih. Kuota dikunci di 9,9 GB (10 137 MB integer ≈
+ * 9,9 GiB) sebagai margin aman ~0,1 GB di bawah batas 10 GB — override kuota
+ * tidak boleh menaikkan di atas batas ini. (Cek `getEffectiveSiteQuota`.)
+ */
+export const MAX_STORAGE_MB = 10137;
+
+export const DEFAULT_STORAGE_MB = MAX_STORAGE_MB;
+
+function clampStorageMb(mb: number) {
+  return Math.min(mb, MAX_STORAGE_MB);
+}
+
 export type SiteQuotaOverride = {
   projectLimit: number | null;
   storageMb: number | null;
@@ -28,7 +45,7 @@ function parsePositiveInt(value: string | undefined, fallback: number) {
 export function getDefaultQuota(): SiteQuota {
   return {
     projectLimit: parsePositiveInt(process.env.PROJECT_LIMIT, 50),
-    storageMb: parsePositiveInt(process.env.STORAGE_MB, 5000),
+    storageMb: clampStorageMb(parsePositiveInt(process.env.STORAGE_MB, DEFAULT_STORAGE_MB)),
     mediaPerProject: parsePositiveInt(process.env.MEDIA_PER_PROJECT, 50),
   };
 }
@@ -65,7 +82,11 @@ export function getEffectiveSiteQuota(
 
   return {
     projectLimit: Math.max(defaults.projectLimit, override.projectLimit ?? defaults.projectLimit),
-    storageMb: Math.max(defaults.storageMb, override.storageMb ?? defaults.storageMb),
+    // Cap keras: override tidak bisa menaikkan kuota media melewati
+    // MAX_STORAGE_MB (9,9 GB ≈ bawah free tier R2 10 GB per akun klien).
+    storageMb: clampStorageMb(
+      Math.max(defaults.storageMb, override.storageMb ?? defaults.storageMb)
+    ),
     mediaPerProject: Math.max(
       defaults.mediaPerProject,
       override.mediaPerProject ?? defaults.mediaPerProject

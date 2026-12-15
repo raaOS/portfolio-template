@@ -7,6 +7,7 @@ import {
   countProjectMediaRefs,
   getEffectiveSiteQuota,
   loadSiteQuotaOverrideMap,
+  MAX_STORAGE_MB,
   normalizeSiteQuotaOverride,
   upsertSiteQuotaOverride,
   type SiteQuota,
@@ -43,10 +44,13 @@ type ProjectMediaUsageRow = {
 };
 
 const siteStatusSchema = z.enum(['active', 'suspended']);
+// Cap 9,9 GB (MAX_STORAGE_MB) menahan kuota di bawah free tier R2 10 GB per
+// akun klien — kartu klien tidak pernah ditagih. melewati cap = 400 eksplisit.
+const STORAGE_MB_CAP_MESSAGE = `Storage limit maksimal ${MAX_STORAGE_MB} MB (~9,9 GB) di bawah free tier R2 10 GB. Naikkan di atas cap tidak diizinkan.`;
 const quotaOverrideSchema = z
   .object({
     projectLimit: z.number().int().positive().nullable().optional(),
-    storageMb: z.number().int().positive().nullable().optional(),
+    storageMb: z.number().int().positive().max(MAX_STORAGE_MB, STORAGE_MB_CAP_MESSAGE).nullable().optional(),
     mediaPerProject: z.number().int().positive().nullable().optional(),
   })
   .strict();

@@ -140,7 +140,7 @@ describe('GET /api/admin/sites', () => {
       status: 'active',
       quota: {
         projectLimit: 50,
-        storageMb: 5000,
+        storageMb: 10137,
         mediaPerProject: 50,
       },
       quotaOverride: {
@@ -185,7 +185,7 @@ describe('GET /api/admin/sites', () => {
       id: 'site-1',
       quota: {
         projectLimit: 50,
-        storageMb: 5000,
+        storageMb: 10137,
         mediaPerProject: 50,
       },
     });
@@ -234,7 +234,7 @@ describe('GET /api/admin/sites', () => {
       status: 'active',
       quota: {
         projectLimit: 50,
-        storageMb: 5000,
+        storageMb: 10137,
         mediaPerProject: 50,
       },
       usage: {
@@ -255,8 +255,22 @@ describe('GET /api/admin/sites', () => {
     );
   });
 
-  it('creates a new site with custom quota overrides', async () => {
-    queryD1Mock
+  it('menolak kuota storage di atas cap 9,9 GB (bawah free tier R2 10 GB)', async () => {
+    const response = await POST(
+      buildRequest('POST', {
+        name: 'Oversized Studio',
+        slug: 'oversized-studio',
+        status: 'active',
+        quotaOverride: { storageMb: 1048580 },
+      })
+    );
+
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(JSON.stringify(body)).toContain('9,9 GB');
+  });
+
+  it('creates a new site with custom quota overrides', async () => {    queryD1Mock
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([
         {
