@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   X,
   User,
@@ -35,6 +35,7 @@ import type { ContactData } from '@/types/contact';
 import type { Testimonial } from '@/types/testimonial';
 import type { SiteProfileHeader } from '@/types/template';
 import { buildWhatsAppLink } from '@/utils/whatsappLink';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 export type CanvasLeftPanelType = 'about' | 'wa' | 'contact' | 'notes';
 
@@ -75,6 +76,8 @@ export function CanvasLeftDrawer({
 }: CanvasLeftDrawerProps) {
   const { locale } = useLanguage();
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useModalA11y(Boolean(activePanel), panelRef);
 
   // Local Sticky Notes state with localStorage persistence
   const [notes, setNotes] = useState<QuickNote[]>(() => {
@@ -231,26 +234,33 @@ export function CanvasLeftDrawer({
     <AnimatePresence>
       {activePanel && (
         <>
-          {/* Backdrop Blur Overlay */}
-          <motion.div
+          {/* Backdrop Blur Overlay (inert, tidak menambah tab stop) */}
+          <motion.button
             key="left-drawer-backdrop"
+            type="button"
+            tabIndex={-1}
+            aria-hidden="true"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.22 }}
             onClick={onClose}
-            className="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs cursor-pointer"
-            aria-hidden="true"
+            className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm cursor-pointer border-0 p-0"
           />
 
           {/* Left Slide Drawer */}
           <motion.div
             key="left-drawer-panel"
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={panelTitles[activePanel].title}
+            tabIndex={-1}
             initial={{ x: '-100%' }}
             animate={{ x: 0 }}
             exit={{ x: '-100%' }}
             transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-            className="fixed top-0 left-0 bottom-0 z-50 w-full max-w-md sm:max-w-lg bg-white/95 dark:bg-neutral-900/95 backdrop-blur-2xl border-r border-neutral-200 dark:border-neutral-800 flex flex-col select-text"
+            className="fixed top-0 left-0 bottom-0 z-50 w-full max-w-md sm:max-w-lg bg-white/95 dark:bg-neutral-900/95 backdrop-blur-2xl border-r border-neutral-200 dark:border-neutral-800 flex flex-col select-text outline-none"
           >
             {/* macOS Window Title Bar */}
             <div className="flex items-center justify-between px-4 py-3 border-b border-black/10 dark:border-white/10 bg-gray-100/90 dark:bg-neutral-800/90 backdrop-blur-md select-none shrink-0">
@@ -479,14 +489,15 @@ export function CanvasLeftDrawer({
               {/* 2. WA (WHATSAPP & TESTIMONIALS) PANEL */}
               {activePanel === 'wa' && (
                 <div className="space-y-6">
-                  {/* WhatsApp Direct Hero Card */}
-                  <div className="p-5 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent border border-emerald-500/30 dark:border-emerald-500/20 space-y-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-emerald-500 flex items-center justify-center text-white">
-                        <MessageCircle className="w-5 h-5 fill-white" />
-                      </div>
+                  {/* WhatsApp Direct (baris tenang tanpa kartu gradient/ikon berwarna) */}
+                  <div className="space-y-3 pb-5 border-b border-neutral-200 dark:border-neutral-800">
+                    <div className="flex items-start gap-3">
+                      <MessageCircle
+                        className="mt-0.5 w-4 h-4 shrink-0 text-neutral-700 dark:text-neutral-300"
+                        aria-hidden="true"
+                      />
                       <div>
-                        <h3 className="text-sm font-bold text-neutral-900 dark:text-white">Chat Langsung WhatsApp</h3>
+                        <h3 className="text-sm font-semibold text-neutral-900 dark:text-white">Chat Langsung WhatsApp</h3>
                         <p className="text-xs text-neutral-500 dark:text-neutral-400">Respon cepat dalam hitungan jam</p>
                       </div>
                     </div>
@@ -497,9 +508,9 @@ export function CanvasLeftDrawer({
                       href={waUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition cursor-pointer"
+                      className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-lg bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-950 font-semibold text-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:focus-visible:ring-white"
                     >
-                      <MessageCircle className="w-4 h-4 fill-white" />
+                      <MessageCircle className="w-4 h-4" aria-hidden="true" />
                       <span>Mulai Obrolan WhatsApp ↗</span>
                     </a>
                   </div>
@@ -671,7 +682,7 @@ export function CanvasLeftDrawer({
                     {notes.map((note) => (
                       <div
                         key={note.id}
-                        className={`relative p-4 rounded-xl border transition-transform.5 ${note.color}`}
+                        className={`relative p-4 rounded-xl border transition-transform duration-300 ${note.color}`}
                       >
                         <div className="flex items-center justify-between pb-2 mb-2 border-b border-black/10">
                           <span className="text-[10px] font-mono opacity-60 uppercase font-semibold">{note.date}</span>

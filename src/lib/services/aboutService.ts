@@ -151,6 +151,10 @@ export const aboutService = {
           updates.spatialGalleryConfig !== undefined
             ? updates.spatialGalleryConfig
             : current.spatialGalleryConfig,
+        infiniteCanvasConfig:
+          updates.infiniteCanvasConfig !== undefined
+            ? { ...(current.infiniteCanvasConfig || {}), ...updates.infiniteCanvasConfig }
+            : current.infiniteCanvasConfig,
         loaderConfig:
           updates.loaderConfig !== undefined
             ? updates.loaderConfig

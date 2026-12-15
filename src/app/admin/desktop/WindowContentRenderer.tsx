@@ -137,6 +137,11 @@ const MagazineEditorPanel = dynamic(() => import('./panels/MagazineEditorPanel')
   loading: () => <AdminLoading size="page" />,
 });
 
+const CanvasEditorPanel = dynamic(() => import('./panels/CanvasEditorPanel'), {
+  ssr: false,
+  loading: () => <AdminLoading size="page" />,
+});
+
 /**
  * Map dari appId ke panel yang dirender di dalam window desktop admin.
  * Di-export untuk guard test coverage (registry vs PANEL_MAP) — app yang
@@ -169,6 +174,7 @@ export const PANEL_MAP: Record<string, React.ComponentType> = {
   petaBisnis: PetaBisnisPanel,
   petaFitur: PetaFiturPanel,
   magazine: MagazineEditorPanel,
+  canvas: CanvasEditorPanel,
 };
 
 interface WindowContentRendererProps {

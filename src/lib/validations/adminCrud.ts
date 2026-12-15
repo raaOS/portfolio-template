@@ -200,6 +200,10 @@ const desktopIconPositionSchema = z
     y: z.number(),
     zIndex: z.number().optional(),
     size: z.enum(['small', 'medium', 'large']).optional(),
+    // Rotasi kartu (template infinite-canvas), derajat.
+    rotate: z.number().min(-360).max(360).optional(),
+    // Override tempelan fisik kartu (paperclip/tape/pin); kosong = otomatis.
+    attachment: z.enum(['paperclip', 'tape', 'pin', 'none']).optional(),
     // Percentage-based for responsive positioning (optional for backward compat)
     xPct: z.number().min(-100).max(200).optional(),
     yPct: z.number().min(-100).max(200).optional(),
@@ -325,6 +329,12 @@ const loaderConfigSchema = z
   })
   .strict();
 
+const infiniteCanvasConfigSchema = z
+  .object({
+    initialZoom: z.coerce.number().min(0.3).max(2).optional(),
+  })
+  .strict();
+
 export const updateAboutSchema = z
   .object({
     hero: aboutHeroSchema.partial().optional(),
@@ -338,6 +348,7 @@ export const updateAboutSchema = z
     islandNotifications: z.array(islandNotificationSchema).max(100).optional(),
     labels: aboutLabelsSchema.optional(),
     spatialGalleryConfig: spatialGalleryConfigSchema.optional(),
+    infiniteCanvasConfig: infiniteCanvasConfigSchema.optional(),
     loaderConfig: loaderConfigSchema.optional(),
   })
   .strict()

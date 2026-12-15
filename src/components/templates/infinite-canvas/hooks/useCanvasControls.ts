@@ -1,6 +1,11 @@
 'use client';
 
 import { useState, useCallback, useRef } from 'react';
+import {
+  clampCameraOffset,
+  clampNumber,
+  type CanvasWorldBounds,
+} from '@/lib/infinite-canvas/layout';
 
 interface CanvasOffset {
   x: number;
@@ -12,6 +17,8 @@ interface UseCanvasControlsOptions {
   maxZoom?: number;
   zoomStep?: number;
   initialZoom?: number;
+  /** Bila diisi, kamera tidak bisa keluar dari ruang kerja ini. */
+  bounds?: CanvasWorldBounds;
 }
 
 interface UseCanvasControlsReturn {
@@ -26,6 +33,8 @@ interface UseCanvasControlsReturn {
   resetCamera: () => void;
   zoomIn: () => void;
   zoomOut: () => void;
+  /** Set zoom langsung (dipakai admin saat mengatur zoom awal). */
+  setCameraZoom: (zoom: number) => void;
   panTo: (x: number, y: number, targetZoom?: number) => void;
 }
 
@@ -40,6 +49,7 @@ export function useCanvasControls(
     maxZoom = 3,
     zoomStep = 0.1,
     initialZoom = 1,
+    bounds,
   } = options;
 
   const [zoom, setZoom] = useState(initialZoom);
@@ -58,14 +68,22 @@ export function useCanvasControls(
     }
   }, []);
 
+  const clampOffset = useCallback(
+    (next: CanvasOffset, targetZoom: number) =>
+      bounds ? clampCameraOffset(next, targetZoom, bounds) : next,
+    [bounds]
+  );
+
   const handleWheel = useCallback(
     (e: React.WheelEvent) => {
       e.preventDefault();
       stopAnimation();
       const delta = e.deltaY > 0 ? -zoomStep : zoomStep;
-      setZoom((prev) => Math.min(maxZoom, Math.max(minZoom, prev + delta)));
+      const nextZoom = clampNumber(zoom + delta, minZoom, maxZoom);
+      setZoom(nextZoom);
+      setOffset((prev) => clampOffset(prev, nextZoom));
     },
-    [minZoom, maxZoom, zoomStep, stopAnimation]
+    [zoom, minZoom, maxZoom, zoomStep, stopAnimation, clampOffset]
   );
 
   const handlePointerDown = useCallback(
@@ -89,12 +107,17 @@ export function useCanvasControls(
       if (Math.hypot(dx, dy) > 5) {
         setHasDragged(true);
       }
-      setOffset({
-        x: offsetStart.current.x + dx,
-        y: offsetStart.current.y + dy,
-      });
+      setOffset(
+        clampOffset(
+          {
+            x: offsetStart.current.x + dx,
+            y: offsetStart.current.y + dy,
+          },
+          zoom
+        )
+      );
     },
-    [isDragging]
+    [isDragging, clampOffset, zoom]
   );
 
   const handlePointerUp = useCallback(() => {
@@ -109,8 +132,13 @@ export function useCanvasControls(
       const startOffset = { ...offset };
       // Canvas transform is: translate(offset.x, offset.y) scale(zoom)
       // To bring canvas coordinate (targetCanvasX, targetCanvasY) to the center (0, 0):
-      const targetOffsetX = -targetCanvasX * finalZoom;
-      const targetOffsetY = -targetCanvasY * finalZoom;
+      const targetOffset = clampOffset(
+        {
+          x: -targetCanvasX * finalZoom,
+          y: -targetCanvasY * finalZoom,
+        },
+        finalZoom
+      );
 
       const duration = 750; // ms
       const startTime = performance.now();
@@ -123,8 +151,8 @@ export function useCanvasControls(
         const eased = easeOutCubic(progress);
 
         setOffset({
-          x: startOffset.x + (targetOffsetX - startOffset.x) * eased,
-          y: startOffset.y + (targetOffsetY - startOffset.y) * eased,
+          x: startOffset.x + (targetOffset.x - startOffset.x) * eased,
+          y: startOffset.y + (targetOffset.y - startOffset.y) * eased,
         });
 
         if (targetZoom !== undefined) {
@@ -140,22 +168,36 @@ export function useCanvasControls(
 
       animFrameRef.current = requestAnimationFrame(animate);
     },
-    [offset, zoom, stopAnimation]
+    [offset, zoom, stopAnimation, clampOffset]
   );
 
   const resetCamera = useCallback(() => {
     panTo(0, 0, initialZoom);
   }, [initialZoom, panTo]);
 
+  const setCameraZoom = useCallback(
+    (nextZoom: number) => {
+      stopAnimation();
+      const clamped = clampNumber(nextZoom, minZoom, maxZoom);
+      setZoom(clamped);
+      setOffset((prev) => clampOffset(prev, clamped));
+    },
+    [minZoom, maxZoom, stopAnimation, clampOffset]
+  );
+
   const zoomIn = useCallback(() => {
     stopAnimation();
-    setZoom((prev) => Math.min(maxZoom, prev + zoomStep));
-  }, [maxZoom, zoomStep, stopAnimation]);
+    const nextZoom = clampNumber(zoom + zoomStep, minZoom, maxZoom);
+    setZoom(nextZoom);
+    setOffset((prev) => clampOffset(prev, nextZoom));
+  }, [zoom, minZoom, maxZoom, zoomStep, stopAnimation, clampOffset]);
 
   const zoomOut = useCallback(() => {
     stopAnimation();
-    setZoom((prev) => Math.max(minZoom, prev - zoomStep));
-  }, [minZoom, zoomStep, stopAnimation]);
+    const nextZoom = clampNumber(zoom - zoomStep, minZoom, maxZoom);
+    setZoom(nextZoom);
+    setOffset((prev) => clampOffset(prev, nextZoom));
+  }, [zoom, minZoom, maxZoom, zoomStep, stopAnimation, clampOffset]);
 
   return {
     zoom,
@@ -169,6 +211,7 @@ export function useCanvasControls(
     resetCamera,
     zoomIn,
     zoomOut,
+    setCameraZoom,
     panTo,
   };
 }

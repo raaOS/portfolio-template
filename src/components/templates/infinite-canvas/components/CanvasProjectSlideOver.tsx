@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, Maximize2, Minimize2, Minus, Plus } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import type { Project } from '@/types/projects';
 import ProjectDetailWrapper from '@/components/os/ui/ProjectDetailWrapper';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 interface CanvasProjectSlideOverProps {
   project: Project | null;
@@ -27,6 +28,8 @@ export function CanvasProjectSlideOver({
   onClose,
 }: CanvasProjectSlideOverProps) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useModalA11y(Boolean(project), panelRef);
 
   // Close on Escape key
   useEffect(() => {
@@ -41,26 +44,33 @@ export function CanvasProjectSlideOver({
     <AnimatePresence>
       {project && (
         <>
-          {/* Backdrop Blur Overlay */}
-          <motion.div
+          {/* Backdrop Blur Overlay (inert, tidak menambah tab stop) */}
+          <motion.button
             key="project-slide-backdrop"
+            type="button"
+            tabIndex={-1}
+            aria-hidden="true"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
             onClick={onClose}
-            className="fixed inset-0 z-40 bg-black/45 backdrop-blur-xs cursor-pointer"
-            aria-hidden="true"
+            className="fixed inset-0 z-40 bg-black/45 backdrop-blur-sm cursor-pointer border-0 p-0"
           />
 
           {/* Right Slide-Over Panel */}
           <motion.div
             key="project-slide-drawer"
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Portfolio: ${project.title}`}
+            tabIndex={-1}
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-            className={`fixed top-0 right-0 bottom-0 z-50 flex flex-col bg-white dark:bg-neutral-950 border-l border-neutral-200 dark:border-neutral-800 transition-[width,max-width] duration-300 ${
+            className={`fixed top-0 right-0 bottom-0 z-50 flex flex-col bg-white dark:bg-neutral-950 border-l border-neutral-200 dark:border-neutral-800 transition-[width,max-width] duration-300 outline-none ${
               isExpanded ? 'w-full max-w-6xl' : 'w-full max-w-4xl'
             }`}
           >

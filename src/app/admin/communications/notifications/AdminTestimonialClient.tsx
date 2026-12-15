@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pencil, ChevronDown } from 'lucide-react';
 import AdminButton from '@/app/admin/components/AdminButton';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
@@ -27,6 +27,7 @@ export default function AdminTestimonialClient() {
     deleteTestimonial,
   } = useAdminTestimonial(csrfToken);
 
+  const formSectionRef = useRef<HTMLDivElement>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState<Partial<Testimonial>>({
     name: '',
@@ -96,12 +97,35 @@ export default function AdminTestimonialClient() {
     if (success) resetForm();
   };
 
+  /**
+   * Gulir ke form edit memakai scroll container panel bila ada (builder
+   * canvas), supaya desktop induk tidak ikut bergeser. Di halaman lama
+   * tetap memakai scroll window.
+   */
+  const scrollToForm = () => {
+    const section = formSectionRef.current;
+    if (!section) return;
+    const scroller = section.closest<HTMLElement>('[data-canvas-content-scroll]');
+    if (!scroller) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    const top =
+      section.getBoundingClientRect().top -
+      scroller.getBoundingClientRect().top +
+      scroller.scrollTop;
+    scroller.scrollTo({ top, behavior: 'smooth' });
+  };
+
   return (
     <div className="mt-4 space-y-8">
       <AIGenerator onGenerate={handleAiFill} isLoading={isAiGenerating} />
 
       {/* Main Form Section */}
-      <div className="space-y-6 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+      <div
+        ref={formSectionRef}
+        className="space-y-6 rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
+      >
         <div className="flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-xl font-bold text-gray-900">
             <Pencil size={20} className="text-violet-600" />
@@ -217,7 +241,7 @@ export default function AdminTestimonialClient() {
                 onEdit={() => {
                   setEditingId(t.id);
                   setFormData(t);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  scrollToForm();
                 }}
                 onDelete={() => deleteTestimonial(t.id)}
                 onToggleStatus={() => updateTestimonial(t.id, { isActive: t.isActive === false })}

@@ -116,30 +116,38 @@ describe('templateScope registry (audit konten CRUD 2026-11-15)', () => {
     vi.stubEnv('NEXT_PUBLIC_OWNER_MODE', 'true');
     const zones = await loadZones();
 
-    expect(findApp(zones, 'appearance')!.templateScope).toEqual([
-      'os-desktop',
-      'spatial-gallery',
-    ]);
+    expect(findApp(zones, 'appearance')!.templateScope).toEqual(['os-desktop', 'spatial-gallery']);
   });
 
-  it('app lintas template (konten inti) tanpa scope = semua template', async () => {
+  it('app lintas template tanpa scope = semua template (Peta Fitur)', async () => {
     vi.stubEnv('NEXT_PUBLIC_OWNER_MODE', 'true');
     const zones = await loadZones();
 
-    const universal = [
-      'projects',
-      'profile',
-      'experience',
-      'skills',
-      'loader',
-      'notifications',
-      'contacts',
-      'petaFitur',
-    ];
+    const universal = ['petaFitur'];
     for (const appId of universal) {
       const app = findApp(zones, appId);
       expect(app, appId).toBeDefined();
       expect(app!.templateScope, appId).toBeUndefined();
+    }
+  });
+
+  it('konten canvas hanya diedit di builder: app lama menyembunyikan template infinite-canvas', async () => {
+    vi.stubEnv('NEXT_PUBLIC_OWNER_MODE', 'true');
+    const zones = await loadZones();
+
+    const canvasManaged = [
+      'projects',
+      'profile',
+      'experience',
+      'skills',
+      'notifications',
+      'contacts',
+      'loader',
+    ];
+    for (const appId of canvasManaged) {
+      const app = findApp(zones, appId);
+      expect(app, appId).toBeDefined();
+      expect(app!.templateScope, appId).toEqual(['os-desktop', 'spatial-gallery', 'leafthrough']);
     }
   });
 

@@ -6,6 +6,7 @@ import { getTemplate } from '@/lib/templates/registry';
 import { SITE_ID } from '@/crud/shared/config';
 import { DEFAULT_SITE_URL } from '@/lib/constants';
 import InfiniteCanvasRenderer from '@/components/templates/infinite-canvas/InfiniteCanvasRenderer';
+import { getPublishedCanvasSafe } from '@/lib/services/infiniteCanvasLayoutService';
 
 export const revalidate = 300;
 
@@ -103,8 +104,10 @@ export default async function PreviewPage({
 
   // Render template berdasarkan slug
   switch (templateSlug) {
-    case 'infinite-canvas':
-      return <InfiniteCanvasRenderer data={templateData} />;
+    case 'infinite-canvas': {
+      const doc = await getPublishedCanvasSafe(SITE_ID);
+      return <InfiniteCanvasRenderer data={templateData} doc={doc} />;
+    }
     case 'spatial-gallery':
       const { default: SpatialGalleryRenderer } = await import(
         '@/components/templates/spatial-gallery/SpatialGalleryRenderer'

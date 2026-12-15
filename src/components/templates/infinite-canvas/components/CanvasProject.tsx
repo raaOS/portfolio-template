@@ -1,25 +1,22 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
-import { Move } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ImageOff } from 'lucide-react';
 import type { Project } from '@/types/projects';
+import type { CardAttachmentStyle } from '@/types/about';
+import type { CardAttachmentSide } from '@/lib/infinite-canvas/attachments';
+import { CardAttachment } from './CardAttachment';
 
 interface CanvasProjectProps {
   project: Project;
   style?: React.CSSProperties;
   onSelect?: (project: Project) => void;
   hasDragged?: boolean;
-  isAdminMode?: boolean;
-  zoom?: number;
-  currentOffsetX?: number;
-  currentOffsetY?: number;
   eager?: boolean;
-  onPositionChange?: (id: string, newOffsetX: number, newOffsetY: number) => void;
+  attachment?: CardAttachmentStyle;
+  attachmentSide?: CardAttachmentSide;
 }
 
-/**
- * Mengubah URL cover menjadi URL gambar untuk thumbnail.
- */
 function getThumbnailUrl(cover: string): string {
   if (cover.endsWith('.mp4')) {
     return cover.replace('.mp4', '.jpg');
@@ -28,113 +25,27 @@ function getThumbnailUrl(cover: string): string {
 }
 
 /**
- * CanvasProject — Kartu project yang ditempatkan di canvas.
- * - Mode Visitor: Klik membuka detail slide-over, drag kanvas menggeser ruang visual.
- * - Mode Admin: Kartu dapat di-drag langsung untuk mengatur koordinatnya di kanvas.
+ * CanvasProject — kartu karya bergaya bingkai foto di kanvas.
+ * Tampilan saja: semua pengaturan ada di builder admin; klik membuka detail.
  */
 export function CanvasProject({
   project,
   style,
   onSelect,
   hasDragged,
-  isAdminMode = false,
-  zoom = 1,
-  currentOffsetX = 0,
-  currentOffsetY = 0,
   eager = false,
-  onPositionChange,
+  attachment = 'none',
+  attachmentSide = 'left',
 }: CanvasProjectProps) {
-  const [isDraggingCard, setIsDraggingCard] = useState(false);
-  const dragInfoRef = useRef<{
-    startX: number;
-    startY: number;
-    startClientX: number;
-    startClientY: number;
-    hasMoved: boolean;
-  } | null>(null);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [hasError, setHasError] = useState(false);
 
   const thumbnailUrl = project.cover ? getThumbnailUrl(project.cover) : null;
-
-  // Pointer down handler khusus Mode Admin untuk drag-to-reposition
-  const handlePointerDown = (e: React.PointerEvent) => {
-    if (!isAdminMode) return;
-
-    // Hentikan propagasi agar background kanvas tidak ikut bergeser
-    e.stopPropagation();
-
-    dragInfoRef.current = {
-      startX: currentOffsetX,
-      startY: currentOffsetY,
-      startClientX: e.clientX,
-      startClientY: e.clientY,
-      hasMoved: false,
-    };
-
-    setIsDraggingCard(true);
-
-    const handlePointerMove = (moveEvent: PointerEvent) => {
-      if (!dragInfoRef.current) return;
-
-      const deltaScreenX = moveEvent.clientX - dragInfoRef.current.startClientX;
-      const deltaScreenY = moveEvent.clientY - dragInfoRef.current.startClientY;
-
-      // Ambang batas 5px untuk membedakan antara klik dan drag
-      if (
-        !dragInfoRef.current.hasMoved &&
-        Math.hypot(deltaScreenX, deltaScreenY) > 5
-      ) {
-        dragInfoRef.current.hasMoved = true;
-      }
-
-      if (dragInfoRef.current.hasMoved) {
-        // Kompensasikan dengan tingkat pembesaran (zoom) kanvas
-        const deltaCanvasX = deltaScreenX / (zoom || 1);
-        const deltaCanvasY = deltaScreenY / (zoom || 1);
-
-        onPositionChange?.(
-          project.id,
-          Math.round(dragInfoRef.current.startX + deltaCanvasX),
-          Math.round(dragInfoRef.current.startY + deltaCanvasY)
-        );
-      }
-    };
-
-    const handlePointerUp = () => {
-      window.removeEventListener('pointermove', handlePointerMove);
-      window.removeEventListener('pointerup', handlePointerUp);
-
-      const hadMoved = dragInfoRef.current?.hasMoved;
-      dragInfoRef.current = null;
-      setIsDraggingCard(false);
-
-      // Jika hanya klik tanpa digeser, buka detail project
-      if (!hadMoved) {
-        onSelect?.(project);
-      }
-    };
-
-    window.addEventListener('pointermove', handlePointerMove);
-    window.addEventListener('pointerup', handlePointerUp);
-  };
-
-  const handleClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (hasDragged) return;
-    if (isAdminMode) return; // Klik di-handle oleh pointer-up pada mode admin
-    onSelect?.(project);
-  };
-
   const isVideo =
     project.cover?.endsWith('.mp4') ||
     project.cover?.endsWith('.webm') ||
     Boolean(project.autoplay);
 
-  // LCP/teater-streaming fix (2026-09-25): kartu video dulu langsung mount
-  // <video autoPlay preload> -> 4 video x ~3MB (11MB) tersedot di window
-  // LCP + di-fetch berulang (terukur x5 per URL via range request 206).
-  // Sekarang: poster <img> dulu; <video> baru di-mount saat hover atau
-  // setelah idle (khusus kartu eager) supaya autoplay tetap hidup tanpa
-  // memangsa bandwidth/parse budget fase boot.
   const [videoActive, setVideoActive] = useState(false);
   useEffect(() => {
     if (!isVideo || !eager) return;
@@ -162,7 +73,6 @@ export function CanvasProject({
     };
   }, [isVideo, eager]);
 
-  // Ratio asli dari database coverWidth/coverHeight, fallback ke natural dimension saat media termuat
   const [aspectRatio, setAspectRatio] = useState<string>(() => {
     if (
       project.coverWidth &&
@@ -185,13 +95,35 @@ export function CanvasProject({
     return 0.8;
   })();
 
-  // Lebar proporsional: aset vertikal (story) lebih ramping, landscape lebih lebar
   const widthClass =
     ratioVal < 0.65
       ? 'w-48 sm:w-52 md:w-56'
       : ratioVal <= 1.0
-      ? 'w-56 sm:w-64 md:w-72'
-      : 'w-64 sm:w-76 md:w-84';
+        ? 'w-56 sm:w-64 md:w-72'
+        : 'w-64 sm:w-72 md:w-80';
+
+  const handleImageLoad = (img: HTMLImageElement) => {
+    if (img.naturalWidth && img.naturalHeight) {
+      setAspectRatio(`${img.naturalWidth} / ${img.naturalHeight}`);
+    }
+    setIsLoaded(true);
+  };
+
+  const handleImageError = (event: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = event.currentTarget;
+    if (project.cover && img.dataset.fallback !== 'true' && img.src !== project.cover) {
+      img.dataset.fallback = 'true';
+      img.src = project.cover;
+      return;
+    }
+    setHasError(true);
+  };
+
+  const handleClick = (event: React.MouseEvent) => {
+    event.stopPropagation();
+    if (hasDragged) return;
+    onSelect?.(project);
+  };
 
   return (
     <div
@@ -200,111 +132,107 @@ export function CanvasProject({
       tabIndex={0}
       aria-label={project.title}
       title={project.title}
-      className={`absolute group select-none -translate-x-1/2 -translate-y-1/2 transition-[z-index] duration-200 ${
-        isAdminMode
-          ? isDraggingCard
-            ? 'cursor-grabbing z-50'
-            : 'cursor-grab z-20 hover:z-40'
-          : 'cursor-pointer hover:z-30'
-      }`}
+      className="absolute group select-none cursor-pointer transition-[z-index] duration-200 hover:z-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f8f9fa] dark:focus-visible:ring-white dark:focus-visible:ring-offset-[#0c0d0e]"
       style={style}
       onClick={handleClick}
       onKeyDown={(event) => {
-        if ((event.key === 'Enter' || event.key === ' ') && !isAdminMode) {
+        if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           onSelect?.(project);
         }
       }}
-      onPointerDown={handlePointerDown}
       onPointerEnter={() => {
         if (isVideo) setVideoActive(true);
       }}
     >
       <div
-        className={`relative ${widthClass} bg-neutral-100 dark:bg-neutral-900 rounded-2xl overflow-hidden border transition duration-300 ${
-          isAdminMode
-            ? isDraggingCard
-              ? 'scale-105 border-amber-500 ring-4 ring-amber-400/40'
-              : 'border-amber-300/80 dark:border-amber-500/40 ring-1 ring-amber-400/20 group-hover:border-amber-500'
-            : 'border-white/40 dark:border-white/10 group-hover:border-neutral-900 dark:group-hover:border-white'
-        }`}
-        style={{
-          aspectRatio,
-        }}
+        data-testid={`canvas-project-frame-${project.id}`}
+        className={`relative ${widthClass} bg-white p-2.5 pb-3 border border-black/[0.07] dark:border-white/10 shadow-[0_10px_28px_-16px_rgba(0,0,0,0.45)] transition-[box-shadow,border-color,transform] duration-300 group-hover:-translate-y-0.5 group-hover:shadow-[0_18px_44px_-20px_rgba(0,0,0,0.5)]`}
       >
-        {/* Pure Media Display (Image or Video) — Mengikuti rasio asli 100% tanpa crop */}
-        {isVideo && project.cover ? (
-          videoActive ? (
-            <video
-              src={project.cover}
-              poster={thumbnailUrl || undefined}
-              autoPlay
-              loop
-              muted
-              playsInline
-              preload="auto"
-              onLoadedMetadata={(e) => {
-                const v = e.currentTarget;
-                if (v.videoWidth && v.videoHeight) {
-                  setAspectRatio(`${v.videoWidth} / ${v.videoHeight}`);
-                }
-              }}
-              className="w-full h-full object-cover transition-transform duration-500"
+        <div
+          className="relative w-full overflow-hidden bg-neutral-200 dark:bg-neutral-800"
+          style={{ aspectRatio }}
+        >
+          {!isLoaded && !hasError && (
+            <div
+              className="absolute inset-0 bg-neutral-200/80 dark:bg-neutral-800"
+              aria-hidden="true"
             />
-          ) : (
+          )}
+
+          {hasError ? (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-neutral-200 px-3 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
+              <ImageOff className="h-5 w-5" aria-hidden="true" />
+              <span className="text-center text-[10px] leading-tight">Media tidak tersedia</span>
+            </div>
+          ) : isVideo && project.cover ? (
+            videoActive ? (
+              <video
+                src={project.cover}
+                poster={thumbnailUrl || undefined}
+                autoPlay
+                loop
+                muted
+                playsInline
+                preload="auto"
+                onLoadedMetadata={(event) => {
+                  const video = event.currentTarget;
+                  if (video.videoWidth && video.videoHeight) {
+                    setAspectRatio(`${video.videoWidth} / ${video.videoHeight}`);
+                  }
+                }}
+                className="relative h-full w-full object-cover transition-transform duration-500"
+              />
+            ) : (
+              <img
+                src={thumbnailUrl || project.cover}
+                alt={project.title}
+                className="relative h-full w-full object-cover transition-transform duration-500"
+                loading={eager ? 'eager' : 'lazy'}
+                fetchPriority={eager ? 'high' : 'auto'}
+                decoding={eager ? 'sync' : 'async'}
+                onLoad={(event) => handleImageLoad(event.currentTarget)}
+                onError={handleImageError}
+              />
+            )
+          ) : thumbnailUrl ? (
             <img
-              src={thumbnailUrl || project.cover}
+              src={thumbnailUrl}
               alt={project.title}
-              className="w-full h-full object-cover transition-transform duration-500"
+              className="relative h-full w-full object-cover transition-transform duration-500"
               loading={eager ? 'eager' : 'lazy'}
               fetchPriority={eager ? 'high' : 'auto'}
               decoding={eager ? 'sync' : 'async'}
-              onLoad={(e) => {
-                const img = e.currentTarget;
-                if (img.naturalWidth && img.naturalHeight) {
-                  setAspectRatio(`${img.naturalWidth} / ${img.naturalHeight}`);
-                }
-              }}
+              onLoad={(event) => handleImageLoad(event.currentTarget)}
+              onError={handleImageError}
             />
-          )
-        ) : thumbnailUrl ? (
-          <img
-            src={thumbnailUrl}
-            alt={project.title}
-            className="w-full h-full object-cover transition-transform duration-500"
-            loading={eager ? 'eager' : 'lazy'}
-            fetchPriority={eager ? 'high' : 'auto'}
-            decoding={eager ? 'sync' : 'async'}
-            onLoad={(e) => {
-              const img = e.currentTarget;
-              if (img.naturalWidth && img.naturalHeight) {
-                setAspectRatio(`${img.naturalWidth} / ${img.naturalHeight}`);
-              }
-            }}
-            onError={(e) => {
-              const img = e.target as HTMLImageElement;
-              if (img.src !== project.cover) {
-                img.src = project.cover;
-              }
-            }}
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center bg-neutral-200 dark:bg-neutral-800 text-neutral-400">
-            <span className="sr-only">{project.title}</span>
-          </div>
-        )}
+          ) : (
+            <div className="absolute inset-0 flex items-center justify-center text-neutral-400">
+              <span className="sr-only">{project.title}</span>
+            </div>
+          )}
+        </div>
 
-        {/* Indikator Handle Drag Khusus Mode Admin */}
-        {isAdminMode && (
-          <div
-            title="Tarik untuk memindahkan posisi"
-            className="absolute top-2.5 right-2.5 flex items-center justify-center w-6 h-6 rounded-full bg-amber-500/95 text-neutral-950 backdrop-blur-xs ring-1 ring-black/10"
-          >
-            <Move className="w-3 h-3" />
+        <CardAttachment variant={attachment} side={attachmentSide} />
+
+        <div className="mt-2.5 flex items-end justify-between gap-2 px-0.5">
+          <div className="min-w-0">
+            <p className="truncate text-[11px] font-semibold leading-tight text-neutral-800">
+              {project.title}
+            </p>
+            {project.type && (
+              <p className="truncate font-mono text-[10px] leading-tight text-neutral-500">
+                {project.type}
+              </p>
+            )}
           </div>
-        )}
+          {project.year ? (
+            <span className="font-mono text-[10px] leading-tight text-neutral-500">
+              {project.year}
+            </span>
+          ) : null}
+        </div>
       </div>
     </div>
   );
 }
-

@@ -14,7 +14,7 @@ import ExperienceCard from '@/app/admin/content/experience/components/Experience
 import ExperienceForm from '@/app/admin/content/experience/components/ExperienceForm';
 import AdminLoading from '@/components/admin/AdminLoading';
 
-export default function AdminExperienceClient() {
+export default function AdminExperienceClient({ hideHeader = false }: { hideHeader?: boolean }) {
   const { csrfToken, isAdmin, isLoading: authLoading } = useAdminAuth();
   const { confirm } = useConfirm();
   const { experienceData, loading, error, handleUpdateStats, handleUpdateWorkHistory } =
@@ -26,11 +26,13 @@ export default function AdminExperienceClient() {
   if (authLoading || (loading && !experienceData)) {
     return (
       <>
-        <AdminHeader
-          title="Experience Management"
-          titleIcon={<BriefcaseBusiness className="h-5 w-5" aria-hidden />}
-          titleAccent="bg-emerald-50 text-emerald-700"
-        />
+        {!hideHeader && (
+          <AdminHeader
+            title="Experience Management"
+            titleIcon={<BriefcaseBusiness className="h-5 w-5" aria-hidden />}
+            titleAccent="bg-emerald-50 text-emerald-700"
+          />
+        )}
         <div className="flex-1 space-y-6 p-6">
           <AdminLoading size="default" />
         </div>
@@ -41,11 +43,13 @@ export default function AdminExperienceClient() {
   if (!isAdmin) {
     return (
       <>
-        <AdminHeader
-          title="Unauthorized"
-          titleIcon={<BriefcaseBusiness className="h-5 w-5" aria-hidden />}
-          titleAccent="bg-red-50 text-red-700"
-        />
+        {!hideHeader && (
+          <AdminHeader
+            title="Unauthorized"
+            titleIcon={<BriefcaseBusiness className="h-5 w-5" aria-hidden />}
+            titleAccent="bg-red-50 text-red-700"
+          />
+        )}
         <div className="flex-1 space-y-6 p-6">
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <h2 className="mb-2 text-2xl font-bold text-gray-900">Akses Terbatas</h2>
@@ -67,11 +71,13 @@ export default function AdminExperienceClient() {
   if (!experienceData) {
     return (
       <>
-        <AdminHeader
-          title="Experience Management"
-          titleIcon={<BriefcaseBusiness className="h-5 w-5" aria-hidden />}
-          titleAccent="bg-emerald-50 text-emerald-700"
-        />
+        {!hideHeader && (
+          <AdminHeader
+            title="Experience Management"
+            titleIcon={<BriefcaseBusiness className="h-5 w-5" aria-hidden />}
+            titleAccent="bg-emerald-50 text-emerald-700"
+          />
+        )}
         <div className="flex-1 space-y-6 p-6">
           <div className="flex items-center justify-center py-8">
             <p className="text-red-600">Failed to load experience data</p>
@@ -87,11 +93,13 @@ export default function AdminExperienceClient() {
 
   return (
     <>
-      <AdminHeader
-        title="Experience Management"
-        titleIcon={<BriefcaseBusiness className="h-5 w-5" aria-hidden />}
-        titleAccent="bg-emerald-50 text-emerald-700"
-      />
+      {!hideHeader && (
+        <AdminHeader
+          title="Experience Management"
+          titleIcon={<BriefcaseBusiness className="h-5 w-5" aria-hidden />}
+          titleAccent="bg-emerald-50 text-emerald-700"
+        />
+      )}
       <div className="mx-auto max-w-5xl">
         <div className="space-y-8 p-6 md:p-8">
           <div className="flex items-center justify-between">

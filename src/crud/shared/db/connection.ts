@@ -20,7 +20,13 @@ interface D1QueryResponse<T = Record<string, unknown>> {
     success?: boolean;
     error?: string;
     results?: T[];
+    meta?: { changes?: number };
   }>;
+}
+
+interface D1RunResult<T> {
+  results: T[];
+  changes: number;
 }
 
 interface D1Config {
@@ -80,8 +86,13 @@ async function queryViaBinding<T>(
   binding: D1Binding,
   sql: string,
   params: D1Param[]
-): Promise<T[]> {
-  let payload: { results?: T[]; success?: boolean; error?: string };
+): Promise<D1RunResult<T>> {
+  let payload: {
+    results?: T[];
+    success?: boolean;
+    error?: string;
+    meta?: { changes?: number };
+  };
   try {
     payload = await binding.prepare(sql).bind(...params).all<T>();
   } catch (error) {
@@ -93,13 +104,13 @@ async function queryViaBinding<T>(
     throw new Error(`Cloudflare D1 SQL failed: ${payload.error || sql}`);
   }
 
-  return payload?.results ?? [];
+  return { results: payload?.results ?? [], changes: payload?.meta?.changes ?? 0 };
 }
 
-export async function queryD1<T = Record<string, unknown>>(
+async function runD1<T = Record<string, unknown>>(
   sql: string,
   params: D1Param[] = []
-): Promise<T[]> {
+): Promise<D1RunResult<T>> {
   // Worker klien: binding `env.DB` (tanpa token REST di `vars`).
   const binding = await getD1Binding();
   if (binding) return queryViaBinding<T>(binding, sql, params);
@@ -131,7 +142,25 @@ export async function queryD1<T = Record<string, unknown>>(
     throw new Error(`Cloudflare D1 SQL failed: ${firstResult.error || sql}`);
   }
 
-  return firstResult?.results ?? [];
+  return {
+    results: firstResult?.results ?? [],
+    changes: firstResult?.meta?.changes ?? 0,
+  };
+}
+
+export async function queryD1<T = Record<string, unknown>>(
+  sql: string,
+  params: D1Param[] = []
+): Promise<T[]> {
+  return (await runD1<T>(sql, params)).results;
+}
+
+/**
+ * Jalankan mutasi SQL dan kembalikan jumlah baris yang terpengaruh.
+ * Dipakai untuk compare-and-set atomik (mis. versi dokumen canvas).
+ */
+export async function executeD1(sql: string, params: D1Param[] = []): Promise<number> {
+  return (await runD1(sql, params)).changes;
 }
 
 export async function bootstrapD1Schema() {

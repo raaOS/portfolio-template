@@ -1,30 +1,29 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import type { MagazineDoc } from '@/types/magazine';
 
 export const MAX_EDITOR_HISTORY = 50;
 
-interface HistoryState {
-  past: MagazineDoc[];
-  present: MagazineDoc;
-  future: MagazineDoc[];
+interface HistoryState<T> {
+  past: T[];
+  present: T;
+  future: T[];
 }
 
-export function useEditorHistory(initialDoc: MagazineDoc) {
-  const [history, setHistory] = useState<HistoryState>({
+export function useEditorHistory<T>(initialDoc: T) {
+  const [history, setHistory] = useState<HistoryState<T>>({
     past: [],
     present: initialDoc,
     future: [],
   });
 
   /** Ganti dokumen awal (saat muat dari server / reset), bersihkan tumpukan undo. */
-  const reset = useCallback((doc: MagazineDoc) => {
+  const reset = useCallback((doc: T) => {
     setHistory({ past: [], present: doc, future: [] });
   }, []);
 
   /** Catat perubahan baru ke riwayat undo (maks 50 langkah). */
-  const push = useCallback((nextDoc: MagazineDoc) => {
+  const push = useCallback((nextDoc: T) => {
     setHistory((prev) => ({
       past: [...prev.past.slice(-(MAX_EDITOR_HISTORY - 1)), prev.present],
       present: nextDoc,
@@ -36,7 +35,7 @@ export function useEditorHistory(initialDoc: MagazineDoc) {
    * Catat transaksi drag/resize sebagai SATU langkah undo dari `baselineDoc`
    * ke `finalDoc` (tidak mencatat per piksel).
    */
-  const commitTransaction = useCallback((baselineDoc: MagazineDoc, finalDoc: MagazineDoc) => {
+  const commitTransaction = useCallback((baselineDoc: T, finalDoc: T) => {
     setHistory((prev) => ({
       past: [...prev.past.slice(-(MAX_EDITOR_HISTORY - 1)), baselineDoc],
       present: finalDoc,
@@ -45,7 +44,7 @@ export function useEditorHistory(initialDoc: MagazineDoc) {
   }, []);
 
   /** Perbarui tampilan sementara tanpa menambah entri undo (live drag/input). */
-  const replacePresent = useCallback((nextDoc: MagazineDoc) => {
+  const replacePresent = useCallback((nextDoc: T) => {
     setHistory((prev) => ({ ...prev, present: nextDoc }));
   }, []);
 

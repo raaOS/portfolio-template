@@ -101,13 +101,13 @@ export function CanvasControls({
 
   return (
     <div
-      className={`fixed left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 p-1.5 rounded-full bg-white/95 dark:bg-neutral-900/90 backdrop-blur-md border border-neutral-250 dark:border-white/10 select-none transition duration-300 ${className}`}
+      className={`fixed left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 p-1.5 rounded-full bg-white/95 dark:bg-neutral-900/90 backdrop-blur-md border border-neutral-200 dark:border-white/10 select-none transition duration-300 ${className}`}
     >
       <button
         type="button"
         onClick={onReset}
         title="Reset Kamera ke Pusat"
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer"
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:focus-visible:ring-white"
       >
         <RotateCcw className="w-3.5 h-3.5" />
         <span className="hidden sm:inline font-mono text-[11px] font-semibold">RESET</span>
@@ -120,7 +120,7 @@ export function CanvasControls({
           type="button"
           onClick={onZoomOut}
           title="Perkecil Kanvas (Zoom Out)"
-          className="flex items-center justify-center px-2.5 py-1.5 rounded-full text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer"
+          className="flex items-center justify-center px-2.5 py-1.5 rounded-full text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:focus-visible:ring-white"
         >
           <ZoomOut className="w-3.5 h-3.5" />
         </button>
@@ -133,7 +133,7 @@ export function CanvasControls({
           type="button"
           onClick={onZoomIn}
           title="Perbesar Kanvas (Zoom In)"
-          className="flex items-center justify-center px-2.5 py-1.5 rounded-full text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer"
+          className="flex items-center justify-center px-2.5 py-1.5 rounded-full text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:focus-visible:ring-white"
         >
           <ZoomIn className="w-3.5 h-3.5" />
         </button>
@@ -148,7 +148,7 @@ export function CanvasControls({
               type="button"
               onClick={() => setGridOpen((p) => !p)}
               title="Pilih Gaya Grid Latar Belakang"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:focus-visible:ring-white"
               aria-label="Pilih gaya grid latar belakang kanvas"
               aria-expanded={gridOpen}
             >

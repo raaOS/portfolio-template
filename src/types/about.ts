@@ -119,12 +119,25 @@ export interface WallpaperConfig {
 
 export type DesktopIconSize = 'small' | 'medium' | 'large';
 
+/** Gaya tempelan fisik pada kartu karya infinite-canvas. */
+export type CardAttachmentStyle = 'paperclip' | 'tape' | 'pin' | 'none';
+
 export interface DesktopIconPosition {
   // Legacy pixel values — kept for backward compatibility with existing saves.
   x: number;
   y: number;
   zIndex?: number;
   size?: DesktopIconSize;
+  /**
+   * Rotasi kartu dalam derajat (dipakai template infinite-canvas).
+   * Opsional: data lama tanpa field ini tetap valid dan memakai rotasi default.
+   */
+  rotate?: number;
+  /**
+   * Override gaya tempelan kartu (infinite-canvas). Tidak diisi = otomatis
+   * (hash project id) sehingga kartu baru langsung dapat gaya sendiri.
+   */
+  attachment?: CardAttachmentStyle;
   // Percentage-based (responsive). Optional supaya data lama tetap valid;
   // kalau ada, lebih diprioritaskan daripada pixel legacy saat render.
   xPct?: number;
@@ -207,6 +220,7 @@ export interface AboutData {
   windowPreferences?: WindowPreferences;
   islandNotifications?: AboutIslandNotification[];
   spatialGalleryConfig?: SpatialGalleryConfig;
+  infiniteCanvasConfig?: InfiniteCanvasConfig;
   loaderConfig?: LoaderConfig;
 
   labels?: {
@@ -217,6 +231,11 @@ export interface AboutData {
     portfolioPreviewTitle?: string;
   };
   lastUpdated: string;
+}
+
+export interface InfiniteCanvasConfig {
+  /** Zoom awal saat pengunjung membuka kanvas (0.4–1.5 = 40%–150%). */
+  initialZoom?: number;
 }
 
 export interface SpatialGalleryConfig {
@@ -239,6 +258,7 @@ export interface UpdateAboutData {
   windowPreferences?: WindowPreferences;
   islandNotifications?: AboutIslandNotification[];
   spatialGalleryConfig?: SpatialGalleryConfig;
+  infiniteCanvasConfig?: InfiniteCanvasConfig;
   loaderConfig?: LoaderConfig;
 
   labels?: Partial<AboutData['labels']>;
