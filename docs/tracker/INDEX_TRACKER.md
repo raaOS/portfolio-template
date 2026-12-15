@@ -889,3 +889,7 @@ Kustomisasi per-section template `landing-bento` (Pro-only): kontrak settings zo
 
 
 
+
+208.  **[Performa HP: Gate Video Wallpaper, Pause saat Hidden, & DPR Three.js (v1.4.2, 2026-12-10)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/perf_mobile_wallpaper_dpr_2026_12_10.md)**
+      - _Status:_ Completed (`tsc` 0, `eslint` 0, vitest 2 file/17 test PASS) — **belum deploy**; produksi tetap 1.4.1.
+      - _Isi:_ Audit `rust-anything` v5.3.0 (read-only) memastikan tidak ada hotspot JS layak diporting: 219 unit, 89 `keep`, 10 kandidat teratas semuanya server/util, `src/components/canvas/` readiness 0. Dua celah nyata ditutup: (1) video wallpaper dulu tetap men-decode 4K di HP 8-core karena gate hanya saveData/2g/<=2 core — kini poster juga dipakai untuk viewport <=1023 px dan `deviceMemory <=4 GB`, dievaluasi ulang saat resize/connection berubah; (2) video kini pause saat `visibilitychange` hidden dan lanjut saat kembali. DPR Three.js spatial-gallery dibatasi `[1, 1.5]` (HP DPR 3 dulu 9x piksel per frame). Audit 7 berkas rAF: tidak ada layout read di dalam loop. Backdrop blur komponen shell selalu-tampil = 0, jadi 73 pemakaian lain tidak diubah. Version bump 1.4.1 -> **1.4.2**.

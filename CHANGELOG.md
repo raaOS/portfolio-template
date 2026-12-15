@@ -3,6 +3,17 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.4.2] - 2026-12-10
+
+### Performa HP: Wallpaper Video Berhenti Mencuri Decoder
+
+- **Video wallpaper kini hanya untuk klien desktop-class.** Viewport <1024 px (HP & tablet portrait), RAM ≤4 GB (`deviceMemory`), atau ≤2 core otomatis memakai poster side-car. Sebelumnya HP 8-core tetap men-decode video 4K di belakang seluruh animasi. Gate `saveData` / `2g` lama tetap berlaku.
+- **Video berhenti saat tab disembunyikan** (`visibilitychange`) dan lanjut lagi saat tab kembali — tidak ada decode sia-sia saat situs di-background di HP.
+- **DPR Three.js (spatial-gallery) dibatasi `[1, 1.5]`.** HP dengan DPR 3 sebelumnya merender 9× piksel per frame; sekarang maksimal 2,25× dan tabung tetap tajam.
+- **Audit rAF:** 7 berkas ber-`requestAnimationFrame` diperiksa — tidak ada pembacaan layout (`getBoundingClientRect` / `offset*`) di dalam loop; semuanya di event handler atau sekali jalan. Tidak ada perubahan kode.
+- **Backdrop blur tidak diubah:** komponen shell yang selalu tampil (Dock, MenuBar, DesktopEnvironment, OSDock) ternyata 0 `backdrop-blur`; 73 pemakaian lain berada di modal/admin/template, jadi memotongnya hanya menggeser desain tanpa menaikkan FPS idle.
+- Verifikasi: 17 test (2 file) PASS, `tsc` 0 error, `eslint` 0 error. Belum deploy.
+
 ## [1.4.1] - 2026-12-08
 
 ### Panel Admin Owner: Editor Majalah Selalu Terlihat

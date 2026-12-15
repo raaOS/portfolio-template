@@ -521,7 +521,10 @@ export function SpatialCanvas(props: {
 
   return (
     <>
+      {/* DPR cap: phones report dpr 3 (9x pixels per frame). Clamping the
+          framebuffer to 1.5 cuts fragment work ~4x while the tube stays crisp. */}
       <Canvas
+        dpr={[1, 1.5]}
         camera={{ position: [0, 0, 6.5], fov: 50 }}
         onCreated={({ camera }) => {
           camera.lookAt(0, 0, 0)
