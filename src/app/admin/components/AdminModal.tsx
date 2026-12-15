@@ -59,12 +59,14 @@ export default function AdminModal({
   const modalContent = (
     <div className="fixed inset-0 z-[10000] flex items-center justify-center overflow-hidden p-4 sm:p-6">
       {/* Backdrop */}
+      {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
       <div
         className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity"
         onClick={onClose}
       />
 
       {/* Modal */}
+      {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
       <div
         className={`relative z-10 flex w-full flex-col overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all ${sizeClasses[size]}`}
         style={{ maxHeight: 'calc(100dvh - 3rem)' }}

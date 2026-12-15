@@ -1,7 +1,7 @@
 export const id = {
   common: {
     loading: 'Memuat...',
-    error: 'Terjadi kesalahan',
+    error: 'Tindakan gagal',
     retry: 'Coba Lagi',
     close: 'Tutup',
     minimize: 'Minimize',

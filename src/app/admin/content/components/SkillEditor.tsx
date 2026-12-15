@@ -119,7 +119,7 @@ export default function SkillEditor({
             <input
               key={idx}
               type="text"
-              value={detail}
+              value={detail} aria-label={`Detail kemampuan ${idx + 1}`}
               onChange={(e) => updateFormDetail(idx, e.target.value)}
               className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm shadow-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
               placeholder={`Capability ${idx + 1}`}

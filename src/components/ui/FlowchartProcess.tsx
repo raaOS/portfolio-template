@@ -72,8 +72,17 @@ export const FlowchartProcess = ({ workflowSteps }: FlowchartProcessProps) => {
             return (
               <div
                 key={step.id}
+                role="button"
+                tabIndex={0}
+                aria-pressed={activeStepId === step.id}
                 onClick={() => setActiveStepId(step.id)}
-                className="flowchart-step-card group flex cursor-pointer flex-col items-center gap-3"
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    setActiveStepId(step.id);
+                  }
+                }}
+                className="flowchart-step-card group flex cursor-pointer flex-col items-center gap-3 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black"
               >
                 {/* DOCX Icon Design */}
                 <div className="relative flex h-20 w-16 flex-col items-center justify-center transition-all group-hover:scale-105 group-active:scale-95 sm:h-24 sm:w-20">
@@ -207,8 +216,18 @@ export const FlowchartProcess = ({ workflowSteps }: FlowchartProcessProps) => {
                     return (
                       <div
                         key={`thumb-${step.id}`}
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={isActive}
+                        aria-label={`Langkah ${step.id}`}
                         onClick={() => setActiveStepId(step.id)}
-                        className={`flex w-16 flex-shrink-0 cursor-pointer flex-col items-center justify-center transition-all duration-300 sm:w-20 ${isActive ? 'scale-110 opacity-100' : 'opacity-50 hover:scale-105 hover:opacity-100'}`}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            setActiveStepId(step.id);
+                          }
+                        }}
+                        className={`flex w-16 flex-shrink-0 cursor-pointer flex-col items-center justify-center rounded transition-[transform,opacity] duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black sm:w-20 ${isActive ? 'scale-110 opacity-100' : 'opacity-50 hover:scale-105 hover:opacity-100'}`}
                       >
                         <div
                           className={`mb-2 flex h-12 w-12 items-center justify-center rounded-2xl transition-all duration-300 sm:h-14 sm:w-14 ${isActive ? 'border border-blue-500/50 bg-blue-500/20 text-blue-400 shadow-[0_0_15px_rgba(59,130,246,0.4)]' : 'border border-white/10 bg-white/5 text-white/60 hover:border-white/20 hover:bg-white/10'}`}

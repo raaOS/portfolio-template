@@ -252,7 +252,6 @@ export default function EditorCanvas({
                         height: '100%',
                         resize: 'none',
                         border: 'none',
-                        outline: 'none',
                         padding: 0,
                         margin: 0,
                         background: 'rgba(255,255,255,0.92)',

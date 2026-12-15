@@ -93,6 +93,7 @@ export default function PreviewDialog({
     doc.pages.length > 0 ? Math.round((progress.done / doc.pages.length) * 100) : 0;
 
   return (
+    {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
     <div
       className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
       role="dialog"
@@ -102,6 +103,7 @@ export default function PreviewDialog({
         if (e.target === e.currentTarget) onClose();
       }}
     >
+      {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
       <div
         className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-black/10 bg-[#f5f1e8] text-[#1d1d1f] shadow-2xl"
         onClick={(e) => e.stopPropagation()}

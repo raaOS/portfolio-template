@@ -77,7 +77,7 @@ export class AdminErrorBoundary extends Component<
                 <p className="text-sm text-gray-500">
                   {this.state.error
                     ? this.state.error.message
-                    : 'Something went wrong in the admin panel.'}
+                    : 'The admin panel could not load this view. Try again, or reload the page.'}
                 </p>
               </div>
 

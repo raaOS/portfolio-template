@@ -192,8 +192,17 @@ export default function SpatialModelManager({
         </p>
 
         <div
+          role="button"
+          tabIndex={0}
+          aria-label="Pilih model 3D untuk diunggah"
           onClick={() => fileInputRef.current?.click()}
-          className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 p-8 text-center cursor-pointer transition-all hover:border-purple-400 hover:bg-purple-50/20 ${
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              fileInputRef.current?.click();
+            }
+          }}
+          className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 p-8 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-600 hover:border-purple-400 hover:bg-purple-50/20 ${
             isUploading ? 'opacity-50 pointer-events-none' : ''
           }`}
         >

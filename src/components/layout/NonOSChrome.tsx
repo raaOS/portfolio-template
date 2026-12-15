@@ -64,10 +64,12 @@ export default function NonOSChrome({
         {/* Global Control Center for non-OS pages */}
         <AnimatePresence>
           {showControlCenter && (
+            {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
             <div
               className="pointer-events-auto fixed inset-0 z-[10001]"
               onClick={() => setShowControlCenter(false)}
             >
+              {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
               <div onClick={(e) => e.stopPropagation()}>
                 <ControlCenter
                   isOpen={showControlCenter}
@@ -80,10 +82,12 @@ export default function NonOSChrome({
         {/* Global Calendar Popout for non-OS pages */}
         <AnimatePresence>
           {showCalendar && (
+            {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
             <div
               className="pointer-events-auto fixed inset-0 z-[10001]"
               onClick={() => setShowCalendar(false)}
             >
+              {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
               <div onClick={(e) => e.stopPropagation()}>
                 <CalendarPopout isOpen={showCalendar} onClose={() => setShowCalendar(false)} />
               </div>

@@ -153,8 +153,18 @@ export default function GalleryManager({ projects }: GalleryManagerProps) {
           return (
             <div
               key={project.id}
+              role="button"
+              tabIndex={0}
+              aria-pressed={isSelected}
+              aria-label={project.title}
               onClick={() => toggleSelection(project.id)}
-              className={`group relative aspect-[4/5] cursor-pointer overflow-hidden rounded-xl border-2 transition-all duration-200 ${isSelected ? 'scale-[1.02] border-violet-600 ring-2 ring-violet-200' : 'border-transparent hover:border-gray-300'} `}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  toggleSelection(project.id);
+                }
+              }}
+              className={`group relative aspect-[4/5] cursor-pointer overflow-hidden rounded-xl border-2 transition-[transform,border-color,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${isSelected ? 'scale-[1.02] border-violet-600 ring-2 ring-violet-200' : 'border-transparent hover:border-gray-300'} `}
             >
               {isVideo ? (
                 <video

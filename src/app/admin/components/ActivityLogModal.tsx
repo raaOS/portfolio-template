@@ -84,6 +84,7 @@ export function ActivityLogModal({ isOpen, onClose }: ActivityLogModalProps) {
 
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+      {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
       <div
         className="animate-in fade-in zoom-in-95 flex max-h-[min(76dvh,680px)] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/5 duration-200"
         onClick={(e) => e.stopPropagation()}
@@ -128,13 +129,28 @@ export function ActivityLogModal({ isOpen, onClose }: ActivityLogModalProps) {
                     {index !== logs.length - 1 && <div className="mt-2 h-full w-px bg-gray-200" />}
                   </div>
                   <div
-                    className={`mb-2 flex-1 rounded-xl border bg-white p-4 shadow-sm transition-all duration-200 ${
+                    role="button"
+                    tabIndex={formatMetadata(log.metadata).length > 0 ? 0 : -1}
+                    aria-disabled={formatMetadata(log.metadata).length === 0}
+                    aria-expanded={
+                      formatMetadata(log.metadata).length > 0 ? Boolean(expandedLogs[log.id]) : undefined
+                    }
+                    className={`mb-2 flex-1 rounded-xl border bg-white p-4 shadow-sm transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
                       formatMetadata(log.metadata).length > 0
                         ? 'cursor-pointer hover:border-indigo-100 hover:bg-indigo-50/5'
                         : ''
                     } ${expandedLogs[log.id] ? 'border-indigo-100 bg-indigo-50/5 ring-1 ring-indigo-500/5' : 'border-gray-100'}`}
                     onClick={() => {
                       if (formatMetadata(log.metadata).length > 0) {
+                        toggleLog(log.id);
+                      }
+                    }}
+                    onKeyDown={(event) => {
+                      if (
+                        (event.key === 'Enter' || event.key === ' ') &&
+                        formatMetadata(log.metadata).length > 0
+                      ) {
+                        event.preventDefault();
                         toggleLog(log.id);
                       }
                     }}

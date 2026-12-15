@@ -715,6 +715,11 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
           border-color: #555;
         }
 
+        .checkout-field input:focus-visible {
+          outline: 2px solid #888;
+          outline-offset: 2px;
+        }
+
         .checkout-field input::placeholder {
           color: #444;
         }

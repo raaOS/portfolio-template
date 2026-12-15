@@ -453,6 +453,7 @@ export default function MagazineShowcase({
                   klik backdrop diabaikan sampai demo benar-benar siap (`demoReady`):
                   saat masih memuat, klik ulang di posisi kartu asal tidak boleh
                   menutup demo yang baru akan muncul. */}
+              {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
               <div
                 key="mag-backdrop"
                 onClick={() => {

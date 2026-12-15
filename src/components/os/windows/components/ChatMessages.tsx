@@ -147,8 +147,10 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                     )}
 
                     {msg.type === 'image' && !msg.projectId && msg.imageSrc && (
-                      <div
-                        className="mb-2 aspect-[4/3] w-full max-w-[240px] cursor-pointer overflow-hidden rounded-xl border border-black/5 bg-gray-100 transition-opacity hover:opacity-90"
+                      <button
+                        type="button"
+                        aria-label="Pratinjau gambar"
+                        className="mb-2 block aspect-[4/3] w-full max-w-[240px] cursor-pointer overflow-hidden rounded-xl border border-black/5 bg-gray-100 p-0 text-left transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
                         onClick={() => {
                           if (msg.imageSrc) {
                             const isVideo =
@@ -167,7 +169,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           alt="Sent image"
                           className="h-full w-full object-cover"
                         />
-                      </div>
+                      </button>
                     )}
 
                     <div className="whitespace-pre-wrap">{msg.text}</div>

@@ -122,7 +122,7 @@ export default function ProjectSoftwarePickerModal({
           <input
             type="text"
             placeholder="Cari software (contoh: Indesign, Final Cut)..."
-            value={searchQuery}
+            value={searchQuery} aria-label="Cari software"
             onChange={(e) => onSearchChange(e.target.value)}
             className="w-full rounded-md border border-slate-200 bg-white py-1.5 pl-9 pr-3 text-xs placeholder-slate-400 outline-none transition-colors focus:border-slate-800 focus:ring-0"
           />

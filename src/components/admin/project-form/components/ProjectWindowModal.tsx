@@ -92,8 +92,10 @@ export default function ProjectWindowModal({
 
   return createPortal(
     <div className="fixed inset-0 z-[10000] flex items-center justify-center overflow-hidden bg-slate-950/45 p-0 backdrop-blur-[2px] md:p-6">
+      {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
       <div className="absolute inset-0" onClick={() => void onClose()} />
 
+      {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
       <section
         role="dialog"
         aria-modal="true"

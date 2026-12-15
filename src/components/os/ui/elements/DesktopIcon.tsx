@@ -200,7 +200,7 @@ export default function DesktopIcon({
         y: iconY,
       }}
       layout={false}
-      className={`group pointer-events-auto flex w-auto cursor-pointer flex-col items-center gap-1 rounded-none outline-none will-change-transform ${isSelected ? 'z-50' : 'z-auto'}`}
+      className={`group pointer-events-auto flex w-auto cursor-pointer flex-col items-center gap-1 rounded-none outline-none focus-visible:ring-2 focus-visible:ring-white/90 focus-visible:ring-offset-2 will-change-transform ${isSelected ? 'z-50' : 'z-auto'}`}
       role="button"
       aria-label={label}
       tabIndex={0}

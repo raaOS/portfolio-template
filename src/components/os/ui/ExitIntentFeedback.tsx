@@ -258,7 +258,7 @@ export default function ExitIntentFeedback() {
                 </label>
                 <input
                   type="text"
-                  value={name}
+                  value={name} aria-label="Nama"
                   onChange={(e) => setName(e.target.value)}
                   maxLength={50}
                   placeholder="Anonim juga nggak papa"
@@ -272,7 +272,7 @@ export default function ExitIntentFeedback() {
                 </label>
                 <textarea
                   ref={textareaRef}
-                  value={message}
+                  value={message} aria-label="Saran atau kritik"
                   onChange={(e) => setMessage(e.target.value)}
                   maxLength={500}
                   rows={3}

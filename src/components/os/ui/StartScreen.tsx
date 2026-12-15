@@ -122,14 +122,14 @@ const StartScreen = ({ onStart, isActive, onReady, onReveal }: StartScreenProps)
       data-testid="os-start-screen"
       data-boot-state={screenState}
       aria-label="Mulai Portfolio OS"
-      className="fixed inset-0 z-[999999] flex h-full w-full cursor-pointer select-none items-center justify-center overflow-hidden bg-white p-6 text-black outline-none print:hidden"
+      className="fixed inset-0 z-[999999] flex h-full w-full cursor-pointer select-none items-center justify-center overflow-hidden bg-white p-6 text-black focus-visible:outline-2 focus-visible:outline-offset-[-6px] focus-visible:outline-black print:hidden"
       initial={{ y: '0%' }}
       animate={{ y: screenState === 'booting' ? '-100%' : '0%' }}
       transition={{
         duration: BOOT_CONFIG.slideDuration / 1000,
         ease: [0.76, 0, 0.24, 1],
       }}
-      onClick={() => handleStart()}
+          onClick={() => handleStart()}
     >
       <span className="sr-only">Mulai Portfolio OS</span>
       <m.div

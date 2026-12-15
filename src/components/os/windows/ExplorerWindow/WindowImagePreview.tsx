@@ -207,12 +207,30 @@ export default function WindowImagePreview({
 
             {/* Mobile invisible touch zones for navigation */}
             <div
-              className="absolute inset-y-0 left-0 z-0 w-1/4 cursor-w-resize sm:hidden"
+              role="button"
+              tabIndex={0}
+              aria-label="Gambar sebelumnya"
+              className="absolute inset-y-0 left-0 z-0 w-1/4 cursor-w-resize focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white sm:hidden"
               onClick={handlePrev}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  handlePrev();
+                }
+              }}
             />
             <div
-              className="absolute inset-y-0 right-0 z-0 w-1/4 cursor-e-resize sm:hidden"
+              role="button"
+              tabIndex={0}
+              aria-label="Gambar berikutnya"
+              className="absolute inset-y-0 right-0 z-0 w-1/4 cursor-e-resize focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white sm:hidden"
               onClick={handleNext}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  handleNext();
+                }
+              }}
             />
           </>
         )}

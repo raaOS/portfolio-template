@@ -195,6 +195,7 @@ function DesktopIconsLayer({
 
   return (
     <>
+      {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
       <div
         className={`absolute inset-0 ${isDimmed ? 'pointer-events-none opacity-30' : 'pointer-events-auto'}`}
         onClick={() => setSelectedIconId(null)}

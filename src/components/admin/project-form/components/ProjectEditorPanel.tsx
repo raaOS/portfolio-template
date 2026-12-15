@@ -325,9 +325,9 @@ export default function ProjectEditorPanel({
               <div className="space-y-1">
                 <input
                   type="text"
-                  value={formData.title}
+                  value={formData.title} aria-label="Judul proyek"
                   onChange={(event) => updateField('title', event.target.value)}
-                  className="dark:placeholder-slate-650 w-full border-none bg-transparent p-0 text-2xl font-extrabold tracking-tight text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-0 dark:text-slate-100"
+                  className="dark:placeholder-slate-650 w-full border-none bg-transparent p-0 text-2xl font-extrabold tracking-tight text-slate-900 placeholder-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:text-slate-100"
                   placeholder="Judul Proyek..."
                 />
                 {errors.title && (
@@ -431,7 +431,7 @@ export default function ProjectEditorPanel({
                         </label>
                         <textarea
                           ref={descriptionRef}
-                          value={formData.description || ''}
+                          value={formData.description || ''} aria-label="Deskripsi singkat proyek"
                           onChange={(event) => updateField('description', event.target.value)}
                           className="dark:placeholder-slate-650 min-h-[95px] w-full resize-none overflow-hidden rounded-md border border-slate-200 bg-white px-3 py-2 text-xs leading-relaxed text-slate-800 placeholder-slate-400 transition-all hover:border-slate-300 focus:border-slate-800 focus:outline-none focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-300"
                           placeholder="Deskripsi ringkas proyek..."

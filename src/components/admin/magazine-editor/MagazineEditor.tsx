@@ -544,7 +544,7 @@ export default function MagazineEditor() {
                 if (e.target.value === 'fit') handleFitZoom();
                 else setZoom(Number(e.target.value));
               }}
-              className="h-7 rounded-md bg-transparent px-1 text-[11px] font-medium tabular-nums text-[#6e6e73] transition-colors hover:text-[#1d1d1f] focus:outline-none"
+              className="h-7 rounded-md bg-transparent px-1 text-[11px] font-medium tabular-nums text-[#6e6e73] transition-colors hover:text-[#1d1d1f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50"
             >
               <option value="fit">Fit</option>
               {!ZOOM_PRESETS.includes(zoom as (typeof ZOOM_PRESETS)[number]) ? (

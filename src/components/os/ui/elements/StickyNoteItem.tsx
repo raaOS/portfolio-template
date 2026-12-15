@@ -189,11 +189,10 @@ export default function StickyNoteItem({
             dangerouslySetInnerHTML={{
               __html: sanitize.richText(note.text) || '<span>Empty note...</span>',
             }}
-            className="sticky-note-content h-full w-full cursor-default resize-none overflow-y-auto whitespace-pre-wrap border-none bg-transparent text-lg leading-snug text-gray-800 outline-none [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="sticky-note-content h-full w-full cursor-default resize-none overflow-y-auto whitespace-pre-wrap border-none bg-transparent text-lg leading-snug text-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             data-lenis-prevent
             style={{
               minHeight: '100px',
-              outline: 'none',
               fontFamily: DEFAULT_FONT,
               fontSize: `${note.fontSize || 18}px`,
               pointerEvents: 'auto',

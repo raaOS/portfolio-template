@@ -351,7 +351,7 @@ function ContactInfoForm({ info, onUpdate }: ContactInfoFormProps) {
             autoComplete="off"
             className="w-full rounded-lg border border-gray-300 px-4 py-2.5 transition-all focus:border-amber-500 focus:ring-2 focus:ring-amber-500"
             placeholder={f.placeholder}
-            value={f.value}
+            value={f.value} aria-label={f.label}
             onChange={(e) => f.onChange(e.target.value)}
           />
           {'hint' in f && f.hint && (

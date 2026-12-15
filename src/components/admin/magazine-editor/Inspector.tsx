@@ -416,7 +416,7 @@ export default function Inspector({
                     const val = Math.round(parseNumericInput(e.target.value, block[key]));
                     onUpdateBlock(block.id, (prev) => clampBlockBounds({ ...prev, [key]: val }));
                   }}
-                  className="w-full bg-transparent font-mono text-[12px] text-[#1d1d1f] focus:outline-none"
+                  className="w-full bg-transparent font-mono text-[12px] text-[#1d1d1f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50"
                 />
               </label>
             ))}
@@ -437,7 +437,7 @@ export default function Inspector({
             <textarea
               rows={4}
               maxLength={MAGAZINE_MAX_TEXT_LENGTH}
-              value={block.content.text || ''}
+              value={block.content.text || ''} aria-label="Isi teks blok"
               onChange={(e) => patchContent({ text: e.target.value })}
               placeholder="Ketik plain text (double-click di kanvas juga bisa)..."
               className="mt-1.5 w-full rounded-md border border-black/10 p-2 text-[12px] focus:border-[#0071e3] focus:outline-none"
@@ -537,7 +537,7 @@ export default function Inspector({
               <Search className="pointer-events-none absolute top-2 left-2 h-3.5 w-3.5 text-[#a1a1aa]" />
               <input
                 type="text"
-                value={projectSearch}
+                value={projectSearch} aria-label="Cari karya"
                 onChange={(e) => setProjectSearch(e.target.value)}
                 placeholder="Cari judul karya..."
                 className="w-full rounded-md border border-black/10 py-1 pr-2 pl-7 text-[12px]"
@@ -827,7 +827,7 @@ export default function Inspector({
                 onChange={(e) =>
                   setAction({ kind: 'url', value: normalizeActionUrl(e.target.value) })
                 }
-                placeholder="https://example.com"
+                placeholder="https://example.com" aria-label="URL tautan"
                 className="w-full rounded-md border border-black/10 h-8 px-2 font-mono text-[11px] tabular-nums"
               />
             ) : null}
@@ -839,7 +839,7 @@ export default function Inspector({
                 onChange={(e) =>
                   setAction({ kind: 'email', value: normalizeActionUrl(e.target.value) })
                 }
-                placeholder="nama@domain.com"
+                placeholder="nama@domain.com" aria-label="Alamat email tautan"
                 className="w-full rounded-md border border-black/10 h-8 px-2 font-mono text-[11px] tabular-nums"
               />
             ) : null}

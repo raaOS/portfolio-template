@@ -279,8 +279,32 @@ export default function LightboxGallery({
             </button>
 
             {/* Mobile invisible touch zones for navigation */}
-            <div className="absolute inset-y-0 left-0 z-0 w-1/3 sm:hidden" onClick={handlePrev} />
-            <div className="absolute inset-y-0 right-0 z-0 w-1/3 sm:hidden" onClick={handleNext} />
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="Gambar sebelumnya"
+              className="absolute inset-y-0 left-0 z-0 w-1/3 sm:hidden"
+              onClick={handlePrev}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  handlePrev();
+                }
+              }}
+            />
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="Gambar berikutnya"
+              className="absolute inset-y-0 right-0 z-0 w-1/3 sm:hidden"
+              onClick={handleNext}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  handleNext();
+                }
+              }}
+            />
           </>
         )}
       </motion.div>

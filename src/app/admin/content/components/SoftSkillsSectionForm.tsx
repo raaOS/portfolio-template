@@ -123,7 +123,7 @@ export default function SoftSkillsSectionForm({ data, onUpdate }: SoftSkillsSect
                       </label>
                       <input
                         type="text"
-                        value={item.text}
+                        value={item.text} aria-label="Nama soft skill"
                         onChange={(e) => handleItemChange(index, 'text', e.target.value)}
                         className="block w-full rounded-md border border-gray-300 bg-white px-3 py-2.5 text-sm shadow-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                         placeholder="e.g. Kreativitas & Inovasi"
@@ -160,7 +160,7 @@ export default function SoftSkillsSectionForm({ data, onUpdate }: SoftSkillsSect
                     </label>
                     <textarea
                       rows={2}
-                      value={item.description}
+                      value={item.description} aria-label="Deskripsi soft skill"
                       onChange={(e) => handleItemChange(index, 'description', e.target.value)}
                       className="block w-full rounded-md border border-gray-300 bg-white px-3 py-2.5 text-sm shadow-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                       placeholder="Jelaskan skill ini..."

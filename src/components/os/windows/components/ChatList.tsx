@@ -31,8 +31,17 @@ export const ChatList: React.FC<ChatListProps> = ({ contacts, onSelect, getLastM
         {contacts.map((contact) => (
           <div
             key={contact.id}
+            role="button"
+            tabIndex={0}
+            aria-label={`Buka obrolan dengan ${contact.name}`}
             onClick={() => onSelect(contact)}
-            className="flex cursor-pointer items-center gap-3 border-b border-[#f0f2f5] px-4 py-3 transition-colors hover:bg-[#f5f6f6]"
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onSelect(contact);
+              }
+            }}
+            className="flex cursor-pointer items-center gap-3 border-b border-[#f0f2f5] px-4 py-3 transition-colors hover:bg-[#f5f6f6] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-emerald-600"
           >
             <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-black/5 bg-gray-100">
               <img

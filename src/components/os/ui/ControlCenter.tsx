@@ -73,8 +73,17 @@ export default function ControlCenter({ isOpen: _isOpen, onClose: _onClose }: Co
           <div className="flex flex-col gap-3 rounded-xl border border-black/5 bg-white/50 p-3 dark:border-white/5 dark:bg-white/10">
             {/* Wifi */}
             <div
-              className="group flex cursor-pointer items-center gap-2"
+              role="button"
+              tabIndex={0}
+              aria-pressed={wifiState}
+              className="group flex cursor-pointer items-center gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
               onClick={() => setWifiState(!wifiState)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  setWifiState(!wifiState);
+                }
+              }}
             >
               <div
                 className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${wifiState ? 'bg-zinc-900 text-white dark:bg-white dark:text-black' : 'bg-gray-200 text-gray-500 dark:bg-white/10 dark:text-gray-300'}`}
@@ -90,8 +99,17 @@ export default function ControlCenter({ isOpen: _isOpen, onClose: _onClose }: Co
             </div>
             {/* Bluetooth */}
             <div
-              className="group flex cursor-pointer items-center gap-2"
+              role="button"
+              tabIndex={0}
+              aria-pressed={bluetoothState}
+              className="group flex cursor-pointer items-center gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
               onClick={() => setBluetoothState(!bluetoothState)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  setBluetoothState(!bluetoothState);
+                }
+              }}
             >
               <div
                 className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${bluetoothState ? 'bg-zinc-900 text-white dark:bg-white dark:text-black' : 'bg-gray-200 text-gray-500 dark:bg-white/10 dark:text-gray-300'}`}
@@ -107,8 +125,17 @@ export default function ControlCenter({ isOpen: _isOpen, onClose: _onClose }: Co
             </div>
             {/* AirDrop */}
             <div
-              className="group flex cursor-pointer items-center gap-2"
+              role="button"
+              tabIndex={0}
+              aria-pressed={airdropState}
+              className="group flex cursor-pointer items-center gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
               onClick={() => setAirdropState(!airdropState)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  setAirdropState(!airdropState);
+                }
+              }}
             >
               <div
                 className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${airdropState ? 'bg-zinc-900 text-white dark:bg-white dark:text-black' : 'bg-gray-200 text-gray-500 dark:bg-white/10 dark:text-gray-300'}`}
@@ -128,8 +155,17 @@ export default function ControlCenter({ isOpen: _isOpen, onClose: _onClose }: Co
           <div className="flex flex-col gap-3">
             {/* Focus/DND */}
             <div
-              className={`flex flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-black/5 p-3 transition-colors dark:border-white/5 ${dndState ? 'bg-indigo-500/10 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300' : 'bg-white/50 dark:bg-white/10'}`}
+              role="button"
+              tabIndex={0}
+              aria-pressed={dndState}
+              className={`flex flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-black/5 p-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:border-white/5 ${dndState ? 'bg-indigo-500/10 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300' : 'bg-white/50 dark:bg-white/10'}`}
               onClick={() => setDndState(!dndState)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  setDndState(!dndState);
+                }
+              }}
             >
               <div
                 className={`flex h-8 w-8 items-center justify-center rounded-full ${dndState ? 'bg-indigo-500 text-white' : 'bg-gray-200 text-gray-600 dark:bg-white/10 dark:text-gray-200'}`}

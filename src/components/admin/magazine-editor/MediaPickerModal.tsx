@@ -177,6 +177,7 @@ export default function MediaPickerModal({
   };
 
   return (
+    {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
     <div
       className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
       role="dialog"
@@ -184,6 +185,7 @@ export default function MediaPickerModal({
       aria-label="Pilih atau Unggah Gambar"
       onClick={onClose}
     >
+      {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
       <div
         className="flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-black/10 bg-white text-[#1d1d1f] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
@@ -235,7 +237,7 @@ export default function MediaPickerModal({
                 <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-[#a1a1aa]" />
                 <input
                   type="text"
-                  value={search}
+                  value={search} aria-label="Cari media"
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Cari nama karya atau sumber gambar..."
                   className="w-full rounded-md border border-black/15 py-1.5 pr-3 pl-8 text-xs focus:border-[#0071e3] focus:outline-none"

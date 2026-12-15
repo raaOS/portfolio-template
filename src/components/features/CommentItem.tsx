@@ -35,7 +35,7 @@ export function CommentItem({
   return (
     <div className="group">
       <div className="flex gap-4">
-        <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 text-[13px] font-bold uppercase text-white shadow-lg">
+        <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-slate-700 text-[13px] font-bold uppercase text-white shadow-sm">
           {comment.name?.charAt(0)?.toUpperCase() || '?'}
         </div>
         <div className="min-w-0 flex-1">
@@ -52,7 +52,7 @@ export function CommentItem({
               <textarea
                 value={editingText}
                 onChange={(e) => setEditingText(e.target.value)}
-                className="w-full rounded border border-indigo-200 p-2 text-sm outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
+                className="w-full rounded border border-indigo-200 p-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
                 rows={2}
               />
               <div className="flex gap-1.5">
@@ -125,7 +125,7 @@ export function CommentItem({
                     <textarea
                       value={editingText}
                       onChange={(e) => setEditingText(e.target.value)}
-                      className="w-full rounded border border-indigo-200 p-2 text-xs outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
+                      className="w-full rounded border border-indigo-200 p-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
                       rows={2}
                     />
                     <div className="flex gap-1.5">

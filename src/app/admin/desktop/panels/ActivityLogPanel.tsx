@@ -120,13 +120,23 @@ export default function ActivityLogPanel() {
                     {index !== logs.length - 1 && <div className="mt-2 h-full w-px bg-gray-200" />}
                   </div>
                   <div
-                    className={`mb-2 flex-1 rounded-xl border bg-white p-4 shadow-sm transition-all duration-200 ${
+                    role="button"
+                    tabIndex={metaItems.length > 0 ? 0 : -1}
+                    aria-disabled={metaItems.length === 0}
+                    aria-expanded={metaItems.length > 0 ? isExpanded : undefined}
+                    className={`mb-2 flex-1 rounded-xl border bg-white p-4 shadow-sm transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600 ${
                       metaItems.length > 0
                         ? 'cursor-pointer hover:border-slate-200 hover:bg-slate-50/5'
                         : ''
                     } ${isExpanded ? 'border-slate-200 bg-slate-50/5 ring-1 ring-slate-500/5' : 'border-gray-100'}`}
                     onClick={() => {
                       if (metaItems.length > 0) toggleLog(log.id);
+                    }}
+                    onKeyDown={(event) => {
+                      if ((event.key === 'Enter' || event.key === ' ') && metaItems.length > 0) {
+                        event.preventDefault();
+                        toggleLog(log.id);
+                      }
                     }}
                   >
                     <div className="flex items-start justify-between gap-4">

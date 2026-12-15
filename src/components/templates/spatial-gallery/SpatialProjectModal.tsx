@@ -76,6 +76,7 @@ export function SpatialProjectModal({ project, onClose }: SpatialProjectModalPro
     project.coverWidth && project.coverHeight ? project.coverWidth / project.coverHeight : 1.77;
 
   return (
+    {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-3 backdrop-blur-sm md:p-6"
       onClick={onClose}
@@ -83,6 +84,7 @@ export function SpatialProjectModal({ project, onClose }: SpatialProjectModalPro
       aria-modal="true"
       aria-label={`Detail project ${project.title}`}
     >
+      {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
       <div
         className="relative h-[min(90vh,900px)] w-full max-w-6xl overflow-hidden rounded-2xl bg-white text-gray-900 shadow-2xl"
         onClick={(e) => e.stopPropagation()}

@@ -42,7 +42,7 @@ export function ConversationManagerRow({
   return (
     <div className="space-y-4 border-t border-gray-50 pt-8">
       {/* Magic AI Helper Section */}
-      <div className="mb-4 rounded-3xl border border-violet-100 bg-gradient-to-r from-violet-50 to-fuchsia-50 p-4">
+      <div className="mb-4 rounded-3xl border border-black/10 bg-[#f5f5f7] p-4">
         <div className="flex items-center justify-between">
           <div>
             <h4 className="flex items-center gap-2 text-sm font-bold text-violet-900">
@@ -96,7 +96,7 @@ export function ConversationManagerRow({
             </span>
             <input
               type="text"
-              value={notif.status || ''}
+              value={notif.status || ''} aria-label="Status notifikasi"
               onChange={(e) => handleUpdate(notif.id, { status: e.target.value })}
               className="w-28 rounded border-none bg-indigo-50 px-2 py-1 text-right text-xs font-black text-indigo-600 placeholder:text-gray-300 focus:ring-0"
               placeholder="Online"
@@ -152,7 +152,7 @@ export function ConversationManagerRow({
                         newConv[idx] = { ...msg, isMe: !msg.isMe };
                         handleUpdate(notif.id, { conversation: newConv });
                       }}
-                      className={`border-none text-[9px] font-black uppercase tracking-widest outline-none transition-all focus:outline-none ${msg.isMe ? 'text-green-700' : 'text-gray-400'} flex items-center gap-1 hover:opacity-100`}
+                      className={`border-none text-[9px] font-black uppercase tracking-widest outline-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 ${msg.isMe ? 'text-green-700' : 'text-gray-400'} flex items-center gap-1 hover:opacity-100`}
                     >
                       {msg.isMe ? 'SAYA (DESIGNER)' : 'DIA (GUEST)'}
                     </button>

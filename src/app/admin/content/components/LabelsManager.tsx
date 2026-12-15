@@ -145,7 +145,7 @@ export default function LabelsManager({
                     </label>
                     <input
                       type="text"
-                      value={label.name}
+                      value={label.name} aria-label="Nama label"
                       onChange={(e) => handleLabelChange(index, 'name', e.target.value)}
                       className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                       placeholder="Misal: UI/UX Design"
@@ -179,7 +179,7 @@ export default function LabelsManager({
                   </label>
                   <input
                     type="text"
-                    value={label.slug}
+                    value={label.slug} aria-label="Slug label"
                     onChange={(e) => handleLabelChange(index, 'slug', e.target.value)}
                     className="w-full rounded-lg border border-transparent bg-gray-100 px-3 py-2.5 font-mono text-xs text-gray-600 outline-none transition-all focus:border-gray-200 focus:bg-white"
                     placeholder="ui-ux-design"

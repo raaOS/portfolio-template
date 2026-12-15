@@ -474,6 +474,7 @@ export default function LeafThroughSite({
 
       {/* Daftar halaman & karya (juga untuk navigasi mobile) */}
       {directoryOpen ? (
+        {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
         <div
           className="leafthrough-modal-backdrop"
           role="presentation"
@@ -525,6 +526,7 @@ export default function LeafThroughSite({
 
       {/* Mode Baca Teks (aksesibilitas, mobile, & teks dapat dipilih) */}
       {readerTextOpen ? (
+        {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
         <div
           className="leafthrough-modal-backdrop"
           role="presentation"

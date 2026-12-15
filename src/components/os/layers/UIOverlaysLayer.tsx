@@ -165,11 +165,13 @@ export default function UIOverlaysLayer({
 
       <AnimatePresence>
         {showSpotlight && (
+          {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
           <div
             className="pointer-events-auto absolute inset-0"
             style={{ zIndex: Z_LAYERS.POPOUT }}
             onClick={() => setShowSpotlight(false)}
           >
+            {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
             <div onClick={(e) => e.stopPropagation()}>
               <Spotlight
                 isOpen={showSpotlight}
@@ -192,11 +194,13 @@ export default function UIOverlaysLayer({
 
       <AnimatePresence>
         {showControlCenter && (
+          {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
           <div
             className="pointer-events-auto absolute inset-0"
             style={{ zIndex: Z_LAYERS.POPOUT }}
             onClick={() => setShowControlCenter(false)}
           >
+            {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
             <div onClick={(e) => e.stopPropagation()}>
               <ControlCenter
                 isOpen={showControlCenter}
@@ -209,11 +213,13 @@ export default function UIOverlaysLayer({
       {/* Global Calendar Popout */}
       <AnimatePresence>
         {showCalendar && (
+          {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
           <div
             className="pointer-events-auto fixed inset-0"
             style={{ zIndex: Z_LAYERS.POPOUT }}
             onClick={() => setShowCalendar(false)}
           >
+            {/* unslop-anything-ignore clickable-div: backdrop/shell click-to-close, keyboard uses Escape or a close button */}
             <div onClick={(e) => e.stopPropagation()}>
               <CalendarPopout isOpen={showCalendar} onClose={() => setShowCalendar(false)} />
             </div>

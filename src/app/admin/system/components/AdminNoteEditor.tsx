@@ -83,7 +83,7 @@ export const AdminNoteEditor = ({
           const text = event.clipboardData.getData('text/plain');
           document.execCommand('insertText', false, text);
         }}
-        className="max-h-[400px] min-h-[160px] w-full overflow-y-auto whitespace-pre-wrap p-4 text-lg leading-snug text-gray-800 focus:outline-none"
+        className="max-h-[400px] min-h-[160px] w-full overflow-y-auto whitespace-pre-wrap p-4 text-lg leading-snug text-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-300"
         style={{
           fontFamily: 'var(--font-handwritten, "Comic Sans MS", "Chalkboard SE", cursive)',
           fontSize: `${fontSize}px`,

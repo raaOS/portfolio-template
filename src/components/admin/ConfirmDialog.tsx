@@ -238,7 +238,7 @@ export function ConfirmDialogProvider({ children }: { children: React.ReactNode 
                     <input
                       ref={inputRef}
                       type="text"
-                      value={inputValue}
+                      value={inputValue} aria-label="Teks konfirmasi"
                       placeholder={promptReq.placeholder}
                       maxLength={promptReq.maxLength}
                       onChange={(e) => {

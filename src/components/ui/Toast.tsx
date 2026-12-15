@@ -134,7 +134,7 @@ export default function Toast({ message, type = 'info', duration = 3000, onClose
             setTimeout(() => onClose && onClose(), 300);
           }}
           aria-label="Close notification"
-          className="ml-2 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full transition-colors hover:bg-black hover:bg-opacity-20 focus:outline-none"
+          className="ml-2 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full transition-colors hover:bg-black hover:bg-opacity-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current focus-visible:ring-offset-2"
         >
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path

@@ -19,6 +19,7 @@ Sistem dokumentasi pelacakan pekerjaan (Tracker) telah diaktifkan untuk menghema
    Setiap AI **wajib** mengawali sesi dengan membaca file [INDEX_TRACKER.md](file:///C:/Users/USER/Documents/portfolio-template/docs/tracker/INDEX_TRACKER.md). Jangan membaca dokumen panjang sebelum membaca index. AI harus langsung membaca file log spesifik yang dirujuk oleh index.
    Untuk pekerjaan yang menyentuh env, integrasi eksternal, AI provider, contact, atau data pribadi, baca juga `docs/agent-context/09_PRODUCT_BOUNDARY_CONTEXT.md` dan `docs/product-boundary/env-inventory.md`.
    Untuk pekerjaan yang menyentuh **domain, custom domain, DNS, nameserver, atau deploy klien**, baca juga [`docs/agent-context/10_DOMAIN_INVENTORY.md`](docs/agent-context/10_DOMAIN_INVENTORY.md). Ringkasnya: owner punya dua domain yang sengaja dipisah — `makeitbetter.my.id` (utama/produksi, jangan disentuh) dan `makeitbatter.my.id` (uji, dipakai gladi). Jangan dipindahkan, digabung, atau dihapus.
+   Untuk pekerjaan yang menyentuh **UI/UX, komponen visual, copy antarmuka, atau redesign**, baca juga [`docs/agent-context/11_UI_UX_DESIGN_RULES.md`](docs/agent-context/11_UI_UX_DESIGN_RULES.md) + `.unslop-anything/chart.md`. Arah desain owner: **iOS native / macOS (Apple HIG)**, bukan pola "AI slop" (gradient ungu, kartu di dalam kartu, statistik karangan, emoji sebagai ikon).
    
 2. **MANDATORY WRITE (Saat Pekerjaan Selesai / Handoff):**
    Setiap AI yang menyelesaikan task, memperbaiki bug, atau meninggalkan pekerjaan yang belum selesai (handoff) **wajib** memperbarui file log yang relevan di `docs/tracker/logs/`. Tambahkan daftar file yang dimodifikasi dan bug yang diperbaiki.
@@ -227,6 +228,16 @@ src/
 ---
 
 ## 5. Keputusan Desain & Konvensi Kode (Design Decisions)
+
+### Arah Desain Wajib (Anti-Slop) — iOS/macOS
+
+- Arah visual owner: **iOS native / macOS (Apple HIG)** — toolbar tenang, hairline, radius 6–12 px, tipografi kecil-tegas, ikon glyph tanpa kotak berwarna.
+- Rujukan lengkap + checklist review: [`docs/agent-context/11_UI_UX_DESIGN_RULES.md`](docs/agent-context/11_UI_UX_DESIGN_RULES.md). Konteks brand: `.unslop-anything/chart.md`.
+- Skill `unslop-anything` terpasang di `~/.agents/skills/unslop-anything` (dev-only, **tanpa dependency baru**). Perintah: `/unslop-anything review|treat|style ios-native|scan`.
+- Dilarang di UI baru: gradient ungu/indigo/pink, gradient text, blob dekoratif, kartu di dalam kartu, emoji sebagai ikon, statistik/klaim karangan, "Oops! Something went wrong", `transition-all`, `<div onClick>`, focus ring dihapus.
+- Wajib: state loading/empty/error(jujur)/offline, kontrol bisa keyboard + `:focus-visible`, label input asli, `alt` bermakna, hormati `prefers-reduced-motion`, terbaca di 200% zoom.
+- Shell OS (`src/components/os/**`) dan tata letak admin desktop **tidak** di-redesign tanpa izin owner; gelas/blur, dock, dan animasi spring adalah brand.
+- Detector adalah **bukti awal, bukan temuan**: verifikasi tiap hit di konteks; temuan yang cocok dengan `chart.md` (Keep/Accepted) tidak dilaporkan ulang.
 
 ### Efek Visual Desktop
 

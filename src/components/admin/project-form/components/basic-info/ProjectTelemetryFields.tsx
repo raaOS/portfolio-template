@@ -71,7 +71,7 @@ export default function ProjectTelemetryFields({
             </label>
             <input
               type="number"
-              value={formData.initialCommentCount ?? (formData.id ? 0 : 2)}
+              value={formData.initialCommentCount ?? (formData.id ? 0 : 2)} aria-label="Jumlah komentar awal"
               onChange={(e) => updateField('initialCommentCount', parseInt(e.target.value) || 0)}
               className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-slate-800 placeholder-slate-400 transition-all hover:border-slate-300 focus:border-slate-800 focus:outline-none focus:ring-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-600 dark:hover:border-slate-700 dark:focus:border-slate-300"
               min="0"
@@ -92,7 +92,7 @@ export default function ProjectTelemetryFields({
               checked={formData.allowComments !== false}
               onChange={(e) => updateField('allowComments', e.target.checked)}
             />
-            <div className="peer h-4 w-7 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-3 after:w-3 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:bg-slate-900 peer-checked:after:translate-x-full peer-focus:outline-none dark:bg-slate-800 dark:peer-checked:bg-slate-100"></div>
+            <div className="peer h-4 w-7 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-3 after:w-3 after:rounded-full after:bg-white after:transition-transform after:content-[''] peer-checked:bg-slate-900 peer-checked:after:translate-x-full peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-slate-900 peer-focus-visible:ring-offset-2 dark:bg-slate-800 dark:peer-checked:bg-slate-100"></div>
           </label>
         </div>
       </div>

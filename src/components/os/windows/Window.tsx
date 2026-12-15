@@ -711,7 +711,7 @@ export default function OSWindow({
               transition: 'backdrop-filter 0.3s ease',
             }}
             data-lenis-prevent
-            className="flex flex-col overflow-hidden rounded-[18px] border border-white/45 outline-none will-change-transform"
+            className="flex flex-col overflow-hidden rounded-[18px] border border-white/45 outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70 focus-visible:ring-offset-2 will-change-transform"
           >
             {/* Title Bar */}
             <WindowTitleBar
