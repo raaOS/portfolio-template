@@ -71,5 +71,13 @@ Seluruh 19 item di atas telah dieksekusi (**0 dilewati**) berdasarkan arahan lan
 ## 📝 Commit & Arsip Worktree
 
 - **Commit release 1.5.3 (`main`):** `d85b304` (`d85b304fbe02d63251bf737b5179316d57d8e79c`, 396 files changed)
+- **Commit catatan tracker (`main`):** `f0dd0bb` (pushed ke `origin/main`)
 - **Command Code & Antigravity:** Tidak punya git worktree terpisah — seluruh pekerjaan sudah tercakup pada commit `d85b304` di `main`.
-- **Arsip worktree OpenCode:** *(sedang diproses pada Langkah D)*
+- **Arsip worktree OpenCode (7 worktree kotor, di-push ke branch `wip/opencode/*` tanpa merge ke `main`):**
+  - `brave-eagle` → `wip/opencode/brave-eagle-2026-12-16` (`996be76`) — PUSH OK
+  - `jolly-cactus` → `wip/opencode/jolly-cactus-2026-12-16` (`6e6e470`) — PUSH OK
+  - `lucky-lagoon` → `wip/opencode/lucky-lagoon-2026-12-16` (`bdd8bf8`) — PUSH OK
+  - `playful-meadow` → `wip/opencode/playful-meadow-2026-12-16` (`0ff2e56`) — PUSH OK
+  - `stellar-harbor` → `wip/opencode/stellar-harbor-2026-12-16` (`0be752e`) — PUSH OK
+  - `stellar-sailor` → `wip/opencode/stellar-sailor-2026-12-16` (`e22be65`) — PUSH OK
+  - `sunny-knight` → `wip/opencode/sunny-knight-2026-12-16` (`e1d3256`) — PUSH OK
