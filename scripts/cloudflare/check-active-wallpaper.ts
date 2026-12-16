@@ -9,13 +9,14 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
 import { aboutService } from '../../src/lib/services/aboutService';
 import { headR2Object } from '../../src/lib/r2Storage';
 import { extractStoragePath } from '../../src/lib/urlResolver';
+import type { Wallpaper } from '../../src/types/about';
 
 async function checkActiveWallpaper() {
   const aboutData = await aboutService.getAboutData(true);
   const activeId = aboutData?.wallpaperConfig?.activeWallpaperId;
-  const collection = aboutData?.wallpaperConfig?.collection || [];
+  const collection: Wallpaper[] = aboutData?.wallpaperConfig?.collection || [];
 
-  const active = collection.find((w) => w.id === activeId);
+  const active = collection.find((w: Wallpaper) => w.id === activeId);
   if (!active) {
     console.log('No active wallpaper found in collection!');
     return;
