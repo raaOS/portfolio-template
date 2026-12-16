@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Activity, Dices, Loader2, Sparkles } from 'lucide-react';
+import SmoothSelect from '@/components/ui/SmoothSelect';
 
 interface AIViralSectionProps {
   cover: string;
@@ -61,15 +62,17 @@ export function AIViralSection({
             <label className="mb-0.5 block font-mono text-[9px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
               Gaya Bahasa
             </label>
-            <select
+            <SmoothSelect
+              size="xs"
+              ariaLabel="Gaya Bahasa Viral"
               value={viralOptions.tone}
-              onChange={(e) => setViralOptions((prev) => ({ ...prev, tone: e.target.value }))}
-              className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 outline-none transition hover:border-slate-300 focus:border-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-300"
-            >
-              <option value="casual">Gen-Z / Casual</option>
-              <option value="aesthetic">Estetik / Pujian</option>
-              <option value="tech">Teknis / Mendalam</option>
-            </select>
+              options={[
+                { value: 'casual', label: 'Gen-Z / Casual' },
+                { value: 'aesthetic', label: 'Estetik / Pujian' },
+                { value: 'tech', label: 'Teknis / Mendalam' },
+              ]}
+              onChange={(tone) => setViralOptions((prev) => ({ ...prev, tone }))}
+            />
           </div>
 
           <div className="flex flex-col justify-end">

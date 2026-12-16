@@ -3,7 +3,7 @@ import { useProjectForm, type ProjectFormData } from '@/hooks/useProjectForm';
 import type { CreateProjectData, Project, UpdateProjectData } from '@/types/projects';
 import type { Label } from '@/types/labels';
 import type { Comment } from '@/lib/magic';
-import { useStorageUpload } from '@/app/admin/components/file-upload/hooks/useStorageUpload';
+import { useStorageUpload } from '@/app/workspace/components/file-upload/hooks/useStorageUpload';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
 import { useToast } from '@/contexts/ToastContext';
 import { useConfirm } from '@/components/admin/ConfirmDialog';

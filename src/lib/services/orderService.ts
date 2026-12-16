@@ -1673,7 +1673,7 @@ async function sendWorkshopTicket(order: OrderRecord): Promise<void> {
     '2. Buat akun Cloudflare klien (Account ID + API Token izin D1, R2, Workers (Edit)).',
     '3. Jalankan PENGELOLA_KLIEN.bat → menu [1] Pendaftaran Klien Baru.',
     '4. Deploy lewat portal yang sama → alamat asli (https://<slug>.<subdomain-akun>.workers.dev) tercatat otomatis ke order.',
-    '5. Kirim akses ke klien (URL + login /admin).',
+    '5. Kirim akses ke klien (URL + login /workspace).',
     '6. Simpan datanya di arsip-klien/.',
   ];
 

@@ -98,7 +98,7 @@ export default function ProjectSoftwarePickerModal({
 
   return (
     <div className="backdrop-blur-xs animate-in motion-reduce:animate-none fade-in fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4 duration-200">
-      <div className="animate-in zoom-in-95 relative flex max-h-[85vh] w-full max-w-lg flex-col rounded-xl border border-slate-100 bg-white p-5 shadow-2xl duration-150">
+      <div className="animate-in zoom-in-95 relative flex max-h-[85vh] w-full max-w-lg flex-col rounded-xl border border-zinc-200 bg-white p-5 shadow-2xl duration-150 motion-reduce:animate-none">
         <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
           <div>
             <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-slate-800">

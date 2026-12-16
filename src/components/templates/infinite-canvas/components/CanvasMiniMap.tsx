@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { CANVAS_WORLD_BOUNDS } from '@/lib/infinite-canvas/layout';
+import { CANVAS_WORLD_BOUNDS, type CanvasWorldBounds } from '@/lib/infinite-canvas/layout';
 
 interface MiniMapProject {
   id: string;
@@ -14,6 +14,7 @@ interface CanvasMiniMapProps {
   projects: MiniMapProject[];
   offset: { x: number; y: number };
   zoom: number;
+  bounds?: CanvasWorldBounds;
   onJump: (x: number, y: number) => void;
 }
 
@@ -24,7 +25,13 @@ const MAP_HEIGHT = 96;
  * CanvasMiniMap — peta ringkas posisi karya + kotak viewport.
  * Setiap titik adalah <button> agar bisa dicapai keyboard dan tidak bergantung hover.
  */
-export function CanvasMiniMap({ projects, offset, zoom, onJump }: CanvasMiniMapProps) {
+export function CanvasMiniMap({
+  projects,
+  offset,
+  zoom,
+  bounds = CANVAS_WORLD_BOUNDS,
+  onJump,
+}: CanvasMiniMapProps) {
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
 
   useEffect(() => {
@@ -33,8 +40,6 @@ export function CanvasMiniMap({ projects, offset, zoom, onJump }: CanvasMiniMapP
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
   }, []);
-
-  const bounds = CANVAS_WORLD_BOUNDS;
 
   const toMapX = (x: number) =>
     ((x - bounds.minX) / Math.max(1, bounds.maxX - bounds.minX)) * MAP_WIDTH;

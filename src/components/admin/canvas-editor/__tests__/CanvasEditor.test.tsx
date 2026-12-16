@@ -18,25 +18,25 @@ vi.mock('@/components/admin/ConfirmDialog', () => ({
 }));
 
 // Panel konten di-mock: test fokus pada tab builder, bukan isi tiap panel.
-vi.mock('@/app/admin/projects/AdminProjectsClient', () => ({
+vi.mock('@/app/workspace/projects/AdminProjectsClient', () => ({
   default: () => 'Panel Karya',
 }));
-vi.mock('@/app/admin/desktop/panels/ProfilePanel', () => ({
+vi.mock('@/app/workspace/desktop/panels/ProfilePanel', () => ({
   default: () => 'Panel Profil',
 }));
-vi.mock('@/app/admin/desktop/panels/SkillsPanel', () => ({
+vi.mock('@/app/workspace/desktop/panels/SkillsPanel', () => ({
   default: () => 'Panel Skills',
 }));
-vi.mock('@/app/admin/content/experience/AdminExperienceClient', () => ({
+vi.mock('@/app/workspace/content/experience/AdminExperienceClient', () => ({
   default: () => 'Panel Pengalaman',
 }));
-vi.mock('@/app/admin/communications/contacts/AdminContactClient', () => ({
+vi.mock('@/app/workspace/communications/contacts/AdminContactClient', () => ({
   default: () => 'Panel Kontak',
 }));
-vi.mock('@/app/admin/communications/notifications/AdminTestimonialClient', () => ({
+vi.mock('@/app/workspace/communications/notifications/AdminTestimonialClient', () => ({
   default: () => 'Panel Testimoni',
 }));
-vi.mock('@/app/admin/desktop/panels/LoaderPanel', () => ({
+vi.mock('@/app/workspace/desktop/panels/LoaderPanel', () => ({
   default: () => 'Panel Loader',
 }));
 
@@ -165,7 +165,7 @@ describe('CanvasEditor (builder)', () => {
       expect(container.querySelectorAll('[data-canvas-editor-card]')).toHaveLength(2);
     });
 
-    expect(screen.getByText('2/10')).toBeInTheDocument();
+    expect(screen.getByText('2/20')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^publish$/i })).toBeInTheDocument();
     expect(screen.getByText('Belum publish')).toBeInTheDocument();
     expect(await screen.findByTestId('canvas-centerpiece')).toBeInTheDocument();
@@ -230,7 +230,7 @@ describe('CanvasEditor (builder)', () => {
     expect(await screen.findByText('Panel Profil')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Kanvas' }));
-    expect(await screen.findByText('2/10')).toBeInTheDocument();
+    expect(await screen.findByText('2/20')).toBeInTheDocument();
   });
 
   it('menampilkan kartu yatim di CardList + Inspector dan tombol bersihkan menghapusnya', async () => {
@@ -270,7 +270,7 @@ describe('CanvasEditor (builder)', () => {
     await waitFor(() => {
       expect(screen.queryByText('1 kartu yatim')).not.toBeInTheDocument();
     });
-    expect(screen.getByText('2/10')).toBeInTheDocument();
+    expect(screen.getByText('2/20')).toBeInTheDocument();
   });
 
   it('mengubah rotasi kartu via keyboard di slider rotasi dan menutup menu Reset saat dipilih', async () => {
@@ -283,10 +283,12 @@ describe('CanvasEditor (builder)', () => {
     fireEvent.keyDown(slider, { key: 'ArrowRight', shiftKey: true });
     expect(slider).toHaveAttribute('aria-valuenow', '20');
 
-    const details = container.querySelector('details') as HTMLDetailsElement;
-    details.open = true;
-    fireEvent.click(screen.getByRole('button', { name: /scaffold baru/i }));
-    expect(details.open).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: /reset/i }));
+    expect(await screen.findByRole('menu', { name: /reset/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('menuitem', { name: /scaffold baru/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole('menu', { name: /reset/i })).not.toBeInTheDocument();
+    });
   });
 
   it('membuka ProjectPickerModal dan PreviewDialog dengan atribut role="dialog"', async () => {
@@ -301,5 +303,36 @@ describe('CanvasEditor (builder)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /pratinjau/i }));
     expect(await screen.findByRole('dialog', { name: /pratinjau draft/i })).toBeInTheDocument();
+  });
+
+  it('mendukung 7 fitur Infinite Canvas: Note, Zona, Foto, Panah, Ukuran Kanvas, Tema Permukaan, & Mode HP', async () => {
+    const { container } = renderEditor();
+    await waitFor(() => {
+      expect(container.querySelectorAll('[data-canvas-editor-card]')).toHaveLength(2);
+    });
+
+    // 1. Ukuran area kanvas & Tema permukaan meja
+    fireEvent.click(screen.getByRole('combobox', { name: 'Ukuran Area Kanvas' }));
+    fireEvent.click(await screen.findByRole('option', { name: /Luas \(Default\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Meja Gelap/i }));
+    expect(screen.getByText(/3600 × 2800 px · Meja Gelap/i)).toBeInTheDocument();
+
+    // 2. Tambah Sticky Note, Label Zona, Foto Polaroid, & Panah
+    fireEvent.click(screen.getByRole('button', { name: 'Note' }));
+    expect(container.querySelectorAll('[data-canvas-note]')).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zona' }));
+    expect(container.querySelectorAll('[data-canvas-zone]')).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Foto' }));
+    expect(container.querySelectorAll('[data-canvas-photo]')).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Panah' }));
+    expect(container.querySelectorAll('[data-canvas-arrow]')).toHaveLength(1);
+
+    // 3. Switch pratinjau Desktop | HP
+    fireEvent.click(screen.getByRole('button', { name: 'HP' }));
+    expect(container.querySelector('[data-canvas-mobile-preview]')).toBeInTheDocument();
+    expect(screen.getByText(/Pratinjau HP · 390px/i)).toBeInTheDocument();
   });
 });

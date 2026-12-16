@@ -69,7 +69,7 @@ export class AdminErrorBoundary extends Component<
                   </svg>
                 </div>
                 <div className="ml-3">
-                  <h3 className="text-lg font-medium text-gray-900">Admin Error</h3>
+                  <h3 className="text-lg font-medium text-gray-900">Workspace Error</h3>
                 </div>
               </div>
 
@@ -77,7 +77,7 @@ export class AdminErrorBoundary extends Component<
                 <p className="text-sm text-gray-500">
                   {this.state.error
                     ? this.state.error.message
-                    : 'The admin panel could not load this view. Try again, or reload the page.'}
+                    : 'The workspace could not load this view. Try again, or reload the page.'}
                 </p>
               </div>
 

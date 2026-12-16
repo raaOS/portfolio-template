@@ -7,7 +7,7 @@ import { getWritableCsrfToken } from '@/lib/security/client-csrf';
 /**
  * Halaman operator tidak dihitung sebagai kunjungan pengunjung.
  */
-const SKIPPED_PREFIXES = ['/admin', '/setup'];
+const SKIPPED_PREFIXES = ['/workspace', '/admin', '/setup'];
 
 /**
  * Mengirim satu `page_view` setiap kali route berubah.

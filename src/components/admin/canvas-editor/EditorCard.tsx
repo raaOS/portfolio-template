@@ -54,7 +54,7 @@ export function EditorCard({
   );
 
   const thumbnail = thumbnailOf(project.cover);
-  const cardWidth = resolveCardDesktopWidthPx(aspectRatio);
+  const cardWidth = resolveCardDesktopWidthPx(aspectRatio, card.size);
 
   const handleMovePointerDown = (event: React.PointerEvent) => {
     if (event.button !== 0) return;

@@ -37,8 +37,8 @@ async function loginAdmin(page: any, context: any) {
   }
 
   // Navigate and verify
-  await page.goto('/admin', { waitUntil: 'domcontentloaded' });
-  await expect(page).not.toHaveURL(/\/admin\/login/);
+  await page.goto('/workspace', { waitUntil: 'domcontentloaded' });
+  await expect(page).not.toHaveURL(/\/workspace\/login/);
 
   if (page.url().includes('/login')) {
     throw new Error('Login failed - still on login page');
@@ -53,15 +53,15 @@ test.describe('Admin Authentication', () => {
   test('should login successfully via API', async ({ page, context }) => {
     await loginAdmin(page, context);
 
-    // Verify admin dashboard loaded
-    await expect(page.locator('body')).toContainText('Admin');
+    // Verify workspace dashboard loaded
+    await expect(page.locator('body')).toContainText('Workspace');
     await expect(page.locator('body')).toContainText('Ramos');
   });
 
   test('should navigate to projects page', async ({ page, context }) => {
     await loginAdmin(page, context);
 
-    await page.goto('/admin/projects', { waitUntil: 'domcontentloaded' });
+    await page.goto('/workspace/projects', { waitUntil: 'domcontentloaded' });
 
     // Verify projects page loaded (UI is in Indonesian)
     await expect(page.locator('body')).toContainText('Proyek Karya');
@@ -71,8 +71,8 @@ test.describe('Admin Authentication', () => {
   test('should open create project modal', async ({ page, context }) => {
     await loginAdmin(page, context);
 
-    await page.goto('/admin/projects', { waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveURL(/\/admin\/projects/, { timeout: 10000 });
+    await page.goto('/workspace/projects', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(/\/workspace\/projects/, { timeout: 10000 });
     await expect(page.locator('body')).toContainText('Proyek Karya', { timeout: 15000 });
     await page.waitForSelector('button:has-text("Tambah Project")', { timeout: 15000 });
 
@@ -80,8 +80,8 @@ test.describe('Admin Authentication', () => {
     await page.click('button:has-text("Tambah Project")');
     await page.waitForTimeout(1500);
 
-    // Verify we're still on admin page (modal opened)
-    expect(page.url()).toContain('/admin');
+    // Verify we're still on workspace page (modal opened)
+    expect(page.url()).toContain('/workspace');
   });
 });
 

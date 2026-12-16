@@ -68,7 +68,7 @@ export default function SyaratKetentuanPage() {
             diupayakan online paling lambat 1×24 jam kerja. Jika antrean sedang ramai, kami
             mengantrikan Anda dan mengabari lewat WhatsApp.
           </li>
-          <li>Akses login admin panel diserahkan lewat WhatsApp setelah website online.</li>
+          <li>Akses login Workspace diserahkan lewat WhatsApp setelah website online.</li>
           <li>
             Simpan setiap email dari kami — email yang berisi link halaman pesanan Anda
             adalah akses untuk melihat status dan mengunggah bukti bayar kapan saja.

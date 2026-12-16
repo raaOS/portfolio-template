@@ -3,12 +3,28 @@ import {
   MAGAZINE_PAGE_WIDTH,
   type MagazineBlock,
   type MagazineBlockAction,
+  type MagazineBlockHover,
   type MagazineContactBinding,
   type MagazineDoc,
   type MagazinePage,
   type MagazineProjectBinding,
   type MagazineSection,
 } from '@/types/magazine';
+
+/** Hash ringan deterministik (FNV-1a) untuk memicu re-rasterisasi 3D saat isi/tema/master berubah. */
+export function computeMagazineRevisionKey(doc: MagazineDoc): string {
+  const payload = JSON.stringify({
+    theme: doc.theme,
+    master: doc.master ?? null,
+    pages: doc.pages,
+  });
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < payload.length; i += 1) {
+    hash ^= payload.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return `${doc.pages.length}:${(hash >>> 0).toString(36)}`;
+}
 
 export interface TranscriptEntry {
   blockId: string;
@@ -41,7 +57,8 @@ export interface MagazineHotspotSpec {
   h: number;
   label: string;
   subtitle?: string;
-  action: MagazineBlockAction;
+  action?: MagazineBlockAction;
+  hover?: MagazineBlockHover;
 }
 
 export interface RenderedHotspot extends MagazineHotspotSpec {
@@ -192,6 +209,7 @@ export function buildHotspotSpecs(
 
     for (const block of page.blocks) {
       let action = block.action;
+      const hover = block.hover && block.hover !== 'none' ? block.hover : undefined;
       let label = '';
       let subtitle: string | undefined;
 
@@ -219,10 +237,20 @@ export function buildHotspotSpecs(
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(action.value)) continue;
           label = block.content.text?.trim() || action.value;
           subtitle = 'Kirim email';
+        } else if (action.kind === 'page' && typeof action.value === 'number') {
+          if (action.value < 1 || action.value > doc.pages.length) continue;
+          label = block.content.text?.trim() || `Halaman ${action.value}`;
+          subtitle = `Lompat ke halaman ${action.value}`;
+        } else if (action.kind === 'copy-email' && action.value) {
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(action.value)) continue;
+          label = block.content.text?.trim() || action.value;
+          subtitle = 'Salin alamat email';
         } else {
-          continue;
+          action = undefined;
         }
-      } else {
+      }
+
+      if (!action && !hover) {
         continue;
       }
 
@@ -237,6 +265,7 @@ export function buildHotspotSpecs(
         label,
         subtitle,
         action,
+        hover,
       });
     }
 

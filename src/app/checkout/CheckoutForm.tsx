@@ -1,9 +1,12 @@
 'use client';
 
+import './checkout.css';
+
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { BASE_PRICE, formatIdr } from '@/constants/pricing';
+import { CheckMark } from '@/components/storefront/StorefrontMotion';
 import { DEFAULT_BUNDLE_TIERS, type BundleTier } from '@/lib/services/checkoutPricing';
 import { TEMPLATES } from '@/lib/templates/registry';
 
@@ -359,7 +362,7 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
 
           <ul className="checkout-includes">
             <li>Website portfolio siap pakai (managed service)</li>
-            <li>Admin panel self-service</li>
+            <li>Workspace mandiri (self-service)</li>
             <li>Setup dan deploy ke Cloudflare</li>
             <li>Media pipeline (R2 + kompresi otomatis)</li>
           </ul>
@@ -398,7 +401,7 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
             />
             <div style={{ marginTop: '0.35rem', fontSize: '0.75rem', color: '#666' }}>
               Nama alamat website Anda:{' '}
-              <code style={{ background: '#1a1a1a', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 600, color: '#e5e5e5' }}>
+              <code style={{ background: '#F8F8F6', border: '1px solid rgba(13,13,16,0.16)', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 600, color: '#0D0D10' }}>
                 {desiredSlug || 'nama-anda'}
               </code>
               <br />
@@ -445,9 +448,9 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
                         fontSize: '0.72rem',
                         padding: '0.2rem 0.55rem',
                         borderRadius: '9999px',
-                        border: desiredSlug === sug ? '1px solid #60a5fa' : '1px solid #333',
-                        background: desiredSlug === sug ? '#172554' : '#111',
-                        color: desiredSlug === sug ? '#bfdbfe' : '#94a3b8',
+                        border: desiredSlug === sug ? '1.5px solid #0D0D10' : '1px solid rgba(13,13,16,0.2)',
+                        background: desiredSlug === sug ? '#CDF22B' : '#FFFFFF',
+                        color: '#0D0D10',
                         fontWeight: desiredSlug === sug ? 600 : 500,
                         cursor: 'pointer',
                         transition:
@@ -505,7 +508,7 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
                     className={`checkout-template-card${active ? ' active' : ''}`}
                   >
                     <span className="checkout-template-check" aria-hidden="true">
-                      {active ? '✓' : ''}
+                      {active && <CheckMark />}
                     </span>
                     <span className="checkout-template-body">
                       <span className="checkout-template-name">{t.name}</span>
@@ -630,383 +633,6 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
           </button>
         </form>
       </div>
-
-      <style jsx>{`
-        .checkout-page {
-          min-height: 100vh;
-          background: #0a0a0a;
-          color: #e5e5e5;
-          font-family: var(--font-sans);
-          -webkit-font-smoothing: antialiased;
-        }
-
-        .checkout-nav {
-          padding: 20px 32px;
-          max-width: 860px;
-          margin: 0 auto;
-        }
-
-        .checkout-logo {
-          font-size: 16px;
-          font-weight: 700;
-          color: #fff;
-          text-decoration: none;
-          letter-spacing: -0.02em;
-        }
-
-        .checkout-container {
-          max-width: 860px;
-          margin: 0 auto;
-          padding: 40px 32px 80px;
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 48px;
-          align-items: start;
-        }
-
-        @media (max-width: 720px) {
-          .checkout-container {
-            grid-template-columns: 1fr;
-            gap: 32px;
-            padding: 24px 20px 60px;
-          }
-        }
-
-        .checkout-info h1 {
-          font-size: 28px;
-          font-weight: 700;
-          color: #fff;
-          margin: 0 0 8px;
-          letter-spacing: -0.02em;
-        }
-
-        .checkout-desc {
-          font-size: 14px;
-          color: #888;
-          line-height: 1.6;
-          margin: 0 0 24px;
-        }
-
-        .checkout-price-box {
-          display: flex;
-          align-items: baseline;
-          justify-content: space-between;
-          gap: 12px;
-          padding: 16px 0;
-          border-top: 1px solid #222;
-          border-bottom: 1px solid #222;
-          margin-bottom: 24px;
-        }
-
-        .checkout-price-label {
-          font-size: 14px;
-          color: #888;
-        }
-
-        .checkout-price-value {
-          font-size: 24px;
-          font-weight: 700;
-          color: #fff;
-          letter-spacing: -0.02em;
-          white-space: nowrap;
-        }
-
-        .checkout-includes {
-          list-style: none;
-          padding: 0;
-          margin: 0;
-        }
-
-        .checkout-includes li {
-          font-size: 13px;
-          color: #888;
-          padding: 6px 0;
-          border-bottom: 1px solid #1a1a1a;
-        }
-
-        .checkout-includes li::before {
-          content: '—  ';
-          color: #444;
-        }
-
-        .checkout-form {
-          display: flex;
-          flex-direction: column;
-          gap: 16px;
-        }
-
-        .checkout-field {
-          display: flex;
-          flex-direction: column;
-          gap: 6px;
-        }
-
-        fieldset.checkout-field {
-          border: none;
-          padding: 0;
-          margin: 0;
-          min-width: 0;
-        }
-
-        .checkout-field label,
-        .checkout-field legend {
-          font-size: 13px;
-          font-weight: 500;
-          color: #888;
-          padding: 0;
-        }
-
-        .checkout-field input {
-          background: #111;
-          border: 1px solid #222;
-          border-radius: 8px;
-          padding: 12px 14px;
-          font-size: 14px;
-          color: #e5e5e5;
-          outline: none;
-          transition: border-color 0.15s;
-          font-family: inherit;
-          width: 100%;
-        }
-
-        .checkout-field input:focus {
-          border-color: #555;
-        }
-
-        .checkout-field input:focus-visible {
-          outline: 2px solid #888;
-          outline-offset: 2px;
-        }
-
-        .checkout-field input::placeholder {
-          color: #444;
-        }
-
-        .checkout-template-grid {
-          display: flex;
-          flex-direction: column;
-          gap: 8px;
-          margin-top: 4px;
-        }
-
-        .checkout-template-card {
-          display: flex;
-          gap: 10px;
-          align-items: flex-start;
-          width: 100%;
-          text-align: left;
-          background: #111;
-          border: 1px solid #222;
-          border-radius: 10px;
-          padding: 12px 14px;
-          cursor: pointer;
-          font-family: inherit;
-          transition: border-color 0.15s, background 0.15s;
-        }
-
-        .checkout-template-card:hover {
-          border-color: #333;
-        }
-
-        .checkout-template-card.active {
-          border-color: #60a5fa;
-          background: #101a2b;
-        }
-
-        .checkout-template-check {
-          flex: 0 0 auto;
-          width: 18px;
-          height: 18px;
-          margin-top: 2px;
-          border-radius: 5px;
-          border: 1px solid #444;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 12px;
-          line-height: 1;
-          color: #0a0a0a;
-          background: transparent;
-        }
-
-        .checkout-template-card.active .checkout-template-check {
-          background: #60a5fa;
-          border-color: #60a5fa;
-        }
-
-        .checkout-template-body {
-          display: flex;
-          flex-direction: column;
-          gap: 2px;
-        }
-
-        .checkout-template-name {
-          font-size: 14px;
-          font-weight: 600;
-          color: #e5e5e5;
-        }
-
-        .checkout-template-desc {
-          font-size: 12px;
-          color: #777;
-          line-height: 1.45;
-        }
-
-        .checkout-template-price {
-          font-size: 12px;
-          color: #94a3b8;
-          margin-top: 2px;
-        }
-
-        .checkout-coupon-row {
-          display: flex;
-          gap: 8px;
-        }
-
-        .checkout-coupon-row input {
-          flex: 1;
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
-        }
-
-        .checkout-coupon-btn {
-          padding: 0 16px;
-          border-radius: 8px;
-          border: 1px solid #333;
-          background: #1a1a1a;
-          color: #e5e5e5;
-          font-size: 13px;
-          font-weight: 600;
-          cursor: pointer;
-          font-family: inherit;
-          white-space: nowrap;
-          transition: background 0.15s, border-color 0.15s;
-        }
-
-        .checkout-coupon-btn:hover {
-          background: #222;
-          border-color: #444;
-        }
-
-        .checkout-coupon-note {
-          font-size: 12px;
-          color: #4ade80;
-          line-height: 1.5;
-          margin-top: 2px;
-        }
-
-        .checkout-coupon-note.error {
-          color: #f87171;
-        }
-
-        .checkout-summary {
-          border-top: 1px solid #222;
-          border-bottom: 1px solid #222;
-          padding: 14px 0;
-          display: flex;
-          flex-direction: column;
-          gap: 8px;
-        }
-
-        .checkout-summary-row {
-          display: flex;
-          align-items: baseline;
-          justify-content: space-between;
-          gap: 12px;
-          font-size: 13px;
-          color: #888;
-        }
-
-        .checkout-summary-row.discount {
-          color: #4ade80;
-        }
-
-        .checkout-summary-row.total {
-          font-size: 16px;
-          font-weight: 700;
-          color: #fff;
-          padding-top: 6px;
-          border-top: 1px dashed #262626;
-        }
-
-        .checkout-summary-hint {
-          margin: 0;
-          font-size: 11px;
-          line-height: 1.55;
-          color: #666;
-        }
-
-        .checkout-error {
-          font-size: 13px;
-          color: #f87171;
-          padding: 10px 14px;
-          border: 1px solid #422;
-          border-radius: 8px;
-          background: #1a0a0a;
-        }
-
-        .checkout-warning {
-          font-size: 13px;
-          color: #c90;
-          padding: 10px 14px;
-          border: 1px solid #432;
-          border-radius: 8px;
-          background: #1a1500;
-        }
-
-        .checkout-btn {
-          padding: 14px 24px;
-          font-size: 15px;
-          font-weight: 600;
-          color: #0a0a0a;
-          background: #fff;
-          border: none;
-          border-radius: 8px;
-          cursor: pointer;
-          transition: opacity 0.15s;
-          font-family: inherit;
-          margin-top: 8px;
-        }
-
-        .checkout-btn:hover:not(:disabled) {
-          opacity: 0.85;
-        }
-
-        .checkout-btn:disabled {
-          opacity: 0.4;
-          cursor: not-allowed;
-        }
-
-        .checkout-consent-label {
-          display: flex;
-          align-items: flex-start;
-          gap: 10px;
-          margin-top: 4px;
-          font-size: 12.5px;
-          line-height: 1.55;
-          color: #cbd5e1;
-          cursor: pointer;
-        }
-
-        .checkout-consent-label input[type='checkbox'] {
-          margin-top: 3px;
-          width: 16px;
-          height: 16px;
-          flex-shrink: 0;
-          accent-color: #fff;
-          cursor: pointer;
-        }
-
-        .checkout-consent-label :global(a) {
-          color: #fff;
-          text-decoration: underline;
-          text-underline-offset: 2px;
-        }
-
-        .checkout-consent-label :global(a:hover) {
-          opacity: 0.85;
-        }
-      `}</style>
     </div>
   );
 }

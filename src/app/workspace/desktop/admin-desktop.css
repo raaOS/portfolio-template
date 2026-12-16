@@ -1,0 +1,674 @@
+/* ═══════════════════════════════════════════════════════════════
+   Portfolio Workspace — Swiss Editorial + Collapsible Sidebar
+   Monochrome surfaces, 1px hairlines, full-area work canvas.
+   ═══════════════════════════════════════════════════════════════ */
+
+.ws-shell {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+  background: #ffffff;
+  color: #0d0d10;
+  font-family:
+    var(--font-sans, 'DM Sans'),
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+}
+
+/* ─── Left Sidebar ─── */
+.ws-sidebar {
+  position: relative;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: 236px;
+  flex-shrink: 0;
+  background: #f8f8f6;
+  border-right: 1.5px solid rgba(13, 13, 16, 0.16);
+  transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: width;
+}
+
+.ws-sidebar-collapsed {
+  width: 56px;
+}
+
+.ws-sidebar-header {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 13px;
+  border-bottom: 1px solid #e4e4e7;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.ws-brand {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: #18181b;
+  white-space: nowrap;
+  overflow: hidden;
+  opacity: 1;
+  transform: translateX(0);
+  transition:
+    opacity 160ms ease,
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    max-width 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  max-width: 160px;
+}
+
+.ws-sidebar-collapsed .ws-brand {
+  opacity: 0;
+  transform: translateX(-6px);
+  max-width: 0;
+  pointer-events: none;
+}
+
+/* ─── Template Context Block ─── */
+.ws-context-block {
+  padding: 10px 12px;
+  border-bottom: 1px solid #e4e4e7;
+  flex-shrink: 0;
+  max-height: 84px;
+  opacity: 1;
+  overflow: visible;
+  transition:
+    max-height 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease,
+    border-color 200ms ease;
+}
+
+.ws-context-block-hidden {
+  max-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-bottom-color: transparent;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ws-context-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ws-context-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: #71717a;
+}
+
+.ws-context-static {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #18181b;
+}
+
+/* ─── Custom Swiss Editorial Dropdown ─── */
+.ws-dropdown {
+  position: relative;
+}
+
+.ws-dropdown-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid #e4e4e7;
+  background: #ffffff;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #18181b;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.ws-dropdown-trigger:hover {
+  border-color: #d4d4d8;
+  background: #fafafa;
+}
+
+.ws-dropdown-trigger-open {
+  border-color: #18181b;
+  background: #ffffff;
+}
+
+.ws-dropdown-trigger:focus-visible {
+  outline: 2px solid #18181b;
+  outline-offset: 1px;
+}
+
+.ws-dropdown-value {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ws-dropdown-chevron {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: #71717a;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ws-dropdown-chevron-open {
+  transform: rotate(180deg);
+  color: #18181b;
+}
+
+.ws-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  padding: 4px;
+  border-radius: 9px;
+  border: 1.5px solid #0d0d10;
+  background: #ffffff;
+  transform-origin: top center;
+}
+
+.ws-dropdown-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 450;
+  color: #3f3f46;
+  text-align: left;
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.ws-dropdown-option:hover {
+  color: #0d0d10;
+}
+
+.ws-dropdown-option:focus-visible {
+  outline: 2px solid #1e45fb;
+  outline-offset: -2px;
+}
+
+.ws-dropdown-option-selected {
+  color: #0d0d10;
+  font-weight: 600;
+}
+
+.ws-dropdown-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  border: 1px solid #0d0d10;
+  background: #cdf22b;
+  pointer-events: none;
+}
+
+.ws-dropdown-option-label {
+  position: relative;
+  z-index: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ws-dropdown-option-meta {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ws-dropdown-badge {
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid #0d0d10;
+  background: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  color: #0d0d10;
+  line-height: 1.4;
+}
+
+.ws-dropdown-divider {
+  height: 1px;
+  margin: 4px 2px;
+  background: #e4e4e7;
+}
+
+/* ─── Sidebar Navigation ─── */
+.ws-nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 8px 8px 16px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.12) transparent;
+}
+
+.ws-nav-group + .ws-nav-group {
+  margin-top: 12px;
+}
+
+.ws-sidebar-collapsed .ws-nav-group + .ws-nav-group {
+  margin-top: 8px;
+}
+
+.ws-nav-divider {
+  height: 0;
+  margin: 0;
+  background: #e4e4e7;
+  opacity: 0;
+  transition:
+    opacity 180ms ease,
+    margin 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ws-sidebar-collapsed .ws-nav-divider {
+  height: 1px;
+  margin: 4px 6px 8px;
+  opacity: 1;
+}
+
+.ws-nav-group-label {
+  padding: 4px 12px 6px;
+  max-height: 26px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #71717a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 1;
+  transition:
+    opacity 150ms ease,
+    max-height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ws-sidebar-collapsed .ws-nav-group-label {
+  max-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ws-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Padding kiri 12px menjaga ikon 16px tetap tepat di tengah saat sidebar 56px (8 + 12 + 16 + 12 + 8 = 56px)
+   sehingga ikon tidak melompat saat sidebar dibuka/ditutup. */
+.ws-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #52525b;
+  font-size: 13px;
+  font-weight: 450;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.ws-nav-item:hover {
+  background: rgba(24, 24, 27, 0.045);
+  color: #18181b;
+}
+
+.ws-nav-item:focus-visible {
+  outline: 2px solid #18181b;
+  outline-offset: -2px;
+}
+
+.ws-nav-item-active {
+  color: #0d0d10;
+  font-weight: 700;
+}
+
+.ws-nav-item-active:hover {
+  background: transparent;
+}
+
+.ws-nav-active-pill {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border: 1.5px solid #0d0d10;
+  border-radius: 6px;
+  background: #cdf22b;
+  pointer-events: none;
+}
+
+.ws-nav-icon {
+  position: relative;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  stroke-width: 1.75;
+}
+
+.ws-nav-text {
+  position: relative;
+  z-index: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 1;
+  transform: translateX(0);
+  transition:
+    opacity 160ms ease,
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ws-sidebar-collapsed .ws-nav-text {
+  opacity: 0;
+  transform: translateX(-4px);
+  pointer-events: none;
+}
+
+/* ─── Main Content Column ─── */
+.ws-content-col {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+}
+
+/* ─── Top Bar ─── */
+.ws-topbar {
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px;
+  background: #ffffff;
+  border-bottom: 1px solid #e4e4e7;
+}
+
+.ws-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ws-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.ws-breadcrumb-zone {
+  color: #71717a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ws-breadcrumb-sep {
+  color: #d4d4d8;
+  flex-shrink: 0;
+}
+
+.ws-breadcrumb-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #18181b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ws-topbar-template {
+  margin-left: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid #e4e4e7;
+  background: #fafafa;
+  font-size: 11px;
+  font-weight: 500;
+  color: #52525b;
+  white-space: nowrap;
+}
+
+.ws-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.ws-topbar-divider {
+  width: 1px;
+  height: 16px;
+  background: #e4e4e7;
+  margin: 0 6px;
+}
+
+/* ─── Shared Icon Buttons ─── */
+.ws-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #52525b;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.ws-icon-btn:hover {
+  background: rgba(24, 24, 27, 0.06);
+  color: #18181b;
+}
+
+.ws-icon-btn:focus-visible {
+  outline: 2px solid #18181b;
+  outline-offset: -2px;
+}
+
+.ws-icon-btn-active {
+  background: rgba(24, 24, 27, 0.09);
+  color: #09090b;
+}
+
+.ws-icon-btn-danger:hover {
+  background: rgba(225, 29, 72, 0.08);
+  color: #be123c;
+}
+
+/* ─── Work Area ─── */
+.ws-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #fafafa;
+}
+
+.ws-panel-scroll {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  background: #ffffff;
+}
+
+.ws-panel-fullbleed {
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ─── Mobile Controls Visibility ─── */
+.ws-menu-mobile,
+.ws-close-mobile {
+  display: none;
+}
+
+.ws-backdrop {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .ws-collapse-desktop {
+    display: none;
+  }
+
+  .ws-menu-mobile,
+  .ws-close-mobile {
+    display: inline-flex;
+  }
+
+  .ws-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    border: none;
+    padding: 0;
+    background: rgba(9, 9, 11, 0.28);
+    cursor: default;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .ws-backdrop-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .ws-sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 50;
+    width: 264px;
+    transform: translateX(-100%);
+    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+
+  .ws-sidebar.ws-sidebar-collapsed {
+    width: 264px;
+  }
+
+  .ws-sidebar.ws-sidebar-mobile-open {
+    transform: translateX(0);
+  }
+
+  .ws-breadcrumb-zone,
+  .ws-breadcrumb-sep,
+  .ws-topbar-template {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-sidebar,
+  .ws-brand,
+  .ws-context-block,
+  .ws-nav-divider,
+  .ws-nav-group-label,
+  .ws-nav-item,
+  .ws-nav-text,
+  .ws-dropdown-trigger,
+  .ws-dropdown-chevron,
+  .ws-dropdown-option,
+  .ws-icon-btn,
+  .ws-backdrop {
+    transition: none;
+  }
+}
+
+/* Scrollbar tipis untuk panel editor majalah */
+.magazine-panel-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
+}
+
+.magazine-panel-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.magazine-panel-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.magazine-panel-scroll::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.16);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: content-box;
+}
+
+.magazine-panel-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.28);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}

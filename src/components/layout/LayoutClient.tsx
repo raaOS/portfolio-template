@@ -41,7 +41,7 @@ export default function LayoutClient({
   dockConfig?: DockPreferences;
 }) {
   const pathname = usePathname();
-  const isAdminRequest = pathname?.startsWith('/admin');
+  const isAdminRequest = pathname?.startsWith('/workspace') || pathname?.startsWith('/admin');
   const isTenantRequest = isTenantRoute(pathname ?? null);
   const isOsMode =
     pathname === '/' ||

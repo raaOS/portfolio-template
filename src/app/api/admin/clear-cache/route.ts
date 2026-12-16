@@ -11,7 +11,7 @@ const REVALIDATE_PATHS = [
   '/about',
   '/projects',
   '/contact',
-  '/admin',
+  '/workspace',
   '/api/media',
   '/r2',
 ] as const;

@@ -57,6 +57,8 @@ export default function MagazineDocument({
           pageNumber={index + 1}
           projectMap={projectMap}
           contact={contact}
+          theme={doc.theme}
+          master={doc.master}
           mode={mode}
         />
       ))}

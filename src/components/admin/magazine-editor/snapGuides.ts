@@ -321,3 +321,118 @@ export function computeResizeBox(params: {
     guides,
   };
 }
+
+export interface DistanceGuide {
+  axis: 'x' | 'y';
+  /** Posisi pada sumbu tegak lurus (y untuk garis horizontal 'x', x untuk garis vertikal 'y'). */
+  crossPos: number;
+  from: number;
+  to: number;
+  distance: number;
+}
+
+export function boxesIntersect(a: BlockBox, b: BlockBox): boolean {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+/**
+ * Hitung garis ukur jarak (`Alt + Hover` ala Framer/Figma) dari blok terpilih
+ * ke blok lain atau ke 4 tepi halaman (744x1024).
+ */
+export function computeDistanceGuides(
+  source: BlockBox,
+  target: BlockBox | 'page'
+): DistanceGuide[] {
+  const sLeft = source.x;
+  const sRight = source.x + source.w;
+  const sTop = source.y;
+  const sBottom = source.y + source.h;
+  const sMidX = Math.round(source.x + source.w / 2);
+  const sMidY = Math.round(source.y + source.h / 2);
+
+  if (target === 'page') {
+    const result: DistanceGuide[] = [];
+    if (sLeft > 0) {
+      result.push({ axis: 'x', crossPos: sMidY, from: 0, to: sLeft, distance: Math.round(sLeft) });
+    }
+    if (MAGAZINE_PAGE_WIDTH - sRight > 0) {
+      result.push({
+        axis: 'x',
+        crossPos: sMidY,
+        from: sRight,
+        to: MAGAZINE_PAGE_WIDTH,
+        distance: Math.round(MAGAZINE_PAGE_WIDTH - sRight),
+      });
+    }
+    if (sTop > 0) {
+      result.push({ axis: 'y', crossPos: sMidX, from: 0, to: sTop, distance: Math.round(sTop) });
+    }
+    if (MAGAZINE_PAGE_HEIGHT - sBottom > 0) {
+      result.push({
+        axis: 'y',
+        crossPos: sMidX,
+        from: sBottom,
+        to: MAGAZINE_PAGE_HEIGHT,
+        distance: Math.round(MAGAZINE_PAGE_HEIGHT - sBottom),
+      });
+    }
+    return result;
+  }
+
+  const tLeft = target.x;
+  const tRight = target.x + target.w;
+  const tTop = target.y;
+  const tBottom = target.y + target.h;
+
+  const guides: DistanceGuide[] = [];
+
+  // Jarak horizontal bila tidak tumpang tindih di sumbu X
+  const overlapYStart = Math.max(sTop, tTop);
+  const overlapYEnd = Math.min(sBottom, tBottom);
+  const crossY =
+    overlapYEnd > overlapYStart ? Math.round((overlapYStart + overlapYEnd) / 2) : sMidY;
+
+  if (sRight < tLeft) {
+    guides.push({
+      axis: 'x',
+      crossPos: crossY,
+      from: sRight,
+      to: tLeft,
+      distance: Math.round(tLeft - sRight),
+    });
+  } else if (tRight < sLeft) {
+    guides.push({
+      axis: 'x',
+      crossPos: crossY,
+      from: tRight,
+      to: sLeft,
+      distance: Math.round(sLeft - tRight),
+    });
+  }
+
+  // Jarak vertikal bila tidak tumpang tindih di sumbu Y
+  const overlapXStart = Math.max(sLeft, tLeft);
+  const overlapXEnd = Math.min(sRight, tRight);
+  const crossX =
+    overlapXEnd > overlapXStart ? Math.round((overlapXStart + overlapXEnd) / 2) : sMidX;
+
+  if (sBottom < tTop) {
+    guides.push({
+      axis: 'y',
+      crossPos: crossX,
+      from: sBottom,
+      to: tTop,
+      distance: Math.round(tTop - sBottom),
+    });
+  } else if (tBottom < sTop) {
+    guides.push({
+      axis: 'y',
+      crossPos: crossX,
+      from: tBottom,
+      to: sTop,
+      distance: Math.round(sTop - tBottom),
+    });
+  }
+
+  return guides;
+}

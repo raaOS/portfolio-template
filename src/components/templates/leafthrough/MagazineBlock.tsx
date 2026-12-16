@@ -1,28 +1,40 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import type {
   MagazineBlock,
+  MagazineBlockAction,
   MagazineBlockStyle,
   MagazineContactBinding,
   MagazineProjectBinding,
+  MagazineTheme,
 } from '@/types/magazine';
 
 export interface MagazineBlockProps {
   block: MagazineBlock;
   project?: MagazineProjectBinding;
   contact?: MagazineContactBinding;
+  theme?: MagazineTheme;
   mode?: 'editor' | 'public';
+  /** Aktifkan animasi appear (`fade` | `slide-up` | `pop`) di pratinjau/pembaca langsung. */
+  animateEffects?: boolean;
+  /** Aktifkan hover & klik aksi langsung pada DOM blok (mis. pratinjau HP). */
+  interactiveActions?: boolean;
+  onBlockAction?: (action: MagazineBlockAction, block: MagazineBlock) => void;
 }
 
-function typography(style: MagazineBlockStyle): CSSProperties {
+function typography(
+  style: MagazineBlockStyle,
+  fallbackFont?: string,
+  fallbackColor?: string
+): CSSProperties {
   return {
-    fontFamily: style.fontFamily,
+    fontFamily: style.fontFamily || fallbackFont,
     fontSize: style.fontSize ? `${style.fontSize}px` : undefined,
     fontWeight: style.fontWeight,
     lineHeight: style.lineHeight,
     letterSpacing:
       typeof style.letterSpacing === 'number' ? `${style.letterSpacing}px` : undefined,
     textAlign: style.align,
-    color: style.color,
+    color: style.color || fallbackColor,
     textTransform: style.uppercase ? 'uppercase' : undefined,
   };
 }
@@ -40,10 +52,14 @@ function box(block: MagazineBlock): CSSProperties {
   };
 }
 
-function textBody(block: MagazineBlock): ReactNode {
+function textBody(block: MagazineBlock, theme?: MagazineTheme): ReactNode {
   const text = block.content.text || '';
+  const fallbackFont =
+    block.type === 'heading' || block.type === 'quote'
+      ? theme?.headingFont
+      : theme?.bodyFont;
   const style: CSSProperties = {
-    ...typography(block.style),
+    ...typography(block.style, fallbackFont, theme?.ink),
     margin: 0,
     whiteSpace: 'pre-wrap',
     overflowWrap: 'anywhere',
@@ -109,16 +125,18 @@ function ImageBlock({
 function ProjectBlock({
   block,
   project,
+  theme,
   mode,
 }: {
   block: MagazineBlock;
   project?: MagazineProjectBinding;
+  theme?: MagazineTheme;
   mode: 'editor' | 'public';
 }) {
   if (!project) {
     if (mode === 'public') return null;
     return (
-      <div className="lt-block-placeholder" style={typography(block.style)}>
+      <div className="lt-block-placeholder" style={typography(block.style, theme?.bodyFont, theme?.ink)}>
         Pilih karya
       </div>
     );
@@ -133,7 +151,7 @@ function ProjectBlock({
       ) : (
         <div className="lt-project-cover lt-project-cover--empty" aria-hidden="true" />
       )}
-      <div className="lt-project-body" style={typography(block.style)}>
+      <div className="lt-project-body" style={typography(block.style, theme?.bodyFont, theme?.ink)}>
         <strong className="lt-project-title">{project.title}</strong>
         {meta ? <span className="lt-project-meta">{meta}</span> : null}
       </div>
@@ -144,10 +162,12 @@ function ProjectBlock({
 function ContactBlock({
   block,
   contact,
+  theme,
   mode,
 }: {
   block: MagazineBlock;
   contact?: MagazineContactBinding;
+  theme?: MagazineTheme;
   mode: 'editor' | 'public';
 }) {
   const lines = [
@@ -160,14 +180,14 @@ function ContactBlock({
   if (!lines.length) {
     if (mode === 'public') return null;
     return (
-      <div className="lt-block-placeholder" style={typography(block.style)}>
+      <div className="lt-block-placeholder" style={typography(block.style, theme?.bodyFont, theme?.ink)}>
         Kontak belum diisi
       </div>
     );
   }
 
   return (
-    <ul className="lt-contact-list" style={typography(block.style)}>
+    <ul className="lt-contact-list" style={typography(block.style, theme?.bodyFont, theme?.ink)}>
       {lines.map((line) => (
         <li key={line}>{line}</li>
       ))}
@@ -180,12 +200,55 @@ export default function MagazineBlockView({
   block,
   project,
   contact,
+  theme,
   mode = 'editor',
+  animateEffects = false,
+  interactiveActions = false,
+  onBlockAction,
 }: MagazineBlockProps) {
+  const effectType =
+    animateEffects && block.effect?.type && block.effect.type !== 'none'
+      ? block.effect.type
+      : null;
+  const hoverType =
+    interactiveActions && block.hover && block.hover !== 'none' ? block.hover : null;
+  const effectiveAction: MagazineBlockAction | undefined =
+    block.action ??
+    (block.type === 'project' && project ? { kind: 'project', value: project.id } : undefined);
+  const canClick = Boolean(interactiveActions && effectiveAction && onBlockAction);
+
+  const classes = [`lt-block`, `lt-block--${block.type}`];
+  if (effectType) classes.push('lt-effect', `lt-effect--${effectType}`);
+  if (hoverType) classes.push('lt-hover', `lt-hover--${hoverType}`);
+  if (canClick) classes.push('lt-block--interactive');
+
+  const animStyle: CSSProperties = effectType
+    ? { animationDelay: `${Math.max(0, block.effect?.delayMs ?? 0)}ms` }
+    : {};
+
+  const interactiveProps = canClick
+    ? {
+        role: 'button' as const,
+        tabIndex: 0,
+        onClick: () => {
+          if (effectiveAction) onBlockAction?.(effectiveAction, block);
+        },
+        onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            if (effectiveAction) onBlockAction?.(effectiveAction, block);
+          }
+        },
+      }
+    : {};
+
   const common = {
     'data-magazine-block-id': block.id,
     'data-magazine-block-type': block.type,
-    className: `lt-block lt-block--${block.type}`,
+    ...(effectType ? { 'data-magazine-effect': effectType } : {}),
+    ...(hoverType ? { 'data-magazine-hover': hoverType } : {}),
+    className: classes.join(' '),
+    ...interactiveProps,
   };
 
   if (block.type === 'divider') {
@@ -194,7 +257,8 @@ export default function MagazineBlockView({
         {...common}
         style={{
           ...box(block),
-          background: block.style.background || block.style.color || '#1c1a17',
+          ...animStyle,
+          background: block.style.background || block.style.color || theme?.ink || '#1c1a17',
         }}
       />
     );
@@ -206,6 +270,7 @@ export default function MagazineBlockView({
         {...common}
         style={{
           ...box(block),
+          ...animStyle,
           background: block.style.background,
           border:
             block.style.borderWidth && block.style.borderColor
@@ -219,7 +284,7 @@ export default function MagazineBlockView({
   if (block.type === 'image') {
     if (mode === 'public' && !block.content.mediaUrl) return null;
     return (
-      <div {...common} style={box(block)}>
+      <div {...common} style={{ ...box(block), ...animStyle }}>
         <ImageBlock block={block} mode={mode} />
       </div>
     );
@@ -228,23 +293,23 @@ export default function MagazineBlockView({
   if (block.type === 'project') {
     if (mode === 'public' && !project) return null;
     return (
-      <div {...common} style={box(block)}>
-        <ProjectBlock block={block} project={project} mode={mode} />
+      <div {...common} style={{ ...box(block), ...animStyle }}>
+        <ProjectBlock block={block} project={project} theme={theme} mode={mode} />
       </div>
     );
   }
 
   if (block.type === 'contact') {
     return (
-      <div {...common} style={box(block)}>
-        <ContactBlock block={block} contact={contact} mode={mode} />
+      <div {...common} style={{ ...box(block), ...animStyle }}>
+        <ContactBlock block={block} contact={contact} theme={theme} mode={mode} />
       </div>
     );
   }
 
   return (
-    <div {...common} style={box(block)}>
-      {textBody(block)}
+    <div {...common} style={{ ...box(block), ...animStyle }}>
+      {textBody(block, theme)}
     </div>
   );
 }

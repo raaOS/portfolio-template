@@ -98,9 +98,53 @@ Berikut adalah daftar aktivitas yang telah atau sedang dikerjakan. Pilih log yan
    - _Status:_ 🟢 Selesai & diverifikasi lokal (2026-12-11) — commit `751f91b` (push `origin/main`), `tsc` 0, `eslint` 0, **175 file / 1461 test PASS**, build produksi 82/82, browser desktop + HP bersih. **Belum deploy**; produksi masih 1.4.4.
    - _Isi:_ Keputusan owner **"Kunci tutup, hanya ✕"**. Produksi sudah 1.4.4 tetapi demo masih tertutup tiap dibuka; akar: backdrop & Esc (dua jalur tutup tak sengaja) masih hidup, bukan auto-close. Backdrop kini scrim inert (`aria-hidden`, tanpa `onClick`); Esc hanya membatalkan lembaran yang **belum** live; `closeLive()` tanpa guard hanya dipasang di tombol ✕. `canDismissLive` + `LIVE_CLOSE_GUARD_MS`/`LIVE_VISIBLE_GUARD_MS` dihapus. Verifikasi browser: 3 siklus desktop (backdrop kiri/kanan + Esc tidak menutup, ✕ menutup), diam 20 dtk tetap terbuka, HP 390×844 Esc diabaikan & diam 5 dtk tetap terbuka, 0 console/page error.
 
-19. **[Audit Review Total 11 Area — Read-Only (2026-12-16)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/audit_review_total_2026_12_16.md)** ⬅️ **TERBARU**
+19. **[Audit Review Total 11 Area — Read-Only (2026-12-16)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/audit_review_total_2026_12_16.md)**
     - _Status:_ 🟡 Audit selesai — **kode tidak diubah** (menunggu izin owner untuk perbaikan). Gate: `tsc` 0, `eslint src` 0, `vitest` **180/181 file PASS** (**1.504/1.505 tes PASS**, 1 gagal di WIP `InfiniteCanvasRenderer.test.tsx:358`).
     - _Isi:_ Review menyeluruh 11 area (A–K) pada working tree + 50 file WIP Canvas Builder: ditemukan **5 🚨 DARURAT/🔴 Fatal** (4 DARURAT aktif di situs klien/onboarding: bypass `/preview/*`, `isD1Configured()` mati di Worker klien, token wizard R2 404 tanpa `JSON.stringify`, hapus R2 klien gagal + 1 Fatal `restore-d1.ts` urutan skema terbalik), **53 🟠 Penting**, **42 🟡 Rapikan**, dan **17 ⚪ Saran** (total **117 temuan unik**). Laporan lengkap berbahasa awam ada di artifak `laporan_review_total.md`.
+
+20. **[Rename Teks UI & URL Route Admin → Workspace (v1.5.4, 2026-12-16)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/rename_admin_to_workspace_2026_12_16.md)**
+    - _Status:_ 🟢 Completed — `tsc` 0, `eslint src` 0, `vitest` **223/223 file / 1.760/1.760 tes PASS**. **Belum deploy.**
+    - _Isi:_ Memindahkan seluruh route `/admin` → `/workspace` (`src/app/admin` → `src/app/workspace`, redirect otomatis `/admin` & `/admin/*` → `/workspace` & `/workspace/*` di middleware & `next.config.mjs`, proteksi slug `workspace` di `tenantRoutes.ts` & `slugService.ts`), mengganti teks UI "Admin" menjadi **Workspace** di desktop OS, halaman login/reset password/setup, storefront, wizard R2, email reset, dan skrip onboarding; `/api/admin/*` dan key internal dipertahankan demi kompatibilitas.
+
+21. **[Workspace: Satu Template dalam Satu Waktu (v1.5.5, 2026-12-16)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/workspace_single_template_context_2026_12_16.md)**
+    - _Status:_ 🟢 Completed. **Belum deploy.**
+    - _Isi:_ Chip label cakupan template per ikon dihapus; diganti penanda konteks `Mengelola: <template>` di menubar (dropdown khusus owner, tersimpan di browser, tidak mengubah template aktif situs). Workspace owner disaring ketat per template; `ownerVisible` dihapus.
+
+22. **[Workspace: Layout Swiss Editorial + Sidebar Ramping (v1.5.6, 2026-12-16)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/workspace_swiss_editorial_layout_2026_12_16.md)**
+    - _Status:_ 🟢 Completed. **Belum deploy.**
+    - _Isi:_ Mengganti 4 frame window 2×2 di `/workspace` menjadi layout Swiss Editorial monokrom dengan sidebar ramping yang bisa di-collapse (`232px` ↔ `56px`, drawer di mobile), top bar 44px dengan breadcrumb, dan ruang kerja penuh (`full-bleed` untuk editor Majalah & Canvas). `AdminWindowFrame.tsx` & `AdminTaskbar.tsx` dihapus.
+
+23. **[Standar Menulis Kode & Berburu Bug — Critical → Saran (2026-12-16)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/standar_kode_bug_hunting_2026_12_16.md)**
+    - _Status:_ 🟢 Completed — dokumentasi saja, tanpa ubah kode/deploy.
+    - _Isi:_ Dokumen baru `docs/agent-context/12_CODE_QUALITY_BUG_HUNTING.md` (skala 🚨→⚪ dengan contoh temuan nyata, aturan logika, metode berburu bug tersembunyi, katalog pola, anti-halusinasi, format laporan, checklist) + pointer wajib-baca di `AGENTS.md` §0.
+
+24. **[Hero Storefront: Demo Live Muat-Saat-Klik + Batas 1 Video Hero (v1.5.7, 2026-12-16)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/perf_hero_live_on_click_2026_12_16.md)**
+    - _Status:_ 🟢 Completed & diverifikasi build produksi lokal — **belum deploy** (produksi masih v1.4.4).
+    - _Isi:_ Hapus iframe preload otomatis & prefetch `/preview/*` (biaya demo awal = 0 MB, aman untuk 20+ template); turunkan `VIDEO_LAYERS` 4→1, `preload='none'`, dan nonaktifkan Video Hero di HP/layar pendek/`Save-Data`; ganti pil loading bawah menjadi spinner + nama template di tengah frame. Unduhan 25 dtk awal turun 11,30→2,80 MB (−75% desktop) dan 11,98→1,04 MB (−91% HP).
+
+25. **[Infinite Canvas: CRUD Foto/Video Profil, Nama & Peran (v1.5.8, 2026-12-16)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/fitur_canvas_profile_avatar_crud_2026_12_16.md)**
+    - _Status:_ 🟢 Completed — `vitest`, `eslint`, `tsc` 0 error. **Belum deploy.**
+    - _Isi:_ Menambahkan blok *Identitas & Foto Profil* khusus di **Canvas → Konten situs → Profil** (`ProfilePanel variant="canvas"`): unggah foto/video profil (**PNG, JPEG, WebP, GIF, MP4, WebM**) ke R2, pratinjau 4:5, hapus foto, serta kolom Nama (`hero.name`) & Peran (`hero.role`). `CanvasAboutModal`, `CanvasLeftDrawer`, dan `CanvasCenterpiece` kini merender otomatis `<img>`/`<video>` dan nama/peran baru.
+
+26. **[Workspace: Animasi Slider Sidebar & Transisi Konten (v1.5.9, 2026-12-16)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/fitur_workspace_sidebar_slider_2026_12_16.md)**
+    - _Status:_ 🟢 Completed — `vitest`, `eslint`, `tsc` 0 error. **Belum deploy.**
+    - _Isi:_ Menambahkan slider pil aktif (`LayoutGroup` + `layoutId`, pegas ringan GPU-only) di sidebar utama Workspace (`AdminDesktopShell.tsx`) dan sidebar dalam Canvas (`ContentWorkspace.tsx`), plus animasi muncul panel halus di `WindowContentRenderer.tsx` dan `ContentWorkspace.tsx` (menghormati `prefers-reduced-motion`).
+
+27. **[Workspace: Pisahkan "Sistem Owner" ke Pilihan Dropdown Sendiri (v1.5.10, 2026-12-16)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/fitur_workspace_owner_system_view_2026_12_16.md)**
+    - _Status:_ 🟢 Completed — `vitest`, `eslint`, `tsc` 0 error. **Belum deploy.**
+    - _Isi:_ Menambahkan opsi **Sistem Owner** (`owner-system`) di dropdown konteks sidebar Workspace khusus owner dan menyembunyikan zona `system` dari sidebar CRUD template lain (`separateOwnerSystem: OWNER_DEPLOYMENT`), sehingga sidebar tiap template bersih sementara klien tetap melihat modul sistem non-owner.
+
+28. **[Storefront: Rombak Total UI/UX & Copywriting `/fitur`, `/harga`, `/cara-pesan` (v1.6.0, 2026-12-16)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/redesign_storefront_fitur_harga_cara_pesan_2026_12_16.md)**
+    - _Status:_ 🟢 Completed & diverifikasi browser desktop + HP — **belum deploy.**
+    - _Isi:_ Rombak total 3 halaman publik storefront ke gaya editorial studio desain anti-slop dengan interaksi & animasi ringan GPU-only: panggung 4 template + tur ruang kelola 4 tab (`/fitur`), kalkulator bundel dinamis dari D1 + FAQ akordeon (`/harga`), alur 5 langkah `Kamu`/`Kami` + checklist kesiapan (`/cara-pesan`), seluruh copywriting memakai bahasa awam jujur tanpa jargon IT. 0 console error, 0 overflow di `1440×900` & `390×844`.
+
+29. **[Brand Palette Terkunci: Minimal Brutalism Depan–Belakang CRUD (v1.6.1, 2026-12-16)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/palet_minimal_brutalism_2026_12_16.md)**
+    - _Status:_ 🟢 Completed & diverifikasi — **belum deploy.**
+    - _Isi:_ Mengunci palet Minimal Brutalism (`#FFFFFF` / `#F8F8F6`, `#0D0D10`, Electric Cobalt `#1E45FB`, Acid Lime `#CDF22B`, flat tanpa shadow tebal) di `.unslop-anything/chart.md` & `11_UI_UX_DESIGN_RULES.md`, lalu menerapkannya menyeluruh di Homepage, Storefront (`/fitur`, `/harga`, `/cara-pesan`, legal), `/checkout`, dan seluruh Workspace CRUD (`admin-desktop.css`, `AdminButton`, `ContentWorkspace`, `ProfessionalSectionForm`).
+
+30. **[Majalah (LeafThrough): CRUD 1 Halaman Editor Builder (v1.6.2, 2026-12-16)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/fitur_majalah_1_halaman_builder_2026_12_16.md)** ⬅️ **TERBARU**
+    - _Status:_ 🟢 Completed — `vitest`, `eslint`, `tsc` 0 error. **Belum deploy.**
+    - _Isi:_ Menyatukan seluruh CRUD `leafthrough` ke dalam 1 halaman builder `MagazineEditor` dengan switch `Editor` | `Konten` (memakai ulang `ContentWorkspace`) dan menyederhanakan `registry.ts` agar sidebar `Majalah (LeafThrough)` hanya menampilkan 1 menu **Majalah** setara Infinite Canvas.
 
 
 
@@ -948,7 +992,19 @@ Kustomisasi per-section template `landing-bento` (Pro-only): kontrak settings zo
        - _Status:_ ✅ Selesai, dipindahkan dari worktree `sunny-knight` ke repo utama, disinkronkan antara builder CRUD dan halaman publik, & pop-up About Me bertab dari klik struk — `tsc` 0, `eslint src` 0, **181 file / 1505 test PASS**, D1 `draft === published` (`version: 4`). **Belum commit, belum deploy.**
        - _Isi:_ Centerpiece kanvas dirombak menjadi **struk kertas editorial**: tepi bergerigi (CSS mask), co-brand `*** ... ***`, wordmark nama lowercase, status ketersediaan, 3 tools aktif, nomor struk, total karya dari jumlah project, instruksi interaksi, lokasi/email, dan monogram inisial. Semua data runtime (`site.title`, `about.hero`, `hardSkills`, `projects.length`, `contact.info`) — tanpa angka/klaim karangan, endpoint, tabel, atau field schema baru. Kertas `z-10` + `pointer-events-auto` sehingga klik tidak menembus kartu di bawahnya, tetapi drag/zoom tetap bubble ke kanvas; kartu `hover:z-30` tetap naik. Label ID/EN mengikuti LanguageSwitch; tanda dekoratif di-`aria-hidden`. Diuji drag dari atas struk menggeser kamera dan RESET kembali ke 85%.
 
-217.  **[Audit Review Total 11 Area & Perbaikan Keamanan/Stabilitas (v1.5.3, 2026-12-16)](docs/tracker/logs/audit_review_total_2026_12_16.md)** ⬅️ **TERBARU**
+217.  **[Audit Review Total 11 Area & Perbaikan Keamanan/Stabilitas (v1.5.3, 2026-12-16)](docs/tracker/logs/audit_review_total_2026_12_16.md)**
        - _Status:_ 🟢 **115/115 temuan tuntas diperbaiki** (commit `d85b304`; 22 di working tree/awal sesi + 74 perbaikan teknis + 19 keputusan owner) — `tsc` 0 error, `eslint src` 0 error, **223 file / 1.760 test PASS**. **Belum deploy.**
        - _Isi:_ Rekonstruksi daftar 115 temuan audit 11 area A–K (`audit_review_total_2026_12_16_daftar_temuan.md`), perbaikan menyeluruh Onboarding/Portal (`deferred R2` + upload otomatis FFmpeg ke R2 klien), Data/Backup/Restore (`restore-d1.ts`, `set-site-status.ts`, `database.ts` CAS, Explorer `sites/${SITE_ID}`), API & Keamanan (`FEATURE_AI`, SSRF, `siteId` scoping, `/api/health`, `/api/analytics` origin/size guard, pensiun auth legacy `admin_token` & route mati), Pembayaran/Order/Legal (panel Pembayaran, consent `terms_accepted_at`, late-payment Telegram, penyelarasan UU PDP/S&K/storefront), Admin UI & Builders (entitlement guard, CAS atomik, kartu yatim, hapus menu AI rusak), 4 Template Pengunjung + `not-found.tsx`, serta cleanup & 5 suite route test baru. Cadangan awal tersimpan di `.tmp/`.
+
+218.  **[Majalah (LeafThrough): 7 Fitur Studio Bergaya Framer + Mode HP di Builder (v1.6.3, 2026-12-16)](docs/tracker/logs/fitur_majalah_framer_7_suite_2026_12_16.md)**
+       - _Status:_ 🟢 Selesai & terverifikasi lokal (`tsc` 0 error, `eslint` 0 error, `vitest` suite majalah + versi PASS penuh) — **belum deploy**.
+       - _Isi:_ Menambahkan 7 fitur Framer di Builder Majalah (melengkapi rangkaian v1.5.7–v1.6.2 sesi 2026-12-16): (1) Efek Muncul per blok (`fade`, `slide-up`, `pop`, delay `0–2000 ms`, tombol Putar Efek, aman untuk `html-to-image` & `prefers-reduced-motion`); (2) Hover (`zoom`, `lift`, `accent`) & aksi klik baru (`page` lompat halaman `1..24`, `copy-email` + toast *"Email disalin"*); (3) Stack Auto-Layout (`vertical`/`horizontal`, `gap`, `align`, auto-reflow tinggi teks, ungroup); (4) 5 Preset Tema Global 1 Klik (termasuk *Minimal Brutalism*) + Font Judul/Isi Global; (5) Header & Footer Master + nomor halaman otomatis di halaman `inner`; (6) Multi-Select (`Shift+Klik` & marquee), floating Align/Distribute/Stack bar, & ukur jarak `Alt + Hover`; (7) Switch `Desktop` | `HP` (`390px` `MobileReaderPreview`) langsung di toolbar. Semua field schema Zod `.optional()` backward-compatible dengan dokumen D1 lama.
+
+219.  **[UI/UX Anti-Slop: Rombak Seluruh Dropdown Pilihan & Menu Buka-Tutup ke `SmoothSelect` (v1.6.4, 2026-12-17)](docs/tracker/logs/fitur_smooth_select_dropdown_antislop_2026_12_17.md)**
+       - _Status:_ 🟢 Selesai & terverifikasi lokal (`<select>` native `27 → 0`, `tsc` 0 error, `eslint` 0 error, `vitest` PASS penuh) — **belum deploy**.
+       - _Isi:_ Mengganti seluruh 27 `<select>` native dan 2 menu `<details>` di 17 file (Editor Majalah, Canvas, Kupon, Order, Profil, Skills, Label, Testimoni, Explorer, Event Pages, Form Proyek, Filosofi Desain) ke `SmoothSelect` & `SmoothActionMenu` Minimal Brutalism (`border-[1.5px] border-[#0D0D10]`, flat tanpa shadow), lengkap dengan animasi buka/tutup `AnimatePresence` (auto-flip atas/bawah) serta pil sorotan `#CDF22B` yang meluncur mulus (`layoutId` spring) saat pindah pilihan (termasuk pada dropdown `Template` sidebar Workspace dan filter kategori proyek). Accordion Phase di `DesignPhilosophyForm` juga diperbaiki (`transitionEnd: { overflow: 'visible' }`) agar tidak memotong menu dropdown di dalamnya.
+
+220.  **[Infinite Canvas: Perluasan Area Kanvas (3 Ukuran) + 7 Fitur Moodboard Studio (v1.6.5, 2026-12-17)](docs/tracker/logs/fitur_infinite_canvas_7_suite_2026_12_17.md)** ⬅️ **TERBARU**
+       - _Status:_ 🟢 Selesai & terverifikasi lokal (`tsc` 0 error, `eslint` 0 error, `vitest` suite infinite-canvas + versi PASS penuh) — **belum deploy**.
+       - _Isi:_ Memperluas kapasitas Infinite Canvas menjadi 20 kartu dengan 3 ukuran papan (`Ringkas 2400×2000`, `Luas 3600×2800`, `Ekstra 4800×3600`), serta menambah 7 fitur studio: (1) Sticky Notes 4 warna + tempelan, (2) Label Zona, (3) Foto Polaroid dengan `MediaPickerModal`, (4) Ukuran Kartu `S/M/L`, (5) Panah Petunjuk dengan gagang tarik pangkal/ujung, (6) 4 Tema Permukaan Meja 1 Klik, dan (7) Drag-pan, scroll zoom, formasi otomatis (*Acak/Grid*), serta switch pratinjau `Desktop` | `HP` (`390px`). Tersinkronisasi penuh ke `InfiniteCanvasRenderer` dan `CanvasMiniMap`.
 

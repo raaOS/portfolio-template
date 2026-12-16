@@ -283,7 +283,7 @@ export default function ProjectAIHelper({
         viralOptions.comments,
         generatedComments
       );
-      showSuccess('Berhasil men-generate statistik & ulasan viral! 🚀');
+      showSuccess('Statistik dan ulasan berhasil dibuat.');
     } catch (err: unknown) {
       console.error(err);
       setError('Gagal membuat viral stats');
@@ -335,8 +335,11 @@ export default function ProjectAIHelper({
       )}
 
       {error && (
-        <div className="rounded border border-red-100 bg-red-50/50 px-2.5 py-1.5 text-[10px] font-medium text-red-600">
-          ⚠️ {error}
+        <div
+          role="alert"
+          className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+        >
+          {error}
         </div>
       )}
     </div>

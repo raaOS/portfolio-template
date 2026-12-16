@@ -80,7 +80,29 @@ export interface MagazineBlockContent {
 export type MagazineBlockAction =
   | { kind: 'project'; value?: string }
   | { kind: 'url'; value?: string }
-  | { kind: 'email'; value?: string };
+  | { kind: 'email'; value?: string }
+  | { kind: 'page'; value?: number }
+  | { kind: 'copy-email'; value?: string };
+
+export type MagazineBlockEffectType = 'none' | 'fade' | 'slide-up' | 'pop';
+
+export interface MagazineBlockEffect {
+  type: MagazineBlockEffectType;
+  /** Jeda animasi dalam milidetik (0 - 2000). */
+  delayMs?: number;
+}
+
+export type MagazineBlockHover = 'none' | 'zoom' | 'lift' | 'accent';
+
+export type MagazineStackDirection = 'vertical' | 'horizontal';
+export type MagazineStackAlign = 'start' | 'center' | 'end';
+
+export interface MagazineStack {
+  id: string;
+  direction: MagazineStackDirection;
+  gap: number;
+  align?: MagazineStackAlign;
+}
 
 export interface MagazineBlock {
   id: string;
@@ -95,6 +117,12 @@ export interface MagazineBlock {
   style: MagazineBlockStyle;
   content: MagazineBlockContent;
   action?: MagazineBlockAction;
+  /** Efek muncul (appear animation) saat halaman dibuka. */
+  effect?: MagazineBlockEffect;
+  /** Efek visual saat kursor menyentuh blok. */
+  hover?: MagazineBlockHover;
+  /** ID grup Stack (Auto-Layout) pada halaman yang sama. */
+  stackId?: string;
 }
 
 export interface MagazinePageBackground {
@@ -109,12 +137,24 @@ export interface MagazinePage {
   section?: MagazineSection;
   background?: MagazinePageBackground;
   blocks: MagazineBlock[];
+  /** Daftar grup Stack (Auto-Layout) di halaman ini. */
+  stacks?: MagazineStack[];
 }
 
 export interface MagazineTheme {
   ink: string;
   paper: string;
   accent: string;
+  presetId?: string;
+  headingFont?: string;
+  bodyFont?: string;
+}
+
+export interface MagazineMaster {
+  enabled: boolean;
+  headerText?: string;
+  footerText?: string;
+  showPageNumbers?: boolean;
 }
 
 export interface MagazineDoc {
@@ -122,6 +162,8 @@ export interface MagazineDoc {
   format: typeof MAGAZINE_FORMAT;
   theme: MagazineTheme;
   pages: MagazinePage[];
+  /** Header & footer master yang otomatis tampil di semua halaman isi (`inner`). */
+  master?: MagazineMaster;
 }
 
 /** Data project minimal untuk render blok `project` (dari D1). */

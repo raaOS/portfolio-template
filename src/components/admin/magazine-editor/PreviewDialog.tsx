@@ -17,7 +17,10 @@ import {
 import MagazineDocument from '@/components/templates/leafthrough/MagazineDocument';
 import { useSheetCanvases } from '@/components/templates/leafthrough/useSheetCanvases';
 import { checkPublishable } from '@/lib/magazine/schema';
-import { buildDocumentTranscripts } from '@/lib/magazine/transcript';
+import {
+  buildDocumentTranscripts,
+  computeMagazineRevisionKey,
+} from '@/lib/magazine/transcript';
 import {
   MAGAZINE_PAGE_ASPECT,
   type MagazineContactBinding,
@@ -57,8 +60,8 @@ export default function PreviewDialog({
   }, [open, onClose]);
 
   const revisionKey = useMemo(
-    () => (open ? `${doc.pages.length}:${JSON.stringify(doc.pages).length}` : 'closed'),
-    [doc.pages, open]
+    () => (open ? computeMagazineRevisionKey(doc) : 'closed'),
+    [doc, open]
   );
 
   const { pageUrls, progress } = useSheetCanvases(
@@ -94,18 +97,18 @@ export default function PreviewDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-[10000] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Pratinjau 3D Draft Majalah"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
     >
-      <div
-        className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-black/10 bg-[#f5f1e8] text-[#1d1d1f] shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <button
+        type="button"
+        aria-label="Tutup pratinjau majalah"
+        onClick={onClose}
+        className="fixed inset-0 cursor-default border-0 bg-zinc-950/55 p-0"
+      />
+      <div className="relative z-10 flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-black/10 bg-[#f5f1e8] text-[#1d1d1f] shadow-2xl">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ded8ca] bg-[#fffdf8] px-5 py-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg text-amber-800">

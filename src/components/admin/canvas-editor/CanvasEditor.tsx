@@ -17,16 +17,30 @@ import {
 } from 'lucide-react';
 import type { CreateProjectData, Project, UpdateProjectData } from '@/types/projects';
 import type {
+  CanvasArrowItem,
   CanvasCardDoc,
+  CanvasNoteItem,
+  CanvasPhotoItem,
+  CanvasZoneItem,
   InfiniteCanvasDoc,
   InfiniteCanvasState,
 } from '@/lib/infinite-canvas/types';
-import { CANVAS_DOC_MAX_CARDS, EMPTY_CANVAS_DOC } from '@/lib/infinite-canvas/types';
+import {
+  CANVAS_DOC_MAX_ARROWS,
+  CANVAS_DOC_MAX_CARDS,
+  CANVAS_DOC_MAX_NOTES,
+  CANVAS_DOC_MAX_PHOTOS,
+  CANVAS_DOC_MAX_ZONES,
+  EMPTY_CANVAS_DOC,
+} from '@/lib/infinite-canvas/types';
 import {
   clampCanvasPosition,
+  createGridLayout,
   createScatteredLayout,
+  getCanvasWorldBounds,
   resolveCanvasCenterpieceData,
 } from '@/lib/infinite-canvas/layout';
+import { normalizeCanvasDoc } from '@/lib/infinite-canvas/attachments';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
 import { getWritableCsrfToken } from '@/lib/security/client-csrf';
 import {
@@ -38,16 +52,18 @@ import {
   fetchAdminHardSkills,
   fetchAdminLabels,
   fetchAdminProjects,
-} from '@/app/admin/lib/adminQueries';
+} from '@/app/workspace/lib/adminQueries';
 import { useEditorHistory } from '@/components/admin/magazine-editor/hooks/useEditorHistory';
 import { useConfirm } from '@/components/admin/ConfirmDialog';
 import { useCanvasAutosave } from './hooks/useCanvasAutosave';
 import { CardList } from './CardList';
-import { EditorStage } from './EditorStage';
+import { EditorStage, type CanvasSelection } from './EditorStage';
 import { Inspector } from './Inspector';
 import { ProjectPickerModal } from './ProjectPickerModal';
 import { PreviewDialog } from './PreviewDialog';
 import ContentWorkspace from './ContentWorkspace';
+import SmoothActionMenu from '@/components/ui/SmoothActionMenu';
+import SlidingSegmented from '@/components/admin/magazine-editor/SlidingSegmented';
 
 const ProjectForm = dynamic(() => import('@/components/admin/project-form/ProjectForm'), {
   ssr: false,
@@ -84,7 +100,8 @@ export default function CanvasEditor() {
   const [publishedDoc, setPublishedDoc] = useState<InfiniteCanvasDoc | null>(null);
   const [dirtyRevision, setDirtyRevision] = useState(0);
   const [migrated, setMigrated] = useState(false);
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<CanvasSelection>(null);
+  const [viewportMode, setViewportMode] = useState<'desktop' | 'mobile'>('desktop');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
@@ -93,7 +110,6 @@ export default function CanvasEditor() {
   const [banner, setBanner] = useState<Banner | null>(null);
   const [activeTab, setActiveTab] = useState<'canvas' | 'content'>('canvas');
   const dragBaselineRef = useRef<InfiniteCanvasDoc | null>(null);
-  const resetMenuRef = useRef<HTMLDetailsElement | null>(null);
 
   const autosave = useCanvasAutosave({
     doc,
@@ -162,9 +178,17 @@ export default function CanvasEditor() {
     return acc;
   }, {});
 
-  const selectedCard = doc.cards.find((card) => card.projectId === selectedProjectId) ?? null;
+  const selectedProjectId = selection?.kind === 'card' ? selection.id : null;
+  const selectedCard = selectedProjectId
+    ? doc.cards.find((card) => card.projectId === selectedProjectId) ?? null
+    : null;
   const selectedProject = selectedProjectId ? projectMap[selectedProjectId] : undefined;
   const editingProject = editingProjectId ? projectMap[editingProjectId] : undefined;
+
+  const makeItemId = (prefix: string) =>
+    `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+
+  const currentBounds = getCanvasWorldBounds(doc.boardSize);
 
   const applyState = useCallback(
     (state: InfiniteCanvasState) => {
@@ -210,21 +234,9 @@ export default function CanvasEditor() {
     dragBaselineRef.current = docRef.current;
   };
 
-  const handleCardChange = (projectId: string, patch: Partial<CanvasCardDoc>, commit: boolean) => {
-    const previous = docRef.current;
-    const current = previous.cards.find((card) => card.projectId === projectId);
-    const normalizedPatch =
-      patch.x !== undefined || patch.y !== undefined
-        ? {
-            ...patch,
-            ...clampCanvasPosition(patch.x ?? current?.x ?? 0, patch.y ?? current?.y ?? 0),
-          }
-        : patch;
-
-    const next = applyCardPatch(previous, projectId, normalizedPatch);
-
+  const commitOrReplace = (next: InfiniteCanvasDoc, commit: boolean) => {
     if (commit) {
-      const baseline = dragBaselineRef.current ?? previous;
+      const baseline = dragBaselineRef.current ?? docRef.current;
       dragBaselineRef.current = null;
       history.commitTransaction(baseline, next);
       bumpDirty();
@@ -233,14 +245,31 @@ export default function CanvasEditor() {
     }
   };
 
+  const handleCardChange = (projectId: string, patch: Partial<CanvasCardDoc>, commit: boolean) => {
+    const previous = docRef.current;
+    const bounds = getCanvasWorldBounds(previous.boardSize);
+    const current = previous.cards.find((card) => card.projectId === projectId);
+    const normalizedPatch =
+      patch.x !== undefined || patch.y !== undefined
+        ? {
+            ...patch,
+            ...clampCanvasPosition(patch.x ?? current?.x ?? 0, patch.y ?? current?.y ?? 0, bounds),
+          }
+        : patch;
+
+    const next = applyCardPatch(previous, projectId, normalizedPatch);
+    commitOrReplace(next, commit);
+  };
+
   const handleUpdateCard = (patch: Partial<CanvasCardDoc>, commit: boolean) => {
     if (!selectedProjectId) return;
+    const bounds = getCanvasWorldBounds(docRef.current.boardSize);
     const current = docRef.current.cards.find((card) => card.projectId === selectedProjectId);
     const normalizedPatch =
       patch.x !== undefined || patch.y !== undefined
         ? {
             ...patch,
-            ...clampCanvasPosition(patch.x ?? current?.x ?? 0, patch.y ?? current?.y ?? 0),
+            ...clampCanvasPosition(patch.x ?? current?.x ?? 0, patch.y ?? current?.y ?? 0, bounds),
           }
         : patch;
 
@@ -252,14 +281,16 @@ export default function CanvasEditor() {
   };
 
   const handleUpdateDoc = (patch: Partial<InfiniteCanvasDoc>) => {
-    commitDoc({ ...docRef.current, ...patch });
+    const merged: InfiniteCanvasDoc = { ...docRef.current, ...patch };
+    commitDoc(patch.boardSize ? normalizeCanvasDoc(merged) : merged);
   };
 
   const handleAddProject = (project: Project) => {
     if (docRef.current.cards.length >= CANVAS_DOC_MAX_CARDS) return;
-    const slots = createScatteredLayout(CANVAS_DOC_MAX_CARDS);
+    const bounds = getCanvasWorldBounds(docRef.current.boardSize);
+    const slots = createScatteredLayout(CANVAS_DOC_MAX_CARDS, 1, bounds);
     const slot = slots[docRef.current.cards.length % slots.length];
-    const position = clampCanvasPosition(slot.offsetX, slot.offsetY);
+    const position = clampCanvasPosition(slot.offsetX, slot.offsetY, bounds);
     const card: CanvasCardDoc = {
       projectId: project.id,
       x: position.x,
@@ -267,16 +298,186 @@ export default function CanvasEditor() {
       rotate: slot.rotate,
     };
     commitDoc({ ...docRef.current, cards: [...docRef.current.cards, card] });
-    setSelectedProjectId(project.id);
+    setSelection({ kind: 'card', id: project.id });
   };
 
-  const handleRemoveCard = () => {
-    if (!selectedProjectId) return;
-    commitDoc({
-      ...docRef.current,
-      cards: docRef.current.cards.filter((card) => card.projectId !== selectedProjectId),
+  const handleAddNote = () => {
+    const existing = docRef.current.notes ?? [];
+    if (existing.length >= CANVAS_DOC_MAX_NOTES) return;
+    const offset = (existing.length % 5) * 32;
+    const pos = clampCanvasPosition(340 + offset, -240 + offset, currentBounds);
+    const note: CanvasNoteItem = {
+      id: makeItemId('note'),
+      text: 'Catatan singkat studio atau cerita balik layar karya.',
+      x: pos.x,
+      y: pos.y,
+      rotate: -3,
+      tone: 'yellow',
+      attachment: 'tape',
+      width: 220,
+    };
+    commitDoc({ ...docRef.current, notes: [...existing, note] });
+    setSelection({ kind: 'note', id: note.id });
+  };
+
+  const handleNoteChange = (noteId: string, patch: Partial<CanvasNoteItem>, commit: boolean) => {
+    const previous = docRef.current;
+    const bounds = getCanvasWorldBounds(previous.boardSize);
+    const nextNotes = (previous.notes ?? []).map((note) => {
+      if (note.id !== noteId) return note;
+      const merged = { ...note, ...patch };
+      const pos = clampCanvasPosition(merged.x, merged.y, bounds);
+      return { ...merged, x: pos.x, y: pos.y };
     });
-    setSelectedProjectId(null);
+    commitOrReplace({ ...previous, notes: nextNotes }, commit);
+  };
+
+  const handleAddZone = () => {
+    const existing = docRef.current.zones ?? [];
+    if (existing.length >= CANVAS_DOC_MAX_ZONES) return;
+    const offset = (existing.length % 4) * 48;
+    const pos = clampCanvasPosition(-520 + offset, -460 + offset, currentBounds);
+    const zone: CanvasZoneItem = {
+      id: makeItemId('zone'),
+      title: 'BRANDING',
+      subtitle: 'KARYA PILIHAN',
+      x: pos.x,
+      y: pos.y,
+      rotate: 0,
+      size: 'md',
+    };
+    commitDoc({ ...docRef.current, zones: [...existing, zone] });
+    setSelection({ kind: 'zone', id: zone.id });
+  };
+
+  const handleZoneChange = (zoneId: string, patch: Partial<CanvasZoneItem>, commit: boolean) => {
+    const previous = docRef.current;
+    const bounds = getCanvasWorldBounds(previous.boardSize);
+    const nextZones = (previous.zones ?? []).map((zone) => {
+      if (zone.id !== zoneId) return zone;
+      const merged = { ...zone, ...patch };
+      const pos = clampCanvasPosition(merged.x, merged.y, bounds);
+      return { ...merged, x: pos.x, y: pos.y };
+    });
+    commitOrReplace({ ...previous, zones: nextZones }, commit);
+  };
+
+  const handleAddPhoto = () => {
+    const existing = docRef.current.photos ?? [];
+    if (existing.length >= CANVAS_DOC_MAX_PHOTOS) return;
+    const offset = (existing.length % 5) * 36;
+    const pos = clampCanvasPosition(-420 + offset, 260 + offset, currentBounds);
+    const photo: CanvasPhotoItem = {
+      id: makeItemId('photo'),
+      mediaUrl: '',
+      caption: 'Behind the scenes',
+      x: pos.x,
+      y: pos.y,
+      rotate: 4,
+      attachment: 'tape',
+      size: 'md',
+    };
+    commitDoc({ ...docRef.current, photos: [...existing, photo] });
+    setSelection({ kind: 'photo', id: photo.id });
+  };
+
+  const handlePhotoChange = (photoId: string, patch: Partial<CanvasPhotoItem>, commit: boolean) => {
+    const previous = docRef.current;
+    const bounds = getCanvasWorldBounds(previous.boardSize);
+    const nextPhotos = (previous.photos ?? []).map((photo) => {
+      if (photo.id !== photoId) return photo;
+      const merged = { ...photo, ...patch };
+      const pos = clampCanvasPosition(merged.x, merged.y, bounds);
+      return { ...merged, x: pos.x, y: pos.y };
+    });
+    commitOrReplace({ ...previous, photos: nextPhotos }, commit);
+  };
+
+  const handleAddArrow = (from?: { x: number; y: number }) => {
+    const existing = docRef.current.arrows ?? [];
+    if (existing.length >= CANVAS_DOC_MAX_ARROWS) return;
+    const firstCard = docRef.current.cards[0];
+    const start = clampCanvasPosition(from?.x ?? 220, from?.y ?? -160, currentBounds);
+    const end = clampCanvasPosition(
+      firstCard ? firstCard.x : start.x + 220,
+      firstCard ? firstCard.y - 110 : start.y + 120,
+      currentBounds
+    );
+    const arrow: CanvasArrowItem = {
+      id: makeItemId('arrow'),
+      fromX: start.x,
+      fromY: start.y,
+      toX: end.x,
+      toY: end.y,
+      label: '',
+      curved: true,
+    };
+    commitDoc({ ...docRef.current, arrows: [...existing, arrow] });
+    setSelection({ kind: 'arrow', id: arrow.id });
+  };
+
+  const handleArrowChange = (arrowId: string, patch: Partial<CanvasArrowItem>, commit: boolean) => {
+    const previous = docRef.current;
+    const bounds = getCanvasWorldBounds(previous.boardSize);
+    const nextArrows = (previous.arrows ?? []).map((arrow) => {
+      if (arrow.id !== arrowId) return arrow;
+      const merged = { ...arrow, ...patch };
+      const from = clampCanvasPosition(merged.fromX, merged.fromY, bounds);
+      const to = clampCanvasPosition(merged.toX, merged.toY, bounds);
+      return { ...merged, fromX: from.x, fromY: from.y, toX: to.x, toY: to.y };
+    });
+    commitOrReplace({ ...previous, arrows: nextArrows }, commit);
+  };
+
+  const handleAutoArrange = (mode: 'scatter' | 'grid') => {
+    const cards = docRef.current.cards;
+    if (cards.length === 0) return;
+    const bounds = getCanvasWorldBounds(docRef.current.boardSize);
+    const placements =
+      mode === 'grid'
+        ? createGridLayout(cards.length, bounds)
+        : createScatteredLayout(cards.length, Math.floor(Date.now() % 1000) + 1, bounds);
+    const arranged = cards.map((card, idx) => {
+      const slot = placements[idx % placements.length];
+      return {
+        ...card,
+        x: slot.offsetX,
+        y: slot.offsetY,
+        rotate: slot.rotate,
+      };
+    });
+    commitDoc({ ...docRef.current, cards: arranged });
+  };
+
+  const handleRemoveSelected = () => {
+    if (!selection) return;
+    if (selection.kind === 'card') {
+      commitDoc({
+        ...docRef.current,
+        cards: docRef.current.cards.filter((card) => card.projectId !== selection.id),
+      });
+    } else if (selection.kind === 'note') {
+      commitDoc({
+        ...docRef.current,
+        notes: (docRef.current.notes ?? []).filter((n) => n.id !== selection.id),
+      });
+    } else if (selection.kind === 'zone') {
+      commitDoc({
+        ...docRef.current,
+        zones: (docRef.current.zones ?? []).filter((z) => z.id !== selection.id),
+      });
+    } else if (selection.kind === 'photo') {
+      commitDoc({
+        ...docRef.current,
+        photos: (docRef.current.photos ?? []).filter((p) => p.id !== selection.id),
+      });
+    } else if (selection.kind === 'arrow') {
+      commitDoc({
+        ...docRef.current,
+        arrows: (docRef.current.arrows ?? []).filter((a) => a.id !== selection.id),
+      });
+    }
+    setSelection(null);
   };
 
   const handleCleanupOrphans = () => {
@@ -288,7 +489,7 @@ export default function CanvasEditor() {
       cards: cleanedCards,
     });
     if (selectedProjectId && !projectMap[selectedProjectId]) {
-      setSelectedProjectId(null);
+      setSelection(null);
     }
   };
 
@@ -345,9 +546,6 @@ export default function CanvasEditor() {
   };
 
   const handleReset = async (target: 'published' | 'scaffold' | 'legacy') => {
-    if (resetMenuRef.current) {
-      resetMenuRef.current.open = false;
-    }
     const label =
       target === 'published'
         ? 'muat ulang dari published'
@@ -379,7 +577,7 @@ export default function CanvasEditor() {
         return;
       }
       applyState(data.state as InfiniteCanvasState);
-      setSelectedProjectId(null);
+      setSelection(null);
       setBanner({ tone: 'info', message: 'Draft berhasil direset.' });
     } catch {
       setBanner({ tone: 'error', message: 'Koneksi terputus saat reset.' });
@@ -443,38 +641,26 @@ export default function CanvasEditor() {
       <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-neutral-200 bg-white px-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className="text-sm font-semibold text-neutral-900">Canvas</span>
-          <div
-            role="group"
-            aria-label="Mode builder canvas"
-            className="flex items-center rounded-md bg-neutral-100 p-0.5"
-          >
-            <button
-              type="button"
-              aria-pressed={activeTab === 'canvas'}
-              onClick={() => setActiveTab('canvas')}
-              className={`rounded px-2.5 py-1 text-xs font-medium ${
-                activeTab === 'canvas'
-                  ? 'bg-white text-neutral-900 shadow-sm'
-                  : 'text-neutral-600 hover:text-neutral-900'
-              }`}
-            >
-              Kanvas
-            </button>
-            <button
-              type="button"
-              aria-pressed={activeTab === 'content'}
-              onClick={() => setActiveTab('content')}
-              className={`rounded px-2.5 py-1 text-xs font-medium ${
-                activeTab === 'content'
-                  ? 'bg-white text-neutral-900 shadow-sm'
-                  : 'text-neutral-600 hover:text-neutral-900'
-              }`}
-            >
-              Konten
-            </button>
-          </div>
+          <SlidingSegmented
+            ariaLabel="Mode builder canvas"
+            value={activeTab}
+            onChange={setActiveTab}
+            options={[
+              { value: 'canvas', label: 'Kanvas' },
+              { value: 'content', label: 'Konten' },
+            ]}
+          />
           {activeTab === 'canvas' && (
             <>
+              <SlidingSegmented
+                ariaLabel="Tampilan perangkat canvas"
+                value={viewportMode}
+                onChange={setViewportMode}
+                options={[
+                  { value: 'desktop', label: 'Desktop' },
+                  { value: 'mobile', label: 'HP' },
+                ]}
+              />
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
                   publishedDoc
@@ -554,35 +740,30 @@ export default function CanvasEditor() {
                 <Eye className="h-3.5 w-3.5" /> Pratinjau
               </button>
 
-              <details ref={resetMenuRef} className="relative">
-                <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md border border-neutral-200 px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50">
-                  <RefreshCw className="h-3.5 w-3.5" /> Reset
-                </summary>
-                <div className="absolute right-0 z-30 mt-1 w-52 rounded-lg border border-neutral-200 bg-white py-1 shadow-lg">
-                  <button
-                    type="button"
-                    onClick={() => handleReset('published')}
-                    disabled={!publishedDoc}
-                    className="block w-full px-3 py-2 text-left text-xs text-neutral-700 hover:bg-neutral-50 disabled:opacity-40"
-                  >
-                    Muat dari published
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleReset('legacy')}
-                    className="block w-full px-3 py-2 text-left text-xs text-neutral-700 hover:bg-neutral-50"
-                  >
-                    Impor pengaturan lama
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleReset('scaffold')}
-                    className="block w-full px-3 py-2 text-left text-xs text-neutral-700 hover:bg-neutral-50"
-                  >
-                    Scaffold baru
-                  </button>
-                </div>
-              </details>
+              <SmoothActionMenu
+                ariaLabel="Reset"
+                triggerLabel="Reset"
+                icon={<RefreshCw className="h-3.5 w-3.5" />}
+                triggerClassName="flex min-h-0 items-center gap-1.5 rounded-md border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:border-[#0D0D10] hover:text-[#0D0D10]"
+                items={[
+                  {
+                    id: 'published',
+                    label: 'Muat dari published',
+                    disabled: !publishedDoc,
+                    onSelect: () => void handleReset('published'),
+                  },
+                  {
+                    id: 'legacy',
+                    label: 'Impor pengaturan lama',
+                    onSelect: () => void handleReset('legacy'),
+                  },
+                  {
+                    id: 'scaffold',
+                    label: 'Scaffold baru',
+                    onSelect: () => void handleReset('scaffold'),
+                  },
+                ]}
+              />
 
               <button
                 type="button"
@@ -638,33 +819,78 @@ export default function CanvasEditor() {
             doc={doc}
             projects={projectMap}
             projectsLoading={projectsLoading}
-            selectedProjectId={selectedProjectId}
-            onSelect={setSelectedProjectId}
-            onAdd={() => setPickerOpen(true)}
+            selection={selection}
+            onSelect={setSelection}
+            onAddCard={() => setPickerOpen(true)}
+            onAddNote={handleAddNote}
+            onAddZone={handleAddZone}
+            onAddPhoto={handleAddPhoto}
+            onAddArrow={() => handleAddArrow()}
             onCleanupOrphans={handleCleanupOrphans}
           />
 
-          <EditorStage
-            doc={doc}
-            projects={projectMap}
-            projectsLoading={projectsLoading}
-            centerpiece={centerpiece}
-            selectedProjectId={selectedProjectId}
-            zoom={zoom}
-            onSelect={setSelectedProjectId}
-            onDragStart={handleDragStart}
-            onChangeCard={handleCardChange}
-          />
+          {viewportMode === 'desktop' ? (
+            <EditorStage
+              doc={doc}
+              projects={projectMap}
+              projectsLoading={projectsLoading}
+              centerpiece={centerpiece}
+              selection={selection}
+              zoom={zoom}
+              onSelect={setSelection}
+              onChangeZoom={setZoom}
+              onDragStart={handleDragStart}
+              onChangeCard={handleCardChange}
+              onChangeNote={handleNoteChange}
+              onChangeZone={handleZoneChange}
+              onChangePhoto={handlePhotoChange}
+              onChangeArrow={handleArrowChange}
+            />
+          ) : (
+            <div
+              data-canvas-mobile-preview
+              className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-[#ededeb] p-6"
+            >
+              <div className="flex h-[680px] w-[390px] max-w-full flex-col overflow-hidden rounded-[28px] border-2 border-[#0D0D10] bg-white">
+                <div className="flex h-10 shrink-0 items-center justify-between border-b border-black/10 bg-[#F8F8F6] px-5 text-[11px] font-semibold text-[#0D0D10]">
+                  <span>Pratinjau HP · 390px</span>
+                  <span className="font-mono text-[10px] text-[#64646E]">
+                    {doc.cards.length} karya
+                  </span>
+                </div>
+                <EditorStage
+                  doc={doc}
+                  projects={projectMap}
+                  projectsLoading={projectsLoading}
+                  centerpiece={centerpiece}
+                  selection={null}
+                  zoom={0.26}
+                  readOnly
+                  onSelect={() => undefined}
+                />
+              </div>
+            </div>
+          )}
 
           <Inspector
             doc={doc}
+            selection={selection}
             selectedCard={selectedCard}
             selectedProject={selectedProject}
+            projects={projects}
+            aboutData={aboutData ?? undefined}
+            csrfToken={getWritableCsrfToken(csrfToken)}
             projectsLoading={projectsLoading}
             onUpdateCard={handleUpdateCard}
+            onUpdateNote={handleNoteChange}
+            onUpdateZone={handleZoneChange}
+            onUpdatePhoto={handlePhotoChange}
+            onUpdateArrow={handleArrowChange}
             onUpdateDoc={handleUpdateDoc}
-            onRemoveCard={handleRemoveCard}
+            onRemoveSelected={handleRemoveSelected}
             onMoveLayer={handleMoveLayer}
+            onAutoArrange={handleAutoArrange}
+            onAddArrowFromNote={(note) => handleAddArrow({ x: note.x, y: note.y })}
             onEditProject={() => {
               if (selectedProjectId) setEditingProjectId(selectedProjectId);
             }}

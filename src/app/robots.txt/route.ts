@@ -8,6 +8,8 @@ export async function GET() {
   const body = [
     'User-agent: *',
     'Allow: /',
+    'Disallow: /workspace',
+    'Disallow: /workspace/*',
     'Disallow: /admin',
     'Disallow: /admin/*',
     'Disallow: /api',
@@ -17,6 +19,8 @@ export async function GET() {
     '',
     'User-agent: Googlebot',
     'Allow: /',
+    'Disallow: /workspace',
+    'Disallow: /workspace/*',
     'Disallow: /admin',
     'Disallow: /admin/*',
     'Disallow: /api',

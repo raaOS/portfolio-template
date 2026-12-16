@@ -98,7 +98,7 @@ export default class DesktopErrorBoundary extends Component<Props, State> {
                     <p className="mb-2 font-bold text-yellow-100">Confirm Safe Mode Reset</p>
                     <p className="mb-4 text-sm text-yellow-50/90">
                       {isAdmin
-                        ? 'Admin buffer (window positions, icon layout, dock config) akan dihapus dari browser ini. Posisi yang sudah di-flush ke server tetap aman.'
+                        ? 'Workspace buffer (window positions, icon layout, dock config) akan dihapus dari browser ini. Posisi yang sudah di-flush ke server tetap aman.'
                         : 'Local desktop state akan dihapus. Lanjutkan?'}
                     </p>
                     <div className="flex gap-3">

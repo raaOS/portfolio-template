@@ -14,6 +14,7 @@ const RESERVED_TOP_LEVEL_SEGMENTS = new Set([
   'sitemap.xml',
   'sw.js',
   'templates',
+  'workspace',
 ]);
 
 function cleanPathname(pathname: string | null | undefined) {

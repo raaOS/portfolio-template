@@ -6,6 +6,8 @@ import {
   type MagazineBlock,
 } from '@/types/magazine';
 import {
+  boxesIntersect,
+  computeDistanceGuides,
   computeResizeBox,
   computeSnapPosition,
   EDITOR_MIN_BLOCK_SIZE,
@@ -94,5 +96,24 @@ describe('magazine-editor/snapGuides', () => {
     expect(bounded.box.x).toBe(0);
     expect(bounded.box.y).toBe(0);
     expect(bounded.box.x + bounded.box.w).toBeLessThanOrEqual(MAGAZINE_PAGE_WIDTH);
+  });
+
+  it('computeDistanceGuides menghitung jarak Alt+Hover antar-blok & ke tepi halaman serta boxesIntersect akurat', () => {
+    const a = { x: 100, y: 120, w: 150, h: 80 };
+    const b = { x: 290, y: 260, w: 120, h: 90 };
+
+    const between = computeDistanceGuides(a, b);
+    expect(between).toEqual([
+      expect.objectContaining({ axis: 'x', from: 250, to: 290, distance: 40 }),
+      expect.objectContaining({ axis: 'y', from: 200, to: 260, distance: 60 }),
+    ]);
+
+    const toPage = computeDistanceGuides(a, 'page');
+    expect(toPage).toHaveLength(4);
+    expect(toPage.find((g) => g.axis === 'x' && g.from === 0)?.distance).toBe(100);
+    expect(toPage.find((g) => g.axis === 'y' && g.from === 0)?.distance).toBe(120);
+
+    expect(boxesIntersect(a, { x: 200, y: 150, w: 40, h: 40 })).toBe(true);
+    expect(boxesIntersect(a, b)).toBe(false);
   });
 });

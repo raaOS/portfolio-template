@@ -118,7 +118,7 @@ export async function checkCustomerAuth(request: NextRequest) {
         };
       }
 
-      const loginUrl = new URL('/admin/login', request.url);
+      const loginUrl = new URL('/workspace/login', request.url);
       loginUrl.searchParams.set('redirect', pathname);
       return { authenticated: false, response: NextResponse.redirect(loginUrl) };
     }

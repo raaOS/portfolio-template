@@ -198,4 +198,86 @@ describe('magazine/schema', () => {
     expect(projectCheck.ok).toBe(false);
     expect(projectCheck.issues.some((issue) => issue.includes('project'))).toBe(true);
   });
+
+  it('menerima properti Framer baru (effect, hover, page/copy-email action, stack, theme fonts, master) dan membersihkan stack yatim', () => {
+    const doc = validDoc({
+      master: {
+        enabled: true,
+        headerText: 'STUDIO UJI — 2026',
+        footerText: 'PORTOFOLIO',
+        showPageNumbers: true,
+      },
+    });
+    doc.theme.presetId = 'minimal-brutalism';
+    doc.theme.headingFont = '"Helvetica Neue", Arial, sans-serif';
+    doc.theme.bodyFont = 'system-ui, -apple-system, sans-serif';
+
+    doc.pages[1].stacks = [
+      { id: 'stk-valid', direction: 'vertical', gap: 20, align: 'start' },
+      { id: 'stk-orphan', direction: 'horizontal', gap: 12 },
+    ];
+    doc.pages[1].blocks.push(
+      {
+        id: 'b-stk-1',
+        type: 'heading',
+        x: 68,
+        y: 100,
+        w: 400,
+        h: 80,
+        z: 10,
+        style: {},
+        content: { text: 'Judul Stack' },
+        effect: { type: 'slide-up', delayMs: 150 },
+        hover: 'lift',
+        action: { kind: 'page', value: 4 },
+        stackId: 'stk-valid',
+      },
+      {
+        id: 'b-stk-2',
+        type: 'text',
+        x: 68,
+        y: 200,
+        w: 400,
+        h: 80,
+        z: 20,
+        style: {},
+        content: { text: 'Isi Stack' },
+        effect: { type: 'fade', delayMs: 300 },
+        hover: 'accent',
+        action: { kind: 'copy-email', value: 'halo@studio.id' },
+        stackId: 'stk-valid',
+      },
+      {
+        id: 'b-single-orphan',
+        type: 'shape',
+        x: 68,
+        y: 340,
+        w: 100,
+        h: 100,
+        z: 30,
+        style: {},
+        content: {},
+        stackId: 'stk-orphan',
+      }
+    );
+
+    const parsed = safeParseMagazineDoc(doc);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    expect(parsed.doc.master?.headerText).toBe('STUDIO UJI — 2026');
+    expect(parsed.doc.pages[1].stacks).toHaveLength(1);
+    expect(parsed.doc.pages[1].stacks?.[0].id).toBe('stk-valid');
+    const orphanBlock = parsed.doc.pages[1].blocks.find((b) => b.id === 'b-single-orphan');
+    expect(orphanBlock?.stackId).toBeUndefined();
+
+    // Tolak delayMs > 2000 dan target page > 24
+    const badDelay = structuredClone(doc);
+    badDelay.pages[1].blocks[0].effect = { type: 'pop', delayMs: 5000 };
+    expect(safeParseMagazineDoc(badDelay).ok).toBe(false);
+
+    const badPageJump = structuredClone(doc);
+    badPageJump.pages[1].blocks[0].action = { kind: 'page', value: 99 };
+    expect(safeParseMagazineDoc(badPageJump).ok).toBe(false);
+  });
 });

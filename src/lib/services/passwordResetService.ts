@@ -206,11 +206,11 @@ async function sendPasswordResetEmail(to: string, resetUrl: string): Promise<boo
       body: JSON.stringify({
         from,
         to,
-        subject: 'Atur Ulang Password Admin',
+        subject: 'Atur Ulang Password Workspace',
         text: [
           'Halo,',
           '',
-          'Anda meminta tautan untuk mengatur ulang password admin.',
+          'Anda meminta tautan untuk mengatur ulang password Workspace.',
           'Buka tautan di bawah untuk membuat password baru:',
           '',
           resetUrl,
@@ -252,7 +252,7 @@ export async function requestPasswordReset(
   const token = await storeResetToken(user.id);
   if (!token) return { emailSent: false }; // gagal simpan → jangan kirim tautan mati
 
-  const resetUrl = `${getPublicBaseUrl()}/admin/reset-password?token=${encodeURIComponent(token)}`;
+  const resetUrl = `${getPublicBaseUrl()}/workspace/reset-password?token=${encodeURIComponent(token)}`;
   const emailSent = await sendPasswordResetEmail(email, resetUrl);
   return { emailSent };
 }

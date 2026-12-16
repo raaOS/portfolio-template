@@ -120,7 +120,59 @@
 
 @media (prefers-reduced-motion: reduce) {
   .leafthrough-demo *, .leafthrough-demo *::before, .leafthrough-demo *::after,
-  .leafthrough-site *, .leafthrough-site *::before, .leafthrough-site *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+  .leafthrough-site *, .leafthrough-site *::before, .leafthrough-site *::after,
+  .lt-effect { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-delay: 0ms !important; }
+}
+
+@keyframes ltAppearFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes ltAppearSlideUp {
+  from { opacity: 0; transform: translate3d(0, 18px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes ltAppearPop {
+  from { opacity: 0; transform: scale3d(0.92, 0.92, 1); }
+  to { opacity: 1; transform: scale3d(1, 1, 1); }
+}
+
+.lt-effect {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+}
+
+.lt-effect--fade { animation-name: ltAppearFade; }
+.lt-effect--slide-up { animation-name: ltAppearSlideUp; }
+.lt-effect--pop { animation-name: ltAppearPop; }
+
+.lt-block--interactive {
+  cursor: pointer;
+}
+
+.lt-block--interactive:focus-visible {
+  outline: 2px solid #1E45FB;
+  outline-offset: 2px;
+}
+
+.lt-hover {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), outline-color 180ms ease, background-color 180ms ease;
+  outline: 1.5px solid transparent;
+}
+
+.lt-hover--zoom:hover {
+  transform: scale3d(1.025, 1.025, 1);
+}
+
+.lt-hover--lift:hover {
+  transform: translate3d(0, -3px, 0);
+}
+
+.lt-hover--accent:hover {
+  outline-color: #1E45FB;
 }
 
 /* ==========================================================================
@@ -390,15 +442,45 @@
 
 .leafthrough-hotspot-passive {
   position: absolute;
-  border: 1px solid transparent;
-  border-radius: 3px;
+  border: 1.5px solid transparent;
+  border-radius: 4px;
   pointer-events: none;
-  transition: border-color .16s ease, box-shadow .16s ease;
+  transition: border-color .16s ease, transform .18s cubic-bezier(0.22, 1, 0.36, 1), background-color .16s ease;
 }
 
 .leafthrough-hotspot-passive.is-hovered {
-  border-color: rgb(122 104 67 / 55%);
-  box-shadow: 0 0 0 3px rgb(255 253 248 / 38%);
+  border-color: rgb(122 104 67 / 65%);
+}
+
+.leafthrough-hotspot-passive.is-hovered.is-hover-zoom {
+  transform: scale3d(1.02, 1.02, 1);
+  border-color: rgb(30 69 251 / 55%);
+}
+
+.leafthrough-hotspot-passive.is-hovered.is-hover-lift {
+  transform: translate3d(0, -3px, 0);
+  border-color: rgb(13 13 16 / 55%);
+}
+
+.leafthrough-hotspot-passive.is-hovered.is-hover-accent {
+  border-color: #1E45FB;
+  background-color: rgb(30 69 251 / 7%);
+}
+
+.leafthrough-copy-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  z-index: 2300;
+  transform: translateX(-50%);
+  border: 1.5px solid #0D0D10;
+  border-radius: 999px;
+  padding: 8px 16px;
+  background: #CDF22B;
+  color: #0D0D10;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .leafthrough-hotspot-card {

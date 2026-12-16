@@ -28,6 +28,7 @@ import {
   localizeText,
   localizeWorkflowSteps,
 } from '@/lib/i18n/contentLocalization';
+import { isVideoSource } from '@/lib/mediaPreview';
 import type { AboutData, SoftSkillItem } from '@/types/about';
 import type { HardSkill } from '@/types/hardSkill';
 import type { WorkExperience } from '@/types/experience';
@@ -156,22 +157,25 @@ export function CanvasLeftDrawer({
   };
 
   // Derive profile display info
-  const profileName = site?.title || about?.hero?.title || 'Portfolio';
+  const profileName = about?.hero?.name?.trim() || site?.title || about?.hero?.title || 'Portfolio';
   const profileRole =
-    about?.hero?.title && about.hero.title !== profileName
+    about?.hero?.role?.trim() ||
+    (about?.hero?.title && about.hero.title !== profileName
       ? about.hero.title
-      : about?.professional?.motto?.badge || (locale === 'en' ? 'Creative Professional' : 'Profesional Kreatif');
+      : about?.professional?.motto?.badge || (locale === 'en' ? 'Creative Professional' : 'Profesional Kreatif'));
   const profileBio =
     about?.professional?.bio?.content ||
     about?.professional?.motto?.quote ||
     '';
   const avatarUrl =
-    site?.avatarUrl ||
-    (about?.hero?.backgroundTrail?.[0]
-      ? typeof about.hero.backgroundTrail[0] === 'string'
-        ? about.hero.backgroundTrail[0]
-        : about.hero.backgroundTrail[0].src
-      : undefined);
+    about?.hero?.avatarUrl !== undefined
+      ? about.hero.avatarUrl.trim() || undefined
+      : site?.avatarUrl ||
+        (about?.hero?.backgroundTrail?.[0]
+          ? typeof about.hero.backgroundTrail[0] === 'string'
+            ? about.hero.backgroundTrail[0]
+            : about.hero.backgroundTrail[0].src
+          : undefined);
   const isAvailable = about?.hero?.availability?.status !== 'booked';
   const availabilityText =
     about?.hero?.availability?.text ||
@@ -360,12 +364,26 @@ export function CanvasLeftDrawer({
                   <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 p-5 rounded-2xl bg-neutral-50 dark:bg-neutral-800/50 border border-neutral-200 dark:border-neutral-700/60">
                     {avatarUrl && failedAvatarUrl !== avatarUrl ? (
                       <div className="relative w-20 h-20 rounded-2xl overflow-hidden border border-neutral-200 dark:border-neutral-700 shrink-0">
-                        <img
-                          src={avatarUrl}
-                          alt={profileName}
-                          className="w-full h-full object-cover"
-                          onError={() => setFailedAvatarUrl(avatarUrl)}
-                        />
+                        {isVideoSource(avatarUrl) ? (
+                          <video
+                            key={avatarUrl}
+                            src={avatarUrl}
+                            muted
+                            loop
+                            playsInline
+                            autoPlay
+                            aria-label={profileName}
+                            className="w-full h-full object-cover"
+                            onError={() => setFailedAvatarUrl(avatarUrl)}
+                          />
+                        ) : (
+                          <img
+                            src={avatarUrl}
+                            alt={profileName}
+                            className="w-full h-full object-cover"
+                            onError={() => setFailedAvatarUrl(avatarUrl)}
+                          />
+                        )}
                       </div>
                     ) : (
                       <div className="w-20 h-20 rounded-2xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center text-2xl font-bold shrink-0">

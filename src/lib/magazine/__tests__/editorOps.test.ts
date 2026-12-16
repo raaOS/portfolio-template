@@ -2,15 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { MAGAZINE_MAX_PAGES, MAGAZINE_MIN_PAGES } from '@/types/magazine';
 import {
   addBlockToPage,
+  alignBlocksOnPage,
+  applyThemePresetToDoc,
+  createStackFromBlocks,
   deleteBlockFromPage,
   deletePage,
+  distributeBlocksOnPage,
   duplicateBlockOnPage,
   duplicatePage,
   insertSinglePage,
   insertSpreadPages,
+  moveBlocksOnPage,
   reorderBlockLayer,
   reorderPage,
   tidyOddPages,
+  ungroupStackOnPage,
+  updateBlockOnPage,
+  updateStackOnPage,
 } from '../editorOps';
 import { createScaffoldDoc } from '../scaffold';
 
@@ -91,5 +99,73 @@ describe('magazine/editorOps', () => {
 
     const deleted = deleteBlockFromPage(dupBlock.doc, pageId, dupBlock.blockId!);
     expect(deleted.pages[1].blocks).toHaveLength(3);
+  });
+
+  it('Stack (Auto-Layout): mengelompokkan blok, menggeser saudara saat teks memanjang, update gap, dan ungroup', () => {
+    let doc = createScaffoldDoc({ siteName: 'StackTest' });
+    const pageId = doc.pages[1].id;
+    doc.pages[1].blocks = [];
+
+    const b1 = addBlockToPage(doc, pageId, 'heading');
+    const b2 = addBlockToPage(b1.doc, pageId, 'text');
+    doc = b2.doc;
+
+    const stacked = createStackFromBlocks(doc, pageId, [b1.blockId!, b2.blockId!], 'vertical', 20);
+    expect(stacked.stackId).toBeTruthy();
+    doc = stacked.doc;
+
+    const firstBefore = doc.pages[1].blocks.find((b) => b.id === b1.blockId)!;
+    const secondBefore = doc.pages[1].blocks.find((b) => b.id === b2.blockId)!;
+    expect(secondBefore.y).toBe(firstBefore.y + firstBefore.h + 20);
+
+    // Tambah banyak baris teks pada blok pertama -> blok kedua otomatis turun tanpa tumpang tindih
+    doc = updateBlockOnPage(doc, pageId, b1.blockId!, (prev) => ({
+      ...prev,
+      content: { text: 'Baris 1\nBaris 2\nBaris 3\nBaris 4\nBaris 5' },
+    }));
+    const firstAfter = doc.pages[1].blocks.find((b) => b.id === b1.blockId)!;
+    const secondAfter = doc.pages[1].blocks.find((b) => b.id === b2.blockId)!;
+    expect(firstAfter.h).toBeGreaterThan(firstBefore.h);
+    expect(secondAfter.y).toBe(firstAfter.y + firstAfter.h + 20);
+
+    // Ubah gap menjadi 40px
+    doc = updateStackOnPage(doc, pageId, stacked.stackId!, { gap: 40 });
+    const secondGap40 = doc.pages[1].blocks.find((b) => b.id === b2.blockId)!;
+    expect(secondGap40.y).toBe(firstAfter.y + firstAfter.h + 40);
+
+    // Ungroup melepas stackId tapi menjaga posisi terakhir
+    doc = ungroupStackOnPage(doc, pageId, stacked.stackId!);
+    expect(doc.pages[1].stacks).toBeUndefined();
+    const ungroupedSecond = doc.pages[1].blocks.find((b) => b.id === b2.blockId)!;
+    expect(ungroupedSecond.stackId).toBeUndefined();
+    expect(ungroupedSecond.y).toBe(secondGap40.y);
+  });
+
+  it('Multi-select Align, Distribute, Multi-Move, dan Preset Tema Global 1 Klik', () => {
+    const doc = createScaffoldDoc({ siteName: 'MultiTest' });
+    const pageId = doc.pages[1].id;
+    doc.pages[1].blocks = [
+      { id: 'a', type: 'shape', x: 50, y: 100, w: 60, h: 60, z: 10, style: {}, content: {} },
+      { id: 'b', type: 'shape', x: 200, y: 240, w: 60, h: 60, z: 20, style: {}, content: {} },
+      { id: 'c', type: 'shape', x: 410, y: 380, w: 60, h: 60, z: 30, style: {}, content: {} },
+    ];
+
+    const alignedLeft = alignBlocksOnPage(doc, pageId, ['a', 'b', 'c'], 'left');
+    expect(alignedLeft.pages[1].blocks.map((b) => b.x)).toEqual([50, 50, 50]);
+
+    const distributedX = distributeBlocksOnPage(doc, pageId, ['a', 'b', 'c'], 'horizontal');
+    const xs = distributedX.pages[1].blocks.map((b) => b.x);
+    expect(xs[1] - (xs[0] + 60)).toBe(xs[2] - (xs[1] + 60));
+
+    const moved = moveBlocksOnPage(alignedLeft, pageId, ['a', 'b'], 25, -10);
+    expect(moved.pages[1].blocks[0]).toMatchObject({ x: 75, y: 90 });
+    expect(moved.pages[1].blocks[1]).toMatchObject({ x: 75, y: 230 });
+
+    const themed = applyThemePresetToDoc(doc, 'minimal-brutalism');
+    expect(themed.theme.presetId).toBe('minimal-brutalism');
+    expect(themed.theme.ink).toBe('#0D0D10');
+    expect(themed.theme.paper).toBe('#FFFFFF');
+    expect(themed.theme.accent).toBe('#1E45FB');
+    expect(themed.pages[0].blocks[0].style.color).toBe('#0D0D10');
   });
 });

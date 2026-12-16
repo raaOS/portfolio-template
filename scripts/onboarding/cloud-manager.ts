@@ -535,7 +535,7 @@ async function handleOnboard() {
   const subdomain = await resolveWorkersSubdomain(accountId, apiToken);
   const defaultWebsiteUrl = `https://${clientSlug}.${subdomain ? `${subdomain}.` : ''}workers.dev`;
   let websiteUrl = existingArchive?.env.WEBSITE_URL || defaultWebsiteUrl;
-  let adminUrl = existingArchive?.env.ADMIN_URL || `${websiteUrl}/admin`;
+  let adminUrl = existingArchive?.env.ADMIN_URL || `${websiteUrl}/workspace`;
 
   // Secret milik klien — tidak pernah memakai nilai dari .env.local owner.
   // Re-provision: pakai ulang secret lama supaya sesi admin yang sedang login tidak keluar.
@@ -601,9 +601,9 @@ async function handleOnboard() {
     `ALAMAT WEBSITE & LOGIN:`,
     `------------------------------------------------------------------`,
     `• Alamat Website   : ${websiteUrl}`,
-    `• Alamat Admin     : ${adminUrl}`,
+    `• Alamat Workspace : ${adminUrl}`,
     `• Email Login      : ${adminEmail}`,
-    `• Password Admin   : ${adminPassword}`,
+    `• Password         : ${adminPassword}`,
     ``,
     `DATA TEKNIS INFRASTRUKTUR (TERISOLASI 100%):`,
     `------------------------------------------------------------------`,
@@ -620,7 +620,7 @@ async function handleOnboard() {
     `🌐 Website Kamu:`,
     `${websiteUrl}`,
     ``,
-    `🔐 Ruang Admin Pribadi (untuk kelola karya, foto, & profil):`,
+    `🔐 Ruang Workspace Pribadi (untuk kelola karya, foto, & profil):`,
     `${adminUrl}`,
     `Email    : ${adminEmail}`,
     `Password : ${adminPassword}`,
@@ -639,7 +639,7 @@ async function handleOnboard() {
           ``,
         ]
       : []),
-    `Semua foto, video karya, dan kontak bisa kamu tambahkan sendiri dengan sangat mudah di ruang admin. Selamat berkarya dan sukses selalu! 🎉✨`,
+    `Semua foto, video karya, dan kontak bisa kamu tambahkan sendiri dengan sangat mudah di Workspace. Selamat berkarya dan sukses selalu! 🎉✨`,
     `==================================================================`,
   ].join('\n');
   fs.writeFileSync(path.join(dirPath, 'SURAT_SERAH_TERIMA.txt'), handoverDoc, 'utf-8');
@@ -665,7 +665,7 @@ async function handleOnboard() {
 
   // Deploy bisa memperbarui WEBSITE_URL (subdomain workers.dev terbaca).
   websiteUrl = outcome.websiteUrl || websiteUrl;
-  adminUrl = `${websiteUrl}/admin`;
+  adminUrl = `${websiteUrl}/workspace`;
   const deployR2Pending = outcome.r2Pending ?? r2Pending;
   const wizardUrl = deployR2Pending && wizardToken ? `${websiteUrl.replace(/\/+$/, '')}/?onboard=${wizardToken}` : '';
 
@@ -702,12 +702,12 @@ async function handleOnboard() {
     `🌐 Website Kamu:`,
     `${websiteUrl}`,
     ``,
-    `🔐 Ruang Admin Pribadi (untuk kelola karya, foto, & profil):`,
+    `🔐 Ruang Workspace Pribadi (untuk kelola karya, foto, & profil):`,
     `${adminUrl}`,
     `Email    : ${adminEmail}`,
     `Password : (isi dari arsip-klien/${folderName}/SURAT_SERAH_TERIMA.txt)`,
     ``,
-    `Semua foto, video karya, dan kontak bisa kamu tambahkan sendiri dengan sangat mudah di ruang admin. Selamat berkarya dan sukses selalu! 🎉✨`,
+    `Semua foto, video karya, dan kontak bisa kamu tambahkan sendiri dengan sangat mudah di Workspace. Selamat berkarya dan sukses selalu! 🎉✨`,
   ].join('\n');
 
   // Generate GitHub Job Summary Markdown for Mobile Browser

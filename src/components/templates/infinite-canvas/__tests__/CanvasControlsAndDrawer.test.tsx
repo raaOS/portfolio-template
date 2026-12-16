@@ -124,7 +124,7 @@ describe('Infinite Canvas A11y & Security Fixes (T-060, T-061)', () => {
     expect(screen.getByRole('button', { name: /Maksimalkan ukuran/i })).toBeInTheDocument();
   });
 
-  it('T-061: CanvasControls default loginUrl ke /admin/login dan punya aria-label kontrol', () => {
+  it('T-061: CanvasControls default loginUrl ke /workspace/login dan punya aria-label kontrol', () => {
     render(
       <LanguageProvider>
         <CanvasControls onZoomIn={vi.fn()} onZoomOut={vi.fn()} onReset={vi.fn()} zoom={1} />
@@ -132,7 +132,7 @@ describe('Infinite Canvas A11y & Security Fixes (T-060, T-061)', () => {
     );
 
     const loginLink = screen.getByRole('link', { name: 'Portfolio OS' });
-    expect(loginLink).toHaveAttribute('href', '/admin/login');
+    expect(loginLink).toHaveAttribute('href', '/workspace/login');
     expect(screen.getByRole('button', { name: /Reset kamera/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Perkecil kanvas/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Perbesar kanvas/i })).toBeInTheDocument();

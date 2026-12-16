@@ -57,6 +57,8 @@ const mediaUrlSchema = z
     }
   }, 'URL media tidak valid');
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const blockActionSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('project'),
@@ -78,9 +80,31 @@ const blockActionSchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({
     kind: z.literal('email'),
-    value: z.string().max(320).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Email tidak valid'),
+    value: z.string().max(320).regex(EMAIL_PATTERN, 'Email tidak valid'),
+  }),
+  z.strictObject({
+    kind: z.literal('page'),
+    value: finiteNumber.int().min(1).max(MAGAZINE_MAX_PAGES).optional(),
+  }),
+  z.strictObject({
+    kind: z.literal('copy-email'),
+    value: z.string().max(320).regex(EMAIL_PATTERN, 'Email tidak valid'),
   }),
 ]);
+
+const blockEffectSchema = z.strictObject({
+  type: z.enum(['none', 'fade', 'slide-up', 'pop']),
+  delayMs: finiteNumber.min(0).max(2000).optional(),
+});
+
+const blockHoverSchema = z.enum(['none', 'zoom', 'lift', 'accent']);
+
+const stackSchema = z.strictObject({
+  id: z.string().min(1).max(64),
+  direction: z.enum(['vertical', 'horizontal']),
+  gap: finiteNumber.min(0).max(120),
+  align: z.enum(['start', 'center', 'end']).optional(),
+});
 
 const blockStyleSchema = z
   .strictObject({
@@ -131,6 +155,9 @@ const blockSchema = z.strictObject({
   style: blockStyleSchema,
   content: blockContentSchema,
   action: blockActionSchema.optional(),
+  effect: blockEffectSchema.optional(),
+  hover: blockHoverSchema.optional(),
+  stackId: z.string().min(1).max(64).optional(),
 });
 
 const pageBackgroundSchema = z
@@ -167,12 +194,23 @@ const pageSchema = z.strictObject({
   section: z.enum(['about', 'work', 'experience', 'contact']).optional(),
   background: pageBackgroundSchema.optional(),
   blocks: z.array(blockSchema).max(MAGAZINE_MAX_BLOCKS_PER_PAGE),
+  stacks: z.array(stackSchema).max(20).optional(),
 });
 
 const themeSchema = z.strictObject({
   ink: colorSchema,
   paper: colorSchema,
   accent: colorSchema,
+  presetId: z.string().max(64).optional(),
+  headingFont: z.string().max(120).optional(),
+  bodyFont: z.string().max(120).optional(),
+});
+
+const masterSchema = z.strictObject({
+  enabled: z.boolean(),
+  headerText: z.string().max(120).optional(),
+  footerText: z.string().max(120).optional(),
+  showPageNumbers: z.boolean().optional(),
 });
 
 export const magazineDocSchema = z.strictObject({
@@ -180,6 +218,7 @@ export const magazineDocSchema = z.strictObject({
   format: z.literal(MAGAZINE_FORMAT),
   theme: themeSchema,
   pages: z.array(pageSchema).min(MAGAZINE_MIN_PAGES).max(MAGAZINE_MAX_PAGES),
+  master: masterSchema.optional(),
 });
 
 export type MagazineDocInput = z.input<typeof magazineDocSchema>;
@@ -233,9 +272,40 @@ function normalizeBlock(block: MagazineBlock): MagazineBlock {
 }
 
 function normalizePage(page: MagazinePage): MagazinePage {
+  const validStackIds = new Set((page.stacks ?? []).map((s) => s.id));
+  const normalizedBlocks: MagazineBlock[] = page.blocks.map((raw): MagazineBlock => {
+    const block = normalizeBlock(raw);
+    if (block.stackId && !validStackIds.has(block.stackId)) {
+      const { stackId: _unused, ...rest } = block;
+      return rest;
+    }
+    return block;
+  });
+
+  const activeStacks = page.stacks?.filter((stack) => {
+    const count = normalizedBlocks.filter((b) => b.stackId === stack.id).length;
+    return count >= 2;
+  });
+  const keptIds = new Set((activeStacks ?? []).map((s) => s.id));
+  const cleanedBlocks: MagazineBlock[] = normalizedBlocks.map((block): MagazineBlock => {
+    if (block.stackId && !keptIds.has(block.stackId)) {
+      const { stackId: _unused, ...rest } = block;
+      return rest;
+    }
+    return block;
+  });
+
+  const { stacks: _oldStacks, ...pageBase } = page;
+  if (activeStacks && activeStacks.length > 0) {
+    return {
+      ...pageBase,
+      blocks: cleanedBlocks,
+      stacks: activeStacks,
+    };
+  }
   return {
-    ...page,
-    blocks: page.blocks.map(normalizeBlock),
+    ...pageBase,
+    blocks: cleanedBlocks,
   };
 }
 

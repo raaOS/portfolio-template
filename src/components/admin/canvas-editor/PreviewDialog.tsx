@@ -56,7 +56,7 @@ export function PreviewDialog({ open, doc, projects, centerpiece, onClose }: Pre
         doc={doc}
         projects={projects}
         centerpiece={centerpiece}
-        selectedProjectId={null}
+        selection={null}
         zoom={0.45}
         readOnly
         onSelect={() => undefined}

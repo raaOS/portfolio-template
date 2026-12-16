@@ -80,7 +80,7 @@ export function CanvasControls({
   zoom,
   className = 'top-6',
   isAdmin = false,
-  loginUrl = '/admin/login',
+  loginUrl = '/workspace/login',
   gridStyle = 'dots',
   onSetGridStyle,
 }: CanvasControlsProps) {
@@ -196,11 +196,10 @@ export function CanvasControls({
                         onSetGridStyle(id);
                         closeGrid();
                       }}
-                      className={`flex items-center gap-2.5 w-full px-4 py-2 text-xs font-medium transition-colors cursor-pointer ${
-                        gridStyle === id
-                          ? 'text-neutral-900 dark:text-white bg-neutral-100 dark:bg-white/10'
-                          : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-50 dark:hover:bg-white/5'
-                      }`}
+                      className={`flex items-center gap-2.5 w-full px-4 py-2 text-xs font-medium transition-colors cursor-pointer ${gridStyle === id
+                        ? 'text-neutral-900 dark:text-white bg-neutral-100 dark:bg-white/10'
+                        : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-50 dark:hover:bg-white/5'
+                        }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
                       <span className="font-mono text-[11px] font-semibold uppercase">{label}</span>

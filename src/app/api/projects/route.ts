@@ -126,7 +126,7 @@ export async function POST(request: NextRequest) {
     }
 
     await revalidateSiteProjectPaths(siteId, [newProject.slug]);
-    revalidatePath('/admin');
+    revalidatePath('/workspace');
 
     return created(newProject, 'Project created successfully');
   } catch (error) {

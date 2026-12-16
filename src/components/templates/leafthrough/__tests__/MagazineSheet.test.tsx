@@ -181,4 +181,63 @@ describe('MagazineSheet & MagazineDocument', () => {
     const root = container.querySelector('[data-magazine-document]') as HTMLElement;
     expect(root.style.left).toBe('-100000px');
   });
+
+  it('merender Header & Footer Master hanya di halaman inner serta atribut efek appear saat animateEffects aktif', () => {
+    const innerPage: MagazinePage = {
+      id: 'p-inner',
+      role: 'inner',
+      blocks: [
+        {
+          id: 'b-eff',
+          type: 'heading',
+          x: 68,
+          y: 120,
+          w: 400,
+          h: 60,
+          z: 10,
+          style: {},
+          content: { text: 'Judul Muncul' },
+          effect: { type: 'slide-up', delayMs: 250 },
+        },
+      ],
+    };
+
+    const master = {
+      enabled: true,
+      headerText: 'STUDIO RUPA · 2026',
+      footerText: 'ARSIP PILIHAN',
+      showPageNumbers: true,
+    };
+
+    const { container, rerender } = render(
+      <MagazineSheet
+        page={innerPage}
+        pageNumber={2}
+        master={master}
+        animateEffects
+      />
+    );
+
+    expect(container.querySelector('[data-magazine-master-header]')?.textContent).toBe(
+      'STUDIO RUPA · 2026'
+    );
+    expect(container.querySelector('[data-magazine-master-footer]')?.textContent).toContain(
+      'ARSIP PILIHAN'
+    );
+    expect(container.querySelector('[data-magazine-master-footer]')?.textContent).toContain('02');
+    expect(container.querySelector('[data-magazine-effect="slide-up"]')).toBeInTheDocument();
+
+    // Halaman cover tidak boleh menampilkan master header/footer
+    rerender(
+      <MagazineSheet
+        page={{ ...innerPage, role: 'cover' }}
+        pageNumber={1}
+        master={master}
+        animateEffects={false}
+      />
+    );
+    expect(container.querySelector('[data-magazine-master-header]')).toBeNull();
+    expect(container.querySelector('[data-magazine-master-footer]')).toBeNull();
+    expect(container.querySelector('[data-magazine-effect]')).toBeNull();
+  });
 });

@@ -27,7 +27,7 @@ export const TEMPLATES_DATA: TemplateItem[] = [
       'Window manager & draggable apps',
       'Dock bar & Dynamic Island audio',
       'Cloudflare D1 SQL & R2 Storage',
-      'Admin panel mandiri & AI Chatbot',
+      'Workspace mandiri & AI Chatbot',
     ],
     previewUrl: '/preview/os-desktop',
     screenshot: '/landing/os-desktop.webp',

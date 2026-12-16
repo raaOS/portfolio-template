@@ -27,17 +27,17 @@ import React, {
   useRef,
   ReactNode,
 } from 'react';
-import { useStorageUpload } from '@/app/admin/components/file-upload/hooks/useStorageUpload';
+import { useStorageUpload } from '@/app/workspace/components/file-upload/hooks/useStorageUpload';
 import {
   useFFmpeg,
   type VideoCompressionProfile,
-} from '@/app/admin/components/file-upload/hooks/useFFmpeg';
+} from '@/app/workspace/components/file-upload/hooks/useFFmpeg';
 import { useToast } from '@/contexts/ToastContext';
 import { mutate } from 'swr';
 import { useQueryClient } from '@tanstack/react-query';
-import { ADMIN_QUERY_KEYS } from '@/app/admin/lib/adminQueries';
+import { ADMIN_QUERY_KEYS } from '@/app/workspace/lib/adminQueries';
 import { getWritableCsrfToken } from '@/lib/security/client-csrf';
-import { UploadedAsset } from '@/app/admin/components/file-upload/types';
+import { UploadedAsset } from '@/app/workspace/components/file-upload/types';
 import { AboutData } from '@/types/about';
 import { readVideoDimensions } from '@/lib/videoMeta';
 

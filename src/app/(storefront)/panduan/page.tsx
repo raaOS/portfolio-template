@@ -6,7 +6,7 @@ import { isStorefrontDeployment } from '@/lib/storefront';
 export const metadata: Metadata = {
   title: 'Panduan Klien',
   description:
-    'Panduan pemakaian website portfolio untuk klien: login admin, mengisi konten, mengunggah media, mengatur tampilan, dan aturan menjaga resource Cloudflare.',
+    'Panduan pemakaian website portfolio untuk klien: login Workspace, mengisi konten, mengunggah media, mengatur tampilan, dan aturan menjaga resource Cloudflare.',
 };
 
 const CONTENT_APPS = [
@@ -40,15 +40,15 @@ export default function PanduanPage() {
       <h1 className="lp-title">Cara mengurus website-mu sendiri</h1>
       <p className="lp-lead">
         Setelah website online, semua isi dan tampilannya kamu pegang sendiri lewat
-        panel admin. Halaman ini menjelaskan langkah paling umum. Simpan link-nya.
+        Workspace. Halaman ini menjelaskan langkah paling umum. Simpan link-nya.
       </p>
 
       <div className="lp-doc" style={{ marginTop: 26 }}>
-        <h2>1. Masuk ke panel admin</h2>
+        <h2>1. Masuk ke Workspace</h2>
         <p>
-          Buka <code>https://alamat-website-kamu/admin/login</code>, lalu masuk dengan
+          Buka <code>https://alamat-website-kamu/workspace/login</code>, lalu masuk dengan
           email dan password yang kami kirimkan saat serah terima. Setelah login, kamu
-          akan melihat desktop admin berisi kumpulan aplikasi.
+          akan melihat desktop Workspace berisi kumpulan aplikasi.
         </p>
         <p>
           Lupa password? Hubungi kami (owner) untuk reset password lewat email atau WhatsApp
@@ -153,7 +153,7 @@ export default function PanduanPage() {
         <h2>Kebiasaan yang membuat website tetap sehat</h2>
         <ul>
           <li>Simpan salinan foto/video asli di komputer atau drive sendiri.</li>
-          <li>Gunakan tombol Backup Database di panel admin sebelum perubahan besar.</li>
+          <li>Gunakan tombol Backup Database di Workspace sebelum perubahan besar.</li>
           <li>Hapus media yang tidak terpakai lewat File Explorer, bukan dari dasbor cloud.</li>
           <li>Jangan mengubah kode atau konfigurasi deploy tanpa berdiskusi dengan kami.</li>
         </ul>

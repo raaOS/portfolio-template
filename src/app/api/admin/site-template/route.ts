@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { validateAdminRequest } from '@/lib/auth';
 import { SITE_ID } from '@/crud/shared/config';
 import { queryD1 } from '@/lib/cloudflareD1';
-import type { ActiveTemplateKey } from '@/app/admin/desktop/templateScope';
+import type { ActiveTemplateKey } from '@/app/workspace/desktop/templateScope';
 
 /**
  * GET /api/admin/site-template

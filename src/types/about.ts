@@ -7,6 +7,9 @@ export interface TrailItem {
 export interface AboutHero {
   title: string;
   title_id?: string;
+  name?: string;
+  role?: string;
+  avatarUrl?: string;
   backgroundTrail: (string | TrailItem)[];
   backgroundColor?: string;
   textColor?: string;

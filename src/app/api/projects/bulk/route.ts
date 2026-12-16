@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
     }
 
     await revalidateSiteProjectPaths(siteId);
-    revalidatePath('/admin');
+    revalidatePath('/workspace');
 
     return NextResponse.json({ success: true, message: `Bulk ${action} successful` });
   } catch (error) {

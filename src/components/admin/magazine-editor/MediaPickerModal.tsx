@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Image as ImageIcon, Loader2, Search, Upload, X } from 'lucide-react';
-import { useStorageUpload } from '@/app/admin/components/file-upload/hooks/useStorageUpload';
+import { useStorageUpload } from '@/app/workspace/components/file-upload/hooks/useStorageUpload';
 import { getWritableCsrfToken } from '@/lib/security/client-csrf';
 import { resolveStorageUrl } from '@/lib/urlResolver';
 import type { AboutData } from '@/types/about';
@@ -189,16 +189,18 @@ export default function MediaPickerModal({
 
   return (
     <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-[10000] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Pilih atau Unggah Gambar"
-      onClick={onClose}
     >
-      <div
-        className="flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-black/10 bg-white text-[#1d1d1f] shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <button
+        type="button"
+        aria-label="Tutup pemilih media"
+        onClick={onClose}
+        className="fixed inset-0 cursor-default border-0 bg-zinc-950/40 p-0"
+      />
+      <div className="relative z-10 flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white text-zinc-900 shadow-2xl">
         <div className="flex items-center justify-between border-b border-black/10 px-5 py-3.5">
           <div className="flex items-center gap-2">
             <ImageIcon className="h-4 w-4 text-[#0071e3]" />

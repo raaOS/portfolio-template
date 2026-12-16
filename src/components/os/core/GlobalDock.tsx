@@ -120,6 +120,7 @@ export function GlobalDock({ dockConfig }: { dockConfig?: DockPreferences }) {
   if (
     !pathname ||
     pathname === '/' ||
+    pathname.startsWith('/workspace') ||
     pathname.startsWith('/admin') ||
     pathname.startsWith('/preview/os-desktop')
   ) {

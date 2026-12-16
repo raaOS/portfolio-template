@@ -283,4 +283,53 @@ describe('LeafThroughSite', () => {
       interaction: { keyboard: 'global' },
     });
   });
+
+  it('mendukung hotspot aksi lompat halaman dan salin email dengan toast', async () => {
+    const doc = createScaffoldDoc({ siteName: 'Studio Rupa', year: 2026 });
+    doc.pages[1].blocks.push(
+      {
+        id: 'jump-btn',
+        type: 'text',
+        x: 100,
+        y: 100,
+        w: 200,
+        h: 100,
+        z: 10,
+        style: {},
+        content: { text: 'Ke Kontak' },
+        action: { kind: 'page', value: 4 },
+      },
+      {
+        id: 'copy-btn',
+        type: 'text',
+        x: 100,
+        y: 300,
+        w: 200,
+        h: 100,
+        z: 20,
+        style: {},
+        content: { text: 'Salin Email' },
+        action: { kind: 'copy-email', value: 'halo@studio.id' },
+      }
+    );
+
+    const { container } = render(
+      <LeafThroughSite doc={doc} siteName="Studio Rupa" projects={PROJECTS} />
+    );
+
+    const wrap = container.querySelector('.leafthrough-reader-wrap') as HTMLElement;
+    await waitFor(() => {
+      expect(container.querySelectorAll('.leafthrough-hotspot-passive').length).toBe(2);
+    });
+
+    // Klik hotspot jump-btn (di halaman kiri spread visiblePages=[1, 2])
+    fireEvent.pointerDown(wrap, { clientX: 150, clientY: 140 });
+    fireEvent.pointerUp(wrap, { clientX: 151, clientY: 140 });
+    expect(readerMocks.instance.goTo).toHaveBeenCalledWith(3);
+
+    // Klik hotspot copy-btn -> tampilkan status Email disalin
+    fireEvent.pointerDown(wrap, { clientX: 150, clientY: 340 });
+    fireEvent.pointerUp(wrap, { clientX: 151, clientY: 340 });
+    expect(await screen.findByText(/Email disalin: halo@studio\.id/i)).toBeInTheDocument();
+  });
 });

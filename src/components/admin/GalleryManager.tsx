@@ -22,7 +22,7 @@ import {
   ADMIN_PLACEHOLDER_DATA,
   ADMIN_QUERY_KEYS,
   fetchAdminGalleryFeatured,
-} from '@/app/admin/lib/adminQueries';
+} from '@/app/workspace/lib/adminQueries';
 
 interface GalleryManagerProps {
   projects: Project[];

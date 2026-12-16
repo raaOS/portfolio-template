@@ -222,7 +222,7 @@ describe('POST /api/projects', () => {
     expect(createProjectSqlMock).toHaveBeenCalled();
     expect(revalidatePathMock).toHaveBeenCalledWith('/', 'layout');
     expect(revalidatePathMock).toHaveBeenCalledWith('/projects');
-    expect(revalidatePathMock).toHaveBeenCalledWith('/admin');
+    expect(revalidatePathMock).toHaveBeenCalledWith('/workspace');
   });
 
   it('does not generate comments when initialCommentCount is 0', async () => {

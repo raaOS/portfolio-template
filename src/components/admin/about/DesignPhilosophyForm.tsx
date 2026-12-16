@@ -17,10 +17,10 @@ import {
   Plus,
   Trash2,
   ChevronDown,
-  ChevronUp,
   GripVertical,
   RotateCcw,
 } from 'lucide-react';
+import SmoothSelect from '@/components/ui/SmoothSelect';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
 import { getWritableCsrfToken } from '@/lib/security/client-csrf';
 import {
@@ -29,7 +29,7 @@ import {
   ADMIN_PLACEHOLDER_DATA,
   ADMIN_QUERY_KEYS,
   fetchAdminAboutPhilosophy,
-} from '@/app/admin/lib/adminQueries';
+} from '@/app/workspace/lib/adminQueries';
 import type {
   WorkflowStep,
   WorkflowSubStep,
@@ -301,13 +301,14 @@ export default function DesignPhilosophyForm() {
             return (
               <div
                 key={phase.id || `phase-${phaseIndex}`}
-                className={`overflow-hidden rounded-xl border-2 ${colorClass(phase.color)}`}
+                className={`rounded-xl border-2 ${colorClass(phase.color)}`}
               >
                 {/* Phase Header */}
                 <button
                   type="button"
+                  aria-expanded={expandedPhases.has(phase.number || String(phaseIndex))}
                   onClick={() => togglePhase(phase.number || String(phaseIndex))}
-                  className="flex w-full items-center gap-4 p-4 text-left transition-colors hover:bg-black/5"
+                  className="flex w-full items-center gap-4 rounded-xl p-4 text-left transition-colors hover:bg-black/5"
                 >
                   <GripVertical className="h-5 w-5 text-gray-400" />
                   <span className="text-lg font-bold">{phase.number || phaseIndex + 1}</span>
@@ -321,21 +322,25 @@ export default function DesignPhilosophyForm() {
                       {loopTargets.length} loop
                     </div>
                   )}
-                  {expandedPhases.has(phase.number || String(phaseIndex)) ? (
-                    <ChevronUp className="h-5 w-5 text-gray-400" />
-                  ) : (
-                    <ChevronDown className="h-5 w-5 text-gray-400" />
-                  )}
+                  <ChevronDown
+                    className={`h-5 w-5 text-gray-500 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      expandedPhases.has(phase.number || String(phaseIndex)) ? 'rotate-180' : ''
+                    }`}
+                  />
                 </button>
 
                 {/* Phase Content */}
-                <AnimatePresence>
+                <AnimatePresence initial={false}>
                   {expandedPhases.has(phase.number || String(phaseIndex)) && (
                     <motion.div
-                      initial={{ height: 0 }}
-                      animate={{ height: 'auto' }}
-                      exit={{ height: 0 }}
-                      className="overflow-hidden"
+                      initial={{ height: 0, opacity: 0, overflow: 'hidden' }}
+                      animate={{
+                        height: 'auto',
+                        opacity: 1,
+                        transitionEnd: { overflow: 'visible' },
+                      }}
+                      exit={{ height: 0, opacity: 0, overflow: 'hidden' }}
+                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                     >
                       <div className="space-y-4 border-t border-black/10 p-4 pt-0">
                         {/* Phase Settings */}
@@ -370,43 +375,28 @@ export default function DesignPhilosophyForm() {
                             <label className="mb-1 block text-[10px] font-bold uppercase text-gray-500">
                               Warna
                             </label>
-                            <div className="relative">
-                              <select
-                                value={phase.color || 'amber'}
-                                onChange={(e) =>
-                                  handlePhaseChange(phaseIndex, 'color', e.target.value)
-                                }
-                                className="w-full cursor-pointer appearance-none rounded-lg border border-black/10 bg-white/70 px-3 py-2.5 pr-10 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                              >
-                                {COLORS.map((c) => (
-                                  <option key={c.value} value={c.value}>
-                                    {c.label}
-                                  </option>
-                                ))}
-                              </select>
-                              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                            </div>
+                            <SmoothSelect
+                              size="md"
+                              ariaLabel="Warna phase"
+                              value={phase.color || 'amber'}
+                              options={COLORS}
+                              onChange={(color) => handlePhaseChange(phaseIndex, 'color', color)}
+                            />
                           </div>
                           <div>
                             <label className="mb-1 block text-[10px] font-bold uppercase text-gray-500">
                               Icon
                             </label>
-                            <div className="relative">
-                              <select
-                                value={phase.icon || 'Sparkles'}
-                                onChange={(e) =>
-                                  handlePhaseChange(phaseIndex, 'icon', e.target.value)
-                                }
-                                className="w-full cursor-pointer appearance-none rounded-lg border border-black/10 bg-white/70 px-3 py-2.5 pr-10 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                              >
-                                {AVAILABLE_ICONS.map((icon) => (
-                                  <option key={icon} value={icon}>
-                                    {icon}
-                                  </option>
-                                ))}
-                              </select>
-                              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                            </div>
+                            <SmoothSelect
+                              size="md"
+                              ariaLabel="Icon phase"
+                              value={phase.icon || 'Sparkles'}
+                              options={AVAILABLE_ICONS.map((icon) => ({
+                                value: icon,
+                                label: icon,
+                              }))}
+                              onChange={(icon) => handlePhaseChange(phaseIndex, 'icon', icon)}
+                            />
                           </div>
                         </div>
 

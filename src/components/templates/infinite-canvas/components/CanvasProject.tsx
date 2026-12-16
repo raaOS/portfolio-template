@@ -5,6 +5,8 @@ import { ImageOff } from 'lucide-react';
 import type { Project } from '@/types/projects';
 import type { CardAttachmentStyle } from '@/types/about';
 import type { CardAttachmentSide } from '@/lib/infinite-canvas/attachments';
+import type { CanvasItemSize } from '@/lib/infinite-canvas/types';
+import { resolveCardDesktopWidthPx } from '@/lib/infinite-canvas/layout';
 import { CardAttachment } from './CardAttachment';
 
 interface CanvasProjectProps {
@@ -15,6 +17,7 @@ interface CanvasProjectProps {
   eager?: boolean;
   attachment?: CardAttachmentStyle;
   attachmentSide?: CardAttachmentSide;
+  size?: CanvasItemSize;
 }
 
 function getThumbnailUrl(cover: string): string {
@@ -36,6 +39,7 @@ export function CanvasProject({
   eager = false,
   attachment = 'none',
   attachmentSide = 'left',
+  size = 'md',
 }: CanvasProjectProps) {
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
@@ -95,12 +99,9 @@ export function CanvasProject({
     return 0.8;
   })();
 
-  const widthClass =
-    ratioVal < 0.65
-      ? 'w-48 sm:w-52 md:w-56'
-      : ratioVal <= 1.0
-        ? 'w-56 sm:w-64 md:w-72'
-        : 'w-64 sm:w-72 md:w-80';
+  const desktopWidthPx = resolveCardDesktopWidthPx(aspectRatio, size);
+  const customWidthStyle =
+    size && size !== 'md' ? { width: `${desktopWidthPx}px` } : undefined;
 
   const handleImageLoad = (img: HTMLImageElement) => {
     if (img.naturalWidth && img.naturalHeight) {
@@ -147,7 +148,16 @@ export function CanvasProject({
     >
       <div
         data-testid={`canvas-project-frame-${project.id}`}
-        className={`relative ${widthClass} bg-white p-2.5 pb-3 border border-black/[0.07] dark:border-white/10 shadow-[0_10px_28px_-16px_rgba(0,0,0,0.45)] transition-[box-shadow,border-color,transform] duration-300 group-hover:-translate-y-0.5 group-hover:shadow-[0_18px_44px_-20px_rgba(0,0,0,0.5)]`}
+        style={customWidthStyle}
+        className={`relative ${
+          customWidthStyle
+            ? 'max-w-[82vw]'
+            : ratioVal < 0.65
+              ? 'w-48 sm:w-52 md:w-56'
+              : ratioVal <= 1.0
+                ? 'w-56 sm:w-64 md:w-72'
+                : 'w-64 sm:w-72 md:w-80'
+        } bg-white p-2.5 pb-3 border border-black/[0.07] dark:border-white/10 shadow-[0_10px_28px_-16px_rgba(0,0,0,0.45)] transition-[box-shadow,border-color,transform] duration-300 group-hover:-translate-y-0.5 group-hover:shadow-[0_18px_44px_-20px_rgba(0,0,0,0.5)]`}
       >
         <div
           className="relative w-full overflow-hidden bg-neutral-200 dark:bg-neutral-800"

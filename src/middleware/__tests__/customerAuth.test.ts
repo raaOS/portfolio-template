@@ -34,21 +34,21 @@ describe('Customer Auth & Session Key Derivation', () => {
     expect(session?.userId).toBe('usr-123');
     expect(session?.siteId).toBe('test-site');
 
-    // Build protected request to /admin
-    const req = new NextRequest('http://localhost/admin/desktop');
+    // Build protected request to /workspace
+    const req = new NextRequest('http://localhost/workspace/desktop');
     req.cookies.set('site_user_token', token);
 
     const result = await checkCustomerAuth(req);
     expect(result.authenticated).toBe(true);
   });
 
-  it('redirects unauthenticated requests to /admin to /admin/login', async () => {
-    const req = new NextRequest('http://localhost/admin/settings');
+  it('redirects unauthenticated requests to /workspace to /workspace/login', async () => {
+    const req = new NextRequest('http://localhost/workspace/settings');
     const result = await checkCustomerAuth(req);
 
     expect(result.authenticated).toBe(false);
     expect(result.response?.status).toBe(307);
-    expect(result.response?.headers.get('location')).toContain('/admin/login?redirect=%2Fadmin%2Fsettings');
+    expect(result.response?.headers.get('location')).toContain('/workspace/login?redirect=%2Fworkspace%2Fsettings');
   });
 
   it('rejects unauthenticated requests to protected /api/admin by returning 401', async () => {
@@ -59,8 +59,8 @@ describe('Customer Auth & Session Key Derivation', () => {
     expect(result.response?.status).toBe(401);
   });
 
-  it('allows public routes like /admin/login without authentication', async () => {
-    const req = new NextRequest('http://localhost/admin/login');
+  it('allows public routes like /workspace/login without authentication', async () => {
+    const req = new NextRequest('http://localhost/workspace/login');
     const result = await checkCustomerAuth(req);
 
     expect(result.authenticated).toBe(true);

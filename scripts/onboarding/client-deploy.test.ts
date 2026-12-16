@@ -184,7 +184,7 @@ describe('renderHandoverNote (CATATAN_SERAH_TERIMA.md)', () => {
     clientName: 'Budi Santoso',
     slug: 'budi-site',
     websiteUrl: 'https://budi-site.workers.dev',
-    adminUrl: 'https://budi-site.workers.dev/admin/login',
+    adminUrl: 'https://budi-site.workers.dev/workspace/login',
     configPath: 'arsip-klien/budi-site/config.env',
     buildCode: 0,
     deployCode: 0,
@@ -197,7 +197,7 @@ describe('renderHandoverNote (CATATAN_SERAH_TERIMA.md)', () => {
 
     expect(note).toContain('# Catatan Serah Terima — Budi Santoso (budi-site)');
     expect(note).toContain('https://budi-site.workers.dev');
-    expect(note).toContain('https://budi-site.workers.dev/admin/login');
+    expect(note).toContain('https://budi-site.workers.dev/workspace/login');
     expect(note).toContain('arsip-klien/budi-site/config.env');
     expect(note).toContain('2026-10-08T00:00:00.000Z');
     // Catatan hanya MENUNJUK kunci, tidak pernah menulis nilai password.
@@ -539,7 +539,7 @@ describe('workersDevUrl (cadangan health-check Status Board)', () => {
     expect(workersDevUrl(env)).toBe('https://gladi-2026-10-24.anaak-setaan.workers.dev');
     expect(clientUrls(env)).toEqual({
       websiteUrl: 'https://makeitbatter.my.id',
-      adminUrl: 'https://makeitbatter.my.id/admin',
+      adminUrl: 'https://makeitbatter.my.id/workspace',
     });
   });
 

@@ -18,6 +18,7 @@ import {
   useState,
 } from 'react';
 import { AlertTriangle, AlertCircle, Info, X } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
 
 /**
  * App-styled confirm/prompt dialog provider.
@@ -103,6 +104,7 @@ export function ConfirmDialogProvider({ children }: { children: React.ReactNode 
   const [pending, setPending] = useState<PendingState | null>(null);
   const [inputValue, setInputValue] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
+  const prefersReducedMotion = useReducedMotion();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const confirmBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -205,30 +207,33 @@ export function ConfirmDialogProvider({ children }: { children: React.ReactNode 
           // <dialog> element itself, not the inner card.
           if (e.target === dialogRef.current) cancel();
         }}
-        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-transparent p-0 backdrop:bg-black/55 backdrop:backdrop-blur-sm"
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl bg-transparent p-0 backdrop:bg-zinc-950/35"
       >
         {pending && (
-          <div className="relative overflow-hidden rounded-2xl border border-gray-200 bg-white">
+          <motion.div
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 6, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+            className="relative overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl"
+          >
             {/* Close button — pinned to the top-right corner. */}
             <button
               type="button"
               onClick={cancel}
-              className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
+              className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
               aria-label="Tutup"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
 
-            <div className="flex items-start gap-4 p-5 pr-12">
-              <div className={`rounded-xl p-2.5 ${palette.iconWrap} shrink-0`}>
-                <Icon className={`h-5 w-5 ${palette.iconColor}`} />
-              </div>
+            <div className="flex items-start gap-3.5 p-5 pr-12">
+              <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${palette.iconColor}`} aria-hidden="true" />
               <div className="min-w-0 flex-1">
-                <h2 className="text-base font-semibold leading-tight text-gray-900">
+                <h2 className="text-base font-semibold leading-tight text-zinc-900">
                   {pending.request.title}
                 </h2>
                 {pending.request.message && (
-                  <p className="mt-1 whitespace-pre-line text-sm text-gray-600">
+                  <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-zinc-600">
                     {pending.request.message}
                   </p>
                 )}
@@ -265,12 +270,12 @@ export function ConfirmDialogProvider({ children }: { children: React.ReactNode 
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-gray-100 bg-gray-50 px-5 py-3">
+            <div className="flex justify-end gap-2 border-t border-zinc-200 bg-zinc-50 px-5 py-3">
               <button
                 type="button"
                 ref={cancelBtnRef}
                 onClick={cancel}
-                className="rounded-md px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200 hover:text-gray-900"
+                className="rounded-lg border border-zinc-200 bg-white px-3.5 py-1.5 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 hover:text-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
               >
                 {pending.request.cancelText || 'Batal'}
               </button>
@@ -278,12 +283,12 @@ export function ConfirmDialogProvider({ children }: { children: React.ReactNode 
                 type="button"
                 ref={confirmBtnRef}
                 onClick={accept}
-                className={`rounded-md px-4 py-1.5 text-sm font-semibold text-white transition-colors ${palette.confirmBtn}`}
+                className={`rounded-lg px-4 py-1.5 text-sm font-medium text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 ${palette.confirmBtn}`}
               >
                 {pending.request.confirmText || (pending.kind === 'prompt' ? 'Simpan' : 'OK')}
               </button>
             </div>
-          </div>
+          </motion.div>
         )}
       </dialog>
     </ConfirmContext.Provider>

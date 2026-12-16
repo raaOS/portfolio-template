@@ -5,6 +5,7 @@ import { X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { localizeText, localizeWorkflowSteps } from '@/lib/i18n/contentLocalization';
 import { resolveCanvasCenterpieceData } from '@/lib/infinite-canvas/layout';
+import { isVideoSource } from '@/lib/mediaPreview';
 import type { AboutData, SoftSkillItem } from '@/types/about';
 import type { HardSkill } from '@/types/hardSkill';
 import type { WorkExperience } from '@/types/experience';
@@ -39,6 +40,9 @@ function getInitials(name: string): string {
 }
 
 function resolveAvatarUrl(site?: SiteProfileHeader, about?: AboutData): string | undefined {
+  if (about?.hero?.avatarUrl !== undefined) {
+    return about.hero.avatarUrl.trim() || undefined;
+  }
   if (site?.avatarUrl) return site.avatarUrl;
   const first = about?.hero?.backgroundTrail?.[0];
   if (!first) return undefined;
@@ -64,7 +68,7 @@ export function CanvasAboutModal({
   const baseId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
-  const [photoFailed, setPhotoFailed] = useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const [requestedTab, setRequestedTab] = useState<AboutTabKey>('about');
 
   useModalA11y(open, dialogRef);
@@ -79,8 +83,8 @@ export function CanvasAboutModal({
   }, [open, onClose]);
 
   const centerpiece = resolveCanvasCenterpieceData({
-    siteTitle: site?.title,
-    heroTitle: about?.hero?.title,
+    siteTitle: about?.hero?.name?.trim() || site?.title,
+    heroTitle: about?.hero?.role?.trim() || about?.hero?.title,
     mottoBadge: about?.professional?.motto?.badge,
     availabilityStatus: about?.hero?.availability?.status,
     availabilityText: localizeText(about?.hero?.availability?.text, locale),
@@ -278,14 +282,28 @@ export function CanvasAboutModal({
                 <div className="relative mt-5 w-full shrink-0 rotate-[2.5deg] bg-white p-1.5 pb-3 shadow-[0_12px_26px_-10px_rgba(28,26,23,0.35)] ring-1 ring-black/10 sm:mt-1 sm:p-2 sm:pb-4">
                   <CardAttachment variant="paperclip" side="right" />
                   <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#e8e2d5]">
-                    {avatarUrl && !photoFailed ? (
-                      <img
-                        key={avatarUrl}
-                        src={avatarUrl}
-                        alt={profileName}
-                        className="h-full w-full object-cover"
-                        onError={() => setPhotoFailed(true)}
-                      />
+                    {avatarUrl && failedAvatarUrl !== avatarUrl ? (
+                      isVideoSource(avatarUrl) ? (
+                        <video
+                          key={avatarUrl}
+                          src={avatarUrl}
+                          muted
+                          loop
+                          playsInline
+                          autoPlay
+                          aria-label={profileName}
+                          className="h-full w-full object-cover"
+                          onError={() => setFailedAvatarUrl(avatarUrl)}
+                        />
+                      ) : (
+                        <img
+                          key={avatarUrl}
+                          src={avatarUrl}
+                          alt={profileName}
+                          className="h-full w-full object-cover"
+                          onError={() => setFailedAvatarUrl(avatarUrl)}
+                        />
+                      )
                     ) : (
                       <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-[#1c1a17]/60">
                         <span className="font-serif text-3xl font-semibold tracking-tight">

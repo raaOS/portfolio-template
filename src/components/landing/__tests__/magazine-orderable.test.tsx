@@ -11,6 +11,7 @@ import { act, cleanup, render } from '@testing-library/react';
 const { scenes } = vi.hoisted(() => ({
   scenes: [] as Array<{
     onLive?: (index: number, rect: { left: number; top: number; width: number; height: number }) => void;
+    onFocusStart?: (index: number) => void;
   }>,
 }));
 
@@ -26,9 +27,6 @@ vi.mock('@/components/landing/magazine/MagazineScene', () => ({
     start() {}
     dispose() {}
     updateConfig() {}
-    getFrontIndex() {
-      return 0;
-    }
     releaseFocus() {}
   },
 }));
@@ -96,5 +94,45 @@ describe('MagazineShowcase — LeafThrough dijual (orderable: true)', () => {
     const links = pesanLinks(container);
     expect(links).toHaveLength(1);
     expect(links[0].getAttribute('href')).toBe('/checkout?template=os-desktop');
+  });
+});
+
+// v1.5.7 — demo live dimuat HANYA saat lembaran diketuk. Dulu iframe "hangat"
+// otomatis (1 dtk) + prefetch semua /preview/* menyedot 22–39 MB di buka pertama.
+describe('MagazineShowcase — demo live dimuat saat diketuk', () => {
+  beforeEach(() => {
+    scenes.length = 0;
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    );
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('tanpa ketukan: tidak ada iframe demo maupun prefetch /preview/* walau ditunggu', () => {
+    const { container } = render(<MagazineShowcase images={IMAGES} />);
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expect(container.querySelector('iframe')).toBeNull();
+    expect(document.head.querySelector('link[rel="prefetch"]')).toBeNull();
+  });
+
+  it('ketukan lembaran langsung memasang iframe demo template itu', () => {
+    const { container } = render(<MagazineShowcase images={IMAGES} />);
+    act(() => scenes[0].onFocusStart?.(1));
+    expect(container.querySelector('iframe')?.getAttribute('src')).toBe(
+      '/preview/infinite-canvas'
+    );
   });
 });

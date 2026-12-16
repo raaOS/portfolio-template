@@ -10,7 +10,7 @@
 
 import React from 'react';
 import { Plus, Image as ImageIcon, FolderPlus } from 'lucide-react';
-import { useStorageUpload } from '@/app/admin/components/file-upload/hooks/useStorageUpload';
+import { useStorageUpload } from '@/app/workspace/components/file-upload/hooks/useStorageUpload';
 import { ProjectFormData } from '@/hooks/useProjectForm';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
 import GalleryItemComponent from './components/GalleryItem';

@@ -28,6 +28,13 @@ Arah visual yang disukai dan harus ditiru:
 - **iOS native / macOS (Apple HIG).** Toolbar tenang satu baris, hairline pemisah, kontrol 28–32 px, radius 6–12 px, tipografi kecil-tegas, ikon glyph tanpa kotak berwarna.
 - **Desktop OS simulator = identitas.** Window dengan traffic light, dock dengan magnifikasi, material/blur pada bar & sheet, animasi spring, wallpaper pengguna. Ini brand, bukan slop.
 - **Monokrom + aksen pengguna.** Permukaan memakai token `src/app/globals.css`; warna aksen datang dari wallpaper/ikon pilihan pengguna.
+- **Palet Resmi Storefront & Workspace — Minimal Brutalism (TERKUNCI 2026-12-16):**
+  - Latar minimalis (75%): `#FFFFFF` (utama) & `#F8F8F6` (permukaan sekunder).
+  - Tinta & garis tegas (15%): `#0D0D10` (judul, border `1.5px`, blok kontras gelap), isi `#2E2E35`, sekunder `#64646E`.
+  - Aksen utama — Electric Cobalt (7%): `#1E45FB` (tombol utama, tab/langkah aktif, aksen brand).
+  - Aksen sorotan — Acid Lime (3%): `#CDF22B` (badge sorotan, pil aktif, tombol CTA di atas blok hitam `#0D0D10`).
+  - **Kontras wajib:** teks di atas `#CDF22B` wajib `#0D0D10` (dilarang teks putih di atas lime, dilarang teks lime di atas putih); teks di atas `#1E45FB` wajib `#FFFFFF`.
+  - **Struktur (FLAT — TANPA SHADOW):** latar putih lega + border tegas `1.5px solid #0D0D10`. **DILARANG** memasang *hard offset shadow* (`box-shadow: 2px–4px 0`) atau shadow tebal di belakang komponen (keputusan owner 2026-12-16).
 
 Yang **dilarang** muncul di UI baru:
 

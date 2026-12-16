@@ -17,7 +17,7 @@ vi.mock('@/hooks/useAdminAuth', () => ({
   }),
 }));
 
-vi.mock('@/app/admin/hooks/useAdminContent', () => ({
+vi.mock('@/app/workspace/hooks/useAdminContent', () => ({
   useAdminContent: () => ({
     projects: [
       {
@@ -286,5 +286,58 @@ describe('MagazineEditor (MVP)', () => {
       const body = JSON.parse(String(pubCall![1]?.body));
       expect(body.baseVersion).toBe(2);
     });
+  });
+
+  it('mendukung 7 fitur Framer: Tema 1 Klik, Master Header/Footer, Efek & Interaksi, Multi-Select + Stack, Alt+Hover jarak, dan mode HP', async () => {
+    const { container } = renderEditor();
+
+    await waitFor(() => {
+      expect(screen.getByText('Halaman (4/24)')).toBeInTheDocument();
+    });
+
+    // 1. Tema Global 1 Klik & Header/Footer Master pada halaman isi
+    fireEvent.click(screen.getByRole('button', { name: /Hal\. 2/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Minimal Brutalism/i }));
+    fireEvent.click(screen.getByLabelText(/Aktifkan Header & Footer Master/i));
+    fireEvent.change(screen.getByPlaceholderText(/STUDIO RUPA — EDISI 2026/i), {
+      target: { value: 'STUDIO RUPA — 2026' },
+    });
+    expect(container.querySelector('[data-magazine-master-header]')?.textContent).toBe(
+      'STUDIO RUPA — 2026'
+    );
+
+    // 2. Tambah 2 blok lalu atur Efek Muncul, Hover, dan Aksi Lompat Halaman via SmoothSelect
+    fireEvent.click(screen.getByRole('button', { name: 'Judul' }));
+    fireEvent.click(screen.getByRole('combobox', { name: 'Efek Muncul Blok' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Slide Up' }));
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'Efek Hover Blok' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Angkat (Lift)' }));
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'Aksi Klik Blok' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Lompat ke Halaman' }));
+    expect(screen.getByRole('combobox', { name: 'Halaman Tujuan' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Teks' }));
+
+    // 3. Alt + Hover ukur jarak antar-blok
+    const overlays = container.querySelectorAll('[data-editor-block-id]');
+    expect(overlays.length).toBeGreaterThanOrEqual(2);
+    const firstBlockEl = overlays[overlays.length - 2] as HTMLElement;
+    fireEvent.keyDown(window, { key: 'Alt' });
+    fireEvent.pointerEnter(firstBlockEl);
+    expect(container.querySelectorAll('[data-distance-guide]').length).toBeGreaterThanOrEqual(1);
+    fireEvent.keyUp(window, { key: 'Alt' });
+
+    // 4. Shift + PointerDown untuk Multi-Select -> muncul toolbar Align & Buat Stack
+    fireEvent.pointerDown(firstBlockEl, { button: 0, shiftKey: true });
+    expect(container.querySelector('[data-multiselect-toolbar]')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Buat Stack/i }));
+    expect(screen.getByText('Stack (Susunan Otomatis)')).toBeInTheDocument();
+
+    // 5. Switch tampilan Desktop | HP langsung di toolbar
+    fireEvent.click(screen.getByRole('button', { name: 'HP' }));
+    expect(container.querySelector('[data-mobile-reader-preview]')).toBeInTheDocument();
+    expect(screen.getByText(/Pratinjau HP · 390px/i)).toBeInTheDocument();
   });
 });

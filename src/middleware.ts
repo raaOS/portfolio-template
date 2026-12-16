@@ -42,6 +42,17 @@ export async function middleware(request: NextRequest) {
     return addSecurityHeaders(NextResponse.next());
   }
 
+  // Redirect legacy /admin and /admin/* routes to /workspace and /workspace/*
+  if (
+    (request.method === 'GET' || request.method === 'HEAD') &&
+    (pathname === '/admin' || pathname.startsWith('/admin/'))
+  ) {
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.pathname =
+      pathname === '/admin' ? '/workspace' : `/workspace${pathname.slice('/admin'.length)}`;
+    return addSecurityHeaders(NextResponse.redirect(redirectUrl));
+  }
+
   if (
     !isStorefrontDeployment() &&
     isStorefrontOnlyPath(pathname)

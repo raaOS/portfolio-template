@@ -778,7 +778,7 @@ async function provisionClient(
   const subdomain = await resolveWorkersSubdomain(accountId, apiToken);
   const defaultWebsiteUrl = `https://${clientSlug}.${subdomain ? `${subdomain}.` : ''}workers.dev`;
   const websiteUrl = existingArchive?.env.WEBSITE_URL || defaultWebsiteUrl;
-  const adminUrl = existingArchive?.env.ADMIN_URL || `${websiteUrl}/admin`;
+  const adminUrl = existingArchive?.env.ADMIN_URL || `${websiteUrl}/workspace`;
 
   // Secret milik klien — tidak pernah memakai nilai dari .env.local owner.
   // Re-provision: pakai ulang secret lama supaya sesi admin yang sedang login tidak keluar.
@@ -849,9 +849,9 @@ async function provisionClient(
     `ALAMAT WEBSITE & LOGIN:`,
     `------------------------------------------------------------------`,
     `• Alamat Website   : ${websiteUrl}`,
-    `• Alamat Admin     : ${adminUrl}`,
+    `• Alamat Workspace : ${adminUrl}`,
     `• Email Login      : ${adminEmail}`,
-    `• Password Admin   : ${adminPassword}`,
+    `• Password         : ${adminPassword}`,
     ``,
     `DATA TEKNIS INFRASTRUKTUR (TERISOLASI 100%):`,
     `------------------------------------------------------------------`,
@@ -868,7 +868,7 @@ async function provisionClient(
     `🌐 Website Kamu:`,
     `${websiteUrl}`,
     ``,
-    `🔐 Ruang Admin Pribadi (untuk kelola karya, foto, & profil):`,
+    `🔐 Ruang Workspace Pribadi (untuk kelola karya, foto, & profil):`,
     `${adminUrl}`,
     `Email    : ${adminEmail}`,
     `Password : ${adminPassword}`,
@@ -887,7 +887,7 @@ async function provisionClient(
           ``,
         ]
       : []),
-    `Semua foto, video karya, dan kontak bisa kamu tambahkan sendiri dengan sangat mudah di ruang admin. Selamat berkarya dan sukses selalu! 🎉✨`,
+    `Semua foto, video karya, dan kontak bisa kamu tambahkan sendiri dengan sangat mudah di Workspace. Selamat berkarya dan sukses selalu! 🎉✨`,
     `==================================================================`,
   ].join('\n');
   fs.writeFileSync(path.join(dirPath, 'SURAT_SERAH_TERIMA.txt'), handoverDoc, 'utf-8');
@@ -1192,7 +1192,7 @@ const server = http.createServer(async (req, res) => {
           r2Pending: deployR2Pending,
           wizardUrl: finalWizardUrl,
           websiteUrl,
-          adminUrl: `${websiteUrl}/admin`,
+          adminUrl: `${websiteUrl}/workspace`,
           deployed,
           deployError,
           onlineEmailNote,
@@ -1837,7 +1837,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       const nextWebsiteUrl = `https://${domain}`;
-      const nextAdminUrl = `${nextWebsiteUrl}/admin`;
+      const nextAdminUrl = `${nextWebsiteUrl}/workspace`;
       upsertConfigEnv(envPath, {
         CUSTOM_DOMAIN: domain,
         WEBSITE_URL: nextWebsiteUrl,

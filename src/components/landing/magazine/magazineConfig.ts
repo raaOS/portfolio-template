@@ -47,8 +47,20 @@ export const TAP_MS = 600;
     menunjuk lembaran yang benar-benar diketuk (1× render per klik). */
 export const PICK_MAX = 1024;
 /** Batas jumlah mesh lapisan video aktif di koridor (kartu terdekat).
-    Membatasi ke 4 lapis terdepan mencegah penumpukan 20 mesh/shader video. */
-export const VIDEO_LAYERS = 4;
+    v1.5.7: 4 → 1 — hanya SATU Video Hero diputar (lembaran ber-video
+    terdekat); lembaran lain memakai poster. Beban unduh awal tetap ±1
+    rekaman berapa pun jumlah template (dulu sampai 3 rekaman ±5 MB). */
+export const VIDEO_LAYERS = 1;
+
+/** v1.5.7 — HP / layar pendek (ambang sama dengan demo live layar penuh)
+    atau mode hemat data → koridor tanpa Video Hero, cukup poster. */
+export function prefersStaticHero(): boolean {
+  if (typeof window === 'undefined') return true;
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean } })
+    .connection;
+  if (conn?.saveData === true) return true;
+  return window.innerWidth <= 640 || window.innerHeight <= 500;
+}
 /** Lembaran di dekat pusat (sliver) — v1.3.56: set ke 0 agar seluruh lembaran ber-video terlapisi penuh tanpa ada yang mati di tengah. */
 export const VIDEO_SKIP_CENTER = 0;
 

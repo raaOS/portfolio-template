@@ -23,7 +23,7 @@
 // `validateAdminRequest`/`checkAdminAuth` sendiri. Adding ke proxy
 // adalah extra layer (defense-in-depth) — kalau proxy reject, handler
 // tidak kepanggil; kalau proxy approve, handler tetap re-validate.
-export const protectedRoutes = ['/admin', '/api/admin'];
+export const protectedRoutes = ['/workspace', '/admin', '/api/admin'];
 
 // Public routes — explicitly excluded dari auth check meski match
 // `protectedRoutes`. Login endpoints harus di sini supaya user yang
@@ -31,6 +31,9 @@ export const protectedRoutes = ['/admin', '/api/admin'];
 // session expired tetap bisa clear cookie sisa. Check-auth harus public
 // karena endpoint itu memang menjawab status auth untuk visitor/admin.
 export const publicRoutes = [
+  '/workspace/login',
+  '/workspace/lupa-password',
+  '/workspace/reset-password',
   '/admin/login',
   '/admin/lupa-password',
   '/admin/reset-password',

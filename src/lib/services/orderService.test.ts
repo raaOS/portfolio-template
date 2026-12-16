@@ -727,7 +727,7 @@ describe('orderService', () => {
       expect(payload.text).toContain('ORD-123');
       expect(payload.text).toContain('Rp 1.500.000');
       // TANPA link/tombol/URL website klien (hanya link footer legal /syarat-ketentuan & /kebijakan-privasi).
-      expect(payload.text).not.toMatch(/workers\.dev|\/admin|\/orders\//);
+      expect(payload.text).not.toMatch(/workers\.dev|\/workspace|\/admin|\/orders\//);
       expect(payload.text).toContain('/syarat-ketentuan');
       expect(payload.text).toContain('/kebijakan-privasi');
       expect(payload.text).not.toContain('nanda-design');

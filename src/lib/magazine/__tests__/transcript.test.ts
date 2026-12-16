@@ -4,6 +4,7 @@ import {
   buildHotspotSpecs,
   buildPageTranscript,
   buildSectionAnchors,
+  computeMagazineRevisionKey,
   hitTestHotspot,
   projectHotspotsToSpread,
 } from '../transcript';
@@ -157,5 +158,72 @@ describe('magazine/transcript & hotspots', () => {
     expect(hitTestHotspot(projected, 150, 250)?.blockId).toBe('proj-left');
     expect(hitTestHotspot(projected, MAGAZINE_PAGE_WIDTH + 80, 120)?.blockId).toBe('url-right');
     expect(hitTestHotspot(projected, 10, 10)).toBeNull();
+  });
+
+  it('mendukung hotspot lompat halaman, salin email, blok khusus hover, dan hash revisi dokumen', () => {
+    const doc = createScaffoldDoc({ siteName: 'Interaksi' });
+    doc.pages[1].blocks.push(
+      {
+        id: 'jump-page',
+        type: 'text',
+        x: 68,
+        y: 100,
+        w: 180,
+        h: 40,
+        z: 10,
+        style: {},
+        content: { text: 'Ke Kontak' },
+        action: { kind: 'page', value: 4 },
+        hover: 'accent',
+      },
+      {
+        id: 'copy-mail',
+        type: 'text',
+        x: 68,
+        y: 160,
+        w: 220,
+        h: 40,
+        z: 20,
+        style: {},
+        content: { text: 'halo@studio.id' },
+        action: { kind: 'copy-email', value: 'halo@studio.id' },
+      },
+      {
+        id: 'hover-only-img',
+        type: 'image',
+        x: 68,
+        y: 240,
+        w: 200,
+        h: 160,
+        z: 30,
+        style: {},
+        content: { mediaUrl: '/r2/foto.jpg' },
+        hover: 'zoom',
+      }
+    );
+
+    const specs = buildHotspotSpecs(doc, {}).get(1) ?? [];
+    expect(specs.map((s) => s.blockId)).toEqual(
+      expect.arrayContaining(['jump-page', 'copy-mail', 'hover-only-img'])
+    );
+    const jump = specs.find((s) => s.blockId === 'jump-page')!;
+    expect(jump.subtitle).toBe('Lompat ke halaman 4');
+    expect(jump.hover).toBe('accent');
+
+    const hoverOnly = specs.find((s) => s.blockId === 'hover-only-img')!;
+    expect(hoverOnly.action).toBeUndefined();
+    expect(hoverOnly.hover).toBe('zoom');
+
+    const revBefore = computeMagazineRevisionKey(doc);
+    const revAfterTheme = computeMagazineRevisionKey({
+      ...doc,
+      theme: { ...doc.theme, paper: '#FFFFFF' },
+    });
+    const revAfterMaster = computeMagazineRevisionKey({
+      ...doc,
+      master: { enabled: true, headerText: 'EDISI BARU', showPageNumbers: true },
+    });
+    expect(revAfterTheme).not.toBe(revBefore);
+    expect(revAfterMaster).not.toBe(revBefore);
   });
 });

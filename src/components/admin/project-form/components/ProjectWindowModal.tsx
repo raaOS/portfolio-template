@@ -91,33 +91,32 @@ export default function ProjectWindowModal({
   if (typeof document === 'undefined') return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[10000] flex items-center justify-center overflow-hidden bg-slate-950/45 p-0 backdrop-blur-[2px] md:p-6">
-      <div className="absolute inset-0" onClick={() => void onClose()} />
+    <div className="fixed inset-0 z-[10000] flex items-center justify-center overflow-hidden p-0 md:p-6">
+      <button
+        type="button"
+        aria-label="Tutup form proyek"
+        className="fixed inset-0 cursor-default border-0 bg-zinc-950/40 p-0"
+        onClick={() => void onClose()}
+      />
 
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby="project-window-title"
-        className="relative z-10 flex h-[100dvh] w-full flex-col overflow-hidden rounded-none border border-white/70 bg-white text-left shadow-2xl transition-shadow md:h-[min(860px,calc(100dvh-3rem))] md:max-w-[1268px] md:rounded-[18px]"
+        className="relative z-10 flex h-[100dvh] w-full flex-col overflow-hidden rounded-none border border-zinc-200 bg-white text-left shadow-2xl md:h-[min(860px,calc(100dvh-3rem))] md:max-w-[1268px] md:rounded-xl"
         style={{ transform: `translate3d(${position.x}px, ${position.y}px, 0)` }}
-        onClick={(event) => event.stopPropagation()}
       >
         <div
-          className={`flex h-14 flex-shrink-0 touch-none select-none items-center justify-between gap-4 bg-white px-4 md:h-[58px] md:px-6 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+          className={`flex h-14 flex-shrink-0 touch-none select-none items-center justify-between gap-4 border-b border-zinc-200 bg-white px-5 md:h-14 md:px-6 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
           onPointerDown={handleTitlebarPointerDown}
           onPointerMove={handleTitlebarPointerMove}
           onPointerUp={handleTitlebarPointerEnd}
           onPointerCancel={handleTitlebarPointerEnd}
         >
           <div className="flex min-w-0 items-center gap-3">
-            <div className="hidden items-center gap-1.5 md:flex" aria-hidden="true">
-              <span className="h-3 w-3 rounded-full bg-red-400" />
-              <span className="h-3 w-3 rounded-full bg-amber-300" />
-              <span className="h-3 w-3 rounded-full bg-emerald-400" />
-            </div>
             <h3
               id="project-window-title"
-              className="min-w-0 truncate text-base font-bold tracking-tight text-slate-900"
+              className="min-w-0 truncate text-base font-semibold tracking-tight text-zinc-900"
             >
               {title}
             </h3>
@@ -127,10 +126,10 @@ export default function ProjectWindowModal({
             type="button"
             onClick={() => void onClose()}
             onPointerDown={(event) => event.stopPropagation()}
-            className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300"
+            className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
             aria-label="Tutup form proyek"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 

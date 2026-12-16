@@ -149,7 +149,7 @@ export function clientUrls(
   const devUrl = workersDevUrl(config, fallbackSlug);
   if (!devUrl) return { websiteUrl: '', adminUrl: '' };
   const websiteUrl = config.WEBSITE_URL || devUrl;
-  return { websiteUrl, adminUrl: config.ADMIN_URL || `${websiteUrl}/admin` };
+  return { websiteUrl, adminUrl: config.ADMIN_URL || `${websiteUrl}/workspace` };
 }
 
 /**
@@ -893,8 +893,8 @@ export function renderHandoverNote(input: HandoverNoteInput): string {
     '## Aset website',
     '',
     `- Website: ${websiteUrl || '(belum tercatat di config.env)'}`,
-    `- Admin panel: ${adminUrl || (websiteUrl ? `${websiteUrl}/admin/login` : '(belum tercatat)')}`,
-    `- Kredensial admin (email + password): kunci \`ADMIN_EMAIL\` dan \`ADMIN_PASSWORD\``,
+    `- Workspace: ${adminUrl || (websiteUrl ? `${websiteUrl}/workspace/login` : '(belum tercatat)')}`,
+    `- Kredensial Workspace (email + password): kunci \`ADMIN_EMAIL\` dan \`ADMIN_PASSWORD\``,
     `  di \`${configPath}\` — kirim ke klien lewat jalur privat, jangan ditempel di sini.`,
     '',
     '## Status deploy terakhir',
@@ -906,8 +906,8 @@ export function renderHandoverNote(input: HandoverNoteInput): string {
     '## Checklist serah terima (centang manual)',
     '',
     '- [ ] Website dibuka dari jaringan luar (bukan WiFi lokal) dan tampil normal.',
-    '- [ ] Login `/admin` berhasil memakai kredensial dari `config.env`.',
-    '- [ ] Klien sudah bisa mengubah konten sendiri lewat `/admin`.',
+    '- [ ] Login `/workspace` berhasil memakai kredensial dari `config.env`.',
+    '- [ ] Klien sudah bisa mengubah konten sendiri lewat `/workspace`.',
     '- [ ] Kredensial dikirim ke klien lewat jalur privat.',
     '- [ ] Panduan singkat kelola konten dijelaskan ke klien (`docs/release/CLIENT_OPERATIONS.md`).',
     '- [ ] Lupa password klien? `npx tsx scripts/cloudflare/reset-customer-password.ts`',
@@ -1102,7 +1102,7 @@ export async function deployClient(options: DeployClientOptions): Promise<Deploy
         if (isStale) {
           upsertConfigEnv(configPath, {
             WEBSITE_URL: workersUrl,
-            ADMIN_URL: `${workersUrl}/admin`,
+            ADMIN_URL: `${workersUrl}/workspace`,
           });
           config.WEBSITE_URL = workersUrl;
           notes.push(`URL klien diperbarui ke ${workersUrl}`);
@@ -1300,7 +1300,7 @@ export async function deployClient(options: DeployClientOptions): Promise<Deploy
         clientName,
         slug,
         websiteUrl: finalUrl,
-        adminUrl: config.ADMIN_URL || (finalUrl ? `${finalUrl}/admin/login` : ''),
+        adminUrl: config.ADMIN_URL || (finalUrl ? `${finalUrl}/workspace/login` : ''),
         configPath: path.relative(rootDir, configPath) || configPath,
         buildCode: build.code,
         deployCode: deploy.code,

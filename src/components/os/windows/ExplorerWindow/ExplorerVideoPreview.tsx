@@ -58,7 +58,7 @@ export default function ExplorerVideoPreview({ file }: { file: ExplorerFile }) {
           <h3 className="text-sm font-semibold">Video tidak bisa dimuat</h3>
           <p className="text-xs leading-relaxed text-white/65">
             Browser tidak menerima stream video dari storage. Coba buka file langsung atau upload
-            ulang video dari Admin Explorer.
+            ulang video dari Workspace Explorer.
           </p>
         </div>
         <a

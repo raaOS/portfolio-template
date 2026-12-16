@@ -23,6 +23,7 @@ import {
   VIDEO_SKIP_CENTER,
   offsetOf,
   power2InOut,
+  prefersStaticHero,
   previewUrlOf,
   previewVideoOf,
   settingsFor,
@@ -98,21 +99,6 @@ export class MagazineScene {
     | null = null;
   /** Dipanggil saat live ditutup (lembaran kembali jadi biasa). */
   onLiveEnd: (() => void) | null = null;
-
-  /** Index lembaran terdekat ke kamera saat ini (untuk pre-warm idle 1 iframe). */
-  getFrontIndex(): number {
-    const S = this.settings();
-    return (
-      videoSlotIndices(
-        this.scroll.current,
-        S.pages,
-        S.pageSpacing,
-        S.thickness,
-        1,
-        0
-      )[0] ?? 0
-    );
-  }
 
   /** Tutup lembaran terangkat (dipanggil ✕/Esc/ketuk luar). */
   releaseFocus() {
@@ -310,8 +296,17 @@ export class MagazineScene {
       VideoTexture + mesh lapisan video per slot (berbagi uniform objek
       dengan material utama → otomatis sinkron nol biaya per frame). */
   private setupVideos() {
+    // v1.5.7 — HP / layar pendek / mode hemat data: tanpa Video Hero, cukup
+    // poster atlas. Video adalah penyumbang berat terbesar kedua di buka
+    // pertama (±5 MB untuk 3 rekaman) dan tidak terbaca di lembaran sekecil HP.
+    if (prefersStaticHero()) return;
     const seen = new Set<string>();
     for (const img of this.cfg.images) {
+      // v1.5.7 — maksimal VIDEO_LAYERS rekaman per kunjungan. Terukur: dengan
+      // satu layer pun, koridor yang terus meluncur bergiliran memutar (dan
+      // mengunduh) SEMUA rekaman (±4,9 MB / 25 dtk). Dibatasi di sumbernya
+      // supaya beban tetap 1 rekaman berapa pun jumlah template.
+      if (this.videoEls.length >= VIDEO_LAYERS) break;
       const url = previewVideoOf(img);
       if (!url || seen.has(url)) continue;
       seen.add(url);
@@ -319,7 +314,10 @@ export class MagazineScene {
       el.muted = true;
       el.loop = true;
       el.playsInline = true;
-      el.preload = 'metadata';
+      // v1.5.7 — 'none': video baru diunduh saat benar-benar diputar
+      // (updateVideos → play()). Dulu 'metadata' membuat SEMUA rekaman ikut
+      // mengunduh sejak halaman dibuka walau tidak pernah tampil.
+      el.preload = 'none';
       // CORS-clean: video dipakai sebagai tekstur WebGL (texImage2D menolak
       // data lintas domain). Lewat proxy /r2/ sudah same-origin; atribut ini
       // tetap dipasang sebagai jaring pengaman bila URL ternyata eksternal —
@@ -430,7 +428,9 @@ export class MagazineScene {
     const slots = cands
       .filter((slot) => {
         const url = previewVideoOf(this.cfg.images[slot % count]);
-        return url !== '' && !this.videoDead.has(url);
+        // v1.5.7 — hanya rekaman yang punya elemen <video> (dibatasi
+        // VIDEO_LAYERS di setupVideos) yang boleh mengisi layer.
+        return url !== '' && !this.videoDead.has(url) && this.videoUrls.includes(url);
       })
       .slice(0, this.videoMeshes.length);
     const wantPlaying = new Set<number>();

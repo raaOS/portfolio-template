@@ -115,7 +115,7 @@ describe('passwordResetService', () => {
       expect(url).toBe('https://api.resend.com/emails');
       const payload = JSON.parse(init.body);
       expect(payload.to).toBe('pemilik@contoh.com');
-      expect(payload.text).toContain('/admin/reset-password?token=');
+      expect(payload.text).toContain('/workspace/reset-password?token=');
     });
 
     it('email TIDAK terdaftar -> tidak ada email dikirim (keputusan pesan ada di route)', async () => {

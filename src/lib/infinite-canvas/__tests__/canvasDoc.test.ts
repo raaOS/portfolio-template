@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CANVAS_DOC_MAX_CARDS } from '../types';
 import { checkCanvasPublishable, safeParseCanvasDoc } from '../schema';
 import { buildMigratedCanvasDoc, buildScaffoldCanvasDoc } from '../migrate';
 import type { AboutData } from '@/types/about';
@@ -41,14 +42,38 @@ describe('safeParseCanvasDoc', () => {
     expect(result.ok).toBe(false);
   });
 
-  it('menolak lebih dari 10 kartu', () => {
-    const cards = Array.from({ length: 11 }, (_, index) => ({
+  it('menolak lebih dari 20 kartu', () => {
+    const cards = Array.from({ length: CANVAS_DOC_MAX_CARDS + 1 }, (_, index) => ({
       projectId: `p${index}`,
       x: 0,
       y: 0,
       rotate: 0,
     }));
     expect(safeParseCanvasDoc({ ...validDoc, cards }).ok).toBe(false);
+  });
+
+  it('menerima properti perluasan kanvas (boardSize, surface, card size, notes, zones, photos, arrows)', () => {
+    const parsed = safeParseCanvasDoc({
+      ...validDoc,
+      boardSize: 'extra',
+      surface: 'studio-dark',
+      cards: [{ projectId: 'p1', x: 2100, y: -1500, rotate: 5, size: 'lg' }],
+      notes: [{ id: 'n1', text: 'Halo', x: 400, y: -200, rotate: -3, tone: 'lime' }],
+      zones: [{ id: 'z1', title: 'BRANDING', x: -800, y: -600, size: 'lg' }],
+      photos: [{ id: 'ph1', mediaUrl: '/r2/foto.jpg', caption: 'BTS', x: 600, y: 300, rotate: 4 }],
+      arrows: [{ id: 'a1', fromX: 400, fromY: -200, toX: 2100, toY: -1500, label: 'Favorit' }],
+    });
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.doc.boardSize).toBe('extra');
+      expect(parsed.doc.surface).toBe('studio-dark');
+      expect(parsed.doc.cards[0].x).toBe(2100);
+      expect(parsed.doc.cards[0].size).toBe('lg');
+      expect(parsed.doc.notes).toHaveLength(1);
+      expect(parsed.doc.zones).toHaveLength(1);
+      expect(parsed.doc.photos).toHaveLength(1);
+      expect(parsed.doc.arrows).toHaveLength(1);
+    }
   });
 });
 

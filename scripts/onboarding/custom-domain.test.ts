@@ -173,20 +173,20 @@ describe('buildDomainHandoverMessage', () => {
 describe('updateHandoverForCustomDomain (T-035)', () => {
   const sample = [
     '• Alamat Website   : https://budi.acct.workers.dev',
-    '• Alamat Admin     : https://budi.acct.workers.dev/admin',
+    '• Alamat Workspace : https://budi.acct.workers.dev/workspace',
     '🌐 Website Kamu:',
     'https://budi.acct.workers.dev',
-    '🔐 Ruang Admin Pribadi (untuk kelola karya, foto, & profil):',
-    'https://budi.acct.workers.dev/admin',
+    '🔐 Ruang Workspace Pribadi (untuk kelola karya, foto, & profil):',
+    'https://budi.acct.workers.dev/workspace',
   ].join('\n');
 
-  it('memperbarui Alamat Website, Alamat Admin, blok WA, dan menyisipkan Custom Domain', () => {
+  it('memperbarui Alamat Website, Alamat Workspace, blok WA, dan menyisipkan Custom Domain', () => {
     const updated = updateHandoverForCustomDomain(sample, 'budi.my.id');
     expect(updated).toContain('• Alamat Website   : https://budi.my.id (custom domain)');
     expect(updated).toContain('• Custom Domain    : budi.my.id');
-    expect(updated).toContain('• Alamat Admin     : https://budi.my.id/admin');
+    expect(updated).toContain('• Alamat Workspace : https://budi.my.id/workspace');
     expect(updated).toContain('🌐 Website Kamu:\nhttps://budi.my.id');
-    expect(updated).toContain('https://budi.my.id/admin');
+    expect(updated).toContain('https://budi.my.id/workspace');
   });
 
   it('memperbarui domain saat diganti kedua kalinya tanpa menduplikasi baris Custom Domain', () => {
@@ -195,6 +195,6 @@ describe('updateHandoverForCustomDomain (T-035)', () => {
     expect(second.match(/• Custom Domain/g)).toHaveLength(1);
     expect(second).toContain('• Custom Domain    : portofolio.budi.com');
     expect(second).toContain('• Alamat Website   : https://portofolio.budi.com (custom domain)');
-    expect(second).toContain('• Alamat Admin     : https://portofolio.budi.com/admin');
+    expect(second).toContain('• Alamat Workspace : https://portofolio.budi.com/workspace');
   });
 });

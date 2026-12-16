@@ -243,7 +243,7 @@ describe('PUT /api/projects/[id]', () => {
     );
     expect(revalidatePathMock).toHaveBeenCalledWith('/', 'layout');
     expect(revalidatePathMock).toHaveBeenCalledWith('/projects');
-    expect(revalidatePathMock).toHaveBeenCalledWith('/admin');
+    expect(revalidatePathMock).toHaveBeenCalledWith('/workspace');
   });
 
   it('returns 404 when project not found for update', async () => {

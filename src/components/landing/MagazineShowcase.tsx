@@ -175,16 +175,12 @@ export default function MagazineShowcase({
   }, []);
 
   const preloadedUrlRef = useRef('');
-  const liveStateRef = useRef(false);
-  const preloadingStateRef = useRef(false);
 
   // Ref agar callback terbaru terpakai tanpa mereset scene (disinkronkan
   // di effect — pola wajib React Compiler; lihat Dock.tsx isClientHydrated).
   const imagesRef = useRef(images);
   useEffect(() => {
     imagesRef.current = images;
-    liveStateRef.current = live !== null;
-    preloadingStateRef.current = preloadingIndex !== null;
   });
 
   const imageKey = images
@@ -261,21 +257,17 @@ export default function MagazineShowcase({
     sceneRef.current = scene;
     scene.setSize(container.clientWidth, container.clientHeight);
     scene.start();
-
-    // Hangatkan 1 iframe demo terdepan setelah halaman utama tenang
-    // agar klik pertama langsung menampilkan demo tanpa menunggu muat ulang.
-    const warmTimer = window.setTimeout(() => {
-      if (!liveStateRef.current && !preloadingStateRef.current) {
-        startPreloadForIndex(scene.getFrontIndex());
-      }
-    }, 1000);
+    // v1.5.7 — TIDAK ada lagi iframe "hangat" otomatis maupun prefetch
+    // /preview/*: demo baru dimuat saat lembaran diketuk (onFocusStart).
+    // Terukur di produksi (cold, 4 Mbps): iframe hangat menyedot 22–39 MB
+    // (video proyek demo ikut diputar walau tersembunyi) sebelum pengunjung
+    // menyentuh apa pun — penyebab buka pertama macet bermenit-menit.
 
     const ro = new ResizeObserver(() => {
       scene.setSize(container.clientWidth, container.clientHeight);
     });
     ro.observe(container);
     return () => {
-      window.clearTimeout(warmTimer);
       clearDemoReadyPoll(demoReadyTimer);
       ro.disconnect();
       scene.dispose();
@@ -288,31 +280,6 @@ export default function MagazineShowcase({
     if (!scene) return;
     scene.updateConfig(makeConfig(imagesRef.current));
   }, [imageKey]);
-
-  // Prefetch dokumen HTML /preview/* secara ringan saat idle agar perpindahan
-  // antar template tetap instan jika pengguna memilih kartu selain kartu terdepan.
-  useEffect(() => {
-    if (fallback) return;
-    const links: HTMLLinkElement[] = [];
-    const timer = window.setTimeout(() => {
-      const seen = new Set<string>();
-      for (const img of imagesRef.current) {
-        const url = previewUrlOf(img);
-        if (!url || seen.has(url)) continue;
-        seen.add(url);
-        const link = document.createElement('link');
-        link.rel = 'prefetch';
-        link.as = 'document';
-        link.href = url;
-        document.head.appendChild(link);
-        links.push(link);
-      }
-    }, 800);
-    return () => {
-      window.clearTimeout(timer);
-      for (const link of links) link.remove();
-    };
-  }, [fallback, imageKey]);
 
   // Elevasi panggung ke atas navbar saat live demo aktif. useLayoutEffect:
   // class harus terpasang di commit yang sama dengan overlay live, supaya
@@ -509,28 +476,19 @@ export default function MagazineShowcase({
                 {/* Video Hero & posternya hanya hidup di tumpukan WebGL. Di dalam
                     frame live, selama !demoReady cukup tampilkan status bersih di
                     atas latar gelap dan unmount begitu demo siap. */}
+                {/* v1.5.7 — status memuat di TENGAH frame (spinner + nama
+                    template). Dulu hanya pil kecil di tepi bawah di atas frame
+                    gelap kosong: di buka pertama demo butuh beberapa detik,
+                    sehingga lembaran yang baru naik terlihat "berkedip lalu
+                    hilang" (keluhan owner 2026-12-16). Poster/Video Hero tetap
+                    TIDAK ditampilkan di sini (keputusan owner 2026-12-02). */}
                 {!demoReady && (
-                  <div
-                    role="status"
-                    style={{
-                      position: 'absolute',
-                      left: '50%',
-                      bottom: 14,
-                      transform: 'translateX(-50%)',
-                      zIndex: 5,
-                      maxWidth: '90%',
-                      padding: '6px 12px',
-                      borderRadius: 999,
-                      background: 'rgba(15,15,22,0.88)',
-                      border: '1px solid rgba(255,255,255,0.12)',
-                      color: '#fff',
-                      fontSize: 12,
-                      lineHeight: 1.2,
-                      textAlign: 'center',
-                      pointerEvents: 'none',
-                    }}
-                  >
-                    Memuat demo live…
+                  <div role="status" className="mag-live-loading">
+                    <span className="mag-live-spinner" aria-hidden="true" />
+                    <span>Memuat demo live…</span>
+                    <span className="mag-live-loading-sub">
+                      {altOf(img) || 'Template'} · buka pertama bisa beberapa detik
+                    </span>
                   </div>
                 )}
                 {/* Top Header Bar: di atas frame (desktop normal), atau menempel
@@ -640,19 +598,19 @@ export default function MagazineShowcase({
                         title={`Pesan template ${altOf(img) || ''}`.trim()}
                         aria-label={`Pesan template ${altOf(img) || 'ini'}`}
                         style={{
-                          color: '#fff',
+                          color: '#0D0D10',
                           textDecoration: 'none',
                           borderRadius: 6,
                           padding: '5px 10px',
                           minHeight: 0,
                           minWidth: 0,
                           fontSize: 11,
-                          fontWeight: 600,
+                          fontWeight: 700,
                           lineHeight: 1.2,
                           display: 'flex',
                           alignItems: 'center',
                           gap: 4,
-                          background: '#0008FF',
+                          background: '#CDF22B',
                           whiteSpace: 'nowrap',
                         }}
                       >

@@ -39,27 +39,27 @@ export default function BlockPalette({ blockCount, onAddBlock }: BlockPalettePro
   const isFull = blockCount >= MAGAZINE_MAX_BLOCKS_PER_PAGE;
 
   return (
-    <div className="border-b border-black/[0.06] px-4 py-3.5">
+    <div className="border-b border-black/10 bg-white px-3.5 py-3">
       <div className="mb-2 flex items-center justify-between">
-        <span className="text-[11px] font-semibold tracking-[0.08em] text-[#86868b] uppercase">
+        <span className="text-[11px] font-semibold tracking-[0.08em] text-[#64646E] uppercase">
           Tambah Blok
         </span>
-        <span className="text-[10px] tabular-nums text-[#a1a1aa]">
+        <span className="rounded border border-black/10 bg-[#F8F8F6] px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-[#64646E]">
           {blockCount}/{MAGAZINE_MAX_BLOCKS_PER_PAGE}
         </span>
       </div>
 
-      <div className="grid grid-cols-4 gap-0.5">
+      <div className="grid grid-cols-4 gap-1.5">
         {PALETTE_ITEMS.map(({ type, label, icon: Icon }) => (
           <button
             key={type}
             type="button"
             disabled={isFull}
             onClick={() => onAddBlock(type)}
-            className="flex flex-col items-center justify-center gap-1 rounded-md px-1 py-2 text-[#6e6e73] transition-colors hover:text-[#0071e3] focus-visible:ring-2 focus-visible:ring-[#0071e3]/30 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-30"
+            className="flex min-h-0 min-w-0 flex-col items-center justify-center gap-1 rounded-md border border-black/10 bg-[#F8F8F6] px-1 py-2 text-[#0D0D10] transition-colors hover:border-[#0D0D10] hover:bg-[#CDF22B] focus-visible:ring-2 focus-visible:ring-[#1E45FB] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-30"
           >
-            <Icon className="h-4 w-4" />
-            <span className="text-[10px] font-medium">{label}</span>
+            <Icon className="h-4 w-4 shrink-0" />
+            <span className="text-[10px] font-semibold">{label}</span>
           </button>
         ))}
       </div>

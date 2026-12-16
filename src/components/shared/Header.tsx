@@ -96,9 +96,9 @@ const Header: React.FC = () => {
       {/* Left Side */}
       <div className="flex items-center gap-4">
         <Link
-          href="/admin/login?redirect=%2Fadmin"
+          href="/workspace/login?redirect=%2Fworkspace"
           className="relative flex h-8 w-12 shrink-0 cursor-pointer items-center justify-center"
-          aria-label="Admin Login"
+          aria-label="Workspace Login"
         >
           <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
             <Lottie
@@ -147,7 +147,7 @@ const Header: React.FC = () => {
       </div>
 
       {/* Right Side */}
-        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         <LanguageSwitch className="hidden sm:inline-grid" />
         <div className="flex items-center gap-3 text-black/80">
           <button

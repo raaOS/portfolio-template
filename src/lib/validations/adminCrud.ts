@@ -102,6 +102,13 @@ const aboutHeroSchema = z
   .object({
     title: requiredText(200),
     title_id: shortText(200).optional(),
+    name: shortText(120).optional(),
+    role: shortText(120).optional(),
+    avatarUrl: shortText(1000)
+      .refine((v) => v === '' || v.startsWith('/') || /^https?:\/\//i.test(v), {
+        message: 'URL foto profil harus berupa path relatif atau http(s)',
+      })
+      .optional(),
     backgroundTrail: z.array(z.union([shortText(1000), trailItemSchema])).max(100),
     backgroundColor: shortText(50).optional(),
     textColor: shortText(50).optional(),

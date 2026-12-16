@@ -13,11 +13,12 @@ import type {
 } from '@/lib/infinite-canvas/types';
 import {
   CANONICAL_CANVAS_SEED,
-  CANVAS_WORLD_BOUNDS,
   DEFAULT_ZOOM_STEP,
   MAX_CANVAS_ZOOM,
   MIN_CANVAS_ZOOM,
   createScatteredLayout,
+  getCanvasSurfaceConfig,
+  getCanvasWorldBounds,
   normalizeDefaultZoom,
   resolveCanvasCenterpieceData,
 } from '@/lib/infinite-canvas/layout';
@@ -35,6 +36,12 @@ import { CanvasDock } from './components/CanvasDock';
 import { CanvasCenterpiece } from './components/CanvasCenterpiece';
 import { CanvasAboutModal } from './components/CanvasAboutModal';
 import { CanvasMiniMap } from './components/CanvasMiniMap';
+import {
+  CanvasArrowsLayer,
+  CanvasNoteView,
+  CanvasPhotoView,
+  CanvasZoneView,
+} from './components/CanvasDecorItems';
 
 const FALLBACK_LAYOUT = createScatteredLayout(10, CANONICAL_CANVAS_SEED);
 
@@ -79,10 +86,18 @@ export default function InfiniteCanvasRenderer({
 
   const initialZoom = normalizeDefaultZoom(doc?.initialZoom);
   const gridStyle = doc?.gridStyle ?? 'dots';
+  const worldBounds = useMemo(() => getCanvasWorldBounds(doc?.boardSize), [doc?.boardSize]);
+  const worldWidth = worldBounds.maxX - worldBounds.minX;
+  const worldHeight = worldBounds.maxY - worldBounds.minY;
+  const surface = useMemo(() => getCanvasSurfaceConfig(doc?.surface), [doc?.surface]);
+  const notes = useMemo(() => doc?.notes ?? [], [doc?.notes]);
+  const zones = useMemo(() => doc?.zones ?? [], [doc?.zones]);
+  const photos = useMemo(() => doc?.photos ?? [], [doc?.photos]);
+  const arrows = useMemo(() => doc?.arrows ?? [], [doc?.arrows]);
 
   const centerpiece = resolveCanvasCenterpieceData({
-    siteTitle: site?.title,
-    heroTitle: about?.hero?.title,
+    siteTitle: about?.hero?.name?.trim() || site?.title,
+    heroTitle: about?.hero?.role?.trim() || about?.hero?.title,
     mottoBadge: about?.professional?.motto?.badge,
     availabilityStatus: about?.hero?.availability?.status,
     availabilityText: about?.hero?.availability?.text,
@@ -100,17 +115,27 @@ export default function InfiniteCanvasRenderer({
   const [hintDismissed, setHintDismissed] = useState(false);
 
   const cameraBounds = useMemo(() => {
-    if (cards.length === 0) return CANVAS_WORLD_BOUNDS;
+    const xs = [
+      ...cards.map((card) => card.x),
+      ...notes.map((n) => n.x),
+      ...zones.map((z) => z.x),
+      ...photos.map((p) => p.x),
+    ];
+    const ys = [
+      ...cards.map((card) => card.y),
+      ...notes.map((n) => n.y),
+      ...zones.map((z) => z.y),
+      ...photos.map((p) => p.y),
+    ];
+    if (xs.length === 0) return worldBounds;
     const padding = 160;
-    const xs = cards.map((card) => card.x);
-    const ys = cards.map((card) => card.y);
     return {
-      minX: Math.max(CANVAS_WORLD_BOUNDS.minX, Math.min(...xs) - padding),
-      maxX: Math.min(CANVAS_WORLD_BOUNDS.maxX, Math.max(...xs) + padding),
-      minY: Math.max(CANVAS_WORLD_BOUNDS.minY, Math.min(...ys) - padding),
-      maxY: Math.min(CANVAS_WORLD_BOUNDS.maxY, Math.max(...ys) + padding),
+      minX: Math.max(worldBounds.minX, Math.min(...xs) - padding),
+      maxX: Math.min(worldBounds.maxX, Math.max(...xs) + padding),
+      minY: Math.max(worldBounds.minY, Math.min(...ys) - padding),
+      maxY: Math.min(worldBounds.maxY, Math.max(...ys) + padding),
     };
-  }, [cards]);
+  }, [cards, notes, photos, worldBounds, zones]);
 
   const {
     zoom,
@@ -149,21 +174,25 @@ export default function InfiniteCanvasRenderer({
 
   const getGridBackgroundStyle = (): React.CSSProperties => {
     const position = `${offset.x}px ${offset.y}px`;
+    const base: React.CSSProperties = {
+      cursor: isDragging ? 'grabbing' : 'grab',
+      backgroundColor: surface.bg,
+      color: surface.ink,
+    };
     if (gridStyle === 'grid') {
       return {
-        cursor: isDragging ? 'grabbing' : 'grab',
-        backgroundImage:
-          'linear-gradient(to right, var(--canvas-grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--canvas-grid-line) 1px, transparent 1px)',
+        ...base,
+        backgroundImage: `linear-gradient(to right, ${surface.gridColor} 1px, transparent 1px), linear-gradient(to bottom, ${surface.gridColor} 1px, transparent 1px)`,
         backgroundSize: '32px 32px',
         backgroundPosition: position,
       };
     }
     if (gridStyle === 'blank') {
-      return { cursor: isDragging ? 'grabbing' : 'grab', backgroundImage: 'none' };
+      return { ...base, backgroundImage: 'none' };
     }
     return {
-      cursor: isDragging ? 'grabbing' : 'grab',
-      backgroundImage: 'radial-gradient(var(--canvas-grid-dot) 1.15px, transparent 1.15px)',
+      ...base,
+      backgroundImage: `radial-gradient(${surface.dotColor} 1.25px, transparent 1.25px)`,
       backgroundSize: '24px 24px',
       backgroundPosition: position,
     };
@@ -222,6 +251,21 @@ export default function InfiniteCanvasRenderer({
           willChange: 'transform',
         }}
       >
+        {/* Label Zona di lantai kanvas */}
+        {zones.map((zone) => (
+          <div
+            key={zone.id}
+            className="pointer-events-none absolute"
+            style={{
+              left: `calc(50% + ${zone.x}px)`,
+              top: `calc(50% + ${zone.y}px)`,
+              transform: `translate(-50%, -50%) rotate(${zone.rotate ?? 0}deg)`,
+            }}
+          >
+            <CanvasZoneView zone={zone} surface={surface} />
+          </div>
+        ))}
+
         <CanvasCenterpiece
           {...centerpiece}
           locale={locale}
@@ -238,6 +282,7 @@ export default function InfiniteCanvasRenderer({
             project={card.project}
             hasDragged={hasDragged}
             eager={index < 4}
+            size={card.size}
             attachment={effectiveAttachments[card.projectId] ?? 'none'}
             attachmentSide={attachmentSide(card.projectId)}
             onSelect={(project) => setSelectedProject(project)}
@@ -248,6 +293,53 @@ export default function InfiniteCanvasRenderer({
             }}
           />
         ))}
+
+        {/* Foto Polaroid lepas */}
+        {photos.map((photo) =>
+          photo.mediaUrl ? (
+            <div
+              key={photo.id}
+              className="pointer-events-none absolute"
+              style={{
+                left: `calc(50% + ${photo.x}px)`,
+                top: `calc(50% + ${photo.y}px)`,
+                transform: `translate(-50%, -50%) rotate(${photo.rotate}deg)`,
+              }}
+            >
+              <CanvasPhotoView photo={photo} />
+            </div>
+          ) : null
+        )}
+
+        {/* Sticky Notes */}
+        {notes.map((note) => (
+          <div
+            key={note.id}
+            className="pointer-events-none absolute"
+            style={{
+              left: `calc(50% + ${note.x}px)`,
+              top: `calc(50% + ${note.y}px)`,
+              transform: `translate(-50%, -50%) rotate(${note.rotate}deg)`,
+            }}
+          >
+            <CanvasNoteView note={note} />
+          </div>
+        ))}
+
+        {/* Lapisan Panah Petunjuk */}
+        {arrows.length > 0 ? (
+          <div
+            className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
+            style={{ width: worldWidth, height: worldHeight }}
+          >
+            <CanvasArrowsLayer
+              arrows={arrows}
+              surface={surface}
+              worldWidth={worldWidth}
+              worldHeight={worldHeight}
+            />
+          </div>
+        ) : null}
       </div>
 
       <div
@@ -270,6 +362,7 @@ export default function InfiniteCanvasRenderer({
         }))}
         offset={offset}
         zoom={zoom}
+        bounds={worldBounds}
         onJump={(x, y) => panTo(x, y)}
       />
 

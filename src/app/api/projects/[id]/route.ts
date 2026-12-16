@@ -164,7 +164,7 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
     }
 
     await revalidateSiteProjectPaths(siteId, [previousSlug || '', updatedProject.slug]);
-    revalidatePath('/admin');
+    revalidatePath('/workspace');
 
     return NextResponse.json({
       success: true,
@@ -207,7 +207,7 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ id
     }
 
     await revalidateSiteProjectPaths(siteId);
-    revalidatePath('/admin');
+    revalidatePath('/workspace');
 
     return NextResponse.json({
       success: true,

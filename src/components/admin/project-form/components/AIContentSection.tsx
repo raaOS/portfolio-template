@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Loader2, Sparkles, Wand2 } from 'lucide-react';
+import SmoothSelect from '@/components/ui/SmoothSelect';
 
 interface AIContentSectionProps {
   cover: string;
@@ -55,18 +56,20 @@ export function AIContentSection({
             <label className="mb-0.5 block font-mono text-[9px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
               Gaya Bahasa
             </label>
-            <select
+            <SmoothSelect
+              size="xs"
+              ariaLabel="Gaya Bahasa AI"
               value={aiOptions.style}
-              onChange={(e) => setAiOptions((prev) => ({ ...prev, style: e.target.value }))}
-              className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 outline-none transition hover:border-slate-300 focus:border-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-300"
-            >
-              <option value="estetik & profesional">Estetik & Profesional</option>
-              <option value="minimalis & elegan">Minimalis & Elegan</option>
-              <option value="kreatif & berapi-api">Kreatif & Berapi-api</option>
-              <option value="poetis & mendalam">Poetis & Mendalam</option>
-              <option value="santai & trendi">Santai & Trendi</option>
-              <option value="Gen-Z (Casual/Chill)">Gen-Z (Casual/Chill)</option>
-            </select>
+              options={[
+                { value: 'estetik & profesional', label: 'Estetik & Profesional' },
+                { value: 'minimalis & elegan', label: 'Minimalis & Elegan' },
+                { value: 'kreatif & berapi-api', label: 'Kreatif & Berapi-api' },
+                { value: 'poetis & mendalam', label: 'Poetis & Mendalam' },
+                { value: 'santai & trendi', label: 'Santai & Trendi' },
+                { value: 'Gen-Z (Casual/Chill)', label: 'Gen-Z (Casual/Chill)' },
+              ]}
+              onChange={(style) => setAiOptions((prev) => ({ ...prev, style }))}
+            />
           </div>
 
           <div>

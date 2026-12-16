@@ -5,9 +5,30 @@
  * beda tanpa admin harus mengatur satu per satu. Editor tetap bisa override.
  */
 import type { CardAttachmentStyle } from '@/types/about';
-import { normalizeAngle, clampCanvasPosition, clampNumber } from './layout';
-import type { CanvasCardDoc, InfiniteCanvasDoc, CanvasGridStyle } from './types';
-import { CANVAS_DOC_MAX_CARDS } from './types';
+import {
+  normalizeAngle,
+  clampCanvasPosition,
+  clampNumber,
+  getCanvasWorldBounds,
+} from './layout';
+import type {
+  CanvasArrowItem,
+  CanvasBoardSize,
+  CanvasCardDoc,
+  CanvasGridStyle,
+  CanvasNoteItem,
+  CanvasPhotoItem,
+  CanvasSurfacePreset,
+  CanvasZoneItem,
+  InfiniteCanvasDoc,
+} from './types';
+import {
+  CANVAS_DOC_MAX_ARROWS,
+  CANVAS_DOC_MAX_CARDS,
+  CANVAS_DOC_MAX_NOTES,
+  CANVAS_DOC_MAX_PHOTOS,
+  CANVAS_DOC_MAX_ZONES,
+} from './types';
 
 export type CardAttachmentSide = 'left' | 'right';
 
@@ -86,28 +107,88 @@ export function resolveEffectiveAttachments(
 }
 
 const GRID_STYLES: CanvasGridStyle[] = ['dots', 'grid', 'blank'];
+const BOARD_SIZES: CanvasBoardSize[] = ['compact', 'standard', 'extra'];
+const SURFACES: CanvasSurfacePreset[] = ['brutalist', 'paper', 'blueprint', 'studio-dark'];
 
 export function normalizeCanvasDoc(doc: InfiniteCanvasDoc): InfiniteCanvasDoc {
+  const boardSize = doc.boardSize && BOARD_SIZES.includes(doc.boardSize) ? doc.boardSize : undefined;
+  const bounds = getCanvasWorldBounds(boardSize);
   const seen = new Set<string>();
   const cards: CanvasCardDoc[] = [];
 
   for (const card of doc.cards) {
     if (!card.projectId || seen.has(card.projectId)) continue;
     seen.add(card.projectId);
-    const position = clampCanvasPosition(card.x, card.y);
+    const position = clampCanvasPosition(card.x, card.y, bounds);
     cards.push({
       projectId: card.projectId,
       x: position.x,
       y: position.y,
       rotate: normalizeAngle(card.rotate),
       ...(card.attachment ? { attachment: card.attachment } : {}),
+      ...(card.size ? { size: card.size } : {}),
     });
     if (cards.length >= CANVAS_DOC_MAX_CARDS) break;
   }
+
+  const notes: CanvasNoteItem[] | undefined = doc.notes?.slice(0, CANVAS_DOC_MAX_NOTES).map((n) => {
+    const pos = clampCanvasPosition(n.x, n.y, bounds);
+    return {
+      ...n,
+      x: pos.x,
+      y: pos.y,
+      rotate: normalizeAngle(n.rotate),
+      ...(typeof n.width === 'number' ? { width: Math.round(clampNumber(n.width, 160, 360)) } : {}),
+    };
+  });
+
+  const zones: CanvasZoneItem[] | undefined = doc.zones?.slice(0, CANVAS_DOC_MAX_ZONES).map((z) => {
+    const pos = clampCanvasPosition(z.x, z.y, bounds);
+    return {
+      ...z,
+      x: pos.x,
+      y: pos.y,
+      ...(typeof z.rotate === 'number' ? { rotate: normalizeAngle(z.rotate) } : {}),
+    };
+  });
+
+  const photos: CanvasPhotoItem[] | undefined = doc.photos
+    ?.slice(0, CANVAS_DOC_MAX_PHOTOS)
+    .map((p) => {
+      const pos = clampCanvasPosition(p.x, p.y, bounds);
+      return {
+        ...p,
+        x: pos.x,
+        y: pos.y,
+        rotate: normalizeAngle(p.rotate),
+      };
+    });
+
+  const arrows: CanvasArrowItem[] | undefined = doc.arrows
+    ?.slice(0, CANVAS_DOC_MAX_ARROWS)
+    .map((a) => {
+      const from = clampCanvasPosition(a.fromX, a.fromY, bounds);
+      const to = clampCanvasPosition(a.toX, a.toY, bounds);
+      return {
+        ...a,
+        fromX: from.x,
+        fromY: from.y,
+        toX: to.x,
+        toY: to.y,
+      };
+    });
+
+  const surface = doc.surface && SURFACES.includes(doc.surface) ? doc.surface : undefined;
 
   return {
     cards,
     initialZoom: clampNumber(doc.initialZoom, 0.4, 1.5),
     gridStyle: GRID_STYLES.includes(doc.gridStyle) ? doc.gridStyle : 'dots',
+    ...(boardSize ? { boardSize } : {}),
+    ...(surface ? { surface } : {}),
+    ...(notes && notes.length > 0 ? { notes } : {}),
+    ...(zones && zones.length > 0 ? { zones } : {}),
+    ...(photos && photos.length > 0 ? { photos } : {}),
+    ...(arrows && arrows.length > 0 ? { arrows } : {}),
   };
 }

@@ -15,7 +15,14 @@ Dua audiens: owner/operator yang mengisi konten dari desktop (mouse + keyboard),
 
 ## Brand
 
-- Color: permukaan monokrom dari token `src/app/globals.css` (`--bg`, `--fg`, `--muted`, `--card-bg`, `--card-border`). Warna aksen berasal dari wallpaper/ikon pilihan pengguna, bukan ungu generatif.
+- **Storefront & Workspace Brand Palette (TERKUNCI 2026-12-16 — Minimal Brutalism):**
+  - Background minimalis: `#FFFFFF` (utama) / `#F8F8F6` (permukaan sekunder halus) — porsi ~75%.
+  - Tinta & struktur brutalisme: `#0D0D10` (judul, border tegas `1.5px`, blok kontras gelap, teks utama), isi `#2E2E35`, sekunder `#64646E` — porsi ~15%.
+  - Aksen utama (Electric Cobalt): `#1E45FB` (tombol utama, indikator aktif, aksen brand) — porsi ~7%.
+  - Aksen sorotan (Acid Lime): `#CDF22B` (badge sorotan, pil aktif brutalist, CTA di atas blok hitam `#0D0D10`) — porsi ~3%.
+  - **Aturan kontras wajib:** `#0D0D10` di atas `#CDF22B` ✅; `#FFFFFF` di atas `#1E45FB` ✅; DILARANG teks `#CDF22B` di atas `#FFFFFF` dan DILARANG teks `#FFFFFF` di atas `#CDF22B`.
+  - **Minimal Brutalism (FLAT — TANPA SHADOW):** ruang kosong lega & latar putih bersih + border tegas `1.5px solid #0D0D10` — **DILARANG** memasang *hard offset shadow* (`box-shadow: 2px–4px 0`) atau shadow tebal di belakang komponen (keputusan owner 2026-12-16).
+- Color (situs portofolio klien): permukaan monokrom dari token `src/app/globals.css` (`--bg`, `--fg`, `--muted`, `--card-bg`, `--card-border`). Warna aksen berasal dari wallpaper/ikon pilihan pengguna, bukan ungu generatif.
 - Type: DM Sans untuk UI/body (`--font-sans`), Six Caps untuk display (`--font-display`), Archivo Black untuk aksen brand storefront (`--font-brand`). Sumber: `src/app/fonts.ts`.
 - Keep: bahasa visual Apple HIG — window dengan traffic light, dock dengan magnifikasi, material/blur hanya pada bar dan sheet, animasi spring. Ini identitas produk, bukan tell.
 - Style: ios-native, web, 2026-12-10

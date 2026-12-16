@@ -31,6 +31,7 @@ import {
   DRAG_THRESHOLD,
   TAP_SLOP,
   VIDEO_LAYERS,
+  prefersStaticHero,
 } from '@/components/landing/magazine/magazineConfig';
 import { HelloIntro } from '@/components/shared/HelloIntro';
 
@@ -217,9 +218,25 @@ describe('MagazineShowcase', () => {
       expect(DRAG_THRESHOLD).toBeLessThan(TAP_SLOP);
     });
 
-    it('VIDEO_LAYERS dibatasi untuk kartu terdepan agar tidak menumpuk 20 mesh video', () => {
-      expect(VIDEO_LAYERS).toBeGreaterThanOrEqual(2);
-      expect(VIDEO_LAYERS).toBeLessThanOrEqual(6);
+    it('VIDEO_LAYERS = 1 — hanya satu Video Hero diputar berapa pun jumlah template', () => {
+      expect(VIDEO_LAYERS).toBe(1);
+    });
+
+    // v1.5.7 — HP / layar pendek / hemat data: koridor tanpa Video Hero.
+    it('prefersStaticHero: HP, layar pendek, dan Save-Data memilih poster saja', () => {
+      const size = (w: number, h: number) => {
+        vi.stubGlobal('innerWidth', w);
+        vi.stubGlobal('innerHeight', h);
+      };
+      size(1440, 900);
+      expect(prefersStaticHero()).toBe(false);
+      size(390, 844);
+      expect(prefersStaticHero()).toBe(true);
+      size(900, 420);
+      expect(prefersStaticHero()).toBe(true);
+      size(1440, 900);
+      vi.stubGlobal('navigator', { ...navigator, connection: { saveData: true } });
+      expect(prefersStaticHero()).toBe(true);
     });
 
     it('HelloIntro dilewati otomatis saat berjalan di dalam iframe demo (window.self !== window.top)', () => {

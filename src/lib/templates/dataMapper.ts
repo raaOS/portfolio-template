@@ -43,11 +43,14 @@ export function mapD1ToTemplateData(options: DataMapperOptions): PortfolioTempla
     slug: site.slug,
     title: site.title || site.name || site.slug,
     description: homepageData.aboutData.hero.title || '',
-    avatarUrl: homepageData.aboutData.hero.backgroundTrail?.[0]
-      ? typeof homepageData.aboutData.hero.backgroundTrail[0] === 'string'
-        ? homepageData.aboutData.hero.backgroundTrail[0]
-        : homepageData.aboutData.hero.backgroundTrail[0].src
-      : undefined,
+    avatarUrl:
+      homepageData.aboutData.hero.avatarUrl !== undefined
+        ? homepageData.aboutData.hero.avatarUrl.trim() || undefined
+        : homepageData.aboutData.hero.backgroundTrail?.[0]
+          ? typeof homepageData.aboutData.hero.backgroundTrail[0] === 'string'
+            ? homepageData.aboutData.hero.backgroundTrail[0]
+            : homepageData.aboutData.hero.backgroundTrail[0].src
+          : undefined,
     activeTemplateKey: site.active_template_key || 'os-desktop',
   };
 

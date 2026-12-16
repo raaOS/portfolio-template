@@ -13,6 +13,7 @@ import {
   buildDocumentTranscripts,
   buildHotspotSpecs,
   buildSectionAnchors,
+  computeMagazineRevisionKey,
   hitTestHotspot,
   projectHotspotsToSpread,
   type RenderedHotspot,
@@ -113,8 +114,8 @@ export default function LeafThroughSite({
   );
 
   const revisionKey = useMemo(
-    () => `${activeDoc.pages.length}:${activeDoc.pages.map((p) => `${p.id}:${p.blocks.length}`).join('|')}`,
-    [activeDoc.pages]
+    () => computeMagazineRevisionKey(activeDoc),
+    [activeDoc]
   );
 
   const { pageUrls, progress, error, retry } = useSheetCanvases(
@@ -134,6 +135,8 @@ export default function LeafThroughSite({
   const [activeWorkId, setActiveWorkId] = useState<string | null>(null);
   const [directoryOpen, setDirectoryOpen] = useState(false);
   const [readerTextOpen, setReaderTextOpen] = useState(false);
+  const [copiedEmailToast, setCopiedEmailToast] = useState<string | null>(null);
+  const copyToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useModalA11y(directoryOpen, directoryDialogRef);
   useModalA11y(readerTextOpen, readerTextDialogRef);
@@ -217,6 +220,10 @@ export default function LeafThroughSite({
         cancelAnimationFrame(settleRafRef.current);
         settleRafRef.current = null;
       }
+      if (copyToastTimerRef.current !== null) {
+        clearTimeout(copyToastTimerRef.current);
+        copyToastTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -253,6 +260,13 @@ export default function LeafThroughSite({
     [settleHotspots]
   );
 
+  const goToPage = useCallback((index: number) => {
+    const safeIdx = Math.max(0, Math.min(activeDoc.pages.length - 1, index));
+    readerRef.current?.goTo(safeIdx);
+    setDirectoryOpen(false);
+    setReaderTextOpen(false);
+  }, [activeDoc.pages.length]);
+
   const runBlockAction = useCallback((action: MagazineBlockAction) => {
     if (action.kind === 'project' && action.value) {
       setActiveWorkId(action.value);
@@ -273,8 +287,32 @@ export default function LeafThroughSite({
       if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(action.value)) {
         window.location.assign(`mailto:${action.value}`);
       }
+      return;
     }
-  }, []);
+    if (action.kind === 'page' && typeof action.value === 'number') {
+      goToPage(action.value - 1);
+      return;
+    }
+    if (action.kind === 'copy-email' && action.value) {
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(action.value)) {
+        try {
+          void navigator.clipboard?.writeText(action.value);
+        } catch {
+          // Clipboard permission denied fallback: still show email in toast
+        }
+        setCopiedEmailToast(
+          locale === 'en' ? `Email copied: ${action.value}` : `Email disalin: ${action.value}`
+        );
+        if (copyToastTimerRef.current !== null) {
+          clearTimeout(copyToastTimerRef.current);
+        }
+        copyToastTimerRef.current = setTimeout(() => {
+          setCopiedEmailToast(null);
+          copyToastTimerRef.current = null;
+        }, 2200);
+      }
+    }
+  }, [goToPage, locale]);
 
   const handleStagePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     pointerDownRef.current = { x: event.clientX, y: event.clientY };
@@ -301,7 +339,7 @@ export default function LeafThroughSite({
       if (dist <= CLICK_DRAG_THRESHOLD_PX) {
         const rect = wrap.getBoundingClientRect();
         const hit = hitTestHotspot(hotspots, event.clientX - rect.left, event.clientY - rect.top);
-        if (hit) {
+        if (hit?.action) {
           runBlockAction(hit.action);
           return;
         }
@@ -336,12 +374,10 @@ export default function LeafThroughSite({
   const visibleSections = getSectionNavItems(locale).filter(
     (item) => anchors[item.key] !== undefined
   );
-
-  const goToPage = (index: number) => {
-    readerRef.current?.goTo(index);
-    setDirectoryOpen(false);
-    setReaderTextOpen(false);
-  };
+  const hoveredHotspot = useMemo(
+    () => (hoveredKey ? hotspots.find((h) => h.key === hoveredKey) ?? null : null),
+    [hotspots, hoveredKey]
+  );
 
   return (
     <main id="main-content" className="leafthrough-site">
@@ -459,7 +495,7 @@ export default function LeafThroughSite({
               onError={(err, pageIndex) =>
                 console.error('[LeafThrough] Halaman gagal dimuat:', pageIndex, err)
               }
-              style={{ width: '100%', cursor: hoveredKey ? 'pointer' : undefined }}
+              style={{ width: '100%', cursor: hoveredHotspot?.action ? 'pointer' : undefined }}
             />
 
             {/* Visual highlight saja (pointer-events: none agar tidak pernah memblokir drag). */}
@@ -467,10 +503,11 @@ export default function LeafThroughSite({
               <div className="leafthrough-hotspots" aria-hidden="true">
                 {hotspots.map((spot) => {
                   const isHovered = spot.key === hoveredKey;
+                  const hoverClass = spot.hover ? ` is-hover-${spot.hover}` : '';
                   return (
                     <div
                       key={spot.key}
-                      className={`leafthrough-hotspot-passive${isHovered ? ' is-hovered' : ''}`}
+                      className={`leafthrough-hotspot-passive${isHovered ? ' is-hovered' : ''}${hoverClass}`}
                       style={{
                         left: spot.left,
                         top: spot.top,
@@ -478,10 +515,12 @@ export default function LeafThroughSite({
                         height: spot.height,
                       }}
                     >
-                      <span className="leafthrough-hotspot-card">
-                        <strong>{spot.label}</strong>
-                        {spot.subtitle ? <em>{spot.subtitle}</em> : null}
-                      </span>
+                      {spot.label ? (
+                        <span className="leafthrough-hotspot-card">
+                          <strong>{spot.label}</strong>
+                          {spot.subtitle ? <em>{spot.subtitle}</em> : null}
+                        </span>
+                      ) : null}
                     </div>
                   );
                 })}
@@ -671,6 +710,7 @@ export default function LeafThroughSite({
                         );
                       }
                       if (entry.kind === 'project' && entry.action?.kind === 'project') {
+                        const targetProjectId = entry.action.value;
                         return (
                           <p key={entry.blockId}>
                             <button
@@ -678,7 +718,7 @@ export default function LeafThroughSite({
                               className="leafthrough-text-link"
                               onClick={() => {
                                 setReaderTextOpen(false);
-                                if (entry.action?.value) setActiveWorkId(entry.action.value);
+                                if (targetProjectId) setActiveWorkId(targetProjectId);
                               }}
                             >
                               {entry.text} →
@@ -693,6 +733,12 @@ export default function LeafThroughSite({
               ))}
             </div>
           </section>
+        </div>
+      ) : null}
+
+      {copiedEmailToast ? (
+        <div className="leafthrough-copy-toast" role="status" aria-live="polite">
+          {copiedEmailToast}
         </div>
       ) : null}
 

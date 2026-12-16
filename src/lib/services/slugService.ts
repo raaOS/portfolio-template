@@ -3,6 +3,7 @@ import { queryD1 } from '@/lib/cloudflareD1';
 export const RESERVED_SYSTEM_SLUGS = new Set([
   'admin',
   'administrator',
+  'workspace',
   'api',
   'client',
   'master',

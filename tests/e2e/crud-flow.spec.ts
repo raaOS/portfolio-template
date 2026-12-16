@@ -28,36 +28,36 @@ async function loginAdmin(page: any, context: any) {
     throw new Error('API login failed: ' + JSON.stringify(error));
   }
 
-  await page.goto('/admin', { waitUntil: 'domcontentloaded' });
-  await expect(page).not.toHaveURL(/\/admin\/login/);
+  await page.goto('/workspace', { waitUntil: 'domcontentloaded' });
+  await expect(page).not.toHaveURL(/\/workspace\/login/);
 }
 
 test.describe('Project CRUD Flow (Simplified)', () => {
   test.setTimeout(60000);
 
-  test('should login and access admin dashboard', async ({ page, context }) => {
+  test('should login and access workspace dashboard', async ({ page, context }) => {
     await loginAdmin(page, context);
 
-    // Verify admin dashboard
-    await expect(page).toHaveURL(/\/admin/);
-    await expect(page.locator('body')).toContainText('Admin');
+    // Verify workspace dashboard
+    await expect(page).toHaveURL(/\/workspace/);
+    await expect(page.locator('body')).toContainText('Workspace');
   });
 
-  test('should navigate through admin sections', async ({ page, context }) => {
+  test('should navigate through workspace sections', async ({ page, context }) => {
     await loginAdmin(page, context);
 
     // Navigate to projects (UI is in Indonesian)
-    await page.goto('/admin/projects', { waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveURL(/\/admin\/projects/);
+    await page.goto('/workspace/projects', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(/\/workspace\/projects/);
     await expect(page.locator('body')).toContainText('Proyek Karya');
 
     // Navigate to content profile
-    await page.goto('/admin/content/profile', { waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveURL(/\/admin\/content\/profile/);
+    await page.goto('/workspace/content/profile', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(/\/workspace\/content\/profile/);
 
-    // Navigate back to admin dashboard
-    await page.goto('/admin', { waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveURL(/\/admin/);
+    // Navigate back to workspace dashboard
+    await page.goto('/workspace', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(/\/workspace/);
     await expect(page.locator('body')).toContainText('Ramos');
   });
 });

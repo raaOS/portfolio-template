@@ -3,6 +3,115 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.6.5] - 2026-12-17
+
+### Infinite Canvas: Perluasan Area Kanvas (3 Ukuran) + 7 Fitur Studio Moodboard di Builder CRUD
+
+- **Perluasan area kanvas terukur (3 pilihan ukuran + kapasitas 20 kartu):** Menambahkan pilihan ukuran papan di Inspector — **Ringkas** (`2400 × 2000 px`), **Luas / Default** (`3600 × 2800 px`), dan **Ekstra Besar** (`4800 × 3600 px`) — serta menaikkan kapasitas kartu karya dari 10 menjadi **20 kartu** dengan `CanvasMiniMap` dan soft-bounds kamera publik yang otomatis menyesuaikan sebaran item.
+- **Sticky Notes, Label Zona, Foto Polaroid, & Panah Petunjuk:** Menambahkan 4 elemen bebas geser & putar langsung di kanvas CRUD maupun situs publik — **Sticky Note** (4 warna kertas + tempelan), **Label Zona** (judul area kategori), **Foto Polaroid** (dengan pemilih media & caption), serta **Panah Petunjuk** (melengkung/lurus dengan gagang tarik pangkal & ujung di kanvas).
+- **Ukuran Kartu (`S` / `M` / `L`), Tema Permukaan Meja, & Pengalaman Builder Baru:** Mendukung sorotan ukuran kartu karya `S` / `M` / `L`, 4 preset permukaan meja sekali klik (*Putih Studio*, *Kertas Hangat*, *Blueprint Arsitek*, *Meja Gelap*), geser kanvas (*drag-pan*) & scroll zoom langsung di `EditorStage`, tombol formasi otomatis (*Acak Rapi* / *Grid Rapi*), serta switch pratinjau **`Desktop` | `HP`** (`390px`) di toolbar.
+
+## [1.6.4] - 2026-12-17
+
+### UI/UX Anti-Slop: Rombak Seluruh Dropdown Pilihan & Menu Buka-Tutup ke `SmoothSelect` Beranimasi
+
+- **Penghapusan total `<select>` native di seluruh project (`27 → 0`):** Mengganti seluruh dropdown `<select>` bawaan browser (di Editor Majalah, Profil, Keahlian, Label, Kupon, Order, Testimoni, Explorer, Event Pages, Form Proyek, dan Filosofi Desain) dengan komponen bersama **`SmoothSelect`** bergaya Minimal Brutalism (`border-[1.5px] border-[#0D0D10]`, flat tanpa shadow tebal).
+- **Animasi halus buka/tutup + pil meluncur antar-pilihan:** Setiap dropdown dan menu aksi (`SmoothSelect`, `SmoothActionMenu` pada tombol *Reset* / *Aksi lain*, dropdown *Template* di sidebar Workspace, serta filter kategori proyek) kini memiliki animasi buka-tutup halus (`AnimatePresence` GPU `opacity + y + scale`, otomatis membuka ke atas bila ruang bawah sempit) serta indikator pil `#CDF22B` yang meluncur mulus (`layoutId` spring) saat kursor atau tombol panah keyboard berpindah dari satu pilihan ke pilihan lain.
+
+## [1.6.3] - 2026-12-16
+
+### Majalah (LeafThrough): 7 Fitur Studio Bergaya Framer di Builder Editor
+
+- **Efek Muncul & Gerak per Blok (*Appear Effects*):** Setiap blok kini mendukung efek muncul (`Fade In`, `Slide Up`, `Pop`) dengan pengaturan jeda `0–2000 ms`, tombol **Putar Efek** langsung di Inspector/toolbar, dan otomatis menghormati `prefers-reduced-motion` tanpa mengganggu rasterisasi 3D.
+- **Hover & Interaksi Baru (*Lompat Halaman* & *Salin Email*):** Menambahkan efek sentuh per blok (`Zoom Halus`, `Angkat`, `Sorot Aksen`) serta dua aksi klik baru — **Lompat ke Halaman** (`1..24`) dan **Salin Email (1 Klik)** lengkap dengan notifikasi *"Email disalin"* — baik di majalah 3D maupun pembaca HP.
+- **Stack / Susunan Otomatis (*Auto-Layout*):** Blok yang dipilih bersama dapat digabung menjadi **Stack** (`Vertikal` / `Horizontal`, jarak `0–120 px`, perataan `Awal` / `Tengah` / `Akhir`, plus tombol `Lepas`) sehingga saat teks bertambah panjang, blok di bawahnya otomatis bergeser turun tanpa saling menumpuk.
+- **Tema Global Sekali Klik (*Color & Font Styles*):** Menambahkan 5 preset tema kurasi (*Minimal Brutalism*, *Kertas Editorial*, *Gelap Studio*, *Monokrom Tegas*, *Hangat Klasik*) serta pilihan **Font Judul Global** dan **Font Isi Global** yang langsung menyelaraskan warna kertas, tinta, aksen, dan tipografi seluruh halaman dalam 1 langkah Undo.
+- **Header & Footer Master:** Pengaturan global sekali isi untuk menampilkan teks header atas, teks footer bawah, serta nomor halaman otomatis (`02`, `03`, ...) di seluruh halaman isi tanpa menimpa cover depan/belakang.
+- **Multi-Select, Align Bar, & Ukur Jarak `Alt + Hover`:** Mendukung pilih banyak blok dengan `Shift + Klik` maupun tarik kotak seleksi (*marquee*), toolbar perataan & sebar jarak mengambang (*Align & Distribute*), geser banyak blok sekaligus, serta garis ukur jarak piksel real-time saat menahan `Alt` dan mengarahkan kursor ke blok lain atau tepi halaman.
+- **Switch Tampilan `Desktop` | `HP` di Toolbar:** Menambahkan tombol ganti pratinjau `Desktop` | `HP` (`390px`) langsung di header builder Majalah lengkap dengan mode *Halaman Visual* (interaktif dengan efek muncul & klik hotspot) dan *Mode Baca Teks* mobile sebelum dipublish.
+- **Perombakan UI/UX Panel `Halaman` & `Layer` (Minimal Brutalism):** Mengganti warna seleksi biru-ungu pucat dan tombol aksi yang melar dengan kartu tegas `border-[1.5px] border-[#0D0D10]`, lencana nomor/ikon `#CDF22B` berteks `#0D0D10`, serta grup tombol urutan & hapus kompak (`min-h-0 min-w-0`) di footer kartu aktif tanpa ruang kosong berlebih.
+
+## [1.6.2] - 2026-12-16
+
+### Majalah (LeafThrough): CRUD 1 Halaman Editor Builder (Setara Infinite Canvas)
+
+- **Satu pintu di sidebar Workspace:** Saat konteks `Majalah (LeafThrough)` dipilih, sidebar hanya menampilkan satu menu **Majalah** — tidak lagi memecah 7 menu konten terpisah (`Proyek Karya`, `Info Profil`, `Pengalaman`, `Keahlian`, `Loader`, `Testimoni`, `Kontak`).
+- **Switch `Editor` | `Konten` di dalam `MagazineEditor`:** Menambahkan tombol ganti mode di header builder Majalah agar pengguna bisa menyusun halaman majalah (tab **Editor**) maupun mengelola seluruh isi situs (`Karya`, `Profil`, `Skills`, `Pengalaman`, `Kontak`, `Testimoni`, `Loader` di tab **Konten**) dari satu layar tanpa pindah halaman.
+
+## [1.6.1] - 2026-12-16
+
+### Brand Palette Terkunci: Minimal Brutalism (`#FFFFFF` + `#0D0D10` + `#1E45FB` + `#CDF22B`)
+
+- **Penguncian palet resmi di aturan desain:** Menetapkan palet Minimal Brutalism (`#FFFFFF` / `#F8F8F6` 75%, `#0D0D10` 15%, Electric Cobalt `#1E45FB` 7%, Acid Lime `#CDF22B` 3% + aturan kontras wajib) di `.unslop-anything/chart.md` dan `docs/agent-context/11_UI_UX_DESIGN_RULES.md`.
+- **Halaman Depan & Storefront Publik (`/`, `/fitur`, `/harga`, `/cara-pesan`, `/panduan`, legal):** Menyelaraskan latar putih bersih `#FFFFFF`, biru Electric Cobalt `#1E45FB`, pil/badge sorotan Acid Lime `#CDF22B` berteks hitam `#0D0D10`, serta border tegas `1.5px` flat tanpa shadow tebal.
+- **Checkout (`/checkout`) & Seluruh CRUD Workspace (`/workspace`):** Merombak tampilan Checkout ke Minimal Brutalism terang (selaras alur storefront) serta menyelaraskan sidebar aktif Workspace (`#CDF22B` + border `#0D0D10`), sidebar dalam Canvas (`ContentWorkspace`), dan primitif tombol `AdminButton` (`#1E45FB`, flat tanpa shadow tebal) agar konsisten di semua template CRUD.
+
+## [1.6.0] - 2026-12-16
+
+### Storefront: Rombak Total UI/UX & Copywriting `/fitur`, `/harga`, dan `/cara-pesan`
+
+- **Desain editorial anti-slop & responsif penuh:** Merombak total tata letak 3 halaman utama storefront dengan gaya studio desain editorial (tipografi display tegas, hairline 1px, kontras permukaan terang/gelap ink `#0b0b0f`, aksen biru electric terukur, tanpa gradient ungu/blob/emoji/kartu-dalam-kartu) dan animasi ringan GPU-only (`motion/react`) yang menghormati `prefers-reduced-motion`.
+- **Halaman `/fitur` interaktif:** Menambahkan panggung pemilih 4 gaya template (`OS Desktop`, `Infinite Canvas`, `Spatial Gallery`, `LeafThrough`) dengan pratinjau gambar & tautan demo langsung, tur ruang kelola 4 tab dengan slider pil aktif, serta blok kontras keunggulan media & batas jujur paket.
+- **Halaman `/harga` dengan kalkulator bundel nyata:** Menambahkan simulasi interaktif pilih 1–4 template yang langsung menghitung total sekali bayar & diskon bundel dari D1 (`getBasePrice` + `getBundleTiers`), rincian transparan layanan pendukung berbahasa awam, serta FAQ akordeon beranimasi.
+- **Halaman `/cara-pesan` interaktif:** Menambahkan alur 5 langkah interaktif dengan penanda jelas **Kamu** vs **Kami**, checklist kesiapan 30 detik dengan progress bar langsung, serta penjelasan bahasa awam tanpa jargon teknis (D1/R2/Workers/deploy/CRUD diterjemahkan ke bahasa sehari-hari).
+
+## [1.5.10] - 2026-12-16
+
+### Workspace: Pisahkan "Sistem Owner" ke Pilihan Dropdown Sendiri
+
+- **Pilihan "Sistem Owner" di dropdown sidebar:** Menambahkan opsi `Sistem Owner` (terpisah garis hairline di bawah daftar template) pada dropdown konteks Workspace khusus owner (`AdminDesktopShell.tsx`).
+- **Sidebar CRUD template lebih bersih:** Saat owner memilih template tertentu (`macOS Desktop`, `Infinite Canvas`, `Spatial Gallery`, `Majalah`), zona **Sistem Owner** tidak lagi ikut muncul di bawah menu template tersebut. Untuk membuka Statistik, Log, Backup, Harga Jual, Pembayaran, Order, Kupon, Video Hero, atau Peta Bisnis, cukup pilih **Sistem Owner** di dropdown. Situs klien tidak terpengaruh (tetap melihat modul sistem non-owner seperti biasa).
+
+## [1.5.9] - 2026-12-16
+
+### Workspace: Animasi Slider Sidebar & Transisi Panel Halus di Semua Template CRUD
+
+- **Slider aktif sidebar lintas grup (`AdminDesktopShell`):** Menambahkan pil indikator aktif yang meluncur halus (`motion/react` `LayoutGroup` + `layoutId`, pegas ringan `stiffness: 460, damping: 36`) saat berpindah modul di sidebar utama Workspace untuk seluruh template, termasuk saat sidebar diciutkan.
+- **Slider & transisi konten di sidebar dalam Infinite Canvas (`ContentWorkspace`):** Menambahkan slider pil aktif yang sama pada menu *Konten situs* (Karya, Profil, Skills, Pengalaman, Kontak, Testimoni, Loader) serta animasi muncul panel (`opacity + y + scale`, 200 ms, GPU-only).
+- **Transisi muncul konten utama (`WindowContentRenderer`):** Memperhalus animasi masuk modul saat menu diklik (`opacity: 0→1, y: 8→0, scale: 0.996→1`, 220 ms) dan tetap menghormati `prefers-reduced-motion`.
+
+## [1.5.8] - 2026-12-16
+
+### Infinite Canvas: CRUD Foto/Video Profil (PNG, JPEG, WebP, GIF, MP4/WebM), Nama & Peran
+
+- **Upload Foto/Video Profil khusus Infinite Canvas:** Menambahkan bagian *Identitas & Foto Profil* di **Canvas → Konten situs → Profil → Info Utama & Status** (`ProfilePanel` mode `canvas`). Mendukung **PNG, JPEG, WebP, GIF, dan Video (MP4/WebM)** (maks 15 MB gambar/GIF, 25 MB video) melalui `/api/admin/upload`, dilengkapi pratinjau rasio 4:5 dan tombol hapus.
+- **Kolom Nama & Peran khusus Canvas:** Menambahkan field `hero.name` dan `hero.role` agar kartu profil pop-up, struk tengah kanvas, dan drawer kiri tidak mentok pada default *"Portfolio"* / *"Creative Professional"*.
+- **Render otomatis `<img>` / `<video>`:** `CanvasAboutModal` (Polaroid ber-paperclip) dan `CanvasLeftDrawer` kini memprioritaskan `about.hero.avatarUrl` dan merender `<video muted loop playsInline autoPlay>` secara otomatis untuk avatar MP4/WebM, serta menampilkan inisial bila foto dihapus (tidak lagi jatuh ke poster lama `backgroundTrail[0]`).
+
+## [1.5.7] - 2026-12-16
+
+### Hero Storefront: Demo Live Muat-Saat-Klik + Batas 1 Video Hero
+
+- **Demo live hanya dimuat saat lembaran diketuk:** Menghapus iframe preload otomatis (1 dtk) dan `<link rel="prefetch">` semua `/preview/*` di `MagazineShowcase.tsx`. Sebelumnya iframe tersembunyi langsung menyedot 5–39 MB aset/video demo sebelum pengunjung menyentuh apa pun — kini beban demo di buka pertama **0 MB** berapa pun jumlah template (skala aman untuk 20+ template).
+- **Batas 1 Video Hero & mode statis di HP:** Menurunkan `VIDEO_LAYERS` dari `4` → `1`, mengubah `el.preload` ke `'none'`, membatasi jumlah elemen `<video>` per kunjungan maksimal `VIDEO_LAYERS`, dan menonaktifkan Video Hero di HP (`<=640px`), layar pendek (`<=500px`), serta mode `Save-Data` (`prefersStaticHero()`). Total unduhan buka pertama turun dari **11,30 MB → 2,80 MB** (desktop, −75%) dan **11,98 MB → 1,04 MB** (HP, −91%) pada simulasi jaringan 4 Mbps.
+- **Indikator memuat di tengah frame:** Mengganti pil kecil di tepi bawah frame gelap menjadi spinner + status *"Memuat demo live… <Nama Template> · buka pertama bisa beberapa detik"* di tengah frame agar saat klik pertama tidak tampak seperti berkedip/hilang.
+
+## [1.5.6] - 2026-12-16
+
+### Workspace: Layout Swiss Editorial + Sidebar Ramping yang Bisa Di-Collapse
+
+- **Ganti 4 jendela 2×2 menjadi ruang kerja tunggal penuh:** Menghapus 4 frame window terpisah (`AdminWindowFrame` & `AdminTaskbar`) yang menyisakan banyak ruang kosong saat jumlah modul per template berbeda.
+- **Navigasi Swiss Editorial + Sidebar Ramping (`232px` ↔ `56px`):** Sidebar kiri monokrom dengan garis *hairline* 1px, ikon glyph tanpa kotak pastel warna-warni, pemilih konteks template di bagian atas sidebar, urutan prioritas kerja kreatif (`Konten & Berkas` → `Tampilan` → `Komunikasi` → `Sistem Owner`), dan drawer responsif di mobile (`Escape` / backdrop).
+- **Ruang kerja 100% penuh & animasi smooth:** Modul pertama langsung aktif saat masuk dengan transisi panel halus (`motion/react`), animasi *collapse/expand* sidebar & drawer mobile halus tanpa ikon melompat, dropdown pemilih template kustom bergaya Swiss Editorial, serta editor visual (`Majalah`, `Canvas`) tampil *full-bleed*.
+- **Pembersihan UI/UX Slop & Emoji di Seluruh CRUD:** Menghapus seluruh ikon emoji (`🌐`, `⏳`, `🚀`, `⚠️`) dan menggantinya dengan ikon Lucide, menyatukan primitif CRUD (`AdminButton`, `AdminModal`, `ConfirmDialog`, `AdminHeader`, `AdminTable`, `AdminLoading`, `ProjectWindowModal`) ke gaya monokrom Swiss Editorial dengan animasi modal halus, mengganti tab warna-warni & `transition-all` di panel profil/keahlian/tampilan/widget/notifikasi, menghapus kotak ikon pastel & *glow shadow*, serta mengganti backdrop `div` klik menjadi `<button>` aksesibel.
+
+## [1.5.5] - 2026-12-16
+
+### Workspace: Satu Template dalam Satu Waktu (Tanpa Label per Ikon)
+
+- **Label cakupan template di bawah setiap ikon dihapus** (mis. `MACOS + SPATIAL + MAJALAH SAJA`). Pola ini tidak bisa dipakai saat jumlah template bertambah — makin banyak template, makin panjang labelnya.
+- **Penanda konteks di menubar:** `Mengelola: macOS Desktop`. Klien melihatnya sebagai teks (mengikuti template aktif situs). Owner mendapat pemilih (dropdown) untuk berpindah konteks template saat menyiapkan konten; pilihan hanya tersimpan di browser dan **tidak** mengubah template aktif situs.
+- **Workspace owner kini disaring ketat per template** seperti situs klien. Flag `ownerVisible` (Majalah & Canvas selalu tampil di owner) dihapus — fungsinya digantikan pemilih konteks. Jendela yang tidak relevan otomatis tertutup saat konteks diganti.
+- Matriks lengkap "app mana dipakai template mana" tetap tersedia di app **Peta Fitur & Template**.
+
+## [1.5.4] - 2026-12-16
+
+### Perubahan Istilah & Route: "Admin" → "Workspace"
+
+- **URL Route Baru `/workspace`:** Memindahkan seluruh halaman pengelolaan portofolio dari `/admin` ke `/workspace` (`/workspace/login`, `/workspace/projects`, dll.), sekaligus memasang redirect otomatis `/admin` dan `/admin/*` ke `/workspace` agar tautan lama tetap berfungsi.
+- **Tampilan & Copy UI Modern:** Mengganti seluruh label "Admin" yang terlihat pengunjung dan klien menjadi **Workspace** pada MenuBar OS (`Mode Workspace`, `Keluar Workspace`), desktop & status popout Workspace, halaman login/lupa-password/reset-password/setup, email reset password, wizard aktivasi media R2, serta halaman publik (`/harga`, `/fitur`, `/cara-pesan`, `/panduan`, `/checkout`, `/syarat-ketentuan`).
+- **Onboarding & Perlindungan Slug:** Memperbarui tautan serah terima & portal `PENGELOLA_KLIEN.bat` ke `/workspace`, serta mendaftarkan `workspace` sebagai slug tercadang agar tidak bentrok dengan route klien.
+
 ## [1.5.3] - 2026-12-16
 
 ### Audit Menyeluruh 11 Area — Hardening Keamanan, Onboarding, Data/Backup, & Stabilitas UI

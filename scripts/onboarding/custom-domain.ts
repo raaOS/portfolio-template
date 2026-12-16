@@ -111,8 +111,8 @@ export async function attachWorkerDomain(
       res.data?.errors?.[0]?.message || `kesalahan API Cloudflare (HTTP ${res.status})`;
     throw new Error(
       `Gagal menyambungkan domain "${target.hostname}" ke Worker "${target.service}": ${apiMsg}. ` +
-        `Pastikan: (1) klien sudah pernah di-deploy, (2) nameserver domain sudah mengarah ke ` +
-        `akun Cloudflare klien ini, dan (3) belum ada record CNAME lama untuk hostname tersebut.`
+      `Pastikan: (1) klien sudah pernah di-deploy, (2) nameserver domain sudah mengarah ke ` +
+      `akun Cloudflare klien ini, dan (3) belum ada record CNAME lama untuk hostname tersebut.`
     );
   }
 
@@ -167,9 +167,9 @@ export async function guardWorkerDomainAttach(
   }
   throw new Error(
     `Domain "${target.hostname}" sudah terpasang di Worker lain ("${existing.service || '?'}"). ` +
-      `Ditolak agar tidak dipindah diam-diam ke "${target.service}". ` +
-      `Kalau memang harus dipindah, lepas dulu dari Worker lama (aksi "detach_domain" di ` +
-      `cloud-manager, atau dashboard Cloudflare → Workers → Custom Domains), lalu jalankan ulang.`
+    `Ditolak agar tidak dipindah diam-diam ke "${target.service}". ` +
+    `Kalau memang harus dipindah, lepas dulu dari Worker lama (aksi "detach_domain" di ` +
+    `cloud-manager, atau dashboard Cloudflare → Workers → Custom Domains), lalu jalankan ulang.`
   );
 }
 
@@ -216,13 +216,13 @@ export function buildDomainHandoverMessage(opts: { clientName: string; domain: s
  */
 export function updateHandoverForCustomDomain(suratRaw: string, domain: string): string {
   const nextWebsiteUrl = `https://${domain}`;
-  const nextAdminUrl = `${nextWebsiteUrl}/admin`;
+  const nextAdminUrl = `${nextWebsiteUrl}/workspace`;
 
   let next = suratRaw
     .replace(/• Alamat Website\s*:.*/, `• Alamat Website   : ${nextWebsiteUrl} (custom domain)`)
-    .replace(/• Alamat Admin\s*:.*/, `• Alamat Admin     : ${nextAdminUrl}`)
+    .replace(/• Alamat (?:Admin|Workspace)\s*:.*/, `• Alamat Workspace : ${nextAdminUrl}`)
     .replace(/(🌐 Website Kamu:\r?\n)[^\r\n]*/, `$1${nextWebsiteUrl}`)
-    .replace(/(🔐 Ruang Admin Pribadi[^\r\n]*:\r?\n)[^\r\n]*/, `$1${nextAdminUrl}`);
+    .replace(/(🔐 Ruang (?:Admin|Workspace) Pribadi[^\r\n]*:\r?\n)[^\r\n]*/, `$1${nextAdminUrl}`);
 
   if (/• Custom Domain\s*:/.test(next)) {
     next = next.replace(/• Custom Domain\s*:.*/, `• Custom Domain    : ${domain}`);

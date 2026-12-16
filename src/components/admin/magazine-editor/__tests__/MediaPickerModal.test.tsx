@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/app/admin/components/file-upload/hooks/useStorageUpload', () => ({
+vi.mock('@/app/workspace/components/file-upload/hooks/useStorageUpload', () => ({
   useStorageUpload: () => ({
     upload: vi.fn(),
   }),

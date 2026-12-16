@@ -31,7 +31,7 @@ export default function SetupPage() {
         const data = await res.json();
         setStatus(data);
         if (data.isSetupComplete) {
-          router.push('/admin/login');
+          router.push('/workspace/login');
         }
       } catch {
         setError('Gagal memeriksa status setup');
@@ -75,7 +75,7 @@ export default function SetupPage() {
       if (res.ok) {
         setSuccess('Setup berhasil! Mengarahkan ke login...');
         setTimeout(() => {
-          router.push('/admin/login');
+          router.push('/workspace/login');
         }, 2000);
       } else {
         setError(data.error || 'Setup gagal');
@@ -126,14 +126,14 @@ export default function SetupPage() {
 
           <div>
             <label htmlFor="adminEmail" className="block text-sm font-medium text-gray-700">
-              Email Admin
+              Email Workspace
             </label>
             <input
               id="adminEmail"
               type="email"
               required
               className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900 placeholder-gray-500 focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm"
-              placeholder="admin@example.com"
+              placeholder="nama@domain.com"
               value={form.adminEmail}
               onChange={(e) => setForm({ ...form, adminEmail: e.target.value })}
             />
@@ -141,7 +141,7 @@ export default function SetupPage() {
 
           <div>
             <label htmlFor="adminPassword" className="block text-sm font-medium text-gray-700">
-              Password Admin
+              Password Workspace
             </label>
             <input
               id="adminPassword"

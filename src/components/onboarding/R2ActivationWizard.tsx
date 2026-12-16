@@ -62,8 +62,8 @@ export default function R2ActivationWizard() {
       <div className="fixed bottom-4 right-4 z-[100001] max-w-xs rounded-xl border border-emerald-200 bg-white p-4 shadow-xl">
           <p className="text-sm font-semibold text-emerald-700">Media aktif</p>
         <p className="mt-1 text-xs text-slate-600">
-          Aktivasi media untuk situs ini sudah selesai. Silakan upload foto &amp; video di ruang
-          admin.
+          Aktivasi media untuk situs ini sudah selesai. Silakan upload foto &amp; video di
+          Workspace.
         </p>
         <button
           type="button"
@@ -125,7 +125,7 @@ export default function R2ActivationWizard() {
             <strong>3. Kabari kami</strong>
             <p className="mt-1 text-slate-600">
               Setelah selesai, kirim WhatsApp di bawah ini. Media aktif maksimal 1×24 jam (kami
-              yang menyelesaikan dari sisi admin).
+              yang menyelesaikan proses aktivasinya).
             </p>
             {whatsappUrl ? (
               <a
@@ -138,7 +138,7 @@ export default function R2ActivationWizard() {
               </a>
             ) : (
               <p className="mt-2 text-xs text-slate-500">
-                Hubungi admin via WhatsApp seperti biasa setelah langkah 2 selesai.
+                Hubungi kami via WhatsApp seperti biasa setelah langkah 2 selesai.
               </p>
             )}
           </li>

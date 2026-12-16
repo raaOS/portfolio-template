@@ -20,31 +20,39 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
-import { useAdminContent } from '@/app/admin/hooks/useAdminContent';
+import { useAdminContent } from '@/app/workspace/hooks/useAdminContent';
 import {
   ADMIN_DATA_GC_TIME,
   ADMIN_DATA_STALE_TIME,
   ADMIN_PLACEHOLDER_DATA,
   ADMIN_QUERY_KEYS,
   fetchAdminContact,
-} from '@/app/admin/lib/adminQueries';
+} from '@/app/workspace/lib/adminQueries';
 import { useConfirm } from '@/components/admin/ConfirmDialog';
 import { useToast } from '@/contexts/ToastContext';
 import { buildMagazineContactBinding, buildMagazineProjectMap } from '@/lib/magazine/bindings';
 import {
   addBlockToPage,
-  clampBlockBounds,
+  alignBlocksOnPage,
+  applyThemePresetToDoc,
+  createStackFromBlocks,
   deleteBlockFromPage,
+  deleteBlocksFromPage,
   deletePage,
+  distributeBlocksOnPage,
   duplicateBlockOnPage,
   duplicatePage,
   insertSinglePage,
   insertSpreadPages,
+  moveBlocksOnPage,
   reorderBlockLayer,
   reorderPage,
   tidyOddPages,
+  ungroupStackOnPage,
   updateBlockOnPage,
   updatePage,
+  updateStackOnPage,
+  type BlockAlignMode,
   type LayerDirection,
 } from '@/lib/magazine/editorOps';
 import { createScaffoldDoc } from '@/lib/magazine/scaffold';
@@ -56,15 +64,22 @@ import {
   type MagazineBlock,
   type MagazineBlockType,
   type MagazineDoc,
+  type MagazineMaster,
   type MagazinePage,
+  type MagazineStack,
+  type MagazineStackDirection,
   type MagazineState,
 } from '@/types/magazine';
+import ContentWorkspace from '@/components/admin/canvas-editor/ContentWorkspace';
 import BlockPalette from './BlockPalette';
 import EditorCanvas from './EditorCanvas';
 import Inspector from './Inspector';
 import LayerList from './LayerList';
+import MobileReaderPreview from './MobileReaderPreview';
 import PageStrip from './PageStrip';
 import PreviewDialog from './PreviewDialog';
+import SmoothActionMenu from '@/components/ui/SmoothActionMenu';
+import SmoothSelect from './SmoothSelect';
 import SlidingSegmented from './SlidingSegmented';
 import { useAutosave } from './hooks/useAutosave';
 import { useEditorHistory } from './hooks/useEditorHistory';
@@ -125,18 +140,21 @@ export default function MagazineEditor() {
   const [publishedDoc, setPublishedDoc] = useState<MagazineDoc | null>(null);
   const [dirtyRevision, setDirtyRevision] = useState(0);
 
+  const [activeTab, setActiveTab] = useState<'editor' | 'content'>('editor');
+  const [viewportMode, setViewportMode] = useState<'desktop' | 'mobile'>('desktop');
   const [activePageId, setActivePageId] = useState(INITIAL_DOC.pages[0].id);
-  const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
+  const [selectedBlockIds, setSelectedBlockIds] = useState<string[]>([]);
   const [leftTab, setLeftTab] = useState<'pages' | 'layers'>('pages');
   const [zoom, setZoom] = useState(0.68);
   const [showGuides, setShowGuides] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [animateCanvasEffects, setAnimateCanvasEffects] = useState(false);
+  const [effectReplayKey, setEffectReplayKey] = useState(0);
 
   const dragBaselineRef = useRef<MagazineDoc | null>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
-  const menuRef = useRef<HTMLDetailsElement>(null);
 
   const applyLoadedState = useCallback(
     (state: MagazineState) => {
@@ -147,7 +165,7 @@ export default function MagazineEditor() {
       setActivePageId((prev) =>
         state.draft.pages.some((p) => p.id === prev) ? prev : state.draft.pages[0].id
       );
-      setSelectedBlockId(null);
+      setSelectedBlockIds([]);
     },
     [reset]
   );
@@ -221,16 +239,26 @@ export default function MagazineEditor() {
   }, [activePageId, doc.pages]);
 
   const activePage = doc.pages[activePageIndex] || doc.pages[0];
-  const selectedBlock = useMemo(
-    () => activePage?.blocks.find((b) => b.id === selectedBlockId) ?? null,
-    [activePage, selectedBlockId]
-  );
+
+  const selectedBlocks = useMemo(() => {
+    if (!activePage || selectedBlockIds.length === 0) return [];
+    const idSet = new Set(selectedBlockIds);
+    return activePage.blocks.filter((b) => idSet.has(b.id));
+  }, [activePage, selectedBlockIds]);
+
+  const selectedBlockId = selectedBlocks[0]?.id ?? null;
+  const selectedBlock = selectedBlocks.length === 1 ? selectedBlocks[0] : null;
 
   const projectMap = useMemo(() => buildMagazineProjectMap(projects), [projects]);
   const contactBinding = useMemo(
     () => buildMagazineContactBinding(aboutData, contactQuery.data),
     [aboutData, contactQuery.data]
   );
+
+  const triggerReplayEffects = useCallback(() => {
+    setAnimateCanvasEffects(true);
+    setEffectReplayKey((prev) => prev + 1);
+  }, []);
 
   const handleFitZoom = useCallback(() => {
     const el = workspaceRef.current;
@@ -244,10 +272,22 @@ export default function MagazineEditor() {
     setZoom(Math.max(0.35, Math.round(fit * 100) / 100));
   }, []);
 
-  // Keyboard shortcuts (undo/redo, arrow nudge, delete, duplicate, escape)
+  const handleCreateStack = useCallback(
+    (direction: MagazineStackDirection = 'vertical') => {
+      if (!activePage || selectedBlocks.length < 2) return;
+      const ids = selectedBlocks.map((b) => b.id);
+      const res = createStackFromBlocks(doc, activePage.id, ids, direction, 16);
+      if (res.stackId) {
+        commitDoc(res.doc);
+      }
+    },
+    [activePage, commitDoc, doc, selectedBlocks]
+  );
+
+  // Keyboard shortcuts (undo/redo, arrow nudge, delete, duplicate, select-all, group stack, escape)
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (previewOpen) return;
+      if (previewOpen || activeTab !== 'editor') return;
       if (isTypingTarget(event.target)) return;
 
       const mod = event.ctrlKey || event.metaKey;
@@ -265,27 +305,38 @@ export default function MagazineEditor() {
         if (redo()) setDirtyRevision((rev) => rev + 1);
         return;
       }
+      if (mod && event.key.toLowerCase() === 'a' && activePage) {
+        event.preventDefault();
+        setSelectedBlockIds(activePage.blocks.map((b) => b.id));
+        return;
+      }
+      if (mod && event.key.toLowerCase() === 'g' && selectedBlocks.length >= 2) {
+        event.preventDefault();
+        handleCreateStack('vertical');
+        return;
+      }
       if (mod && event.key.toLowerCase() === 'd' && selectedBlock && activePage) {
         event.preventDefault();
         const res = duplicateBlockOnPage(doc, activePage.id, selectedBlock.id);
         if (res.blockId) {
           commitDoc(res.doc);
-          setSelectedBlockId(res.blockId);
+          setSelectedBlockIds([res.blockId]);
         }
         return;
       }
 
       if (event.key === 'Escape') {
-        setSelectedBlockId(null);
+        setSelectedBlockIds([]);
         return;
       }
 
-      if (!selectedBlock || !activePage) return;
+      if (selectedBlocks.length === 0 || !activePage) return;
 
       if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault();
-        commitDoc(deleteBlockFromPage(doc, activePage.id, selectedBlock.id));
-        setSelectedBlockId(null);
+        const ids = selectedBlocks.map((b) => b.id);
+        commitDoc(deleteBlocksFromPage(doc, activePage.id, ids));
+        setSelectedBlockIds([]);
         return;
       }
 
@@ -299,17 +350,25 @@ export default function MagazineEditor() {
 
       if (dx !== 0 || dy !== 0) {
         event.preventDefault();
-        commitDoc(
-          updateBlockOnPage(doc, activePage.id, selectedBlock.id, (prev) =>
-            clampBlockBounds({ ...prev, x: prev.x + dx, y: prev.y + dy })
-          )
-        );
+        const ids = selectedBlocks.map((b) => b.id);
+        commitDoc(moveBlocksOnPage(doc, activePage.id, ids, dx, dy));
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activePage, commitDoc, doc, previewOpen, redo, selectedBlock, undo]);
+  }, [
+    activePage,
+    activeTab,
+    commitDoc,
+    doc,
+    handleCreateStack,
+    previewOpen,
+    redo,
+    selectedBlock,
+    selectedBlocks,
+    undo,
+  ]);
 
   // Drag / resize preview + single-step transaction commit
   const handlePreviewBlockBox = useCallback(
@@ -318,10 +377,16 @@ export default function MagazineEditor() {
       if (!dragBaselineRef.current) {
         dragBaselineRef.current = doc;
       }
-      const next = updateBlockOnPage(doc, activePage.id, blockId, (prev) => ({
-        ...prev,
-        ...box,
-      }));
+      const next = updateBlockOnPage(
+        doc,
+        activePage.id,
+        blockId,
+        (prev) => ({
+          ...prev,
+          ...box,
+        }),
+        { skipStackReflow: true }
+      );
       replacePresent(next);
     },
     [activePage, doc, replacePresent]
@@ -336,6 +401,30 @@ export default function MagazineEditor() {
         ...prev,
         ...box,
       }));
+      commitTransaction(baseline, finalDoc);
+      setDirtyRevision((rev) => rev + 1);
+    },
+    [activePage, commitTransaction, doc]
+  );
+
+  const handlePreviewMultiMove = useCallback(
+    (blockIds: string[], dx: number, dy: number) => {
+      if (!activePage) return;
+      if (!dragBaselineRef.current) {
+        dragBaselineRef.current = doc;
+      }
+      const baseline = dragBaselineRef.current;
+      replacePresent(moveBlocksOnPage(baseline, activePage.id, blockIds, dx, dy));
+    },
+    [activePage, doc, replacePresent]
+  );
+
+  const handleCommitMultiMove = useCallback(
+    (blockIds: string[], dx: number, dy: number) => {
+      if (!activePage) return;
+      const baseline = dragBaselineRef.current || doc;
+      dragBaselineRef.current = null;
+      const finalDoc = moveBlocksOnPage(baseline, activePage.id, blockIds, dx, dy);
       commitTransaction(baseline, finalDoc);
       setDirtyRevision((rev) => rev + 1);
     },
@@ -358,7 +447,7 @@ export default function MagazineEditor() {
       return;
     }
     commitDoc(result.doc);
-    setSelectedBlockId(result.blockId);
+    setSelectedBlockIds([result.blockId]);
   };
 
   const handlePublish = async () => {
@@ -448,7 +537,7 @@ export default function MagazineEditor() {
       setDirtyRevision(0);
       autosave.markSynced(0);
       setActivePageId(data.draft.pages[0].id);
-      setSelectedBlockId(null);
+      setSelectedBlockIds([]);
       showSuccess(
         target === 'published' ? 'Draft dimuat ulang dari published.' : 'Draft direset ke scaffold.'
       );
@@ -473,7 +562,7 @@ export default function MagazineEditor() {
         <button
           type="button"
           onClick={() => void loadFromServer()}
-          className="h-8 rounded-md bg-[#0071e3] px-3 text-[11px] font-medium text-white transition-colors hover:bg-[#0077ed]"
+          className="h-8 min-h-0 rounded-md bg-[#1E45FB] px-3 text-[11px] font-medium text-white transition-colors hover:bg-[#1738D8]"
         >
           Coba Lagi
         </button>
@@ -493,102 +582,139 @@ export default function MagazineEditor() {
     >
       {/* Toolbar */}
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-black/[0.07] bg-white px-4">
-        <div className="flex items-baseline gap-2">
-          <h1 className="text-[13px] font-semibold tracking-[-0.01em]">Majalah</h1>
-          <span className="text-[11px] tabular-nums text-[#86868b]">
-            Hal. {activePageIndex + 1}/{doc.pages.length}
-          </span>
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-[13px] font-semibold tracking-[-0.01em] text-[#0D0D10]">Majalah</h1>
+          <SlidingSegmented
+            ariaLabel="Mode builder majalah"
+            value={activeTab}
+            onChange={setActiveTab}
+            options={[
+              { value: 'editor', label: 'Editor' },
+              { value: 'content', label: 'Konten' },
+            ]}
+          />
+          {activeTab === 'editor' && (
+            <>
+              <SlidingSegmented
+                ariaLabel="Tampilan perangkat"
+                value={viewportMode}
+                onChange={(mode) => {
+                  setViewportMode(mode);
+                  if (mode === 'mobile') triggerReplayEffects();
+                }}
+                options={[
+                  { value: 'desktop', label: 'Desktop' },
+                  { value: 'mobile', label: 'HP' },
+                ]}
+              />
+              <span className="text-[11px] tabular-nums text-[#86868b]">
+                Hal. {activePageIndex + 1}/{doc.pages.length}
+              </span>
+            </>
+          )}
         </div>
 
-        <div className="mx-1 h-4 w-px bg-black/[0.08]" />
+        {activeTab === 'editor' && (
+          <>
+            <div className="mx-1 h-4 w-px bg-black/[0.08]" />
 
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            disabled={!history.canUndo}
-            onClick={() => {
-              if (undo()) setDirtyRevision((rev) => rev + 1);
-            }}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-[#6e6e73] transition-colors hover:text-[#1d1d1f] disabled:opacity-25"
-            title="Undo (Ctrl+Z)"
-            aria-label="Undo"
-          >
-            <Undo2 className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            disabled={!history.canRedo}
-            onClick={() => {
-              if (redo()) setDirtyRevision((rev) => rev + 1);
-            }}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-[#6e6e73] transition-colors hover:text-[#1d1d1f] disabled:opacity-25"
-            title="Redo (Ctrl+Shift+Z)"
-            aria-label="Redo"
-          >
-            <Redo2 className="h-4 w-4" />
-          </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                disabled={!history.canUndo}
+                onClick={() => {
+                  if (undo()) setDirtyRevision((rev) => rev + 1);
+                }}
+                className="flex h-7 min-h-0 w-7 items-center justify-center rounded-md text-[#6e6e73] transition-colors hover:text-[#1d1d1f] disabled:opacity-25"
+                title="Undo (Ctrl+Z)"
+                aria-label="Undo"
+              >
+                <Undo2 className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                disabled={!history.canRedo}
+                onClick={() => {
+                  if (redo()) setDirtyRevision((rev) => rev + 1);
+                }}
+                className="flex h-7 min-h-0 w-7 items-center justify-center rounded-md text-[#6e6e73] transition-colors hover:text-[#1d1d1f] disabled:opacity-25"
+                title="Redo (Ctrl+Shift+Z)"
+                aria-label="Redo"
+              >
+                <Redo2 className="h-4 w-4" />
+              </button>
 
-          <div className="mx-1 h-4 w-px bg-black/[0.08]" />
+              {viewportMode === 'desktop' ? (
+                <>
+                  <div className="mx-1 h-4 w-px bg-black/[0.08]" />
 
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setZoom((z) => Math.max(0.35, Math.round((z - 0.1) * 100) / 100))}
-              className="flex h-7 w-7 items-center justify-center rounded-md text-[#6e6e73] transition-colors hover:text-[#1d1d1f]"
-              aria-label="Perkecil kanvas"
-            >
-              <ZoomOut className="h-3.5 w-3.5" />
-            </button>
-            <select
-              aria-label="Zoom kanvas"
-              value={String(zoom)}
-              onChange={(e) => {
-                if (e.target.value === 'fit') handleFitZoom();
-                else setZoom(Number(e.target.value));
-              }}
-              className="h-7 rounded-md bg-transparent px-1 text-[11px] font-medium tabular-nums text-[#6e6e73] transition-colors hover:text-[#1d1d1f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50"
-            >
-              <option value="fit">Fit</option>
-              {!ZOOM_PRESETS.includes(zoom as (typeof ZOOM_PRESETS)[number]) ? (
-                <option value={String(zoom)}>{Math.round(zoom * 100)}%</option>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setZoom((z) => Math.max(0.35, Math.round((z - 0.1) * 100) / 100))
+                      }
+                      className="flex h-7 min-h-0 w-7 items-center justify-center rounded-md text-[#6e6e73] transition-colors hover:text-[#1d1d1f]"
+                      aria-label="Perkecil kanvas"
+                    >
+                      <ZoomOut className="h-3.5 w-3.5" />
+                    </button>
+                    <SmoothSelect
+                      size="xs"
+                      ariaLabel="Zoom kanvas"
+                      minMenuWidth={100}
+                      value={String(zoom)}
+                      options={[
+                        { value: 'fit', label: 'Fit' },
+                        ...(!ZOOM_PRESETS.includes(zoom as (typeof ZOOM_PRESETS)[number])
+                          ? [{ value: String(zoom), label: `${Math.round(zoom * 100)}%` }]
+                          : []),
+                        ...ZOOM_PRESETS.map((z) => ({
+                          value: String(z),
+                          label: `${Math.round(z * 100)}%`,
+                        })),
+                      ]}
+                      onChange={(val) => {
+                        if (val === 'fit') handleFitZoom();
+                        else setZoom(Number(val));
+                      }}
+                      className="w-[74px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setZoom((z) => Math.min(1.5, Math.round((z + 0.1) * 100) / 100))
+                      }
+                      className="flex h-7 min-h-0 w-7 items-center justify-center rounded-md text-[#6e6e73] transition-colors hover:text-[#1d1d1f]"
+                      aria-label="Perbesar kanvas"
+                    >
+                      <ZoomIn className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowGuides((g) => !g)}
+                    className={`inline-flex h-7 min-h-0 items-center gap-1.5 rounded-md px-2 text-[11px] font-medium transition-colors ${
+                      showGuides ? 'text-[#1E45FB]' : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                    }`}
+                    title="Tampilkan margin 68px & garis tengah"
+                  >
+                    <Grid className="h-3.5 w-3.5" />
+                    Guides
+                  </button>
+                </>
               ) : null}
-              {ZOOM_PRESETS.map((z) => (
-                <option key={z} value={String(z)}>
-                  {Math.round(z * 100)}%
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => setZoom((z) => Math.min(1.5, Math.round((z + 0.1) * 100) / 100))}
-              className="flex h-7 w-7 items-center justify-center rounded-md text-[#6e6e73] transition-colors hover:text-[#1d1d1f]"
-              aria-label="Perbesar kanvas"
-            >
-              <ZoomIn className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowGuides((g) => !g)}
-            className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[11px] font-medium transition-colors ${
-              showGuides
-                ? 'text-[#0071e3]'
-                : 'text-[#6e6e73] hover:text-[#1d1d1f]'
-            }`}
-            title="Tampilkan margin 68px & garis tengah"
-          >
-            <Grid className="h-3.5 w-3.5" />
-            Guides
-          </button>
-        </div>
+            </div>
+          </>
+        )}
 
         <div className="ml-auto flex items-center gap-1.5">
           {isOdd ? (
             <button
               type="button"
               onClick={() => commitDoc(tidyOddPages(doc))}
-              className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-[#8a5a00] transition-colors hover:text-[#6b4600]"
+              className="inline-flex h-7 min-h-0 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-[#8a5a00] transition-colors hover:text-[#6b4600]"
             >
               <Sparkles className="h-3.5 w-3.5" />
               Ganjil — Rapikan
@@ -611,7 +737,7 @@ export default function MagazineEditor() {
               <button
                 type="button"
                 onClick={() => void autosave.flushSave()}
-                className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 font-medium text-[#0071e3] transition-colors hover:text-[#0077ed]"
+                className="inline-flex h-7 min-h-0 items-center gap-1 rounded-md px-1.5 font-medium text-[#1E45FB] transition-colors hover:text-[#1738D8]"
               >
                 <Save className="h-3 w-3" />
                 Simpan
@@ -620,7 +746,7 @@ export default function MagazineEditor() {
               <button
                 type="button"
                 onClick={() => void loadFromServer()}
-                className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 font-medium text-[#ff3b30] transition-colors hover:text-[#d70015]"
+                className="inline-flex h-7 min-h-0 items-center gap-1 rounded-md px-1.5 font-medium text-[#ff3b30] transition-colors hover:text-[#d70015]"
               >
                 <AlertTriangle className="h-3.5 w-3.5" />
                 Konflik — Muat Ulang
@@ -629,7 +755,7 @@ export default function MagazineEditor() {
               <button
                 type="button"
                 onClick={() => void autosave.flushSave()}
-                className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 font-medium text-[#ff3b30] transition-colors hover:text-[#d70015]"
+                className="inline-flex h-7 min-h-0 items-center gap-1 rounded-md px-1.5 font-medium text-[#ff3b30] transition-colors hover:text-[#d70015]"
                 title={autosave.errorMessage || undefined}
               >
                 <AlertTriangle className="h-3.5 w-3.5" />
@@ -641,7 +767,7 @@ export default function MagazineEditor() {
           <button
             type="button"
             onClick={() => setPreviewOpen(true)}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-[11px] font-medium text-[#1d1d1f] transition-colors hover:border-black/25 hover:text-black"
+            className="inline-flex h-7 min-h-0 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-[11px] font-medium text-[#1d1d1f] transition-colors hover:border-black/25 hover:text-black"
           >
             <Eye className="h-3.5 w-3.5" />
             Pratinjau 3D
@@ -651,7 +777,7 @@ export default function MagazineEditor() {
             type="button"
             disabled={publishing || isOdd}
             onClick={() => void handlePublish()}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md bg-[#0071e3] px-3 text-[11px] font-semibold text-white transition-colors hover:bg-[#0077ed] disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-7 min-h-0 items-center gap-1.5 rounded-md border border-[#0D0D10] bg-[#1E45FB] px-3 text-[11px] font-semibold text-white transition-colors hover:bg-[#1738D8] disabled:cursor-not-allowed disabled:opacity-40"
             title={isOdd ? 'Publish wajib jumlah halaman genap' : 'Terbitkan draft ke situs publik'}
           >
             {publishing ? (
@@ -665,7 +791,7 @@ export default function MagazineEditor() {
           <button
             type="button"
             onClick={() => setIsFullscreen((fs) => !fs)}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-[#6e6e73] transition-colors hover:text-[#1d1d1f]"
+            className="flex h-7 min-h-0 w-7 items-center justify-center rounded-md text-[#6e6e73] transition-colors hover:text-[#1d1d1f]"
             title={isFullscreen ? 'Keluar layar penuh' : 'Layar penuh'}
             aria-label={isFullscreen ? 'Keluar layar penuh' : 'Layar penuh'}
           >
@@ -676,194 +802,268 @@ export default function MagazineEditor() {
             )}
           </button>
 
-          <details ref={menuRef} className="relative">
-            <summary
-              className="flex h-7 w-7 cursor-pointer list-none items-center justify-center rounded-md text-[#6e6e73] transition-colors hover:text-[#1d1d1f] focus-visible:ring-2 focus-visible:ring-[#0071e3]/30 focus-visible:outline-none [&::-webkit-details-marker]:hidden"
-              title="Aksi lain"
-              aria-label="Aksi lain"
-            >
-              <MoreHorizontal className="h-4 w-4" />
-            </summary>
-            <div className="absolute top-full right-0 z-20 mt-1 w-52 rounded-lg border border-black/10 bg-white p-1 shadow-[0_12px_32px_rgba(0,0,0,0.12)]">
-              <button
-                type="button"
-                disabled={!publishedDoc}
-                onClick={() => {
-                  menuRef.current?.removeAttribute('open');
-                  void handleReset('published');
-                }}
-                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[11px] text-[#1d1d1f] transition-colors hover:bg-black/[0.04] disabled:opacity-40"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Muat Published
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  menuRef.current?.removeAttribute('open');
-                  void handleReset('scaffold');
-                }}
-                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[11px] text-[#1d1d1f] transition-colors hover:bg-black/[0.04]"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Scaffold Awal
-              </button>
-            </div>
-          </details>
+          <SmoothActionMenu
+            ariaLabel="Aksi lain"
+            title="Aksi lain"
+            icon={<MoreHorizontal className="h-4 w-4" />}
+            triggerClassName="flex h-7 min-h-0 w-7 min-w-0 items-center justify-center rounded-md text-[#6e6e73] transition-colors hover:text-[#1d1d1f] focus-visible:ring-2 focus-visible:ring-[#1E45FB]/30 focus-visible:outline-none"
+            items={[
+              {
+                id: 'published',
+                label: 'Muat Published',
+                icon: <RotateCcw className="h-3.5 w-3.5" />,
+                disabled: !publishedDoc,
+                onSelect: () => void handleReset('published'),
+              },
+              {
+                id: 'scaffold',
+                label: 'Scaffold Awal',
+                icon: <RotateCcw className="h-3.5 w-3.5" />,
+                onSelect: () => void handleReset('scaffold'),
+              },
+            ]}
+          />
         </div>
       </header>
 
-      {/* Main 3-Pane Studio */}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        {/* Left Sidebar: Pages & Layers */}
-        <aside className="flex w-[236px] shrink-0 flex-col border-r border-black/[0.06] bg-[#fbfbfd]">
-          <div className="p-3 pb-2">
-            <SlidingSegmented
-              ariaLabel="Panel halaman dan layer"
-              value={leftTab}
-              onChange={setLeftTab}
-              options={[
-                { value: 'pages', label: 'Halaman' },
-                { value: 'layers', label: `Layer (${activePage.blocks.length})` },
-              ]}
-            />
-          </div>
+      {/* Main 3-Pane Studio atau Workspace Konten Situs */}
+      {activeTab === 'editor' ? (
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          {/* Left Sidebar: Pages & Layers */}
+          <aside className="flex w-[244px] shrink-0 flex-col border-r border-black/10 bg-white">
+            <div className="border-b border-black/10 p-2.5">
+              <SlidingSegmented
+                ariaLabel="Panel halaman dan layer"
+                value={leftTab}
+                onChange={setLeftTab}
+                options={[
+                  { value: 'pages', label: 'Halaman' },
+                  { value: 'layers', label: `Layer (${activePage.blocks.length})` },
+                ]}
+              />
+            </div>
 
-          <div className="magazine-panel-scroll min-h-0 flex-1 overflow-y-auto">
-            {leftTab === 'pages' ? (
-              <PageStrip
-                doc={doc}
-                activePageId={activePage.id}
-                onSelectPage={(pageId) => {
-                  setActivePageId(pageId);
-                  setSelectedBlockId(null);
-                }}
-                onInsertSpread={(afterIdx) => {
-                  const next = insertSpreadPages(doc, afterIdx);
-                  if (next !== doc) {
-                    commitDoc(next);
-                    const target = next.pages[Math.min(afterIdx + 1, next.pages.length - 2)];
-                    if (target) setActivePageId(target.id);
-                    setSelectedBlockId(null);
+            <div className="magazine-panel-scroll min-h-0 flex-1 overflow-y-auto">
+              {leftTab === 'pages' ? (
+                <PageStrip
+                  doc={doc}
+                  activePageId={activePage.id}
+                  onSelectPage={(pageId) => {
+                    setActivePageId(pageId);
+                    setSelectedBlockIds([]);
+                    if (animateCanvasEffects) setEffectReplayKey((k) => k + 1);
+                  }}
+                  onInsertSpread={(afterIdx) => {
+                    const next = insertSpreadPages(doc, afterIdx);
+                    if (next !== doc) {
+                      commitDoc(next);
+                      const target = next.pages[Math.min(afterIdx + 1, next.pages.length - 2)];
+                      if (target) setActivePageId(target.id);
+                      setSelectedBlockIds([]);
+                    }
+                  }}
+                  onInsertSingle={(afterIdx) => {
+                    const next = insertSinglePage(doc, afterIdx);
+                    if (next !== doc) {
+                      commitDoc(next);
+                      const target = next.pages[Math.min(afterIdx + 1, next.pages.length - 2)];
+                      if (target) setActivePageId(target.id);
+                      setSelectedBlockIds([]);
+                    }
+                  }}
+                  onDuplicatePage={(idx) => {
+                    const next = duplicatePage(doc, idx);
+                    if (next !== doc) {
+                      commitDoc(next);
+                      const target = next.pages[idx + 1];
+                      if (target) setActivePageId(target.id);
+                      setSelectedBlockIds([]);
+                    }
+                  }}
+                  onDeletePage={(idx) => {
+                    const next = deletePage(doc, idx);
+                    if (next !== doc) {
+                      commitDoc(next);
+                      const fallback = next.pages[Math.min(idx, next.pages.length - 1)];
+                      if (fallback) setActivePageId(fallback.id);
+                      setSelectedBlockIds([]);
+                    }
+                  }}
+                  onMovePage={(fromIdx, toIdx) => {
+                    const next = reorderPage(doc, fromIdx, toIdx);
+                    if (next !== doc) commitDoc(next);
+                  }}
+                  onTidyOddPages={() => commitDoc(tidyOddPages(doc))}
+                />
+              ) : (
+                <LayerList
+                  blocks={activePage.blocks}
+                  selectedBlockId={selectedBlockId}
+                  selectedBlockIds={selectedBlockIds}
+                  projectMap={projectMap}
+                  onSelectBlock={(id, additive) => {
+                    if (additive) {
+                      setSelectedBlockIds((prev) =>
+                        prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+                      );
+                    } else {
+                      setSelectedBlockIds([id]);
+                    }
+                  }}
+                  onReorderLayer={(blockId, direction: LayerDirection) =>
+                    commitDoc(reorderBlockLayer(doc, activePage.id, blockId, direction))
                   }
+                  onDeleteBlock={(blockId) => {
+                    commitDoc(deleteBlockFromPage(doc, activePage.id, blockId));
+                    setSelectedBlockIds((prev) => prev.filter((id) => id !== blockId));
+                  }}
+                />
+              )}
+            </div>
+          </aside>
+
+          {/* Center Canvas Workspace: Desktop Sheet atau Mobile Reader Preview */}
+          <main
+            ref={workspaceRef}
+            className="magazine-panel-scroll relative min-w-0 flex-1 overflow-auto bg-[#f5f5f7]"
+          >
+            {viewportMode === 'desktop' ? (
+              <EditorCanvas
+                key={activePage.id}
+                page={activePage}
+                pageNumber={activePageIndex + 1}
+                zoom={zoom}
+                showGuides={showGuides}
+                theme={doc.theme}
+                master={doc.master}
+                animateEffects={animateCanvasEffects}
+                effectReplayKey={effectReplayKey}
+                selectedBlockId={selectedBlockId}
+                selectedBlockIds={selectedBlockIds}
+                projectMap={projectMap}
+                contact={contactBinding}
+                onSelectBlock={(id) => setSelectedBlockIds(id ? [id] : [])}
+                onSelectBlocks={setSelectedBlockIds}
+                onPreviewBlockBox={handlePreviewBlockBox}
+                onCommitBlockBox={handleCommitBlockBox}
+                onCancelBlockBox={handleCancelBlockBox}
+                onPreviewMultiMove={handlePreviewMultiMove}
+                onCommitMultiMove={handleCommitMultiMove}
+                onCommitText={(blockId, text) =>
+                  commitDoc(
+                    updateBlockOnPage(doc, activePage.id, blockId, (prev) => ({
+                      ...prev,
+                      content: { ...prev.content, text },
+                    }))
+                  )
+                }
+                onAlignBlocks={(mode: BlockAlignMode) =>
+                  commitDoc(alignBlocksOnPage(doc, activePage.id, selectedBlockIds, mode))
+                }
+                onDistributeBlocks={(axis) =>
+                  commitDoc(distributeBlocksOnPage(doc, activePage.id, selectedBlockIds, axis))
+                }
+                onCreateStack={handleCreateStack}
+                onDeleteSelected={() => {
+                  commitDoc(deleteBlocksFromPage(doc, activePage.id, selectedBlockIds));
+                  setSelectedBlockIds([]);
                 }}
-                onInsertSingle={(afterIdx) => {
-                  const next = insertSinglePage(doc, afterIdx);
-                  if (next !== doc) {
-                    commitDoc(next);
-                    const target = next.pages[Math.min(afterIdx + 1, next.pages.length - 2)];
-                    if (target) setActivePageId(target.id);
-                    setSelectedBlockId(null);
-                  }
-                }}
-                onDuplicatePage={(idx) => {
-                  const next = duplicatePage(doc, idx);
-                  if (next !== doc) {
-                    commitDoc(next);
-                    const target = next.pages[idx + 1];
-                    if (target) setActivePageId(target.id);
-                    setSelectedBlockId(null);
-                  }
-                }}
-                onDeletePage={(idx) => {
-                  const next = deletePage(doc, idx);
-                  if (next !== doc) {
-                    commitDoc(next);
-                    const fallback = next.pages[Math.min(idx, next.pages.length - 1)];
-                    if (fallback) setActivePageId(fallback.id);
-                    setSelectedBlockId(null);
-                  }
-                }}
-                onMovePage={(fromIdx, toIdx) => {
-                  const next = reorderPage(doc, fromIdx, toIdx);
-                  if (next !== doc) commitDoc(next);
-                }}
-                onTidyOddPages={() => commitDoc(tidyOddPages(doc))}
               />
             ) : (
-              <LayerList
-                blocks={activePage.blocks}
-                selectedBlockId={selectedBlockId}
+              <MobileReaderPreview
+                doc={doc}
+                activePageIndex={activePageIndex}
+                effectReplayKey={effectReplayKey}
                 projectMap={projectMap}
-                onSelectBlock={(id) => setSelectedBlockId(id)}
-                onReorderLayer={(blockId, direction: LayerDirection) =>
-                  commitDoc(reorderBlockLayer(doc, activePage.id, blockId, direction))
-                }
-                onDeleteBlock={(blockId) => {
-                  commitDoc(deleteBlockFromPage(doc, activePage.id, blockId));
-                  if (selectedBlockId === blockId) setSelectedBlockId(null);
+                contact={contactBinding}
+                onSelectPageIndex={(nextIdx) => {
+                  const target = doc.pages[nextIdx];
+                  if (target) {
+                    setActivePageId(target.id);
+                    setSelectedBlockIds([]);
+                    setEffectReplayKey((k) => k + 1);
+                  }
                 }}
+                onReplayEffects={triggerReplayEffects}
               />
             )}
-          </div>
-        </aside>
+          </main>
 
-        {/* Center Canvas Workspace */}
-        <main ref={workspaceRef} className="magazine-panel-scroll relative min-w-0 flex-1 overflow-auto bg-[#f5f5f7]">
-          <EditorCanvas
-            key={activePage.id}
-            page={activePage}
-            pageNumber={activePageIndex + 1}
-            zoom={zoom}
-            showGuides={showGuides}
-            selectedBlockId={selectedBlockId}
-            projectMap={projectMap}
-            contact={contactBinding}
-            onSelectBlock={(id) => setSelectedBlockId(id)}
-            onPreviewBlockBox={handlePreviewBlockBox}
-            onCommitBlockBox={handleCommitBlockBox}
-            onCancelBlockBox={handleCancelBlockBox}
-            onCommitText={(blockId, text) =>
-              commitDoc(
-                updateBlockOnPage(doc, activePage.id, blockId, (prev) => ({
-                  ...prev,
-                  content: { ...prev.content, text },
-                }))
-              )
-            }
-          />
-        </main>
-
-        {/* Right Sidebar: Block Palette + Contextual Inspector */}
-        <aside className="flex w-[300px] shrink-0 flex-col border-l border-black/[0.06] bg-[#fbfbfd]">
-          <BlockPalette
-            blockCount={activePage.blocks.length}
-            onAddBlock={handleAddBlock}
-          />
-          <div className="min-h-0 flex-1">
-            <Inspector
-              doc={doc}
-              page={activePage}
-              selectedBlock={selectedBlock}
-              projects={projects}
-              projectMap={projectMap}
-              contactBinding={contactBinding}
-              aboutData={aboutData ?? undefined}
-              csrfToken={csrfToken}
-              onUpdatePage={(updater: (page: MagazinePage) => MagazinePage) =>
-                commitDoc(updatePage(doc, activePage.id, updater))
-              }
-              onUpdateBlock={(blockId: string, updater: (block: MagazineBlock) => MagazineBlock) =>
-                commitDoc(updateBlockOnPage(doc, activePage.id, blockId, updater))
-              }
-              onUpdateTheme={(patch) =>
-                commitDoc({ ...doc, theme: { ...doc.theme, ...patch } })
-              }
-              onDuplicateBlock={(blockId) => {
-                const res = duplicateBlockOnPage(doc, activePage.id, blockId);
-                if (res.blockId) {
-                  commitDoc(res.doc);
-                  setSelectedBlockId(res.blockId);
-                }
-              }}
-              onDeleteBlock={(blockId) => {
-                commitDoc(deleteBlockFromPage(doc, activePage.id, blockId));
-                if (selectedBlockId === blockId) setSelectedBlockId(null);
-              }}
+          {/* Right Sidebar: Block Palette + Contextual Inspector */}
+          <aside className="flex w-[300px] shrink-0 flex-col border-l border-black/10 bg-white">
+            <BlockPalette
+              blockCount={activePage.blocks.length}
+              onAddBlock={handleAddBlock}
             />
-          </div>
-        </aside>
-      </div>
+            <div className="min-h-0 flex-1">
+              <Inspector
+                doc={doc}
+                page={activePage}
+                selectedBlock={selectedBlock}
+                selectedBlocks={selectedBlocks}
+                projects={projects}
+                projectMap={projectMap}
+                contactBinding={contactBinding}
+                aboutData={aboutData ?? undefined}
+                csrfToken={csrfToken}
+                onUpdatePage={(updater: (page: MagazinePage) => MagazinePage) =>
+                  commitDoc(updatePage(doc, activePage.id, updater))
+                }
+                onUpdateBlock={(blockId: string, updater: (block: MagazineBlock) => MagazineBlock) =>
+                  commitDoc(updateBlockOnPage(doc, activePage.id, blockId, updater))
+                }
+                onUpdateTheme={(patch) =>
+                  commitDoc({ ...doc, theme: { ...doc.theme, ...patch } })
+                }
+                onApplyThemePreset={(presetId) => commitDoc(applyThemePresetToDoc(doc, presetId))}
+                onUpdateMaster={(patch: Partial<MagazineMaster>) =>
+                  commitDoc({
+                    ...doc,
+                    master: {
+                      enabled: doc.master?.enabled ?? false,
+                      headerText: doc.master?.headerText ?? '',
+                      footerText: doc.master?.footerText ?? '',
+                      showPageNumbers: doc.master?.showPageNumbers ?? true,
+                      ...patch,
+                    },
+                  })
+                }
+                onReplayEffects={triggerReplayEffects}
+                onCreateStack={handleCreateStack}
+                onUpdateStack={(stackId: string, patch: Partial<Omit<MagazineStack, 'id'>>) =>
+                  commitDoc(updateStackOnPage(doc, activePage.id, stackId, patch))
+                }
+                onUngroupStack={(stackId: string) =>
+                  commitDoc(ungroupStackOnPage(doc, activePage.id, stackId))
+                }
+                onAlignBlocks={(mode: BlockAlignMode) =>
+                  commitDoc(alignBlocksOnPage(doc, activePage.id, selectedBlockIds, mode))
+                }
+                onDistributeBlocks={(axis) =>
+                  commitDoc(distributeBlocksOnPage(doc, activePage.id, selectedBlockIds, axis))
+                }
+                onDeleteSelectedBlocks={() => {
+                  commitDoc(deleteBlocksFromPage(doc, activePage.id, selectedBlockIds));
+                  setSelectedBlockIds([]);
+                }}
+                onDuplicateBlock={(blockId) => {
+                  const res = duplicateBlockOnPage(doc, activePage.id, blockId);
+                  if (res.blockId) {
+                    commitDoc(res.doc);
+                    setSelectedBlockIds([res.blockId]);
+                  }
+                }}
+                onDeleteBlock={(blockId) => {
+                  commitDoc(deleteBlockFromPage(doc, activePage.id, blockId));
+                  setSelectedBlockIds((prev) => prev.filter((id) => id !== blockId));
+                }}
+              />
+            </div>
+          </aside>
+        </div>
+      ) : (
+        <ContentWorkspace profileVariant="default" navLabel="Konten majalah" />
+      )}
 
       <PreviewDialog
         open={previewOpen}

@@ -198,8 +198,8 @@ export function CanvasCenterpiece({
         {isEmpty && (
           <p className="mt-3 text-center text-[11px] leading-relaxed text-[#1c1a17]/65">
             {isEnglish
-              ? 'No work has been published yet. Projects added from the admin panel will appear here.'
-              : 'Belum ada karya yang dipublikasikan. Project yang ditambahkan dari panel admin akan tampil di sini.'}
+              ? 'No work has been published yet. Projects added from the workspace will appear here.'
+              : 'Belum ada karya yang dipublikasikan. Project yang ditambahkan dari Workspace akan tampil di sini.'}
           </p>
         )}
 

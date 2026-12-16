@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTransitionRouter } from 'next-view-transitions';
 import { Grid, Filter, Search as SearchIcon, X, Check, Box } from 'lucide-react';
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { saveProjectsViewMode } from '@/lib/projectsViewMode';
 import { useDictionary } from '@/contexts/LanguageContext';
 import { buildTenantProjectsHref } from '@/lib/routing/tenantRoutes';
@@ -34,6 +35,8 @@ export default function ProjectsFinderHeader({
   const currentView = rawView === '3d' ? '3d' : 'grid';
   const currentTag = searchParams?.get('tag') || '';
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [hoveredTag, setHoveredTag] = useState(currentTag);
+  const prefersReducedMotion = useReducedMotion();
   const filterRef = useRef<HTMLDivElement>(null);
 
   // Add "All" option to labels
@@ -176,8 +179,12 @@ export default function ProjectsFinderHeader({
         {/* Filter Dropdown */}
         <div className="relative" ref={filterRef}>
           <button
-            onClick={() => setIsFilterOpen(!isFilterOpen)}
-            className={`flex items-center gap-2 rounded-md border px-4 py-2 text-[10px] font-black uppercase leading-none tracking-widest shadow-sm transition ${currentTag ? 'border-blue-500 bg-blue-50 text-blue-600 dark:bg-blue-900/20' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-gray-300 dark:hover:bg-neutral-800'}`}
+            type="button"
+            onClick={() => {
+              if (!isFilterOpen) setHoveredTag(currentTag);
+              setIsFilterOpen(!isFilterOpen);
+            }}
+            className={`flex items-center gap-2 rounded-md border px-4 py-2 text-[10px] font-black uppercase leading-none tracking-widest transition ${currentTag ? 'border-[#0D0D10] bg-[#CDF22B] text-[#0D0D10]' : 'border-black/15 bg-white text-[#0D0D10] hover:border-[#0D0D10] dark:border-neutral-700 dark:bg-neutral-900 dark:text-gray-200 dark:hover:bg-neutral-800'}`}
             aria-expanded={isFilterOpen}
             aria-haspopup="listbox"
           >
@@ -187,26 +194,59 @@ export default function ProjectsFinderHeader({
               : t.projects.filter}
           </button>
 
-          {isFilterOpen && (
-            <div
-              className="animate-in motion-reduce:animate-none fade-in zoom-in absolute right-0 z-[100] mt-2 w-48 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-xl duration-200 dark:border-neutral-800 dark:bg-neutral-900"
-              role="listbox"
-              aria-label="Filter categories"
-            >
-              {allCategories.map((cat) => (
-                <button
-                  key={cat.slug}
-                  onClick={() => handleTagChange(cat.slug)}
-                  className={`flex w-full items-center justify-between px-4 py-2 text-left text-xs transition-colors hover:bg-blue-50 dark:hover:bg-blue-900/20 ${currentTag === cat.slug ? 'font-bold text-blue-600' : 'text-gray-700 dark:text-gray-300'}`}
-                  role="option"
-                  aria-selected={currentTag === cat.slug}
-                >
-                  {cat.name}
-                  {currentTag === cat.slug && <Check size={12} className="text-blue-600" />}
-                </button>
-              ))}
-            </div>
-          )}
+          <AnimatePresence>
+            {isFilterOpen ? (
+              <motion.div
+                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.985 }}
+                transition={{ duration: prefersReducedMotion ? 0 : 0.17, ease: [0.22, 1, 0.36, 1] }}
+                style={{ transformOrigin: 'top right' }}
+                className="absolute right-0 z-[100] mt-2 w-52 overflow-hidden rounded-lg border-[1.5px] border-[#0D0D10] bg-white p-1 dark:border-neutral-700 dark:bg-neutral-900"
+                role="listbox"
+                aria-label="Filter categories"
+              >
+                <LayoutGroup id="projects-finder-filter">
+                  {allCategories.map((cat) => {
+                    const isSelected = currentTag === cat.slug;
+                    const isHovered = hoveredTag === cat.slug;
+                    return (
+                      <button
+                        key={cat.slug || 'all'}
+                        type="button"
+                        onMouseEnter={() => setHoveredTag(cat.slug)}
+                        onClick={() => handleTagChange(cat.slug)}
+                        className={`relative flex min-h-0 w-full items-center justify-between rounded-[6px] px-3 py-2 text-left text-xs transition-colors ${
+                          isHovered || isSelected
+                            ? 'font-semibold text-[#0D0D10]'
+                            : 'text-[#2E2E35] dark:text-gray-300'
+                        }`}
+                        role="option"
+                        aria-selected={isSelected}
+                      >
+                        {isHovered ? (
+                          <motion.span
+                            layoutId="projects-filter-pill"
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-0 rounded-[6px] border border-[#0D0D10] bg-[#CDF22B]"
+                            transition={
+                              prefersReducedMotion
+                                ? { duration: 0 }
+                                : { type: 'spring', stiffness: 520, damping: 38, mass: 0.55 }
+                            }
+                          />
+                        ) : null}
+                        <span className="relative z-10 truncate">{cat.name}</span>
+                        {isSelected ? (
+                          <Check size={13} className="relative z-10 shrink-0 text-[#0D0D10]" />
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </LayoutGroup>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
         </div>
       </div>
     </div>
