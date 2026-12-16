@@ -6,7 +6,14 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowUpRight, Check, Plus } from 'lucide-react';
 import { formatIdr } from '@/constants/pricing';
 import { resolveBundlePercent, type BundleTier } from '@/lib/services/checkoutPricing';
-import { CheckMark, Reveal, SF_EASE } from './StorefrontMotion';
+import {
+  CheckMark,
+  Reveal,
+  RevealGroup,
+  RevealItem,
+  SF_EASE,
+  StorefrontScrollProgress,
+} from './StorefrontMotion';
 
 const TEMPLATE_OPTIONS = [
   {
@@ -117,23 +124,24 @@ export function HargaShowcaseClient({
   return (
     <>
       {/* Hero Editorial */}
+      <StorefrontScrollProgress />
       <header className="sf-hero">
-        <div>
+        <Reveal immediate y={20}>
           <span className="sf-kicker">Harga Transparan</span>
           <h1 className="sf-display">Bayar sekali. Website jadi milikmu.</h1>
-        </div>
-        <div>
+        </Reveal>
+        <Reveal immediate delay={0.1} y={20}>
           <p className="sf-lead">
             Tidak ada biaya langganan bulanan ke kami dan tidak ada potongan tersembunyi.
             Kamu beli satu atau beberapa gaya template sekali saja, lalu kami pasangkan
             sampai online di akun pribadimu.
           </p>
-        </div>
+        </Reveal>
       </header>
 
       {/* 01: Kalkulator Paket Interaktif */}
-      <Reveal className="sf-section">
-        <div className="sf-section-head">
+      <section className="sf-section">
+        <Reveal className="sf-section-head">
           <div>
             <span className="sf-section-num">01 / SIMULASI PAKET</span>
             <h2 className="sf-h2">Pilih gaya yang kamu mau, lihat langsung totalnya</h2>
@@ -154,49 +162,58 @@ export function HargaShowcaseClient({
               Pilih semua ({TEMPLATE_OPTIONS.length} gaya)
             </button>
           )}
-        </div>
+        </Reveal>
 
         <div className="sf-pricing-layout">
-          <div className="sf-tpl-picker" role="group" aria-label="Pilih template untuk simulasi harga">
-            {TEMPLATE_OPTIONS.map((tpl) => {
-              const checked = selectedIds.includes(tpl.id);
-              return (
-                <button
-                  key={tpl.id}
-                  type="button"
-                  aria-pressed={checked}
-                  onClick={() => toggleTemplate(tpl.id)}
-                  className={`sf-tpl-option ${checked ? 'sf-tpl-option-selected' : ''}`}
-                >
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
-                    <span className="sf-checkbox" aria-hidden="true">
-                      {checked && <CheckMark />}
-                    </span>
-                    <div>
-                      <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.3 }}>
-                        {tpl.name}
+          <RevealGroup className="sf-tpl-picker" stagger={0.07}>
+            <div
+              role="group"
+              aria-label="Pilih template untuk simulasi harga"
+              style={{ display: 'contents' }}
+            >
+              {TEMPLATE_OPTIONS.map((tpl) => {
+                const checked = selectedIds.includes(tpl.id);
+                return (
+                  <RevealItem key={tpl.id}>
+                    <button
+                      type="button"
+                      aria-pressed={checked}
+                      onClick={() => toggleTemplate(tpl.id)}
+                      className={`sf-tpl-option ${checked ? 'sf-tpl-option-selected' : ''}`}
+                      style={{ width: '100%' }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+                        <span className="sf-checkbox" aria-hidden="true">
+                          {checked && <CheckMark />}
+                        </span>
+                        <div>
+                          <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.3 }}>
+                            {tpl.name}
+                          </div>
+                          <div style={{ marginTop: 2, fontSize: 13, color: 'var(--lp-muted)' }}>
+                            {tpl.desc}
+                          </div>
+                        </div>
                       </div>
-                      <div style={{ marginTop: 2, fontSize: 13, color: 'var(--lp-muted)' }}>
-                        {tpl.desc}
-                      </div>
-                    </div>
-                  </div>
-                  <span
-                    style={{
-                      flexShrink: 0,
-                      fontSize: 13,
-                      fontWeight: 700,
-                      color: 'var(--lp-ink)',
-                    }}
-                  >
-                    {formatIdr(basePrice)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                      <span
+                        style={{
+                          flexShrink: 0,
+                          fontSize: 13,
+                          fontWeight: 700,
+                          color: 'var(--lp-ink)',
+                        }}
+                      >
+                        {formatIdr(basePrice)}
+                      </span>
+                    </button>
+                  </RevealItem>
+                );
+              })}
+            </div>
+          </RevealGroup>
 
-          <aside className="sf-summary-box" aria-live="polite">
+          <Reveal delay={0.12}>
+            <aside className="sf-summary-box" aria-live="polite">
             <div
               style={{
                 display: 'flex',
@@ -276,36 +293,41 @@ export function HargaShowcaseClient({
                 Coba demo di beranda
               </Link>
             </div>
-          </aside>
+            </aside>
+          </Reveal>
         </div>
-      </Reveal>
+      </section>
 
       {/* 02: Yang Sudah Termasuk */}
-      <Reveal className="sf-section">
-        <span className="sf-section-num">02 / ISI PAKET</span>
-        <h2 className="sf-h2">Yang sudah termasuk dalam sekali bayar</h2>
-        <div className="sf-feature-grid">
+      <section className="sf-section">
+        <Reveal>
+          <span className="sf-section-num">02 / ISI PAKET</span>
+          <h2 className="sf-h2">Yang sudah termasuk dalam sekali bayar</h2>
+        </Reveal>
+        <RevealGroup className="sf-feature-grid" stagger={0.08}>
           {INCLUDED_PILLARS.map((item) => (
-            <div key={item.title} className="sf-feature-cell">
+            <RevealItem key={item.title} className="sf-feature-cell">
               <h3 className="sf-feature-title" style={{ marginBottom: 6 }}>
                 {item.title}
               </h3>
               <p className="sf-feature-desc">{item.body}</p>
-            </div>
+            </RevealItem>
           ))}
-        </div>
-      </Reveal>
+        </RevealGroup>
+      </section>
 
       {/* 03: Transparansi Layanan Pendukung */}
-      <Reveal className="sf-section">
-        <span className="sf-section-num">03 / BIAYA LAYANAN PENDUKUNG</span>
-        <h2 className="sf-h2">Apa adanya soal hosting &amp; penyimpanan</h2>
-        <p className="sf-sub" style={{ marginBottom: 18 }}>
-          Websitemu berjalan di layanan cloud gratis (Cloudflare) atas akun pribadimu.
-          Berikut rincian jujurnya supaya kamu tidak bingung:
-        </p>
+      <section className="sf-section">
+        <Reveal>
+          <span className="sf-section-num">03 / BIAYA LAYANAN PENDUKUNG</span>
+          <h2 className="sf-h2">Apa adanya soal hosting &amp; penyimpanan</h2>
+          <p className="sf-sub" style={{ marginBottom: 18 }}>
+            Websitemu berjalan di layanan cloud gratis (Cloudflare) atas akun pribadimu.
+            Berikut rincian jujurnya supaya kamu tidak bingung:
+          </p>
+        </Reveal>
 
-        <div className="sf-table-wrap">
+        <Reveal delay={0.08} className="sf-table-wrap">
           <table className="lp-table">
             <thead>
               <tr>
@@ -347,28 +369,32 @@ export function HargaShowcaseClient({
               </tr>
             </tbody>
           </table>
-        </div>
+        </Reveal>
 
-        <div className="lp-note" style={{ marginTop: 14 }}>
-          <strong>Belum siap memasukkan kartu/PayPal?</strong> Tidak masalah. Website
-          tetap bisa langsung kami online-kan dulu, dan fitur unggah foto/video bisa
-          kamu aktifkan kapan saja nanti lewat panduan khusus. Kami tidak pernah memakai
-          kartu kami di akun klien.
-        </div>
-      </Reveal>
+        <Reveal delay={0.12}>
+          <div className="lp-note" style={{ marginTop: 14 }}>
+            <strong>Belum siap memasukkan kartu/PayPal?</strong> Tidak masalah. Website
+            tetap bisa langsung kami online-kan dulu, dan fitur unggah foto/video bisa
+            kamu aktifkan kapan saja nanti lewat panduan khusus. Kami tidak pernah memakai
+            kartu kami di akun klien.
+          </div>
+        </Reveal>
+      </section>
 
       {/* 04: FAQ Interaktif */}
-      <Reveal className="sf-section">
-        <span className="sf-section-num">04 / TANYA JAWAB</span>
-        <h2 className="sf-h2" id="harga-faq" style={{ marginBottom: 18 }}>
-          Pertanyaan yang paling sering ditanyakan
-        </h2>
+      <section className="sf-section">
+        <Reveal>
+          <span className="sf-section-num">04 / TANYA JAWAB</span>
+          <h2 className="sf-h2" id="harga-faq" style={{ marginBottom: 18 }}>
+            Pertanyaan yang paling sering ditanyakan
+          </h2>
+        </Reveal>
 
-        <div className="sf-faq-list">
+        <RevealGroup className="sf-faq-list" stagger={0.06}>
           {FAQ_ITEMS.map((item, idx) => {
             const isOpen = openFaq === idx;
             return (
-              <div key={item.q} className="sf-faq-item">
+              <RevealItem key={item.q} className="sf-faq-item">
                 <button
                   type="button"
                   aria-expanded={isOpen}
@@ -398,11 +424,11 @@ export function HargaShowcaseClient({
                     </motion.div>
                   )}
                 </AnimatePresence>
-              </div>
+              </RevealItem>
             );
           })}
-        </div>
-      </Reveal>
+        </RevealGroup>
+      </section>
 
       {/* Bottom CTA */}
       <Reveal className="sf-cta-bar">

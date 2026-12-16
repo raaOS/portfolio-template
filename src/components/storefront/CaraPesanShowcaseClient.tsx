@@ -4,7 +4,14 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
-import { CheckMark, Reveal, SF_EASE } from './StorefrontMotion';
+import {
+  CheckMark,
+  Reveal,
+  RevealGroup,
+  RevealItem,
+  SF_EASE,
+  StorefrontScrollProgress,
+} from './StorefrontMotion';
 
 interface JourneyStep {
   num: string;
@@ -113,15 +120,16 @@ export function CaraPesanShowcaseClient() {
 
   return (
     <>
+      <StorefrontScrollProgress />
       {/* Hero Editorial */}
       <header className="sf-hero">
-        <div>
+        <Reveal immediate y={20}>
           <span className="sf-kicker">Cara Pesan</span>
           <h1 className="sf-display">
             Lima langkah singkat. Urusan teknis kami yang bereskan.
           </h1>
-        </div>
-        <div>
+        </Reveal>
+        <Reveal immediate delay={0.1} y={20}>
           <p className="sf-lead">
             Kamu tidak perlu paham koding, server, atau pendaftaran teknis yang rumit.
             Pilih gaya yang kamu suka, selesaikan pesanan, dan kami pasangkan sampai
@@ -135,12 +143,12 @@ export function CaraPesanShowcaseClient() {
               Cek harga &amp; paket
             </Link>
           </div>
-        </div>
+        </Reveal>
       </header>
 
       {/* 01: Interactive 5-Step Journey */}
-      <Reveal className="sf-section">
-        <div className="sf-section-head">
+      <section className="sf-section">
+        <Reveal className="sf-section-head">
           <div>
             <span className="sf-section-num">01 / ALUR PEMESANAN</span>
             <h2 className="sf-h2">Klik tiap langkah untuk lihat detailnya</h2>
@@ -148,10 +156,11 @@ export function CaraPesanShowcaseClient() {
               Jelas mana yang kamu kerjakan dan mana yang kami tangani.
             </p>
           </div>
-        </div>
+        </Reveal>
 
-        <div className="sf-journey">
-          <LayoutGroup id="cara-pesan-steps">
+        <RevealGroup className="sf-journey" stagger={0.1}>
+          <RevealItem>
+            <LayoutGroup id="cara-pesan-steps">
             <div className="sf-step-nav" role="tablist" aria-label="Lima langkah pemesanan">
               {STEPS.map((item, idx) => {
                 const active = idx === activeStep;
@@ -203,9 +212,11 @@ export function CaraPesanShowcaseClient() {
                 );
               })}
             </div>
-          </LayoutGroup>
+            </LayoutGroup>
+          </RevealItem>
 
-          <AnimatePresence mode="wait">
+          <RevealItem>
+            <AnimatePresence mode="wait">
             <motion.div
               key={step.num}
               role="tabpanel"
@@ -310,15 +321,18 @@ export function CaraPesanShowcaseClient() {
                 )}
               </div>
             </motion.div>
-          </AnimatePresence>
-        </div>
-      </Reveal>
+            </AnimatePresence>
+          </RevealItem>
+        </RevealGroup>
+      </section>
 
       {/* 02: Interactive Readiness Checklist + Media Clarification */}
-      <Reveal className="sf-section">
-        <span className="sf-section-num">02 / CEK KESIAPAN</span>
-        <div className="sf-split" style={{ marginTop: 12 }}>
-          <div className="sf-panel">
+      <section className="sf-section">
+        <Reveal>
+          <span className="sf-section-num">02 / CEK KESIAPAN</span>
+        </Reveal>
+        <RevealGroup className="sf-split" style={{ marginTop: 12 }} stagger={0.12}>
+          <RevealItem className="sf-panel">
             <div
               style={{
                 display: 'flex',
@@ -381,9 +395,9 @@ export function CaraPesanShowcaseClient() {
                 );
               })}
             </div>
-          </div>
+          </RevealItem>
 
-          <div className="sf-panel sf-panel-dark" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 18 }}>
+          <RevealItem className="sf-panel sf-panel-dark" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 18 }}>
             <div>
               <span
                 style={{
@@ -423,9 +437,9 @@ export function CaraPesanShowcaseClient() {
                 Lihat Panduan Klien <ArrowUpRight size={14} aria-hidden="true" />
               </Link>
             </div>
-          </div>
-        </div>
-      </Reveal>
+          </RevealItem>
+        </RevealGroup>
+      </section>
 
       {/* Bottom CTA */}
       <Reveal className="sf-cta-bar">

@@ -24,7 +24,7 @@ import {
   Tag,
   User,
 } from 'lucide-react';
-import { Reveal, SF_EASE } from './StorefrontMotion';
+import { Reveal, RevealGroup, RevealItem, SF_EASE, StorefrontScrollProgress } from './StorefrontMotion';
 
 interface TemplateShowcaseItem {
   id: string;
@@ -230,15 +230,16 @@ export function FiturShowcaseClient() {
 
   return (
     <>
+      <StorefrontScrollProgress />
       {/* Hero Editorial */}
       <header className="sf-hero">
-        <div>
+        <Reveal immediate y={20}>
           <span className="sf-kicker">Fitur &amp; Pengalaman</span>
           <h1 className="sf-display">
             Portofolio yang bikin karyamu diingat — dan gampang diedit sendiri.
           </h1>
-        </div>
-        <div>
+        </Reveal>
+        <Reveal immediate delay={0.1} y={20}>
           <p className="sf-lead">
             Bukan halaman daftar link yang terasa sama seperti milik orang lain.
             Pengunjung bisa langsung menyentuh, menggeser, dan menjelajahi karyamu.
@@ -253,12 +254,12 @@ export function FiturShowcaseClient() {
               Coba demo di beranda
             </Link>
           </div>
-        </div>
+        </Reveal>
       </header>
 
       {/* 01: Interactive 4-Template Showcase */}
-      <Reveal className="sf-section">
-        <div className="sf-section-head">
+      <section className="sf-section">
+        <Reveal className="sf-section-head">
           <div>
             <span className="sf-section-num">01 / PILIHAN GAYA</span>
             <h2 className="sf-h2">Empat karakter tampilan, bukan template pasaran</h2>
@@ -298,11 +299,12 @@ export function FiturShowcaseClient() {
               })}
             </div>
           </LayoutGroup>
-        </div>
+        </Reveal>
 
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={currentTpl.id}
+        <Reveal delay={0.08}>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentTpl.id}
             role="tabpanel"
             initial={reduced ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -364,11 +366,12 @@ export function FiturShowcaseClient() {
             </div>
           </motion.div>
         </AnimatePresence>
-      </Reveal>
+        </Reveal>
+      </section>
 
       {/* 02: Interactive Workspace Tour */}
-      <Reveal className="sf-section">
-        <div className="sf-section-head">
+      <section className="sf-section">
+        <Reveal className="sf-section-head">
           <div>
             <span className="sf-section-num">02 / RUANG KELOLA MANDIRI</span>
             <h2 className="sf-h2">Semua isi website bisa kamu ubah sendiri</h2>
@@ -406,39 +409,60 @@ export function FiturShowcaseClient() {
               })}
             </div>
           </LayoutGroup>
-        </div>
+        </Reveal>
 
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={currentZone.key}
-            role="tabpanel"
-            initial={reduced ? false : { opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
-            transition={{ duration: reduced ? 0 : 0.2, ease: SF_EASE }}
-            className="sf-feature-grid"
-          >
-            {currentZone.items.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div key={item.title} className="sf-feature-cell">
-                  <div className="sf-feature-head">
-                    <Icon size={17} strokeWidth={1.9} aria-hidden="true" />
-                    <h3 className="sf-feature-title">{item.title}</h3>
-                  </div>
-                  <p className="sf-feature-desc">{item.desc}</p>
-                </div>
-              );
-            })}
-          </motion.div>
-        </AnimatePresence>
-      </Reveal>
+        <Reveal delay={0.06}>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentZone.key}
+              role="tabpanel"
+              initial={reduced ? false : 'hidden'}
+              animate="visible"
+              exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
+              variants={{
+                hidden: {},
+                visible: {
+                  transition: { staggerChildren: reduced ? 0 : 0.055 },
+                },
+              }}
+              className="sf-feature-grid"
+            >
+              {currentZone.items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <motion.div
+                    key={item.title}
+                    variants={{
+                      hidden: reduced ? { opacity: 1, y: 0 } : { opacity: 0, y: 18, scale: 0.985 },
+                      visible: {
+                        opacity: 1,
+                        y: 0,
+                        scale: 1,
+                        transition: { duration: reduced ? 0 : 0.42, ease: SF_EASE },
+                      },
+                    }}
+                    className="sf-feature-cell"
+                  >
+                    <div className="sf-feature-head">
+                      <Icon size={17} strokeWidth={1.9} aria-hidden="true" />
+                      <h3 className="sf-feature-title">{item.title}</h3>
+                    </div>
+                    <p className="sf-feature-desc">{item.desc}</p>
+                  </motion.div>
+                );
+              })}
+            </motion.div>
+          </AnimatePresence>
+        </Reveal>
+      </section>
 
       {/* 03: Foto/Video Ringan & Batas Jujur */}
-      <Reveal className="sf-section">
-        <span className="sf-section-num">03 / MEDIA &amp; TRANSPARANSI</span>
-        <div className="sf-split" style={{ marginTop: 12 }}>
-          <div className="sf-panel">
+      <section className="sf-section">
+        <Reveal>
+          <span className="sf-section-num">03 / MEDIA &amp; TRANSPARANSI</span>
+        </Reveal>
+        <RevealGroup className="sf-split" style={{ marginTop: 12 }} stagger={0.12}>
+          <RevealItem className="sf-panel">
             <div className="sf-feature-head" style={{ marginBottom: 10 }}>
               <ImageIcon size={18} strokeWidth={1.9} aria-hidden="true" />
               <h2 className="lp-h2" style={{ margin: 0 }}>
@@ -466,9 +490,9 @@ export function FiturShowcaseClient() {
                 <span>Hapus atau ganti file cukup langsung dari ruang kelola websitemu.</span>
               </li>
             </ul>
-          </div>
+          </RevealItem>
 
-          <div className="sf-panel sf-panel-dark">
+          <RevealItem className="sf-panel sf-panel-dark">
             <span
               style={{
                 fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
@@ -497,9 +521,9 @@ export function FiturShowcaseClient() {
                 Fitur unggah foto &amp; video memakai penyimpanan gratis 10 GB yang meminta verifikasi kartu/PayPal di akun pribadimu. Kalau belum siap, websitemu tetap bisa online lebih dulu.
               </li>
             </ul>
-          </div>
-        </div>
-      </Reveal>
+          </RevealItem>
+        </RevealGroup>
+      </section>
 
       {/* Bottom CTA */}
       <Reveal className="sf-cta-bar">
