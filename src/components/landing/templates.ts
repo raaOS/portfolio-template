@@ -3,6 +3,8 @@ export interface TemplateItem {
   name: string;
   subtitle: string;
   badge: string;
+  /** Ringkasan audiens cocok-untuk, ditampilkan di panel info samping Live Web. */
+  audience: string;
   description: string;
   features: string[];
   previewUrl: string;
@@ -21,6 +23,7 @@ export const TEMPLATES_DATA: TemplateItem[] = [
     name: 'OS Desktop',
     subtitle: 'macOS Desktop Simulator',
     badge: 'Paling Populer',
+    audience: 'Desainer produk, creative developer, & studio digital',
     description:
       'Pengalaman portofolio layaknya sistem operasi desktop Apple: multi-window multitasking, dock aplikasi animasi, Dynamic Island, music player, dan terminal interaktif.',
     features: [
@@ -37,6 +40,7 @@ export const TEMPLATES_DATA: TemplateItem[] = [
     name: 'Infinite Canvas',
     subtitle: 'Freeform Visual Board',
     badge: 'Desainer & Kreatif',
+    audience: 'Ilustrator, fotografer, art director, & brand designer',
     description:
       'Kanvas tak terbatas untuk memamerkan karya visual, desain grafis, dan portofolio kreatif. Bebas drag, zoom, dan eksplorasi project cards tanpa batas ruang.',
     features: [
@@ -53,6 +57,7 @@ export const TEMPLATES_DATA: TemplateItem[] = [
     name: 'Spatial Gallery',
     subtitle: '3D Cylindrical Exhibition',
     badge: 'Futuristik 3D',
+    audience: 'Seniman 3D, arsitek, motion designer, & pameran virtual',
     description:
       'Eksibisi seni 3D imersif dengan silinder spatial berputar dan orbital artwork. Menghadirkan kesan futuristik dan kurasi level galeri virtual kontemporer.',
     features: [
@@ -69,6 +74,7 @@ export const TEMPLATES_DATA: TemplateItem[] = [
     name: 'LeafThrough',
     subtitle: '3D Magazine Portfolio + Editor',
     badge: 'Majalah 3D',
+    audience: 'Editorial, penulis visual, fashion, & creative director',
     description:
       'Portofolio berbentuk majalah 3D dengan editor halaman bebas. Susun teks, gambar, karya, dan kontak di halaman 744×1024, lalu pengunjung membalik halaman seperti kertas sungguhan.',
     features: [

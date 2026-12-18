@@ -140,7 +140,7 @@ describe('GET /api/admin/sites', () => {
       status: 'active',
       quota: {
         projectLimit: 50,
-        storageMb: 5000,
+        storageMb: 10000,
         mediaPerProject: 50,
       },
       quotaOverride: {
@@ -185,7 +185,7 @@ describe('GET /api/admin/sites', () => {
       id: 'site-1',
       quota: {
         projectLimit: 50,
-        storageMb: 5000,
+        storageMb: 10000,
         mediaPerProject: 50,
       },
     });
@@ -234,7 +234,7 @@ describe('GET /api/admin/sites', () => {
       status: 'active',
       quota: {
         projectLimit: 50,
-        storageMb: 5000,
+        storageMb: 10000,
         mediaPerProject: 50,
       },
       usage: {

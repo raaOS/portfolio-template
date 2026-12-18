@@ -60,8 +60,8 @@ export function addSecurityHeaders(response: NextResponse): NextResponse {
           // di halaman publik spatial & FFmpeg WASM kompresor admin. Tanpa
           // ini keduanya melempar CompileError di production (Lighthouse
           // errors-in-console BP 92, terverifikasi 2026-09-26).
-          "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.youtube.com https://s.ytimg.com https://static.cloudflareinsights.com"
-        : "script-src 'self' 'unsafe-eval' 'unsafe-inline' blob: https://www.youtube.com https://s.ytimg.com https://static.cloudflareinsights.com",
+          "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.youtube.com https://s.ytimg.com https://static.cloudflareinsights.com https://challenges.cloudflare.com"
+        : "script-src 'self' 'unsafe-eval' 'unsafe-inline' blob: https://www.youtube.com https://s.ytimg.com https://static.cloudflareinsights.com https://challenges.cloudflare.com",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: https: blob:",
       "font-src 'self' data:",
@@ -73,7 +73,7 @@ export function addSecurityHeaders(response: NextResponse): NextResponse {
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
-      "frame-src 'self' https://www.youtube.com",
+      "frame-src 'self' https://www.youtube.com https://challenges.cloudflare.com",
       "frame-ancestors 'self'",
     ].join('; ') + ';';
 

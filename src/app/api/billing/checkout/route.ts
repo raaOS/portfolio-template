@@ -1,10 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createOrder, generateSlugFromName, validateBuyerIdentity } from '@/lib/services/orderService';
 import { isSlugAvailable, validateSlugFormat } from '@/lib/services/slugService';
-import { bootstrapD1Schema } from '@/lib/cloudflareD1';
-import { enforceRequestRateLimit } from '@/lib/security/request';
+import { bootstrapD1Schema, queryD1 } from '@/lib/cloudflareD1';
+import { enforceRequestRateLimit, getClientIP } from '@/lib/security/request';
 import { checkDataRateLimit } from '@/lib/dataRateLimit';
 import { getPublicBaseUrl } from '@/lib/constants';
+import { isStorefrontDeployment } from '@/lib/storefront';
+import {
+  MAX_ACTIVE_PENDING_PER_BUYER,
+  normalizeWhatsappForLimit,
+  validateAntiSpamFields,
+  verifyTurnstileToken,
+} from '@/lib/security/checkoutAntiSpam';
 
 /**
  * GET /api/billing/checkout?slug=xxx
@@ -12,6 +19,9 @@ import { getPublicBaseUrl } from '@/lib/constants';
  */
 export async function GET(request: NextRequest) {
   try {
+    if (!isStorefrontDeployment()) {
+      return NextResponse.json({ error: 'Not Found' }, { status: 404 });
+    }
     // SECURITY FIX (audit 2026-09-29): cek slug juga membaca D1 — beri limit
     // IP-only agar tidak bisa dijadikan pembanjiran query.
     const rateLimit = await enforceRequestRateLimit(request, 'billing_slug_check', 30, 60_000, 300_000);
@@ -53,6 +63,10 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
+    if (!isStorefrontDeployment()) {
+      return NextResponse.json({ error: 'Not Found' }, { status: 404 });
+    }
+
     // Same-Origin guard untuk endpoint publik tanpa cookie CSRF (lihat checkCSRF
     // di src/middleware/csrf.ts). Diulang di handler sebagai defense-in-depth:
     // kalau middleware dilewati (mis. route di luar pipeline), request cross-origin
@@ -73,7 +87,7 @@ export async function POST(request: NextRequest) {
     }
 
     // SECURITY FIX (audit 2026-09-29): pool nominal unik hanya 999 slot yang
-    // dikunci 24 jam per order — limit diperketat (5/menit, block 10 menit)
+    // dikunci sampai kedaluwarsa (4 jam) — limit diperketat (5/menit, block 10 menit)
     // dan key-nya sudah IP-only sejak perbaikan rate limiter.
     const rateLimit = await enforceRequestRateLimit(request, 'billing_checkout', 5, 60_000, 600_000);
     if (!rateLimit.allowed) {
@@ -83,12 +97,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let body: Record<string, unknown>;
+    let rawBody: unknown;
     try {
-      body = (await request.json()) as Record<string, unknown>;
+      rawBody = await request.json();
     } catch {
       return NextResponse.json({ error: 'Payload JSON tidak valid' }, { status: 400 });
     }
+    if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
+      return NextResponse.json({ error: 'Payload JSON harus berupa objek' }, { status: 400 });
+    }
+    const body = rawBody as Record<string, unknown>;
     const {
       buyerName,
       buyerEmail,
@@ -98,7 +116,26 @@ export async function POST(request: NextRequest) {
       templateIds,
       couponCode,
       termsAccepted,
-    } = body ?? {};
+      turnstileToken,
+    } = body;
+
+    // Anti-spam lapis 1: honeypot & batas kecepatan isi form (0 biaya D1/eksternal).
+    const antiSpamCheck = validateAntiSpamFields(body);
+    if (!antiSpamCheck.ok) {
+      return NextResponse.json(
+        { error: antiSpamCheck.error || 'Permintaan ditolak.' },
+        { status: antiSpamCheck.status ?? 400 }
+      );
+    }
+
+    // Anti-spam lapis 2: Cloudflare Turnstile server-side (aktif bila TURNSTILE_SECRET_KEY diset).
+    const turnstileResult = await verifyTurnstileToken(turnstileToken, getClientIP(request), host);
+    if (!turnstileResult.ok) {
+      return NextResponse.json(
+        { error: turnstileResult.error || 'Verifikasi keamanan gagal.' },
+        { status: 400 }
+      );
+    }
 
     if (termsAccepted !== true) {
       return NextResponse.json(
@@ -145,6 +182,24 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Rate-limit per nomor WhatsApp (mode intip dulu, baru dicatat saat order sukses).
+    const waNorm = normalizeWhatsappForLimit(safeBuyerWhatsapp);
+    const waLimitKey = waNorm.canonical ? `billing_checkout_wa:${waNorm.canonical}` : '';
+    if (waLimitKey) {
+      const waLimit = await checkDataRateLimit(waLimitKey, 5, 3_600_000, 86_400_000, {
+        record: false,
+      });
+      if (!waLimit.allowed) {
+        return NextResponse.json(
+          {
+            error: 'Terlalu banyak pesanan dari nomor WhatsApp ini. Tunggu sebelum membuat pesanan baru.',
+            retryAfter: waLimit.retryAfter,
+          },
+          { status: 429 }
+        );
+      }
+    }
+
     // Auto-generate slug dari nama buyer jika tidak disediakan
     const slug = safeDesiredSlug
       ? safeDesiredSlug.toLowerCase()
@@ -157,11 +212,47 @@ export async function POST(request: NextRequest) {
     // dengan "no such column/table".
     await bootstrapD1Schema();
 
+    // Anti-spam lapis 3: batasi order aktif belum selesai (`pending_payment` belum
+    // kedaluwarsa ATAU `waiting_verification`) per Email/WA agar satu pelaku tidak
+    // bisa menimbun slug/kupon/nominal atau mereset kuota lewat upload proofUrl palsu.
+    const nowIso = new Date().toISOString();
+    const activePendingRows = await queryD1<{ id: string }>(
+      `SELECT id FROM orders
+       WHERE (
+           status = 'waiting_verification'
+           OR (status = 'pending_payment' AND datetime(expires_at) > datetime(?))
+         )
+         AND (
+           LOWER(buyer_email) = ?
+           OR (
+             ? != ''
+             AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(buyer_whatsapp, '+', ''), '-', ''), ' ', ''), '.', ''), '(', ''), ')', '') IN (?, ?)
+           )
+         )
+       LIMIT ?`,
+      [
+        nowIso,
+        emailNormalized,
+        waNorm.canonical,
+        waNorm.canonical,
+        waNorm.local,
+        MAX_ACTIVE_PENDING_PER_BUYER,
+      ]
+    );
+    if (activePendingRows.length >= MAX_ACTIVE_PENDING_PER_BUYER) {
+      return NextResponse.json(
+        {
+          error: `Anda masih memiliki ${MAX_ACTIVE_PENDING_PER_BUYER} pesanan yang belum dibayar atau menunggu verifikasi. Selesaikan pesanan sebelumnya terlebih dahulu.`,
+        },
+        { status: 429 }
+      );
+    }
+
     const result = await createOrder(
       {
         buyerName: safeBuyerName,
         buyerEmail: safeBuyerEmail,
-        buyerWhatsapp: safeBuyerWhatsapp,
+        buyerWhatsapp: waNorm.canonical || safeBuyerWhatsapp,
         desiredSlug: slug,
         templateId: typeof templateId === 'string' && templateId.trim() ? templateId.trim() : undefined,
         templateIds: selectedTemplateIds,
@@ -176,12 +267,21 @@ export async function POST(request: NextRequest) {
     );
 
     if (!result.success || !result.order) {
-      // Order GAGAL tidak dihitung ke rate limit email (lihat catatan record:false di atas).
+      // Order GAGAL tidak dihitung ke rate limit email/WA (lihat catatan record:false di atas).
       return NextResponse.json({ error: result.error || 'Gagal membuat order' }, { status: 400 });
     }
 
-    // Hanya order BERHASIL yang menghitung: 5 order/jam per email lalu blokir 24 jam.
-    await checkDataRateLimit(emailLimitKey, 5, 3_600_000, 86_400_000);
+    // Hanya order BERHASIL yang menghitung: 5 order/jam per email & WA lalu blokir 24 jam.
+    const emailRecord = await checkDataRateLimit(emailLimitKey, 5, 3_600_000, 86_400_000);
+    if (!emailRecord.allowed) {
+      console.warn('[Checkout] Rate limit email record contention:', emailLimitKey);
+    }
+    if (waLimitKey) {
+      const waRecord = await checkDataRateLimit(waLimitKey, 5, 3_600_000, 86_400_000);
+      if (!waRecord.allowed) {
+        console.warn('[Checkout] Rate limit WA record contention:', waLimitKey);
+      }
+    }
 
     const tokenParam = result.accessToken ? `?token=${result.accessToken}` : '';
 

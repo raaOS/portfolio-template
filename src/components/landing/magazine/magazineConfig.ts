@@ -11,7 +11,7 @@ export const CAM_FOV = 75;
 export const CAM_Z = 6;
 export const VIEW_HEIGHT = 2 * CAM_Z * Math.tan((CAM_FOV * Math.PI) / 360);
 
-export const PAGE_SEGMENTS = 40;
+export const PAGE_SEGMENTS = 24;
 export const MAX_PAGES = 60;
 export const THICKNESS_RATIO = 0.005;
 export const OFFSET_RANGE = 250;
@@ -26,7 +26,7 @@ export const PLACEHOLDER_ASPECTS = [0.72, 1.5, 0.78, 1.33, 1.0, 1.62, 0.68, 1.2,
 /* Default hero: tap to focus ke depan, drift halus, rasio layar 16:10.
    v1.3.76: spacing 5 → 2 & drift 1.2 → 0.62 (jarak 250px ≈ −31%, ritme
    luncur tetap ±3,5 dtk/lembaran: 0.26 / (0.12 × 0.62)). */
-export const DEFAULT_VIEW = { tap: true, zoom: 5, speed: 9 };
+export const DEFAULT_VIEW = { tap: true, zoom: 5, speed: 10 };
 export const DEFAULT_TRAVEL = { drift: 0.62, smoothing: 5, wave: 5 };
 export const DEFAULTS = {
   pages: 20,
@@ -39,13 +39,9 @@ export const DEFAULTS = {
 };
 
 export const CORRIDOR_DIM = 0.22;
-export const DRAG_THRESHOLD = 6;
+export const DRAG_THRESHOLD = 10;
 export const TAP_SLOP = 14;
-export const TAP_MS = 600;
-/** v1.3.76: 1600 → 2048 — lembaran lebih besar & lebih rapat, jadi
-    downscale pass pick dibuat lebih halus agar tepi tumpang-tindih tetap
-    menunjuk lembaran yang benar-benar diketuk (1× render per klik). */
-export const PICK_MAX = 1024;
+export const TAP_MS = 900;
 /** Batas jumlah mesh lapisan video aktif di koridor (kartu terdekat).
     v1.5.7: 4 → 1 — hanya SATU Video Hero diputar (lembaran ber-video
     terdekat); lembaran lain memakai poster. Beban unduh awal tetap ±1
@@ -82,6 +78,13 @@ export type MagazineImage = {
    * flag ini hanya untuk demo yang belum masuk registry checkout.
    */
   orderable?: boolean;
+  /** Metadata opsional untuk panel deskripsi di samping Live Web. */
+  subtitle?: string;
+  badge?: string;
+  audience?: string;
+  description?: string;
+  features?: string[];
+  priceLabel?: string;
 };
 
 export interface MagazineShowcaseProps {

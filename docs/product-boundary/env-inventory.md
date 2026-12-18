@@ -68,6 +68,8 @@ These are platform-owned product integrations, not personal portfolio integratio
 - Additional notification-specific variables if another provider is added later.
 - `CLOUDFLARE_R2_BINDING` (default `MEDIA_BUCKET`; only needed if the Worker binding name differs from `wrangler.jsonc`)
 - `NEXT_PUBLIC_ADMIN_WA` (optional fallback WhatsApp number for owner/storefront order flow when `platform_settings.owner_whatsapp` is empty in D1; client sites do not need this)
+- `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (optional Cloudflare Turnstile public site key for `/checkout` widget on storefront only; never needed on client sites)
+- `TURNSTILE_SECRET_KEY` (optional Cloudflare Turnstile server-side secret key; when set, `POST /api/billing/checkout` enforces Turnstile verification fail-closed)
 
 ## Owner Portal Local Only (never deploy to client)
 

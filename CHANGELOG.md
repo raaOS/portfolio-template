@@ -3,6 +3,66 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.6.11] - 2026-12-18
+
+### Perbaikan Tuntas Live Web Demo (`bug_visual.mp4`): Analytic 3D Ray-Sheet Picker, Dev Route Pinning, & Polling Kesiapan Instan
+
+- **Ganti WebGL `readPixels` FBO picker menjadi Analytic 3D Ray-Sheet Picker (`magazinePick.ts`):**
+  - Menghapus pass render FBO + `gl.readPixels()` yang sebelumnya menyebabkan `GPU stall due to ReadPixels` (~1,2–1,9 dtk pada klik pertama), klik meleset di tengah koridor (`ndcX ≈ 0`), dan salah pilih lembaran pada layar lebar (`1920px`).
+  - `pickCorridorPage()` menginvers transformasi `PAGE_VERTEX` secara analitik sub-piksel (`< 0,1 ms`, 0 GPU stall), memprioritaskan hit muka lembaran, dan memakai fallback tepi kamera untuk lembaran tipis tepat di tengah koridor; `DRAG_THRESHOLD` dinaikkan `6 → 10 px` agar getaran jari saat klik tidak tertelan sebagai geser.
+- **Pertahankan rute `/preview/*` di memori dev (`next.config.mjs` `onDemandEntries`) & status warmup (`dev.js`):**
+  - Memasang `onDemandEntries` (`maxInactiveAge: 60 mnt`, `pagesBufferLength: 24`) di `next.config.mjs` supaya rute `/preview/*` yang sudah dipanaskan `scripts/core/dev.js` tidak di-evict oleh Next dev setelah 60 detik (akar penyebab full reload HMR saat klik pertama demo).
+- **Polling `[data-preview-loading]` instan sejak mount (`MagazineShowcase.tsx`):**
+  - Untuk `Spatial Gallery` dan `LeafThrough`, polling `[data-preview-loading]` kini dimulai langsung sejak dokumen iframe ter-paint (`100 ms`), tidak lagi menunggu `iframe.onLoad` selesai terlebih dahulu.
+
+## [1.6.10] - 2026-12-18
+
+### Perbaikan Total Live Web Demo Halaman Utama: Anti-Berkedip Cold Browser, Percepatan GPU/Klik 2,8–3,6×, & Perbaikan Visual/Aksesibilitas
+
+- **Musnahkan bug "berkedip lalu hilang" & percepat buka Live Web 2,8–3,6× (cold browser):**
+  - **Root cause reload di dev lokal (`npm run dev`):** `scripts/core/dev.js` kini melakukan warmup otomatis `/` + seluruh `/preview/*` begitu server lokal siap, sehingga klik pertama pada demo tidak lagi memicu kompilasi on-demand + Webpack HMR full-page reload pada halaman utama.
+  - **Hilangkan GPU stall ~1,1 dtk saat klik & hemat 95%+ segitiga WebGL:** `BoxGeometry` halaman & lapisan video diubah ke `widthSegments = 1` + `PAGE_SEGMENTS = 24` (`141.120` → `4.116` segitiga/frame, **34× lebih ringan** tanpa beda visual), `PICK_MAX` `1024` → `256` dengan **1× `readRenderTargetPixels` blok 3×3** (menggantikan hingga 9× GPU stall berurutan), `DEFAULT_VIEW.speed` `9` → `10` (naik 0,30 dtk), serta `TAP_MS` `600` → `900 ms`. Klik→live cold browser turun drastis: desktop `1.962 → 695 ms` (**−65%**), tablet `1.268 → 350 ms` (**−72%**), mobile throttled `936 → 599 ms` (**−36%**).
+  - **Hemat baterai & GPU saat scroll + hilangkan double setup:** `MagazineScene` kini menghentikan rAF + menjeda Video Hero secara total saat Hero di-scroll keluar layar (`IntersectionObserver`), saat Live Web aktif, atau saat tab tersembunyi; guard `videoKey` + `mountedImageKeyRef` menghapus double `tearDownVideos()`/`setupVideos()` saat mount; `updateVideos()` memakai peta indeks pra-hitung tanpa alokasi regex/URL per frame; serta penambahan handler `webglcontextlost`/`webglcontextrestored` + `try/catch` pointer capture.
+- **Perbaikan 100% temuan visual, audio bocor, & aksesibilitas Live Web:**
+  - **Header responsif bebas meluber (`641–959 px` & HP):** Menyatukan bingkai 16:10 terpusat dengan kompensasi border 3 px (`0 px` clipping, tanpa lompatan gaya saat toggle `Info`), menyembunyikan badge `"Live Web"` / dimensi / label `"Tab Baru"` & beralih ke ikon ringkas pada `PreviewDeviceSwitcher` di layar sempit sehingga judul template selalu utuh (`0 px` → `81 px` di `650 px`) dan tombol `✕` selalu terjangkau; menyamakan tinggi tombol `Pesan` = `Info` = `Tab Baru` = `✕` (`32 px` HP, `28 px` desktop); mengganti `100svh` → `100dvh` agar bebas celah bawah di HP.
+  - **Spinner presisi & bebas double-loading:** Memindahkan `.mag-live-loading` ke dalam viewport iframe (`spinOffsetPx: 0 px`, tidak lagi menabrak panel putih kanan), memantau `[data-preview-loading]` untuk `LeafThrough` juga (menghapus layar loading ganda), serta memverifikasi stylesheet termuat pada `isIframeDocumentPainted()`.
+  - **Audio lokal OS Desktop berhenti instan saat tutup (`✕`):** Menempelkan elemen `<audio>` `MusicPlayerContext` secara tersembunyi di DOM + mendeteksi `#hidden-youtube-player` sehingga menutup Live Web langsung menjeda musik lokal maupun YouTube tanpa bocor 60 detik di latar belakang.
+  - **Aksesibilitas, fallback, & kebersihan kode:** Memisahkan host kanvas `role="img"` dari dialog `role="dialog" aria-modal="true"`, fokus otomatis ke dialog + focus ring `#CDF22B` kontras tinggi + `visibility: hidden` pada navbar/hero di belakang modal; memperbaiki `FallbackGrid` (`16:10`, scroll aman, caption judul, `srcOf`), mencegah cache gagal permanen di `magazineAtlas.ts`, membatasi preload poster maks 4 di `page.tsx`, dan menghapus ~360 baris dead CSS + syntax error di `landing.css`.
+
+## [1.6.9] - 2026-12-18
+
+### Homepage Storefront Marketing 6 Section Interaktif + Sinkronisasi Kuota Media 10 GB & Peringatan Merah Workspace
+
+- **Homepage `/` padat 4 section + Panel Deskripsi Template di samping Live Web + GSAP `ScrollTrigger` tanpa kabut putih:**
+  - **Hero Opsi A + Live Web Split Info Panel:** Hero fokus pada 1 tombol utama (`Pesan — Rp 199.000`, harga live dari D1) + koridor 3D `MagazineShowcase` (scroll vertikal diteruskan ke halaman). Saat lembaran 3D diketuk untuk membuka **Live Web**, deskripsi lengkap template (*badge*, harga, *"Cocok untuk"*, ringkasan, 4 fitur utama, dan CTA **Pesan**) tampil langsung di **panel samping kanan (`336 px`) di desktop** sambil menjaga rasio demo `16:10` sejati (bisa buka/tutup lewat tombol `Info`), dan tersedia sebagai **sheet tombol `Info` di HP** agar demo HP tetap layar penuh.
+  - **4 Section Marketing Padat & Koreografi GSAP bebas kabut putih:** (01) 4 Kartu Jaminan Instan (sekali bayar, 10 GB R2 gratis, Cloudflare global, aktif 1×24 jam + garansi 7 hari); (02) Di Balik Kecepatan & Keamanan Cloudflare solid `#0D0D10` dengan pipeline interaktif 4 tahap; (03) Pratinjau interaktif Workspace Mandiri + Perbandingan Jujur; (04) Mini FAQ Akordeon + CTA Penutup + Footer. Seluruh animasi GSAP (`useHomepageGsap.ts`) murni gerak geometris GPU-only (`scaleX`, `clip-path`, `transform`) pada `opacity: 1` tanpa efek kabut/shadow putih saat pindah section, nonaktif otomatis pada `prefers-reduced-motion`.
+- **Sinkronisasi kuota media default ke 10 GB (`10000` MB) + indikator peringatan Workspace:** Menyelaraskan default `STORAGE_MB` di `src/lib/product/siteQuota.ts` & `.env.example` dari `5000` MB → `10000` MB (sesuai tier gratis 10 GB Cloudflare R2). Endpoint `/api/admin/storage-stats` kini mengembalikan `quotaUsage` (`usedMb`, `limitMb`, `percent`, `level`), dan panel `StorageBreakdown` di Workspace menampilkan bar pemakaian media lengkap dengan peringatan kuning (`>= 75%`) dan peringatan merah (`>= 90%`) saat mendekati 10 GB.
+
+## [1.6.8] - 2026-12-17
+
+### Keamanan Checkout: 5 Lapisan Anti-Spam & Anti-Fake Order (Turnstile, Honeypot, Kuota Pending, Expire 4 Jam, & Telegram)
+
+- **Cloudflare Turnstile (Widget + Verifikasi Server + CSP):** Menambahkan widget Turnstile (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`) dengan auto-reset saat expired & pemulihan error skrip, verifikasi server-side fail-closed (`TURNSTILE_SECRET_KEY`, batas 2048 karakter, wajib `action === 'checkout'` & cocokkan `hostname`), serta izin CSP `https://challenges.cloudflare.com`.
+- **Honeypot non-autofill + batas waktu isi minimum (`2 detik`):** Menolak bot otomatis sebelum menyentuh D1/email, menggunakan timer monotonik `performance.now()` dan guard anti double-submit.
+- **Rate limit WhatsApp kanonik + batas maksimal 2 order aktif belum selesai + expiry 4 jam:** Menormalisasi variasi format WA Indonesia (`08xx`, `+62 8xx`, `00628xx`, `+6208xx`, `8xx`), membatasi maksimal 2 order `pending_payment`/`waiting_verification` aktif per Email atau WA, mempersingkat masa berlaku `pending_payment` dari 24 jam → **4 jam** (tetap menjaga slug order `waiting_verification` selama 7 hari), dan menambah guard `isStorefrontDeployment()` di `/api/billing/checkout`.
+- **Tunda notifikasi Telegram ke konfirmasi bayar:** Order baru berstatus `pending_payment` tidak lagi membunyikan Telegram owner (bahkan saat email invalid/Resend 422); Telegram hanya berbunyi saat pembeli mengunggah/mengonfirmasi bukti bayar. Dilengkapi panduan aktivasi Turnstile, Bot Fight Mode, & WAF Rate Limiting di `docs/operations/checkout-anti-spam-cloudflare.md`.
+
+## [1.6.7] - 2026-12-17
+
+### Checkout: Rombak UI/UX ke Konsep Mesin Cetak Struk 1 Kolom (Slot Logam & Kertas Melengkung)
+
+- **Lubang slot logam + kertas struk ramping keluar dari dalam rongga:** Merombak halaman `/checkout` menjadi panel mesin cetak 1 kolom dengan pelat instruksi (`PESANAN DICETAK DI SINI ↓`), bezel lubang logam berdimensi, rongga hitam dalam, serta kertas struk ramping (`max-width: 448px`) yang keluar dari bagian atas dalam lubang dengan efek lengkung & bayangan jatuh lembut di atas panel mesin.
+- **Animasi cetak struk bertahap (2,6 dtk):** Kertas keluar perlahan dari dalam lubang (`-96% → 0%`, jeda awal `0,25 dtk`, GPU `transform`, menghormati `prefers-reduced-motion`) disertai indikator status `MENGELUARKAN STRUK…` → `SIAP ISI`.
+- **Struk padat tanpa gambar template & logika bisnis 100% utuh:** Pilihan template disusun sebagai daftar baris struk ringkas tanpa thumbnail gambar agar panjang struk proporsional, aksen tetap Electric Cobalt `#1E45FB` & Acid Lime `#CDF22B`, dan seluruh alur `/api/billing/quote`, kupon, slug real-time, serta persetujuan S&K tetap sama.
+
+## [1.6.6] - 2026-12-17
+
+### Hero Storefront: Percepatan Buka Demo Live Web + Perbaikan Celah Esc/Timeout/Header & Stabilitas LanguageContext
+
+- **Lepas spinner lebih awal (progresif tanpa menunggu `window.onload` penuh):** Untuk `OS Desktop`, `Infinite Canvas`, dan `LeafThrough`, frame demo live kini langsung tampil begitu dokumen iframe berstatus `interactive` dan ter-paint di URL target (dengan batas pengaman `4 detik`), tidak lagi menahan iframe di layar gelap sampai gambar/aset non-lazy terakhir selesai.
+- **Keep-alive 1 iframe non-WebGL terakhir (60 dtk) & tetap 1 request per klik:** Menutup demo `Infinite Canvas` atau `OS Desktop` (tanpa YouTube aktif) memarkir iframe selama 60 detik sambil menjeda `<video>`/`<audio>` (otomatis dibersihkan saat TTL habis atau tab tersembunyi), sehingga buka ulang template yang sama berlangsung instan; template WebGL 3D (`Spatial Gallery`, `LeafThrough`) tetap langsung di-unmount untuk mencegah konflik konteks WebGL. Tanpa prefetch tambahan agar tidak terjadi double fetch `/preview/*`.
+- **Perbaikan bug `Esc` saat lembaran sedang naik, header `X-Frame-Options`, & `LanguageContext` HMR:** Membatalkan lembaran saat fase `arming` (`!liveActive`) lewat `Esc` kini memanggil `onLiveEnd` agar pil *"Menyiapkan demo live…"* dan iframe tersembunyi tidak macet; `X-Frame-Options` di `next.config.mjs` diselaraskan ke `SAMEORIGIN`; `LanguageContext` dibagikan lewat `Symbol.for` + fallback default `'id'` agar route `/preview/*` tidak melempar `useLanguage must be used within LanguageProvider` saat HMR/multi-chunk reload.
+
 ## [1.6.5] - 2026-12-17
 
 ### Infinite Canvas: Perluasan Area Kanvas (3 Ukuran) + 7 Fitur Studio Moodboard di Builder CRUD

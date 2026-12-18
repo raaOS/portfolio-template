@@ -45,7 +45,7 @@ export function StorefrontScrollProgress() {
 export function Reveal({
   children,
   delay = 0,
-  y = 26,
+  y = 18,
   immediate = false,
   className,
 }: {
@@ -56,16 +56,21 @@ export function Reveal({
   className?: string;
 }) {
   const reduced = useReducedMotion();
-  const hidden = { opacity: 0, y, scale: 0.985 };
-  const visible = { opacity: 1, y: 0, scale: 1 };
+  // Penting (anti hidden-at-rest & SSR-safe): konten selalu opacity: 1 di
+  // server & client (tanpa layar kosong bila JS/reduced-motion aktif), dan
+  // hanya meluncur halus secara vertikal. Boolean(reduced) menyamakan hasil
+  // awal SSR (null -> false) dan client normal (false) agar bebas hydration mismatch.
+  const disableMotion = Boolean(reduced);
+  const hidden = { opacity: 1, y };
+  const visible = { opacity: 1, y: 0 };
 
   if (immediate) {
     return (
       <motion.div
         className={className}
-        initial={reduced ? false : hidden}
+        initial={disableMotion ? false : hidden}
         animate={visible}
-        transition={{ duration: reduced ? 0 : 0.56, delay: reduced ? 0 : delay, ease: SF_EASE }}
+        transition={{ duration: disableMotion ? 0 : 0.45, delay: disableMotion ? 0 : delay, ease: SF_EASE }}
       >
         {children}
       </motion.div>
@@ -75,10 +80,10 @@ export function Reveal({
   return (
     <motion.div
       className={className}
-      initial={reduced ? false : hidden}
+      initial={disableMotion ? false : hidden}
       whileInView={visible}
       viewport={REVEAL_VIEWPORT}
-      transition={{ duration: reduced ? 0 : 0.58, delay: reduced ? 0 : delay, ease: SF_EASE }}
+      transition={{ duration: disableMotion ? 0 : 0.48, delay: disableMotion ? 0 : delay, ease: SF_EASE }}
     >
       {children}
     </motion.div>
@@ -89,8 +94,8 @@ export function Reveal({
 export function RevealGroup({
   children,
   className,
-  stagger = 0.08,
-  delayChildren = 0.04,
+  stagger = 0.06,
+  delayChildren = 0.02,
   style,
 }: {
   children: ReactNode;
@@ -100,19 +105,20 @@ export function RevealGroup({
   style?: CSSProperties;
 }) {
   const reduced = useReducedMotion();
+  const disableMotion = Boolean(reduced);
   return (
     <motion.div
       className={className}
       style={style}
-      initial={reduced ? false : 'hidden'}
+      initial={disableMotion ? false : 'hidden'}
       whileInView="visible"
       viewport={REVEAL_VIEWPORT}
       variants={{
         hidden: {},
         visible: {
           transition: {
-            staggerChildren: reduced ? 0 : stagger,
-            delayChildren: reduced ? 0 : delayChildren,
+            staggerChildren: disableMotion ? 0 : stagger,
+            delayChildren: disableMotion ? 0 : delayChildren,
           },
         },
       }}
@@ -122,7 +128,7 @@ export function RevealGroup({
   );
 }
 
-/** Anak dari `RevealGroup` yang meluncur naik secara bergantian. */
+/** Anak dari `RevealGroup` yang meluncur naik secara bergantian (tetap opacity: 1 di SSR). */
 export function RevealItem({
   children,
   className,
@@ -133,17 +139,17 @@ export function RevealItem({
   style?: CSSProperties;
 }) {
   const reduced = useReducedMotion();
+  const disableMotion = Boolean(reduced);
   return (
     <motion.div
       className={className}
       style={style}
       variants={{
-        hidden: reduced ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 24, scale: 0.985 },
+        hidden: disableMotion ? { opacity: 1, y: 0 } : { opacity: 1, y: 16 },
         visible: {
           opacity: 1,
           y: 0,
-          scale: 1,
-          transition: { duration: reduced ? 0 : 0.52, ease: SF_EASE },
+          transition: { duration: disableMotion ? 0 : 0.44, ease: SF_EASE },
         },
       }}
     >

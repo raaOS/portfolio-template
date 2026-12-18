@@ -16,7 +16,6 @@ import {
   MAX_PAGES,
   OFFSET_RANGE,
   PAGE_SEGMENTS,
-  PICK_MAX,
   TAP_MS,
   TAP_SLOP,
   VIDEO_LAYERS,
@@ -35,12 +34,12 @@ import {
 import {
   PAGE_FRAGMENT,
   PAGE_VERTEX,
-  PICK_FRAGMENT,
   VIDEO_FRAGMENT,
   VIDEO_VERTEX,
 } from './magazineShaders';
 
 import { Atlas, blankTexture, buildAtlas } from './magazineAtlas';
+import { pickCorridorPage } from './magazinePick';
 
 export class MagazineScene {
   private container: HTMLElement;
@@ -50,21 +49,24 @@ export class MagazineScene {
   private camera: THREE.PerspectiveCamera;
   private geometry: THREE.BoxGeometry;
   private material: THREE.ShaderMaterial;
-  private pickMaterial: THREE.ShaderMaterial;
   private mesh: THREE.InstancedMesh;
   private blank: THREE.DataTexture;
   private atlas: Atlas | null = null;
-
-  private pickTarget = new THREE.WebGLRenderTarget(1, 1);
-  private pickBuffer = new Uint8Array(4);
 
   private width = 1;
   private height = 1;
   private frameId = 0;
   private lastT = 0;
   private disposed = false;
+  private inView = true;
+  private pendingResize = false;
+  private contextLost = false;
   private atlasToken = 0;
   private atlasKey = '';
+  private videoKey = '';
+  private slotVideoMap: number[] = [];
+  private videoLayerSlot: number[] = [];
+  private lastLiveRect: { left: number; top: number; width: number; height: number } | null = null;
 
   private rectAttr: THREE.InstancedBufferAttribute;
   private aspectAttr: THREE.InstancedBufferAttribute;
@@ -75,7 +77,7 @@ export class MagazineScene {
 
   private focus = { index: -1, t: 0, target: 0, fired: false };
 
-  private tap = { x: 0, y: 0, at: 0, id: -1 };
+  private tap = { x: 0, y: 0, at: 0, id: -1, downHit: -1 };
 
   private settingsCache: ReturnType<typeof settingsFor> | null = null;
   private liveActive = false;
@@ -97,17 +99,41 @@ export class MagazineScene {
   onLive:
     | ((index: number, rect: { left: number; top: number; width: number; height: number }) => void)
     | null = null;
-  /** Dipanggil saat live ditutup (lembaran kembali jadi biasa). */
+  /** Dipanggil saat live/fokus ditutup (lembaran kembali jadi biasa). */
   onLiveEnd: (() => void) | null = null;
+  /** Dipanggil jika konteks WebGL induk hilang (mis. GPU HP terdesak demo 3D). */
+  onContextLost: (() => void) | null = null;
 
-  /** Tutup lembaran terangkat (dipanggil ✕/Esc/ketuk luar). */
-  releaseFocus() {
+  /** Tutup lembaran terangkat (dipanggil ✕ saat live atau Esc saat masih naik). */
+  releaseFocus(options?: { silent?: boolean }) {
     if (this.focus.index < 0) return;
+    const wasRising = this.focus.target === 1;
+    const wasLive = this.liveActive;
     this.focus.target = 0;
-    if (this.liveActive) {
+    if (wasLive) {
       this.liveActive = false;
+      this.lastLiveRect = null;
       this.material.uniforms.uLiveActive.value = 0;
+      if (this.pendingResize) {
+        this.pendingResize = false;
+        this.renderer.setSize(this.width, this.height, false);
+      }
+      this.ensureLoop();
+    }
+    if (!options?.silent && (wasLive || wasRising)) {
       this.onLiveEnd?.();
+    }
+  }
+
+  /** Pause rAF + video otomatis saat Hero di-scroll keluar layar (hemat GPU/baterai). */
+  setInView(visible: boolean) {
+    if (this.inView === visible) return;
+    this.inView = visible;
+    if (!visible) {
+      this.stopLoop();
+      for (const el of this.videoEls) el.pause();
+    } else {
+      this.ensureLoop();
     }
   }
 
@@ -130,11 +156,13 @@ export class MagazineScene {
 
     this.blank = blankTexture();
 
+    // Lengkungan `bow` pada shader hanya bergantung pada sumbu Y (`position.y`),
+    // sehingga widthSegments = 1 menghemat 95%+ segitiga tanpa beda visual.
     this.geometry = new THREE.BoxGeometry(
       1,
       1,
       1,
-      PAGE_SEGMENTS,
+      1,
       PAGE_SEGMENTS,
       1
     );
@@ -162,12 +190,6 @@ export class MagazineScene {
         uPageAspect: { value: 2 / 3 },
         uAtlas: { value: this.blank as THREE.Texture },
       },
-    });
-
-    this.pickMaterial = new THREE.ShaderMaterial({
-      vertexShader: PAGE_VERTEX,
-      fragmentShader: PICK_FRAGMENT,
-      uniforms: this.material.uniforms,
     });
 
     this.mesh = new THREE.InstancedMesh(this.geometry, this.material, MAX_PAGES);
@@ -234,7 +256,13 @@ export class MagazineScene {
     this.material.uniforms.uFocusProgress.value = 0;
     if (this.liveActive) {
       this.liveActive = false;
+      this.lastLiveRect = null;
       this.material.uniforms.uLiveActive.value = 0;
+      if (this.pendingResize) {
+        this.pendingResize = false;
+        this.renderer.setSize(this.width, this.height, false);
+      }
+      this.ensureLoop();
       this.onLiveEnd?.();
     }
   }
@@ -292,10 +320,17 @@ export class MagazineScene {
       .catch(() => {});
   }
 
+  private computeVideoKey(): string {
+    return this.cfg.images.map((img) => previewVideoOf(img)).join('|');
+  }
+
   /** v1.3.49 — bangun elemen <video> (muted, loop, off-screen) + tekstur
       VideoTexture + mesh lapisan video per slot (berbagi uniform objek
       dengan material utama → otomatis sinkron nol biaya per frame). */
   private setupVideos() {
+    this.videoKey = this.computeVideoKey();
+    this.slotVideoMap = [];
+    this.videoLayerSlot = [];
     // v1.5.7 — HP / layar pendek / mode hemat data: tanpa Video Hero, cukup
     // poster atlas. Video adalah penyumbang berat terbesar kedua di buka
     // pertama (±5 MB untuk 3 rekaman) dan tidak terbaca di lembaran sekecil HP.
@@ -339,20 +374,17 @@ export class MagazineScene {
     }
     if (!this.videoEls.length) return;
 
-    // v1.3.55 — jumlah layer = jumlah lembaran BER-VIDEO di koridor (dinamis),
-    // bukan lagi kuota statis VIDEO_LAYERS. Koridor mengulang daftar gambar
-    // (pages=20 >> jumlah template): kuota lama hanya 2 layer → segelintir
-    // lembaran ber-video yang kebagian, lembaran ber-ulang lain tampil gambar
-    // statis (ditemukan owner via screenshot: cover "tengkorak" masih ada di
-    // lembaran berulang saat rekamannya sendiri sudah di-upload). Elemen
-    // <video> tetap per URL unik & VideoTexture dipakai bersama oleh semua
-    // layer → biaya nyaris nol (hanya draw call tambahan per lembaran aktif).
+    this.slotVideoMap = this.cfg.images.map((img) => {
+      const url = previewVideoOf(img);
+      return url ? this.videoUrls.indexOf(url) : -1;
+    });
+
     const vcount = Math.max(1, this.cfg.images.length);
     const vpages = this.settings().pages;
     let videoSlots = 0;
     for (let i = 0; i < vpages; i++) {
-      const url = previewVideoOf(this.cfg.images[i % vcount]);
-      if (url !== '' && !this.videoDead.has(url)) videoSlots++;
+      const vIdx = this.slotVideoMap[i % vcount] ?? -1;
+      if (vIdx >= 0 && !this.videoDead.has(this.videoUrls[vIdx])) videoSlots++;
     }
     // Batasi mesh video aktif hanya ke VIDEO_LAYERS lembaran terdepan
     // agar tidak menumpuk 20 mesh/shader tambahan untuk 3 video saja.
@@ -364,7 +396,7 @@ export class MagazineScene {
         1,
         1,
         1,
-        PAGE_SEGMENTS,
+        1,
         PAGE_SEGMENTS,
         1
       );
@@ -401,6 +433,7 @@ export class MagazineScene {
       this.videoAttrs.push(
         geo.getAttribute('aIndex') as THREE.InstancedBufferAttribute
       );
+      this.videoLayerSlot.push(-1);
     }
   }
 
@@ -408,12 +441,6 @@ export class MagazineScene {
   private updateVideos(S: ReturnType<typeof settingsFor>) {
     if (!this.videoMeshes.length) return;
     const count = Math.max(1, this.cfg.images.length);
-    // Lembaran terangkat / live tayang → seluruh lapisan video mundur.
-    // v1.3.54 — semua lembaran terbaca jadi kandidat (terurut |z|), lalu
-    // HANYA yang punya rekaman (dan tidak gagal dimuat) yang mengisi layer.
-    // Sebelumnya 2 layer bisa terpakai lembaran tanpa rekaman → rekaman
-    // upload sempat "tertutupi" gambar statis saat lembaran ber-video
-    // kebetulan jatuh di urutan ke-3 / sliver pusat (ditemukan owner).
     const cands =
       this.focus.index >= 0
         ? []
@@ -425,37 +452,32 @@ export class MagazineScene {
             S.pages,
             S.pageSpacing * VIDEO_SKIP_CENTER
           );
-    const slots = cands
-      .filter((slot) => {
-        const url = previewVideoOf(this.cfg.images[slot % count]);
-        // v1.5.7 — hanya rekaman yang punya elemen <video> (dibatasi
-        // VIDEO_LAYERS di setupVideos) yang boleh mengisi layer.
-        return url !== '' && !this.videoDead.has(url) && this.videoUrls.includes(url);
-      })
-      .slice(0, this.videoMeshes.length);
+    const slots: number[] = [];
+    for (let ci = 0; ci < cands.length && slots.length < this.videoMeshes.length; ci++) {
+      const slot = cands[ci];
+      const vIdx = this.slotVideoMap[slot % count] ?? -1;
+      if (vIdx >= 0 && !this.videoDead.has(this.videoUrls[vIdx])) {
+        slots.push(slot);
+      }
+    }
     const wantPlaying = new Set<number>();
 
     for (let layer = 0; layer < this.videoMeshes.length; layer++) {
       const mesh = this.videoMeshes[layer];
       const slot = slots[layer];
-      const img =
-        typeof slot === 'number' ? this.cfg.images[slot % count] : undefined;
-      const url = img ? previewVideoOf(img) : '';
-      const v = url ? this.videoUrls.indexOf(url) : -1;
-      if (v < 0 || this.videoDead.has(url)) {
+      const v = typeof slot === 'number' ? (this.slotVideoMap[slot % count] ?? -1) : -1;
+      const url = v >= 0 ? this.videoUrls[v] : '';
+      if (v < 0 || !url || this.videoDead.has(url)) {
         mesh.visible = false;
         continue;
       }
-      // v1.3.99 — lapisan video BARU boleh tampil setelah elemen video punya
-      // frame. VideoTexture kosong dirender hitam pekat (fragment opaque,
-      // alpha 1) dan menutupi poster atlas selama video diunduh — terukur
-      // 26% area viewport hitam 1–3+ dtk di produksi. Penanda `videoAlive`
-      // sengaja sticky: saat buffering readyState bisa turun di bawah 2, dan
-      // poster TIDAK boleh muncul lagi di tengah pemutaran (terlihat kedip).
       if (this.videoEls[v].readyState >= 2) this.videoAlive.add(url);
       mesh.visible = this.videoAlive.has(url);
-      this.videoAttrs[layer].setX(0, slot);
-      this.videoAttrs[layer].needsUpdate = true;
+      if (this.videoLayerSlot[layer] !== slot) {
+        this.videoLayerSlot[layer] = slot;
+        this.videoAttrs[layer].setX(0, slot);
+        this.videoAttrs[layer].needsUpdate = true;
+      }
       const mat = mesh.material as THREE.ShaderMaterial;
       mat.uniforms.uVideoTex.value = this.videoTextures[v];
       const el = this.videoEls[v];
@@ -467,7 +489,7 @@ export class MagazineScene {
     }
 
     for (let v = 0; v < this.videoEls.length; v++) {
-      this.setVideoPlaying(v, wantPlaying.has(v) && !this.videoTabHidden);
+      this.setVideoPlaying(v, wantPlaying.has(v) && !this.videoTabHidden && this.inView);
     }
   }
 
@@ -489,12 +511,32 @@ export class MagazineScene {
     for (const el of this.videoEls) el.pause();
   }
 
-  /** Tab tersembunyi → jeda semua video (hemat baterai); saat kembali
-      tampil, updateVideos (tiap frame) otomatis memutarnya lagi. */
+  /** Tab tersembunyi → jeda rAF & semua video (hemat baterai); saat kembali
+      tampil, ensureLoop melanjutkan render dan updateVideos memutarnya lagi. */
   private onVisibilityChange = () => {
     this.videoTabHidden = document.hidden;
-    if (!document.hidden) return;
-    for (const el of this.videoEls) el.pause();
+    if (document.hidden) {
+      this.stopLoop();
+      for (const el of this.videoEls) el.pause();
+    } else {
+      this.ensureLoop();
+    }
+  };
+
+  private handleContextLost = (event: Event) => {
+    event.preventDefault();
+    this.contextLost = true;
+    this.stopLoop();
+    this.suspendVideos();
+    this.onContextLost?.();
+  };
+
+  private handleContextRestored = () => {
+    this.contextLost = false;
+    this.atlasKey = '';
+    this.loadAtlas();
+    this.applyConfig();
+    this.ensureLoop();
   };
 
   private settings() {
@@ -512,68 +554,19 @@ export class MagazineScene {
     const v = (clientY - rect.top) / rect.height;
     if (u < 0 || v < 0 || u >= 1 || v >= 1) return -1;
 
-    const scale = Math.min(1, PICK_MAX / Math.max(this.width, this.height));
-    const tw = Math.max(1, Math.round(this.width * scale));
-    const th = Math.max(1, Math.round(this.height * scale));
-    if (this.pickTarget.width !== tw || this.pickTarget.height !== th) {
-      this.pickTarget.setSize(tw, th);
-    }
-
-    const previous = this.mesh.material;
-    this.mesh.material = this.pickMaterial;
-
-    // Pass pick menulis kode index lembaran di KANAL MERAH (`(i+1)/255`).
-    // Lapisan video preview menulis warna video apa adanya dengan alpha 1
-    // dan tebal menonjol 1.6× — ikut ter-render di scene yang sama → pixel
-    // video merusak kode index (nilai merah sembarang), dan klik jatuh ke
-    // lembaran lain (bug: klik template A membuka template B/C). Sembunyikan
-    // sementara selama pick; visibilitas asli dipulihkan setelahnya.
-    const videoVisible = this.videoMeshes.map((m) => m.visible);
-    for (const m of this.videoMeshes) m.visible = false;
-
-    this.renderer.setRenderTarget(this.pickTarget);
-
-    this.renderer.setClearColor(0x000000, 1);
-    this.renderer.render(this.scene, this.camera);
-    const cx = Math.min(tw - 1, Math.floor(u * tw));
-    const cy = Math.min(th - 1, Math.floor((1 - v) * th));
-
-    this.renderer.readRenderTargetPixels(
-      this.pickTarget, cx, cy, 1, 1, this.pickBuffer
+    const ndcX = u * 2 - 1;
+    const ndcY = 1 - v * 2;
+    return pickCorridorPage(
+      ndcX,
+      ndcY,
+      this.camera,
+      this.settings(),
+      this.scroll.current,
+      this.scroll.speed,
+      this.focus.index,
+      power2InOut(this.focus.t),
+      this.liveActive
     );
-
-    // v1.3.94 — 3×3 neighbourhood fallback: lembaran koridor tipis dilihat dari
-    // sudut curam sehingga 1 piksel di ujung/celah sering mengembalikan 0x000000
-    // (hit = -1). Sebelum menyerah, cek 8 tetangga terdekat (±1 px).
-    let hit = this.pickBuffer[0] - 1;
-    if (!(hit >= 0 && hit < this.settings().pages)) {
-      const offsets = [-1, 0, 1];
-      outer: for (const dy of offsets) {
-        for (const dx of offsets) {
-          if (dx === 0 && dy === 0) continue;
-          const nx = cx + dx;
-          const ny = cy + dy;
-          if (nx < 0 || ny < 0 || nx >= tw || ny >= th) continue;
-          this.renderer.readRenderTargetPixels(
-            this.pickTarget, nx, ny, 1, 1, this.pickBuffer
-          );
-          const h = this.pickBuffer[0] - 1;
-          if (h >= 0 && h < this.settings().pages) {
-            hit = h;
-            break outer;
-          }
-        }
-      }
-    }
-
-    this.renderer.setRenderTarget(null);
-    this.renderer.setClearColor(0x000000, 0);
-    this.mesh.material = previous;
-    for (let i = 0; i < this.videoMeshes.length; i++) {
-      this.videoMeshes[i].visible = videoVisible[i];
-    }
-
-    return hit >= 0 && hit < this.settings().pages ? hit : -1;
   }
 
   private onTap(hit: number) {
@@ -641,11 +634,17 @@ export class MagazineScene {
   private onWheel = (event: WheelEvent) => {
     if (this.disposed) return;
     if (this.focus.index >= 0) return;
-    event.preventDefault();
     const scale = this.wheelScale(event);
     const dx = event.deltaX * scale;
     const dy = event.deltaY * scale;
 
+    // Halaman `/` memiliki section marketing di bawah hero. Hanya tangkap
+    // guliran horizontal (trackpad) atau Shift+wheel untuk koridor 3D;
+    // scroll vertikal biasa diteruskan agar pengunjung bisa gulir ke bawah.
+    const isHorizontal = Math.abs(dx) > Math.abs(dy) || event.shiftKey;
+    if (!isHorizontal) return;
+
+    event.preventDefault();
     const dominant = Math.abs(dx) > Math.abs(dy) ? dx : dy;
     const S = this.settings();
     this.push(dominant * S.worldPerPx * S.wheel);
@@ -659,18 +658,27 @@ export class MagazineScene {
        di container me-retarget click ke container, sehingga tombol overlay
        tak pernah terpicu (bug: Tab Baru tidak membuka tab apa pun). */
     if (event.target !== this.renderer.domElement) return;
+    // Abaikan jari kedua saat multi-touch agar pointer pertama tidak bocor capture.
+    if (this.tap.id !== -1 && event.pointerId !== this.tap.id) return;
     // Lembaran sedang naik / live → tap diabaikan; selain itu (diam atau
     // sedang turun) hit dihitung supaya tap saat turun bisa langsung membuka.
     const rising = this.focus.index >= 0 && this.focus.target === 1;
     // Catat timestamp event hardware (bukan performance.now() setelah pick)
     // agar render GPU lambat tidak membatalkan tap sebagai "tekan lama".
+    // Analytic pick saat pointerdown juga mengunci target lembaran tipis/bergerak
+    // sebelum drift/easing menggeser lembaran keluar kursor saat pointerup.
     this.tap = {
       x: event.clientX,
       y: event.clientY,
       at: event.timeStamp || performance.now(),
       id: event.pointerId,
+      downHit: !rising && this.settings().tapToView ? this.pick(event.clientX, event.clientY) : -1,
     };
-    this.container.setPointerCapture?.(event.pointerId);
+    try {
+      this.container.setPointerCapture?.(event.pointerId);
+    } catch {
+      // Abaikan jika pointer sudah dilepas browser (mis. synthetic event / iOS Safari).
+    }
 
     if (rising) return;
     this.drag = {
@@ -716,8 +724,14 @@ export class MagazineScene {
       }
     }
     if (event.pointerId !== this.tap.id) return;
-    this.container.releasePointerCapture?.(event.pointerId);
+    try {
+      this.container.releasePointerCapture?.(event.pointerId);
+    } catch {
+      // Abaikan jika browser sudah melepas capture saat pan-y scroll.
+    }
+    const downHit = this.tap.downHit;
     this.tap.id = -1;
+    this.tap.downHit = -1;
 
     const moved = Math.hypot(
       event.clientX - this.tap.x,
@@ -726,7 +740,7 @@ export class MagazineScene {
     const heldMs = (event.timeStamp || performance.now()) - this.tap.at;
     const rising = this.focus.index >= 0 && this.focus.target === 1;
     if (!wasDragging && !rising && this.settings().tapToView && moved <= TAP_SLOP && heldMs <= TAP_MS) {
-      const hit = this.pick(event.clientX, event.clientY);
+      const hit = downHit >= 0 ? downHit : this.pick(event.clientX, event.clientY);
       this.onTap(hit);
     }
   };
@@ -738,8 +752,13 @@ export class MagazineScene {
       this.drag.id = -1;
     }
     if (event.pointerId === this.tap.id) {
-      this.container.releasePointerCapture?.(event.pointerId);
+      try {
+        this.container.releasePointerCapture?.(event.pointerId);
+      } catch {
+        // Abaikan jika browser sudah melepas capture.
+      }
       this.tap.id = -1;
+      this.tap.downHit = -1;
     }
   };
 
@@ -759,6 +778,8 @@ export class MagazineScene {
 
     window.addEventListener('keydown', this.onKeyDown);
     document.addEventListener('visibilitychange', this.onVisibilityChange);
+    this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this.handleContextRestored);
   }
 
   private detach() {
@@ -771,21 +792,44 @@ export class MagazineScene {
 
     window.removeEventListener('keydown', this.onKeyDown);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
   }
 
   setSize(width: number, height: number) {
     if (this.disposed) return;
-    this.width = Math.max(1, width);
-    this.height = Math.max(1, height);
-    this.renderer.setSize(this.width, this.height, false);
+    const nextW = Math.max(1, width);
+    const nextH = Math.max(1, height);
+    if (nextW === this.width && nextH === this.height) return;
+    this.width = nextW;
+    this.height = nextH;
     this.camera.aspect = this.width / this.height;
     this.camera.updateProjectionMatrix();
     this.settingsCache = null;
-    this.applyConfig();
-    // Live terbuka → sesuaikan tumpangan iframe dengan lembaran baru.
-    if (this.liveActive && this.focus.index >= 0) {
-      this.onLive?.(this.focus.index, this.computeFocusRect());
+    if (this.liveActive) {
+      // Kanvas WebGL tersembunyi saat live: tunda realokasi backbuffer hingga
+      // kembali ke koridor, dan hanya kirim onLive jika rect benar-benar berubah.
+      this.pendingResize = true;
+      this.applyConfig();
+      if (this.focus.index >= 0) {
+        const nextRect = this.computeFocusRect();
+        const prev = this.lastLiveRect;
+        if (
+          !prev ||
+          Math.abs(prev.left - nextRect.left) > 0.5 ||
+          Math.abs(prev.top - nextRect.top) > 0.5 ||
+          Math.abs(prev.width - nextRect.width) > 0.5 ||
+          Math.abs(prev.height - nextRect.height) > 0.5
+        ) {
+          this.lastLiveRect = nextRect;
+          this.onLive?.(this.focus.index, nextRect);
+        }
+      }
+      return;
     }
+    this.pendingResize = false;
+    this.renderer.setSize(this.width, this.height, false);
+    this.applyConfig();
   }
 
   private tearDownVideos() {
@@ -807,6 +851,8 @@ export class MagazineScene {
     this.videoUrls = [];
     this.videoMeshes = [];
     this.videoAttrs = [];
+    this.slotVideoMap = [];
+    this.videoLayerSlot = [];
     this.videoDead.clear();
     this.videoAlive.clear();
   }
@@ -816,8 +862,11 @@ export class MagazineScene {
     this.cfg = cfg;
     this.settingsCache = null;
     this.loadAtlas();
-    this.tearDownVideos();
-    this.setupVideos();
+    // Hindari teardown & rebuild video ganda saat video URL tidak berubah (mis. di mount).
+    if (this.computeVideoKey() !== this.videoKey) {
+      this.tearDownVideos();
+      this.setupVideos();
+    }
     this.applyConfig();
     this.writeCells();
   }
@@ -827,15 +876,40 @@ export class MagazineScene {
     this.container.style.cursor = value;
   }
 
-  start() {
-    this.attach();
+  private shouldRunLoop(): boolean {
+    return (
+      !this.disposed &&
+      !this.liveActive &&
+      this.inView &&
+      !this.videoTabHidden &&
+      !this.contextLost
+    );
+  }
+
+  private stopLoop() {
+    if (this.frameId !== 0) {
+      cancelAnimationFrame(this.frameId);
+      this.frameId = 0;
+    }
+  }
+
+  private ensureLoop() {
+    if (!this.shouldRunLoop() || this.frameId !== 0) return;
     this.lastT = performance.now();
     const loop = () => {
-      if (this.disposed) return;
-      this.frameId = requestAnimationFrame(loop);
+      this.frameId = 0;
+      if (!this.shouldRunLoop()) return;
       this.step();
+      if (this.shouldRunLoop()) {
+        this.frameId = requestAnimationFrame(loop);
+      }
     };
     this.frameId = requestAnimationFrame(loop);
+  }
+
+  start() {
+    this.attach();
+    this.ensureLoop();
   }
 
   private step() {
@@ -848,8 +922,6 @@ export class MagazineScene {
     const S = this.settings();
     const u = this.material.uniforms;
 
-    // Live terbuka → jeda render (hemat GPU/baterai); siklus hanya menghitung
-    // tayang lalu menunggu pemilik menutup. Saat tab tersembunyi browser
     // Live terbuka → jeda render WebGL untuk hemat GPU & baterai
     if (this.liveActive) {
       return;
@@ -870,7 +942,11 @@ export class MagazineScene {
           if (img && previewUrlOf(img)) {
             this.liveActive = true;
             this.material.uniforms.uLiveActive.value = 1;
-            this.onLive?.(this.focus.index, this.computeFocusRect());
+            this.stopLoop();
+            const rect = this.computeFocusRect();
+            this.lastLiveRect = rect;
+            this.onLive?.(this.focus.index, rect);
+            return;
           }
         }
       } else {
@@ -915,12 +991,10 @@ export class MagazineScene {
 
   dispose() {
     this.disposed = true;
-    cancelAnimationFrame(this.frameId);
+    this.stopLoop();
     this.detach();
     this.geometry.dispose();
     this.material.dispose();
-    this.pickMaterial.dispose();
-    this.pickTarget.dispose();
     this.blank.dispose();
     this.atlas?.texture.dispose();
     this.mesh.dispose();

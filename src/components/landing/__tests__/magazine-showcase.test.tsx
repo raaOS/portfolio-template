@@ -271,6 +271,17 @@ describe('MagazineShowcase', () => {
       expect(scene).toContain(
         "event.key === 'Escape' && this.focus.index >= 0 && !this.liveActive"
       );
+      // Membatalkan lembaran saat masih naik (`wasRising`) tetap memanggil onLiveEnd.
+      expect(scene).toContain('if (!options?.silent && (wasLive || wasRising))');
+    });
+
+    it('next.config.mjs menyelaraskan X-Frame-Options SAMEORIGIN dengan CSP frame-ancestors', () => {
+      const nextConfig = fs.readFileSync(
+        path.join(process.cwd(), 'next.config.mjs'),
+        'utf-8'
+      );
+      expect(nextConfig).toContain("key: 'X-Frame-Options'");
+      expect(nextConfig).toContain("value: 'SAMEORIGIN'");
     });
 
     it('root layout memblokir auto-translate (cegah mutasi DOM React saat live)', () => {
@@ -281,6 +292,31 @@ describe('MagazineShowcase', () => {
       expect(layout).toContain('name="google"');
       expect(layout).toContain('content="notranslate"');
       expect(layout).toContain('translate="no"');
+    });
+
+    it('magazineAtlas tidak meng-cache kegagalan gambar (null) secara permanen', async () => {
+      const { imageCache, imagePending, loadImage } = await import(
+        '@/components/landing/magazine/magazineAtlas'
+      );
+      const OriginalImage = window.Image;
+      class FailingImage {
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        set src(_v: string) {
+          queueMicrotask(() => this.onerror?.());
+        }
+      }
+      vi.stubGlobal('Image', FailingImage);
+      const testUrl = '/landing/__transient-fail-test.webp';
+      imageCache.delete(testUrl);
+      imagePending.delete(testUrl);
+
+      const res = await loadImage(testUrl);
+      expect(res).toBeNull();
+      expect(imageCache.has(testUrl)).toBe(false);
+      expect(imagePending.has(testUrl)).toBe(false);
+
+      vi.stubGlobal('Image', OriginalImage);
     });
   });
 });

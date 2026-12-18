@@ -32,8 +32,18 @@ export interface StorageCategoryStats {
   sidecarCount: number;
 }
 
+export interface StorageQuotaUsage {
+  usedBytes: number;
+  usedMb: number;
+  limitMb: number;
+  percent: number;
+  level: 'normal' | 'warning' | 'critical';
+  available: boolean;
+}
+
 export interface StorageStatsPayload {
   categories: StorageCategoryStats[];
+  quotaUsage?: StorageQuotaUsage;
   generatedAt: number;
   cached: boolean;
   warnings: string[];

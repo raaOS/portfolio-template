@@ -1,5 +1,5 @@
 /**
- * Shader GLSL koridor majalah 3D (lembaran, pick pass, lapisan video).
+ * Shader GLSL koridor majalah 3D (lembaran & lapisan video).
  *
  * Diekstrak mekanis dari MagazineShowcase.tsx (v1.3.94) — tanpa
  * perubahan logika; hanya dipindah agar file komponen tidak 2.000+ baris.
@@ -127,14 +127,6 @@ export const PAGE_FRAGMENT = `
      vec4 color = texture2D(uAtlas, atlasUv);
 
      gl_FragColor = vec4(color.rgb * mix(1.0, ${CORRIDOR_DIM.toFixed(2)}, vDim), color.a);
- }
-`;
-
-export const PICK_FRAGMENT = `
- varying float vIndex;
-
- void main() {
-     gl_FragColor = vec4((vIndex + 1.0) / 255.0, 0.0, 0.0, 1.0);
  }
 `;
 

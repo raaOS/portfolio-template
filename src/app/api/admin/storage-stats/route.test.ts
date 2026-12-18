@@ -10,8 +10,10 @@ const {
   getAllNodesMock,
   extractProjectAssetsMock,
   listR2ObjectKeysMock,
+  listR2ObjectsMock,
   isR2StorageConfiguredMock,
   getMissingR2EnvKeysMock,
+  getEffectiveSiteQuotaByIdMock,
 } = vi.hoisted(() => ({
   validateAdminRequestMock: vi.fn(),
   getAboutDataMock: vi.fn(),
@@ -21,8 +23,14 @@ const {
   getAllNodesMock: vi.fn(),
   extractProjectAssetsMock: vi.fn(),
   listR2ObjectKeysMock: vi.fn(),
+  listR2ObjectsMock: vi.fn(),
   isR2StorageConfiguredMock: vi.fn(() => true),
   getMissingR2EnvKeysMock: vi.fn(() => [] as string[]),
+  getEffectiveSiteQuotaByIdMock: vi.fn(async () => ({
+    projectLimit: 50,
+    storageMb: 10000,
+    mediaPerProject: 50,
+  })),
 }));
 
 vi.mock('@/lib/auth', () => ({
@@ -59,9 +67,20 @@ vi.mock('@/lib/urlResolver', () => ({
 
 vi.mock('@/lib/r2Storage', () => ({
   listR2ObjectKeys: listR2ObjectKeysMock,
+  listR2Objects: listR2ObjectsMock,
   isR2StorageConfigured: isR2StorageConfiguredMock,
   getMissingR2EnvKeys: getMissingR2EnvKeysMock,
 }));
+
+vi.mock('@/lib/product/siteQuota', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/product/siteQuota')>(
+    '@/lib/product/siteQuota'
+  );
+  return {
+    ...actual,
+    getEffectiveSiteQuotaById: getEffectiveSiteQuotaByIdMock,
+  };
+});
 
 import { GET } from './route';
 
@@ -78,6 +97,12 @@ describe('GET /api/admin/storage-stats', () => {
     validateAdminRequestMock.mockResolvedValue(true);
     isR2StorageConfiguredMock.mockReturnValue(true);
     listR2ObjectKeysMock.mockResolvedValue([]);
+    listR2ObjectsMock.mockResolvedValue([]);
+    getEffectiveSiteQuotaByIdMock.mockResolvedValue({
+      projectLimit: 50,
+      storageMb: 10000,
+      mediaPerProject: 50,
+    });
     getAboutDataMock.mockResolvedValue(null);
     getProjectsMock.mockResolvedValue({ projects: [], lastUpdated: '' });
     getHardSkillsMock.mockResolvedValue({ skills: [], lastUpdated: '' });
@@ -278,5 +303,39 @@ describe('GET /api/admin/storage-stats', () => {
     for (const cat of body.categories) {
       expect(typeof cat.note).toBe('string');
     }
+  });
+
+  it('reports 10 GB quota usage and flags warning/critical levels near limit', async () => {
+    const MB = 1024 * 1024;
+    // 9.2 GB (92%) → critical (red warning)
+    listR2ObjectsMock.mockResolvedValueOnce([
+      { key: 'sites/default-site/projects/video-a.mp4', size: 9200 * MB },
+    ]);
+
+    const criticalRes = await GET(buildGetRequest(true));
+    expect(criticalRes.status).toBe(200);
+    const criticalBody = await criticalRes.json();
+    expect(criticalBody.quotaUsage).toMatchObject({
+      usedMb: 9200,
+      limitMb: 10000,
+      percent: 92,
+      level: 'critical',
+      available: true,
+    });
+
+    // 8.0 GB (80%) → warning (amber)
+    listR2ObjectsMock.mockResolvedValueOnce([
+      { key: 'sites/default-site/projects/video-b.mp4', size: 8000 * MB },
+    ]);
+
+    const warningRes = await GET(buildGetRequest(true));
+    const warningBody = await warningRes.json();
+    expect(warningBody.quotaUsage).toMatchObject({
+      usedMb: 8000,
+      limitMb: 10000,
+      percent: 80,
+      level: 'warning',
+      available: true,
+    });
   });
 });

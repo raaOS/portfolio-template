@@ -10,7 +10,76 @@ import {
   Film,
   Info,
 } from 'lucide-react';
-import type { StorageCategoryStats, StorageStatsState } from '../../hooks/useStorageStats';
+import type {
+  StorageCategoryStats,
+  StorageQuotaUsage,
+  StorageStatsState,
+} from '../../hooks/useStorageStats';
+
+function formatStorageSize(mb: number): string {
+  if (mb >= 1000) {
+    const gb = mb / 1000;
+    return `${gb.toLocaleString('id-ID', { maximumFractionDigits: gb >= 10 ? 1 : 2 })} GB`;
+  }
+  return `${Math.round(mb).toLocaleString('id-ID')} MB`;
+}
+
+function StorageQuotaMeter({ quota }: { quota: StorageQuotaUsage }) {
+  const barColor =
+    quota.level === 'critical'
+      ? 'bg-rose-500'
+      : quota.level === 'warning'
+        ? 'bg-amber-500'
+        : 'bg-blue-500';
+  const badgeColor =
+    quota.level === 'critical'
+      ? 'text-rose-700'
+      : quota.level === 'warning'
+        ? 'text-amber-700'
+        : 'text-zinc-600';
+
+  return (
+    <div className="mb-2 rounded-md border border-black/5 bg-black/[0.025] px-2 py-1.5">
+      <div className="flex items-center justify-between gap-2 text-[10px]">
+        <span className="font-medium text-zinc-700">Kuota Media R2</span>
+        <span className={`font-mono font-semibold ${badgeColor}`}>
+          {formatStorageSize(quota.usedMb)} / {formatStorageSize(quota.limitMb)} ({quota.percent}%)
+        </span>
+      </div>
+      <div
+        className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-black/10"
+        role="progressbar"
+        aria-label="Pemakaian kuota media R2"
+        aria-valuenow={Math.round(quota.percent)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <div
+          className={`h-full rounded-full transition-[width] duration-300 ${barColor}`}
+          style={{ width: `${Math.max(quota.usedMb > 0 ? 2 : 0, Math.min(100, quota.percent))}%` }}
+        />
+      </div>
+      {quota.level === 'critical' && (
+        <div className="mt-1.5 flex items-start gap-1.5 rounded border border-rose-200 bg-rose-50 px-1.5 py-1 text-[10px] leading-snug text-rose-700">
+          <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+          <span>
+            Ruang media hampir penuh ({quota.percent}% dari {formatStorageSize(quota.limitMb)}).
+            Hapus media lama agar unggah tetap lancar di tier gratis Cloudflare R2.
+          </span>
+        </div>
+      )}
+      {quota.level === 'warning' && (
+        <div className="mt-1.5 flex items-start gap-1.5 rounded border border-amber-200 bg-amber-50 px-1.5 py-1 text-[10px] leading-snug text-amber-800">
+          <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+          <span>
+            Ruang media terpakai {quota.percent}% dari {formatStorageSize(quota.limitMb)}.
+            Pertimbangkan bersihkan file tidak terpakai.
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
 
 interface StorageBreakdownSectionProps {
   state: StorageStatsState;
@@ -90,6 +159,8 @@ export function StorageBreakdownSection({ state, onRefresh }: StorageBreakdownSe
           Belum ada kategori yang terdaftar.
         </div>
       )}
+
+      {data && data.quotaUsage?.available && <StorageQuotaMeter quota={data.quotaUsage} />}
 
       {data && data.categories.length > 0 && (
         <ul className="space-y-1.5">

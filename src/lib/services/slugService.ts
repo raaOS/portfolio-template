@@ -98,12 +98,16 @@ export async function isSlugAvailable(
     return false;
   }
 
-  // 2. Check active pending/reserved orders table
+  // 2. Check active pending/reserved orders table.
+  // Order `waiting_verification` & `activating` (pembeli sudah bayar) menahan
+  // slug tanpa terikat batas 4 jam `pending_payment` (auto-cancelnya 7 hari).
   const orderRows = await queryD1<{ id: string }>(
     `SELECT id FROM orders
      WHERE LOWER(desired_slug) = ?
-     AND status IN ('pending_payment', 'waiting_verification', 'activating')
-     AND datetime(expires_at) > datetime('now')`,
+     AND (
+       status IN ('waiting_verification', 'activating')
+       OR (status = 'pending_payment' AND datetime(expires_at) > datetime('now'))
+     )`,
     [normalized]
   );
 

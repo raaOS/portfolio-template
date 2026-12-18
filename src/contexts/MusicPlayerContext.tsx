@@ -134,6 +134,11 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
       const audio = new Audio();
       audio.preload = 'metadata';
       audio.loop = isLoopingRef.current;
+      // Tempel tersembunyi di DOM agar host iframe demo live (`pauseIframeMedia`)
+      // dapat menjeda audio lokal saat overlay live ditutup.
+      audio.setAttribute('aria-hidden', 'true');
+      audio.style.display = 'none';
+      document.body?.appendChild(audio);
       audioRef.current = audio;
     }
 
@@ -596,6 +601,7 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
       if (audio) {
         audio.pause();
         audio.src = '';
+        audio.remove();
       }
       audioRef.current = null;
       if (ytPlayerRef.current && typeof ytPlayerRef.current.destroy === 'function') {

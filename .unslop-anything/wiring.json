@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "targets": [
+    "src/components/landing/LandingPage.tsx",
+    "src/components/landing/LandingSections.tsx",
+    "src/components/storefront/StorefrontMotion.tsx"
+  ],
+  "items": [
+    {
+      "kind": "file",
+      "value": "src/components/landing/LandingPage.tsx",
+      "file": "src/components/landing/LandingPage.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/",
+      "line": 78,
+      "file": "src/components/landing/LandingPage.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/checkout",
+      "line": 132,
+      "file": "src/components/landing/LandingPage.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/checkout",
+      "line": 164,
+      "file": "src/components/landing/LandingPage.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/checkout",
+      "line": 189,
+      "file": "src/components/landing/LandingPage.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "#demos",
+      "line": 193,
+      "file": "src/components/landing/LandingPage.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "#demos",
+      "line": 212,
+      "file": "src/components/landing/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setTabIndex",
+      "line": 94,
+      "file": "src/components/landing/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setBgPattern",
+      "line": 113,
+      "file": "src/components/landing/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setBgPattern",
+      "line": 122,
+      "file": "src/components/landing/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setMenuOpen",
+      "line": 140,
+      "file": "src/components/landing/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setMenuOpen",
+      "line": 158,
+      "file": "src/components/landing/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setMenuOpen",
+      "line": 166,
+      "file": "src/components/landing/LandingPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "main-content",
+      "line": 73,
+      "file": "src/components/landing/LandingPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "wave-nav-sheet",
+      "line": 152,
+      "file": "src/components/landing/LandingPage.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/landing/LandingSections.tsx",
+      "file": "src/components/landing/LandingSections.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/cara-pesan",
+      "line": 689,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/fitur",
+      "line": 692,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/checkout",
+      "line": 751,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/harga",
+      "line": 755,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/fitur",
+      "line": 778,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/harga",
+      "line": 779,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/cara-pesan",
+      "line": 780,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/panduan",
+      "line": 781,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/syarat-ketentuan",
+      "line": 787,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/kebijakan-privasi",
+      "line": 788,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setSelectedTemplateId",
+      "line": 302,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setActivePipe",
+      "line": 439,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setWorkspaceTab",
+      "line": 543,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setWorkspaceTab",
+      "line": 553,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setWorkspaceTab",
+      "line": 563,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setOpenFaqIdx",
+      "line": 708,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "hm-guarantees-heading",
+      "line": 203,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "demos",
+      "line": 269,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "hm-demos-heading",
+      "line": 275,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "performa",
+      "line": 402,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "hm-performance-heading",
+      "line": 413,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "hm-workspace-heading",
+      "line": 506,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "hm-faq-heading",
+      "line": 681,
+      "file": "src/components/landing/LandingSections.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/storefront/StorefrontMotion.tsx",
+      "file": "src/components/storefront/StorefrontMotion.tsx",
+      "line": 1
+    }
+  ]
+}

@@ -8,6 +8,8 @@ import { SITE_ID } from '@/crud/shared/config';
 import { hardSkillService } from '@/lib/services/hardSkillService';
 import { explorerService } from '@/lib/services/explorerService';
 import { extractProjectAssets } from '@/lib/services/project/projectStorage';
+import { getDefaultQuota, getEffectiveSiteQuotaById } from '@/lib/product/siteQuota';
+import { getSiteStorageUsageSafe } from '@/lib/product/siteStorageUsage';
 import {
   buildCategory,
   countByKind,
@@ -35,8 +37,18 @@ import {
  */
 
 
+export interface StorageQuotaUsage {
+  usedBytes: number;
+  usedMb: number;
+  limitMb: number;
+  percent: number;
+  level: 'normal' | 'warning' | 'critical';
+  available: boolean;
+}
+
 interface StorageStatsResponse {
   categories: CategoryStats[];
+  quotaUsage: StorageQuotaUsage;
   generatedAt: number;
   cached: boolean;
   warnings: string[];
@@ -81,7 +93,7 @@ async function runStats(): Promise<StorageStatsResponse> {
   // yang membaca KV legacy — untuk deployment klien (bukan `default-site`)
   // row KV tidak pernah ditulis, sehingga referensi media selalu 0 dan
   // deteksi orphan/dangling salah.
-  const [aboutData, projectsBundle, hardSkillData] = await Promise.all([
+  const [aboutData, projectsBundle, hardSkillData, effectiveQuota, storageUsage] = await Promise.all([
     safeCollect('aboutService', warnings, () => aboutService.getAboutData(true), null),
     safeCollect('projectSqlService', warnings, () => projectSqlService.getProjectsSql(SITE_ID), {
       projects: [],
@@ -91,6 +103,21 @@ async function runStats(): Promise<StorageStatsResponse> {
       skills: [],
       lastUpdated: '',
     } as Awaited<ReturnType<typeof hardSkillService.getHardSkills>>),
+    safeCollect(
+      'siteQuota',
+      warnings,
+      () => getEffectiveSiteQuotaById({ siteId: SITE_ID }),
+      getDefaultQuota()
+    ),
+    isR2StorageConfigured()
+      ? getSiteStorageUsageSafe(SITE_ID)
+      : Promise.resolve({
+          prefix: '',
+          bytes: 0,
+          mb: 0,
+          objectCount: 0,
+          available: false,
+        }),
   ]);
 
   // ── Wallpapers ───────────────────────────────────────────────
@@ -303,8 +330,26 @@ async function runStats(): Promise<StorageStatsResponse> {
     cat.note = describeCategory(cat);
   }
 
+  const limitMb = effectiveQuota.storageMb;
+  const percent =
+    limitMb > 0
+      ? Math.min(100, Number(((storageUsage.mb / limitMb) * 100).toFixed(1)))
+      : 0;
+  const level: StorageQuotaUsage['level'] =
+    percent >= 90 ? 'critical' : percent >= 75 ? 'warning' : 'normal';
+
+  const quotaUsage: StorageQuotaUsage = {
+    usedBytes: storageUsage.bytes,
+    usedMb: storageUsage.mb,
+    limitMb,
+    percent,
+    level,
+    available: storageUsage.available,
+  };
+
   return {
     categories,
+    quotaUsage,
     generatedAt: Date.now(),
     cached: false,
     warnings,

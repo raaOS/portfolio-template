@@ -6,6 +6,7 @@ import { getPublishedMagazineSafe } from '@/lib/services/magazineLayoutService';
 import { canRenderPreviewTemplate } from '@/lib/templates/previewAccess';
 import { SITE_ID } from '@/crud/shared/config';
 import LeafThroughSite from '@/components/templates/leafthrough/LeafThroughSite';
+import { PreviewDeviceFrame } from '@/components/templates/PreviewDeviceFrame';
 
 export const revalidate = 300;
 
@@ -28,12 +29,14 @@ export default async function LeafThroughPreviewPage() {
   const doc = published ?? createScaffoldDoc({ siteName });
 
   return (
-    <LeafThroughSite
-      doc={doc}
-      siteName={siteName}
-      projects={homepageData.projects || []}
-      about={homepageData.aboutData}
-      contact={homepageData.contactData}
-    />
+    <PreviewDeviceFrame templateTitle="LeafThrough">
+      <LeafThroughSite
+        doc={doc}
+        siteName={siteName}
+        projects={homepageData.projects || []}
+        about={homepageData.aboutData}
+        contact={homepageData.contactData}
+      />
+    </PreviewDeviceFrame>
   );
 }

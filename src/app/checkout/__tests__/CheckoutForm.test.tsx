@@ -112,7 +112,8 @@ describe('CheckoutForm', () => {
     expect(slugInput.value).toBe('budi-santoso-kreatif-ab');
     expect(slugInput.value.endsWith('-')).toBe(false);
 
-    // T-113: kupon pendek memicu .checkout-error dengan role="alert"
+    // T-113: buka toggle kupon lalu kupon pendek memicu .checkout-error dengan role="alert"
+    fireEvent.click(screen.getByRole('button', { name: /\+ Punya kode kupon\?/i }));
     const couponInput = screen.getByLabelText('Kode kupon (opsional)');
     fireEvent.change(couponInput, { target: { value: 'AB' } });
     fireEvent.click(screen.getByRole('button', { name: 'Terapkan' }));

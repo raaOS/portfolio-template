@@ -142,9 +142,33 @@ Berikut adalah daftar aktivitas yang telah atau sedang dikerjakan. Pilih log yan
     - _Status:_ 🟢 Completed & diverifikasi — **belum deploy.**
     - _Isi:_ Mengunci palet Minimal Brutalism (`#FFFFFF` / `#F8F8F6`, `#0D0D10`, Electric Cobalt `#1E45FB`, Acid Lime `#CDF22B`, flat tanpa shadow tebal) di `.unslop-anything/chart.md` & `11_UI_UX_DESIGN_RULES.md`, lalu menerapkannya menyeluruh di Homepage, Storefront (`/fitur`, `/harga`, `/cara-pesan`, legal), `/checkout`, dan seluruh Workspace CRUD (`admin-desktop.css`, `AdminButton`, `ContentWorkspace`, `ProfessionalSectionForm`).
 
-30. **[Majalah (LeafThrough): CRUD 1 Halaman Editor Builder (v1.6.2, 2026-12-16)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/fitur_majalah_1_halaman_builder_2026_12_16.md)** ⬅️ **TERBARU**
+30. **[Majalah (LeafThrough): CRUD 1 Halaman Editor Builder (v1.6.2, 2026-12-16)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/fitur_majalah_1_halaman_builder_2026_12_16.md)**
     - _Status:_ 🟢 Completed — `vitest`, `eslint`, `tsc` 0 error. **Belum deploy.**
     - _Isi:_ Menyatukan seluruh CRUD `leafthrough` ke dalam 1 halaman builder `MagazineEditor` dengan switch `Editor` | `Konten` (memakai ulang `ContentWorkspace`) dan menyederhanakan `registry.ts` agar sidebar `Majalah (LeafThrough)` hanya menampilkan 1 menu **Majalah** setara Infinite Canvas.
+
+31. **[Hero Storefront: Percepatan Demo Live Web & Penutupan Celah Esc/Timeout/Header (v1.6.6, 2026-12-17)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/fix_hero_live_speed_and_guards_2026_12_17.md)**
+    - _Status:_ 🟢 Completed — `tsc` 0, `eslint src` 0, `vitest` PASS. **Belum deploy.**
+    - _Isi:_ Menutup celah `Esc` saat fase naik (`arming`) di `MagazineScene.releaseFocus`, menambah readiness progresif `interactive` + timeout pengaman 4 dtk (non-spatial) & 12 dtk (`spatial-gallery`), keep-alive 1 iframe non-WebGL terakhir (60 dtk TTL + pause media + bersih saat tab hidden, tanpa double fetch), menyelaraskan `X-Frame-Options: SAMEORIGIN`, dan mengamankan `LanguageContext` lintas HMR/multi-chunk dengan `Symbol.for` + fallback `'id'`.
+
+32. **[Checkout: Rombak UI/UX ke Konsep Mesin Cetak Struk 1 Kolom (v1.6.7, 2026-12-17)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/redesign_checkout_printer_receipt_2026_12_17.md)**
+    - _Status:_ 🟢 Completed (diverifikasi otomatis lokal) — **belum deploy.**
+    - _Isi:_ Merombak `/checkout` ke konsep mesin cetak 1 kolom tengah Minimal Brutalism (pelat instruksi + celah slot hitam + lembaran kertas checkout meluncur keluar via `motion/react` + strip grid 2×2 template berscreenshot nyata + sobekan kertas struk), seluruh logika quote/kupon/slug/S&K utuh 100%.
+
+33. **[Keamanan Checkout: 5 Lapisan Anti-Spam & Anti-Fake Order (v1.6.8, 2026-12-17)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/security_checkout_antispam_2026_12_17.md)**
+    - _Status:_ 🟢 Completed & lolos review adversarial terpisah — `tsc` 0, `eslint src` 0, `vitest` PASS (**227 file / 1.791 tes** terverifikasi). **Belum deploy.**
+    - _Isi:_ Memasang Cloudflare Turnstile (widget + fail-closed server `action`/`hostname` + CSP), honeypot non-autofill + min fill time `2 dtk`, rate limit & kuota maks 2 order aktif per Email/WA kanonik, expiry `pending_payment` 4 jam (slug `waiting_verification` tetap aman 7 hari), tunda notif Telegram sampai konfirmasi bayar, + panduan Bot Fight Mode & WAF Cloudflare.
+
+34. **[Redesign Homepage Marketing + Kuota Media 10 GB (v1.6.9, 2026-12-18)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/redesign_homepage_marketing_2026_12_18.md)**
+    - _Status:_ 🟢 Completed & diverifikasi Playwright multi-viewport — **belum deploy.**
+    - _Isi:_ Rombak homepage `/` menjadi 4 section marketing + panel samping kanan deskripsi Live Web (`336px`) + koreografi GSAP tanpa kabut putih + sinkronisasi kuota R2 `10000 MB` (10 GB) dan indikator peringatan Workspace.
+
+35. **[Audit & Perbaikan Total Live Web Demo Halaman Utama (v1.6.10, 2026-12-18)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/fix_hero_live_web_audit_and_perf_2026_12_18.md)**
+    - _Status:_ 🟢 Completed & diverifikasi cold browser (produksi + dev) — `tsc` 0, `eslint src` 0, `vitest` **227/227 file / 1.800/1.800 tes PASS**. **Belum deploy** (produksi masih v1.4.4).
+    - _Isi:_ Memusnahkan bug reload pertama di dev lokal (`scripts/core/dev.js` warmup `/preview/*`), percepatan klik→live 2,8–3,6× (`widthSegments: 1`, `PAGE_SEGMENTS: 24`, `PICK_MAX: 256`, 1× `readPixels` 3×3, rAF pause off-screen/live, hapus double `setupVideos`), perbaiki header `641–959px` & tinggi tombol `Pesan` HP, pusatkan spinner dalam viewport demo (`spinOffsetPx: 0`), `LeafThrough` deferred loading, jeda audio MP3 lokal `MusicPlayerContext` saat tutup `✕`, pisahkan `role="img"`/`role="dialog"` + focus ring `#CDF22B`, `100dvh`, `webglcontextlost`, `FallbackGrid`, `magazineAtlas` non-cache error, batas 4 preload poster, dan hapus ~360 baris dead CSS di `landing.css`.
+
+36. **[Fix Tuntas `bug_visual.mp4`: Analytic 3D Picker, `onDemandEntries`, & Polling Kesiapan Instan (v1.6.11, 2026-12-18)](file:///C:/Users/USER/Documents/tamplate-portofolio/docs/tracker/logs/fix_hero_live_web_audit_and_perf_2026_12_18.md)** ⬅️ **TERBARU**
+    - _Status:_ 🟢 Completed & diverifikasi — lanjutan langsung audit v1.6.10 berdasarkan rekaman layar `bug_visual.mp4`.
+    - _Isi:_ Mengganti FBO + `readRenderTargetPixels` dengan `pickCorridorPage()` (`magazinePick.ts`) yang menginvers `PAGE_VERTEX` secara analitik (`0` GPU stall, sub-pixel di `1920×908`, menangkap lembaran tepat di tengah koridor), `DRAG_THRESHOLD` `6→10`, `onDemandEntries` di `next.config.mjs` agar dev server tidak mengevict `/preview/*` setelah warmup `dev.js`, serta polling `[data-preview-loading]` instan sejak dokumen iframe ter-paint tanpa menunggu `onLoad`.
 
 
 
@@ -1004,7 +1028,15 @@ Kustomisasi per-section template `landing-bento` (Pro-only): kontrak settings zo
        - _Status:_ 🟢 Selesai & terverifikasi lokal (`<select>` native `27 → 0`, `tsc` 0 error, `eslint` 0 error, `vitest` PASS penuh) — **belum deploy**.
        - _Isi:_ Mengganti seluruh 27 `<select>` native dan 2 menu `<details>` di 17 file (Editor Majalah, Canvas, Kupon, Order, Profil, Skills, Label, Testimoni, Explorer, Event Pages, Form Proyek, Filosofi Desain) ke `SmoothSelect` & `SmoothActionMenu` Minimal Brutalism (`border-[1.5px] border-[#0D0D10]`, flat tanpa shadow), lengkap dengan animasi buka/tutup `AnimatePresence` (auto-flip atas/bawah) serta pil sorotan `#CDF22B` yang meluncur mulus (`layoutId` spring) saat pindah pilihan (termasuk pada dropdown `Template` sidebar Workspace dan filter kategori proyek). Accordion Phase di `DesignPhilosophyForm` juga diperbaiki (`transitionEnd: { overflow: 'visible' }`) agar tidak memotong menu dropdown di dalamnya.
 
-220.  **[Infinite Canvas: Perluasan Area Kanvas (3 Ukuran) + 7 Fitur Moodboard Studio (v1.6.5, 2026-12-17)](docs/tracker/logs/fitur_infinite_canvas_7_suite_2026_12_17.md)** ⬅️ **TERBARU**
+220.  **[Infinite Canvas: Perluasan Area Kanvas (3 Ukuran) + 7 Fitur Moodboard Studio (v1.6.5, 2026-12-17)](docs/tracker/logs/fitur_infinite_canvas_7_suite_2026_12_17.md)**
        - _Status:_ 🟢 Selesai & terverifikasi lokal (`tsc` 0 error, `eslint` 0 error, `vitest` suite infinite-canvas + versi PASS penuh) — **belum deploy**.
        - _Isi:_ Memperluas kapasitas Infinite Canvas menjadi 20 kartu dengan 3 ukuran papan (`Ringkas 2400×2000`, `Luas 3600×2800`, `Ekstra 4800×3600`), serta menambah 7 fitur studio: (1) Sticky Notes 4 warna + tempelan, (2) Label Zona, (3) Foto Polaroid dengan `MediaPickerModal`, (4) Ukuran Kartu `S/M/L`, (5) Panah Petunjuk dengan gagang tarik pangkal/ujung, (6) 4 Tema Permukaan Meja 1 Klik, dan (7) Drag-pan, scroll zoom, formasi otomatis (*Acak/Grid*), serta switch pratinjau `Desktop` | `HP` (`390px`). Tersinkronisasi penuh ke `InfiniteCanvasRenderer` dan `CanvasMiniMap`.
+
+221.  **[Hero Live Web + Checkout Printer Struk + Anti-Spam 5 Lapis (v1.6.6–v1.6.8, 2026-12-17)](docs/tracker/logs/security_checkout_antispam_2026_12_17.md)**
+       - _Status:_ 🟢 Selesai & terverifikasi lokal (`tsc` 0, `eslint src` 0, vitest 227/227 file / 1.791/1.791 test PASS) — **belum deploy**.
+       - _Isi:_ Rangkaian 3 rilis: (v1.6.6, log `fix_hero_live_speed_and_guards_2026_12_17.md`) percepatan Live Web progresif + keep-alive 1 iframe non-WebGL + perbaikan `Esc` arming, `X-Frame-Options: SAMEORIGIN`, & `LanguageContext` HMR; (v1.6.7, log `redesign_checkout_printer_receipt_2026_12_17.md`) rombak `/checkout` menjadi slot mesin cetak logam 1 kolom + struk melengkung & ringkas; (v1.6.8, log `security_checkout_antispam_2026_12_17.md`) 5 lapis anti-spam checkout (Turnstile + CSP, honeypot + min fill 2 dtk, rate limit WA kanonik + max 2 order aktif + expiry 4 jam, tunda Telegram hingga konfirmasi bayar).
+
+222.  **[Homepage Marketing 6 Section Interaktif + Sinkronisasi Kuota Media 10 GB (v1.6.9, 2026-12-18)](docs/tracker/logs/redesign_homepage_marketing_2026_12_18.md)** ⬅️ **TERBARU**
+       - _Status:_ 🟢 Selesai & terverifikasi lokal (`tsc` 0 error, `eslint src` 0 error/0 warning, vitest **227/227 file / 1.793/1.793 test PASS**) — **belum deploy**.
+       - _Isi:_ Merombak homepage `/` menjadi 6 section marketing interaktif Minimal Brutalism (Hero EBT Opsi A + koridor 3D scroll-safe, 4 jaminan konkret, switcher 4 gaya portofolio, arsitektur kecepatan & keamanan Cloudflare bergaya Framer Performance, pratinjau Workspace mandiri + perbandingan jujur, FAQ akordeon + CTA penutup) dengan harga dinamis dari D1. Menyelaraskan default `STORAGE_MB` ke `10000` (10 GB Cloudflare R2) serta menambahkan `quotaUsage` di `/api/admin/storage-stats` dan meteran peringatan kuning (`>= 75%`) / merah (`>= 90%`) di `StorageBreakdown` Workspace.
 

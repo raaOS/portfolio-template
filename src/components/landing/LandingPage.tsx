@@ -2,29 +2,26 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Grid, Menu, X } from 'lucide-react';
+import { ArrowRight, Grid, Menu, X } from 'lucide-react';
 import { archivoBlack } from '@/app/fonts';
+import { StorefrontScrollProgress } from '@/components/storefront/StorefrontMotion';
+import { BASE_PRICE } from '@/constants/pricing';
+import { DEFAULT_BUNDLE_TIERS, type BundleTier } from '@/lib/services/checkoutPricing';
 import { TEMPLATES_DATA } from './templates';
 import MagazineShowcase from './MagazineShowcase';
+import LandingSections from './LandingSections';
 import './landing.css';
 
 /**
- * Homepage storefront. Panggung hero = koridor majalah WebGL
- * (MagazineShowcase): koridor luncur → berhenti → lembaran terdekat
- * terangkat → DEMO LIVE sungguhan tayang di atasnya (bisa scroll/klik;
- * ✕/Esc menutup; v1.3.48 tanpa popup — lembarannya sendiri yang live).
+ * Homepage storefront.
  *
- * `heroVideos` (v1.3.49): peta { id template → URL video preview } dari D1
- * (panel admin "Video Hero", owner-only). Slot tanpa entry = gambar
- * screenshot statis (v1.3.53: video default bawaan tidak lagi ikut
- * tampil — hanya rekaman upload yang beranimasi).
+ * Section 1 (Hero): kombinasi copywriting EBT (sekali bayar, tanpa sewa
+ * bulanan, 10 GB Cloudflare R2) + panggung koridor majalah WebGL
+ * (MagazineShowcase) yang tetap bisa digeser & diketuk untuk Demo Live.
  *
- * `heroPosters` (v1.3.57): peta { id template → URL foto poster otomatis }
- * — 1 frame dari rekaman yang diupload (diekstrak browser saat upload).
- * Poster menggantikan `src` (gambar STATIS lembaran) pada slot ber-video:
- * selagi video buffer (koneksi lambat) / reduced-motion, pengunjung melihat
- * frame videonya sendiri — bukan screenshot lama. `previewUrl` (tautan
- * demo live) TIDAK disentuh.
+ * Section 2–6 (`LandingSections`): 4 kartu jaminan konkret, pemilih 4 gaya
+ * portofolio, arsitektur kecepatan & keamanan Cloudflare, pratinjau
+ * Workspace mandiri + perbandingan jujur, serta mini FAQ + CTA penutup.
  */
 const PUBLIC_LINKS = [
   { href: '/fitur', label: 'Fitur' },
@@ -35,16 +32,17 @@ const PUBLIC_LINKS = [
 export default function LandingPage({
   heroVideos,
   heroPosters,
+  basePrice = BASE_PRICE,
+  bundleTiers = DEFAULT_BUNDLE_TIERS,
 }: {
   heroVideos?: Record<string, string>;
   heroPosters?: Record<string, string>;
+  basePrice?: number;
+  bundleTiers?: BundleTier[];
 }) {
   const [bgPattern, setBgPattern] = useState<'grid' | 'dots'>('dots');
   const [menuOpen, setMenuOpen] = useState(false);
   const burgerRef = useRef<HTMLButtonElement>(null);
-  /* v1.3.83 — tab yang barusan diklik. Di `/` tidak ada tab yang "aktif"
-     (hero bukan salah satu halaman jualan), jadi pil penanda baru muncul
-     setelah tab diketuk lalu meluncur ke tab itu sebelum navigasi selesai. */
   const [tabIndex, setTabIndex] = useState<number | null>(null);
 
   useEffect(() => {
@@ -59,39 +57,19 @@ export default function LandingPage({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [menuOpen]);
 
+  const priceLabel = `Rp ${basePrice.toLocaleString('id-ID')}`;
+
   return (
-    <main
-      id="main-content"
-      className={`wave-landing-viewport ${archivoBlack.variable} pattern-${bgPattern}`}
-    >
-      {/* Satu h1 tetap ada untuk SEO/a11y, disembunyikan secara visual —
-          hero besar & hub bawah sudah dihapus atas permintaan owner. */}
-      <h1 className="sr-only">PORTFOLIO OS</h1>
+    <main id="main-content" className={`wave-landing-page ${archivoBlack.variable}`}>
+      <StorefrontScrollProgress />
 
-      <div className="mag-stage">
-        <MagazineShowcase
-          images={TEMPLATES_DATA.map((tpl) => ({
-            // v1.3.57 — auto-poster: foto frame rekaman menggantikan
-            // screenshot statis pada slot yang punya rekaman.
-            src: heroPosters?.[tpl.id] || tpl.screenshot,
-            alt: tpl.name,
-            previewUrl: tpl.previewUrl,
-            previewVideo: heroVideos?.[tpl.id],
-            orderable: tpl.orderable,
-          }))}
-        />
-      </div>
-
-      {/* Floating Top Navbar */}
+      {/* Fixed Top Navbar — selalu solid putih agar kontras di semua section (termasuk blok gelap) */}
       <header className="wave-nav-floating">
         <Link href="/" className="wave-brand">
-          <span className="wave-brand-dot" />
+          <span className="wave-brand-dot" aria-hidden="true" />
           <span className="wave-brand-title">Make it Better Studio</span>
         </Link>
 
-        {/* Menu jualan — hanya tampil di desktop; di HP pindah ke sheet burger.
-            Ketiga tab lebarnya sama (104 px) dan pil putih bergeser saat tab
-            diketuk — sama seperti nav halaman Fitur/Harga/Cara Pesan. */}
         <nav
           className={`wave-nav-links${tabIndex === null ? ' is-idle' : ''}`}
           aria-label="Menu storefront"
@@ -118,7 +96,6 @@ export default function LandingPage({
               aria-label="Pilih background pattern"
               translate="no"
             >
-              {/* Sliding Pill Indicator */}
               <span className="wave-pattern-indicator" aria-hidden="true" />
 
               <button
@@ -142,6 +119,10 @@ export default function LandingPage({
             </div>
           </div>
 
+          <Link href="/checkout" className="wave-nav-cta">
+            Pesan
+          </Link>
+
           <button
             ref={burgerRef}
             type="button"
@@ -156,7 +137,7 @@ export default function LandingPage({
         </div>
       </header>
 
-      {/* Sheet menu HP — daftar tautan yang sama dengan nav desktop. */}
+      {/* Sheet menu HP */}
       {menuOpen && (
         <nav id="wave-nav-sheet" className="wave-nav-sheet" aria-label="Menu storefront">
           {PUBLIC_LINKS.map((item) => (
@@ -169,8 +150,59 @@ export default function LandingPage({
               {item.label}
             </Link>
           ))}
+          <Link
+            href="/checkout"
+            className="wave-nav-sheet-cta"
+            onClick={() => setMenuOpen(false)}
+          >
+            Pesan Mulai {priceLabel}
+          </Link>
         </nav>
       )}
+
+      {/* ================================================================
+          SECTION 1 — HERO EBT + PANGGUNG KORIDOR 3D INTERAKTIF
+         ================================================================ */}
+      <section className={`wave-hero-viewport pattern-${bgPattern}`}>
+        <div className="wave-hero-copy">
+          <h1 className="wave-hero-title">
+            Portofolio interaktif sekali bayar — milikmu selamanya.
+          </h1>
+          <p className="wave-hero-sub">
+            Tanpa sewa bulanan. Gratis 10 GB ruang media di akun Cloudflare pribadimu, aktif 1×24
+            jam tanpa wajib kartu kredit untuk mulai online.
+          </p>
+          <div className="wave-hero-actions">
+            <Link href="/checkout" className="wave-hero-btn wave-hero-btn-primary">
+              <span>Pesan — {priceLabel}</span>
+              <ArrowRight size={15} strokeWidth={1.75} aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+
+        <div className="mag-stage">
+          <MagazineShowcase
+            images={TEMPLATES_DATA.map((tpl) => ({
+              src: heroPosters?.[tpl.id] || tpl.screenshot,
+              alt: tpl.name,
+              previewUrl: tpl.previewUrl,
+              previewVideo: heroVideos?.[tpl.id],
+              orderable: tpl.orderable,
+              subtitle: tpl.subtitle,
+              badge: tpl.badge,
+              audience: tpl.audience,
+              description: tpl.description,
+              features: tpl.features,
+              priceLabel: `${priceLabel} · sekali bayar`,
+            }))}
+          />
+        </div>
+      </section>
+
+      {/* ================================================================
+          SECTIONS 2–5 — JAMINAN, ARSITEKTUR CLOUDFLARE, WORKSPACE, FAQ
+         ================================================================ */}
+      <LandingSections basePrice={basePrice} bundleTiers={bundleTiers} />
     </main>
   );
 }

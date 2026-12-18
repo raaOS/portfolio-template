@@ -36,7 +36,21 @@ interface LanguageContextType {
   toggleLocale: () => void;
 }
 
-const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
+const DEFAULT_LANGUAGE_CONTEXT: LanguageContextType = {
+  locale: 'id',
+  dictionary: dictionaries.id,
+  meta: localeMeta.id,
+  setLocale: () => {},
+  toggleLocale: () => {},
+};
+
+// Pertahankan 1 objek Context lintas HMR / multi-chunk Turbopack agar route
+// dinamis (mis. /preview/[template]) tidak terputus dari LanguageProvider di root layout.
+const LANGUAGE_CONTEXT_KEY = Symbol.for('portfolio_os.language_context');
+const globalStore = globalThis as Record<symbol, React.Context<LanguageContextType> | undefined>;
+const LanguageContext: React.Context<LanguageContextType> =
+  globalStore[LANGUAGE_CONTEXT_KEY] ??
+  (globalStore[LANGUAGE_CONTEXT_KEY] = createContext<LanguageContextType>(DEFAULT_LANGUAGE_CONTEXT));
 
 function normalizeLocale(value: string | null | undefined): Locale | null {
   if (!value) return null;
@@ -91,9 +105,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 }
 
 export function useLanguage(): LanguageContextType {
-  const ctx = useContext(LanguageContext);
-  if (!ctx) throw new Error('useLanguage must be used within LanguageProvider');
-  return ctx;
+  return useContext(LanguageContext) ?? DEFAULT_LANGUAGE_CONTEXT;
 }
 
 export function useDictionary(): Dictionary {

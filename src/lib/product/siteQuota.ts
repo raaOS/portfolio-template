@@ -28,7 +28,7 @@ function parsePositiveInt(value: string | undefined, fallback: number) {
 export function getDefaultQuota(): SiteQuota {
   return {
     projectLimit: parsePositiveInt(process.env.PROJECT_LIMIT, 50),
-    storageMb: parsePositiveInt(process.env.STORAGE_MB, 5000),
+    storageMb: parsePositiveInt(process.env.STORAGE_MB, 10000),
     mediaPerProject: parsePositiveInt(process.env.MEDIA_PER_PROJECT, 50),
   };
 }

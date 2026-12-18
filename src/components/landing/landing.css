@@ -22,31 +22,40 @@
   --wr-pop-green: #cdf22b; /* Acid Lime — khusus dot/chip/CTA di atas gelap */
 }
 
-/* ---------- 1-Section Viewport (normal, tanpa scroll) ---------- */
-.wave-landing-viewport {
+/* ---------- Scrollable Storefront Page + Hero Stage ---------- */
+.wave-landing-page {
   position: relative;
-  /* `100%` (bukan 100vw): tanpa overflow hidden, 100vw akan memicu scroll
-     horizontal tipis karena lebar scrollbar. */
   width: 100%;
   max-width: 100%;
-  height: 100vh;
-  height: 100svh;
+  overflow-x: clip;
+  background-color: var(--wr-bg);
+  color: var(--wr-text-primary);
+  font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+}
+
+.wave-hero-viewport {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  min-height: 100vh;
+  min-height: 100svh;
   overflow: hidden;
   background-color: var(--wr-bg);
   color: var(--wr-text-primary);
   user-select: none;
-  font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
 }
 
 /* Pola Dots di area atas */
-.wave-landing-viewport.pattern-dots {
-  background-image: radial-gradient(rgba(11, 11, 15, 0.22) 1.2px, transparent 1.2px);
+.wave-hero-viewport.pattern-dots {
+  background-image: radial-gradient(rgba(11, 11, 15, 0.2) 1.2px, transparent 1.2px);
   background-size: 26px 26px;
   background-position: 0 0;
 }
 
 /* Pola Grid di area atas */
-.wave-landing-viewport.pattern-grid {
+.wave-hero-viewport.pattern-grid {
   background-image:
     linear-gradient(to right, rgba(11, 11, 15, 0.08) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(11, 11, 15, 0.08) 1px, transparent 1px);
@@ -54,25 +63,25 @@
   background-position: 0 0, 0 0;
 }
 
-/* Split latar 50/50 — atas kertas off-white, bawah biru logo — dengan tepi
-   keras lurus persis di tengah viewport. */
-.wave-landing-viewport::after {
+/* Split latar keras — atas kertas putih untuk headline + paruh atas koridor,
+   bawah biru electric untuk paruh bawah koridor 3D. */
+.wave-hero-viewport::after {
   content: '';
   position: absolute;
-  inset: 50% 0 0 0;
+  inset: 60% 0 0 0;
   background-color: var(--wr-accent);
   pointer-events: none;
 }
 
 /* Pola Dots di area bawah biru */
-.wave-landing-viewport.pattern-dots::after {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.35) 1.2px, transparent 1.2px);
+.wave-hero-viewport.pattern-dots::after {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.32) 1.2px, transparent 1.2px);
   background-size: 26px 26px;
   background-position: 0 0;
 }
 
 /* Pola Grid di area bawah biru */
-.wave-landing-viewport.pattern-grid::after {
+.wave-hero-viewport.pattern-grid::after {
   background-image:
     linear-gradient(to right, rgba(255, 255, 255, 0.14) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(255, 255, 255, 0.14) 1px, transparent 1px);
@@ -80,24 +89,110 @@
   background-position: 0 0, 0 0;
 }
 
-/* ---------- Stage (panggung majalah WebGL — MagazineShowcase) ----------
-   Pengganti blok CSS LiveStage (v1.3.47): koridor lembaran majalah kini
-   satu kanvas WebGL yang menempati seluruh viewport — mengambang di atas
-   split off-white/biru (latar komponen transparan). */
-.wave-stage {
+/* ---------- Hero EBT Copy Block (di atas koridor 3D) ---------- */
+.wave-hero-copy {
   position: relative;
-  height: 100%;
-  overflow: hidden;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 86px 20px 10px;
+  user-select: text;
+  transition: opacity 0.2s ease;
 }
 
+.wave-hero-title {
+  margin: 0;
+  font-family: var(--font-brand, inherit);
+  font-synthesis: none;
+  font-size: clamp(26px, 4vw, 44px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.06;
+  color: var(--wr-text-primary);
+}
+
+.wave-hero-sub {
+  max-width: 60ch;
+  margin: 10px 0 0;
+  font-size: clamp(13.5px, 1.3vw, 15px);
+  line-height: 1.55;
+  color: #2e2e35;
+}
+
+.wave-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.wave-hero-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 9px 18px;
+  border: 1.5px solid #0d0d10;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.wave-hero-btn:focus-visible {
+  outline: 2px solid #1e45fb;
+  outline-offset: 2px;
+}
+
+.wave-hero-btn-primary {
+  background: var(--wr-accent);
+  color: #ffffff;
+}
+
+.wave-hero-btn-primary:hover {
+  background: #1536d6;
+}
+
+/* ---------- Stage (panggung majalah WebGL — MagazineShowcase) ---------- */
 .mag-stage {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 410px;
+  height: 52vh;
+  width: 100%;
   z-index: 5;
 }
 
+body.mag-live-active {
+  overflow: hidden;
+}
+
+body.mag-live-active .wave-hero-viewport {
+  overflow: visible;
+}
+
 body.mag-live-active .mag-stage {
-  z-index: 35;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+}
+
+body.mag-live-active .wave-hero-copy {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 /* v1.3.97 — saat demo live terbuka, kanvas koridor (termasuk lapisan
@@ -109,7 +204,14 @@ body.mag-live-active .mag-stage canvas {
 
 body.mag-live-active .wave-nav-floating {
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
+}
+
+/* Fokus kontras tinggi untuk kontrol di bilah Live Web berlatar gelap. */
+.mag-live-ctrl:focus-visible {
+  outline: 2px solid #cdf22b;
+  outline-offset: 2px;
 }
 
 /* v1.5.7 — status memuat demo live di tengah frame (bukan pil tepi bawah). */
@@ -144,6 +246,203 @@ body.mag-live-active .wave-nav-floating {
   animation: mag-live-spin 0.8s linear infinite;
 }
 
+/* ---------- Live Web Side Description Panel & Mobile Sheet ---------- */
+.mag-info-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: #ffffff;
+  color: #0d0d10;
+  border-left: 1.5px solid #0d0d10;
+  box-sizing: border-box;
+  user-select: text;
+}
+
+.mag-info-panel-sheet {
+  border-left: 0;
+}
+
+.mag-info-scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 20px 20px 14px;
+}
+
+.mag-info-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.mag-info-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border: 1.5px solid #0d0d10;
+  border-radius: 6px;
+  background: #cdf22b;
+  color: #0d0d10;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.mag-info-price {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #1e45fb;
+}
+
+.mag-info-sheet-close {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 1.5px solid #0d0d10;
+  border-radius: 7px;
+  background: #f8f8f6;
+  color: #0d0d10;
+  cursor: pointer;
+}
+
+.mag-info-title {
+  margin: 0 0 3px;
+  font-family: var(--font-brand, inherit);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: #0d0d10;
+}
+
+.mag-info-subtitle {
+  margin: 0 0 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: #64646e;
+}
+
+.mag-info-audience {
+  margin: 0 0 10px;
+  padding: 9px 11px;
+  border: 1px solid rgba(13, 13, 16, 0.14);
+  border-radius: 8px;
+  background: #f8f8f6;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #2e2e35;
+}
+
+.mag-info-desc {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #52525c;
+}
+
+.mag-info-features {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mag-info-features li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #2e2e35;
+}
+
+.mag-info-check {
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  margin-top: 1px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  background: #1e45fb;
+  color: #ffffff;
+}
+
+.mag-info-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 20px 16px;
+  border-top: 1px solid rgba(13, 13, 16, 0.14);
+  background: #f8f8f6;
+}
+
+.mag-info-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 14px;
+  border: 1.5px solid #0d0d10;
+  border-radius: 8px;
+  background: #1e45fb;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  box-sizing: border-box;
+  transition: background-color 150ms ease;
+}
+
+.mag-info-cta:hover {
+  background: #1536d6;
+}
+
+.mag-info-cta:focus-visible,
+.mag-info-back-btn:focus-visible,
+.mag-info-sheet-close:focus-visible {
+  outline: 2px solid #1e45fb;
+  outline-offset: 2px;
+}
+
+.mag-info-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 14px;
+  border: 1.5px solid #0d0d10;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0d0d10;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mag-info-guarantee {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: center;
+  color: #52525c;
+}
+
 @keyframes mag-live-spin {
   to {
     transform: rotate(360deg);
@@ -161,27 +460,64 @@ body.mag-live-active .wave-nav-floating {
    MagazineShowcase; gaya kartu/parallax/FLIP/badge tidak lagi dipakai.)
    ========================================================================== */
 
-/* ---------- Floating Navbar (Top) ---------- */
+/* ---------- Fixed Top Navbar ---------- */
 .wave-nav-floating {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  z-index: 25;
+  z-index: 35;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 24px 36px;
-  pointer-events: none;
+  padding: 12px 32px;
+  background: #ffffff;
+  border-bottom: 1px solid rgba(13, 13, 16, 0.14);
+  pointer-events: auto;
+  transition: opacity 180ms ease;
+}
+
+.wave-nav-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1.5px solid #0d0d10;
+  border-radius: 8px;
+  background: var(--wr-accent);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  pointer-events: auto;
+  transition: background-color 150ms ease;
+}
+
+.wave-nav-cta:hover {
+  background: #1536d6;
+}
+
+.wave-nav-cta:focus-visible {
+  outline: 2px solid #1e45fb;
+  outline-offset: 2px;
 }
 
 .wave-brand {
   display: inline-flex;
   align-items: center;
+  min-height: 36px;
   gap: 10px;
+  border-radius: 6px;
   pointer-events: auto;
   text-decoration: none;
   color: var(--wr-text-primary);
+}
+
+.wave-brand:focus-visible {
+  outline: 2px solid #1e45fb;
+  outline-offset: 2px;
 }
 
 .wave-brand-dot {
@@ -259,9 +595,14 @@ body.mag-live-active .wave-nav-floating {
   gap: 7px;
 }
 
-.wave-pattern-btn:hover,
+.wave-pattern-btn:hover {
+  color: var(--wr-text-primary);
+}
+
 .wave-pattern-btn:focus-visible {
   color: var(--wr-text-primary);
+  outline: 2px solid #1e45fb;
+  outline-offset: 2px;
 }
 
 .wave-pattern-btn.active {
@@ -273,26 +614,6 @@ body.mag-live-active .wave-nav-floating {
   height: 5.5px;
   border-radius: 50%;
   background: currentColor;
-}
-
-.wave-badge-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  background: var(--wr-card-bg);
-  border: 1px solid var(--wr-border);
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--wr-text-secondary);
-}
-
-.wave-nav-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  pointer-events: none;
 }
 
 /* ---------- Menu jualan (v1.3.83) ----------
@@ -335,6 +656,7 @@ body.mag-live-active .wave-nav-floating {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-height: 34px;
   /* Lebar sama untuk ketiga tab: pil tidak berubah ukuran saat pindah. */
   width: 104px;
   padding: 7px 6px;
@@ -354,6 +676,12 @@ body.mag-live-active .wave-nav-floating {
   color: var(--wr-text-primary);
 }
 
+.wave-nav-link:focus-visible {
+  color: var(--wr-text-primary);
+  outline: 2px solid #1e45fb;
+  outline-offset: 2px;
+}
+
 /* Pembungkus kanan: toggle pattern + CTA + burger HP. */
 .wave-nav-right {
   display: flex;
@@ -365,6 +693,8 @@ body.mag-live-active .wave-nav-floating {
 .wave-nav-burger {
   display: none;
   place-items: center;
+  min-width: 36px;
+  min-height: 36px;
   width: 36px;
   height: 36px;
   padding: 0;
@@ -374,6 +704,11 @@ body.mag-live-active .wave-nav-floating {
   color: var(--wr-text-primary);
   cursor: pointer;
   pointer-events: auto;
+}
+
+.wave-nav-burger:focus-visible {
+  outline: 2px solid #1e45fb;
+  outline-offset: 2px;
 }
 
 /* Sheet menu HP: daftar tautan yang sama dengan nav desktop. */
@@ -408,306 +743,29 @@ body.mag-live-active .wave-nav-floating {
   background: rgba(11, 11, 15, 0.06);
 }
 
+.wave-nav-sheet-link:focus-visible,
+.wave-nav-sheet-cta:focus-visible {
+  outline: 2px solid #1e45fb;
+  outline-offset: 2px;
+}
+
+.wave-nav-sheet-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 6px;
+  padding: 12px 14px;
+  border: 1.5px solid #0d0d10;
+  border-radius: 10px;
+  background: var(--wr-accent);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
 body.mag-live-active .wave-nav-sheet {
   display: none !important;
-}
-
-/* ==========================================================================
-   Modal Detail Template (Popup)
-   ========================================================================== */
-.wave-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(11, 11, 15, 0.6);
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  animation: waveFadeIn 0.2s ease forwards;
-}
-
-.wave-modal-card {
-  position: relative;
-  width: 100%;
-  max-width: 660px;
-  max-height: 92vh;
-  overflow-y: auto;
-  background: var(--wr-card-bg);
-  border: 1px solid var(--wr-border);
-  border-radius: 24px;
-  color: var(--wr-text-primary);
-  animation: waveSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.wave-modal-card::-webkit-scrollbar {
-  width: 6px;
-}
-
-.wave-modal-card::-webkit-scrollbar-thumb {
-  background: rgba(11, 11, 15, 0.2);
-  border-radius: 3px;
-}
-
-.wave-modal-close {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  z-index: 10;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--wr-text-primary);
-  border: 1px solid var(--wr-text-primary);
-  color: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background-color 0.2s ease, transform 0.2s ease;
-}
-
-.wave-modal-close:hover {
-  background: var(--wr-accent);
-  border-color: var(--wr-accent);
-  transform: rotate(90deg);
-}
-
-.wave-modal-media {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  background: #000;
-  overflow: hidden;
-  border-top-left-radius: 24px;
-  border-top-right-radius: 24px;
-}
-
-/* Iframe LIVE pengganti mockup statis: viewport desain tetap 1440×810
-   (16:9 — cocok dengan aspek area media) di-scale pas lebar area media
-   lewat `--fit` (diukur JS di modal: lebar media / 1440). Halaman demo
-   selalu melihat desktop 1440px seperti aslinya → tata letak identik &
-   tidak pernah numpuk di mode device mana pun. `pointer-events: none`
-   supaya scroll/tutup modal tetap berfungsi — interaksi penuh ada di
-   tombol "Live Preview". */
-.wave-modal-iframe {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: block;
-  width: 1440px;
-  height: 810px;
-  border: 0;
-  background: #000;
-  pointer-events: none;
-  transform: scale(var(--fit, 0.458));
-  transform-origin: top left;
-}
-
-/* Badge nama template: chip hijau acid + teks hitam (cetak keycap di logo)
-   — kontras di atas demo gelap maupun terang. */
-.wave-modal-badge {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  padding: 5px 12px;
-  background: var(--wr-pop-green);
-  border: 1px solid var(--wr-text-primary);
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--wr-text-primary);
-}
-
-.wave-modal-content {
-  padding: 24px 28px 28px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.wave-modal-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.wave-modal-subtitle {
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--wr-accent);
-  margin: 0 0 4px;
-}
-
-.wave-modal-title {
-  font-family: var(--font-brand, inherit);
-  font-synthesis: none;
-  font-size: 26px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  margin: 0;
-  color: var(--wr-text-primary);
-}
-
-.wave-modal-price-box {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
-
-.wave-modal-price-label {
-  font-size: 11px;
-  color: var(--wr-text-secondary);
-}
-
-.wave-modal-price {
-  font-family: var(--font-brand, inherit);
-  font-synthesis: none;
-  font-size: 20px;
-  font-weight: 800;
-  color: var(--wr-accent);
-  letter-spacing: -0.02em;
-}
-
-.wave-modal-desc {
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--wr-text-secondary);
-  margin: 0;
-}
-
-/* Features List */
-.wave-modal-features {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  background: rgba(11, 11, 15, 0.04);
-  border: 1px solid var(--wr-border);
-  border-radius: 14px;
-}
-
-.wave-modal-features-title {
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--wr-text-secondary);
-  margin: 0;
-}
-
-.wave-modal-features-list {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px 16px;
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.wave-modal-feature-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--wr-text-primary);
-}
-
-.wave-feature-icon {
-  color: var(--wr-accent);
-  flex-shrink: 0;
-}
-
-.wave-modal-guarantee {
-  font-size: 12px;
-  color: var(--wr-text-secondary);
-  background: rgba(0, 8, 255, 0.05);
-  border: 1px dashed rgba(0, 8, 255, 0.35);
-  padding: 10px 14px;
-  border-radius: 10px;
-  text-align: center;
-}
-
-/* Modal Actions */
-.wave-modal-actions {
-  display: grid;
-  grid-template-columns: 1fr 1.3fr 1.3fr;
-  gap: 10px;
-  margin-top: 4px;
-}
-
-.wave-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 12px 16px;
-  border-radius: 12px;
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-  transition-property: color, background-color, border-color, opacity, transform, box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  text-align: center;
-}
-
-.wave-btn-preview {
-  background: var(--wr-card-bg);
-  color: var(--wr-text-primary);
-  border: 1px solid var(--wr-border);
-}
-
-.wave-btn-preview:hover,
-.wave-btn-preview:focus-visible {
-  background: var(--wr-text-primary);
-  color: #ffffff;
-}
-
-.wave-btn-order {
-  background: var(--wr-accent);
-  color: #ffffff;
-  border: 1px solid var(--wr-accent);
-}
-
-.wave-btn-order:hover,
-.wave-btn-order:focus-visible {
-  background: var(--wr-text-primary);
-  border-color: var(--wr-text-primary);
-}
-
-.wave-btn-wa {
-  background: rgba(37, 211, 102, 0.12);
-  color: #15803d;
-  border: 1px solid rgba(37, 211, 102, 0.5);
-}
-
-.wave-btn-wa:hover,
-.wave-btn-wa:focus-visible {
-  background: #25d366;
-  color: #0b0b0f;
-}
-
-@keyframes waveFadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes waveSlideUp {
-  from {
-    opacity: 0;
-    transform: scale(0.96) translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
 }
 
 /* ---------- Responsive Adjustments ---------- */
@@ -729,34 +787,25 @@ body.mag-live-active .wave-nav-sheet {
 
 @media (max-width: 768px) {
   .wave-nav-floating {
-    padding: 16px 20px;
+    padding: 11px 16px;
   }
 
-  .wave-badge-pill {
-    display: none;
+  .wave-hero-copy {
+    padding: 74px 16px 8px;
   }
 
-  .wave-modal-features-list {
-    grid-template-columns: 1fr;
+  .wave-hero-actions {
+    width: 100%;
   }
 
-  .wave-modal-actions {
-    grid-template-columns: 1fr;
+  .wave-hero-btn {
+    flex: 1 1 auto;
+    padding: 9px 14px;
+    font-size: 13px;
   }
 
-  .wave-btn {
-    padding: 14px 16px;
-  }
-}
-
-/* ==========================================================================
-   Reduced motion: panggung majalah otomatis berganti ke grid kartu statis
-   (diputuskan di JS MagazineShowcase — matchMedia prefers-reduced-motion);
-   di CSS ini hanya animasi popup yang dimatikan.
-   ========================================================================== */
-@media (prefers-reduced-motion: reduce) {
-  .wave-modal-backdrop,
-  .wave-modal-card {
-    animation: none;
+  .mag-stage {
+    min-height: 360px;
+    height: 48vh;
   }
 }

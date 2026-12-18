@@ -32,11 +32,14 @@ export function loadImage(url: string): Promise<HTMLImageElement | null> {
       img.crossOrigin = 'anonymous';
     }
     img.onload = () => {
+      imagePending.delete(url);
       imageCache.set(url, img);
       resolve(img);
     };
     img.onerror = () => {
-      imageCache.set(url, null);
+      // Jangan cache kegagalan permanen: gangguan jaringan sesaat/R2 503 harus
+      // bisa pulih otomatis saat pengunjung kembali ke `/` (SPA).
+      imagePending.delete(url);
       resolve(null);
     };
     img.src = url;
@@ -117,10 +120,24 @@ export async function buildAtlas(
   };
 
   let cells = paint(true);
-  try {
-    ctx.getImageData(0, 0, 1, 1);
-  } catch {
-    cells = paint(false);
+  // Hindari GPU→CPU readback sinkron (getImageData pada kanvas 3072×3072) jika
+  // semua gambar yang berhasil dimuat berasal dari same-origin (tidak mungkin taint).
+  const hasCrossOriginImage = images.some((img, idx) => {
+    if (!img) return false;
+    const src = sources[idx];
+    if (!src || !/^https?:\/\//i.test(src)) return false;
+    try {
+      return new URL(src).origin !== window.location.origin;
+    } catch {
+      return true;
+    }
+  });
+  if (hasCrossOriginImage) {
+    try {
+      ctx.getImageData(0, 0, 1, 1);
+    } catch {
+      cells = paint(false);
+    }
   }
 
   const texture = new THREE.CanvasTexture(canvas);

@@ -13,6 +13,12 @@ const nextConfig = {
   reactCompiler: true,
   reactStrictMode: true,
   compress: true,
+  onDemandEntries: {
+    // Jangan evict `/` dan `/preview/*` setelah 60 dtk di `next dev` agar
+    // klik demo live tidak memicu kompilasi ulang + full reload HMR.
+    maxInactiveAge: 60 * 60 * 1000,
+    pagesBufferLength: 24,
+  },
   // ... (rest of the images config)
 
   // Optimize images for maximum performance
@@ -154,7 +160,9 @@ const nextConfig = {
           },
           {
             key: 'X-Frame-Options',
-            value: 'DENY',
+            // Selaras dengan CSP `frame-ancestors 'self'` di middleware agar
+            // iframe demo live `/preview/*` tetap aman walau CSP terlewat.
+            value: 'SAMEORIGIN',
           },
           {
             key: 'X-Content-Type-Options',

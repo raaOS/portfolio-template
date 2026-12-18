@@ -102,13 +102,12 @@ function hashAccessToken(token: string): string {
 
 const ACTIVE_PAYMENT_STATUSES = ['pending_payment', 'waiting_verification', 'activating'] as const;
 const DEFAULT_UNIQUE_AMOUNT_MAX_OFFSET = 999;
-// Kolam kode unik QRIS hanya punya 999 slot per nominal dasar/24 jam (audit
-// MEDIUM 2026-10-10): pesanan pending_payment yang tidak pernah dibayar bisa
-// mengunci slot sampai expires_at (created+24h) sehingga checkout baru bisa
-// ditolak "Nominal unik sedang penuh". Ambang usia ini dipakai sapuan DARURAT
-// (hanya saat kolam penuh) untuk membebaskan slot pesanan pending tua tanpa
-// menunggu24 jam penuh.
-const UNIQUE_POOL_RELEASE_AGE_HOURS = 6;
+// Masa tunggu pesanan belum dibayar (v1.6.8): dipersingkat 24 jam -> 4 jam agar
+// fake order/orang iseng tidak menahan slug bagus, kode unik QRIS, atau kuota
+// kupon terlalu lama. Saat kolam kode unik penuh, sapuan darurat membebaskan
+// pesanan pending tua (> 2 jam).
+const PENDING_PAYMENT_EXPIRY_HOURS = 4;
+const UNIQUE_POOL_RELEASE_AGE_HOURS = 2;
 
 // ---------------------------------------------------------------------------
 // Expiry Window & Sweeper
@@ -340,7 +339,8 @@ export function generateSlugFromName(buyerName: string, maxLength = 30): string 
   return cleaned.length < 3 ? `${cleaned}-site`.slice(0, maxLength) : cleaned;
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_PATTERN = /^[^\s@"'<>]+@[^\s@"'<>]+\.[^\s@"'<>]{2,}$/;
+const WHATSAPP_CHARS_PATTERN = /^[0-9+\-\s().]+$/;
 
 /** Validasi tipe & panjang identitas pembeli di route checkout & admin orders. */
 export function validateBuyerIdentity(input: {
@@ -357,15 +357,19 @@ export function validateBuyerIdentity(input: {
   }
   const name = input.buyerName.trim();
   const email = input.buyerEmail.trim();
-  const digits = input.buyerWhatsapp.replace(/\D/g, '');
-  if (!name || !email || !input.buyerWhatsapp.trim()) {
+  const rawWhatsapp = input.buyerWhatsapp.trim();
+  const digits = rawWhatsapp.replace(/\D/g, '');
+  if (!name || !email || !rawWhatsapp) {
     return 'Nama, email, dan nomor WhatsApp wajib diisi.';
   }
   if (name.length > 100) {
     return 'Nama pembeli maksimal 100 karakter.';
   }
-  if (email.length > 254 || !EMAIL_PATTERN.test(email)) {
+  if (email.length > 254 || email.includes('..') || !EMAIL_PATTERN.test(email)) {
     return 'Format alamat email tidak valid.';
+  }
+  if (rawWhatsapp.length > 32 || !WHATSAPP_CHARS_PATTERN.test(rawWhatsapp)) {
+    return 'Nomor WhatsApp hanya boleh berisi angka dan simbol telepon standar.';
   }
   if (digits.length < 8 || digits.length > 20) {
     return 'Nomor WhatsApp harus berisi 8–20 digit angka.';
@@ -376,10 +380,6 @@ export function validateBuyerIdentity(input: {
 function formatTemplateName(templateId?: string | null): string {
   if (!templateId) return 'macOS Desktop';
   return getTemplate(templateId)?.name || templateId;
-}
-
-function formatTemplateNames(templateIds: string[]): string {
-  return templateIds.map((id) => formatTemplateName(id)).join(' + ');
 }
 
 /** Buang duplikat & ID kosong, pertahankan urutan pilihan pembeli. */
@@ -647,10 +647,10 @@ async function sendOrderExpiredEmail({
   const desiredSlugHtml = escapeTelegramHtml(desiredSlug);
   const reasonText = earlyPoolRelease
     ? `Pesanan ${orderId} yang belum dibayar telah kedaluwarsa lebih awal karena antrean kode unik pembayaran sedang penuh.`
-    : `Batas waktu pembayaran 24 jam untuk pesanan ${orderId} telah berakhir.`;
+    : `Batas waktu pembayaran ${PENDING_PAYMENT_EXPIRY_HOURS} jam untuk pesanan ${orderId} telah berakhir.`;
   const reasonHtml = earlyPoolRelease
     ? `Pesanan <code style="font-family:monospace;font-weight:bold">${escapeTelegramHtml(orderId)}</code> yang belum dibayar telah kedaluwarsa lebih awal karena antrean kode unik pembayaran sedang penuh.`
-    : `Batas waktu pembayaran 24 jam untuk pesanan <code style="font-family:monospace;font-weight:bold">${escapeTelegramHtml(orderId)}</code> telah berakhir.`;
+    : `Batas waktu pembayaran ${PENDING_PAYMENT_EXPIRY_HOURS} jam untuk pesanan <code style="font-family:monospace;font-weight:bold">${escapeTelegramHtml(orderId)}</code> telah berakhir.`;
 
   try {
     const res = await fetch('https://api.resend.com/emails', {
@@ -1039,7 +1039,9 @@ export async function createOrder(
 
   let orderId = '';
   let accessToken = '';
-  const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
+  const expiresAt = new Date(
+    now.getTime() + PENDING_PAYMENT_EXPIRY_HOURS * 60 * 60 * 1000
+  ).toISOString();
   const paymentConfig = await getPaymentConfig();
   if (!paymentConfig.isActive) {
     return { success: false, error: 'Pembayaran sedang tidak aktif. Silakan coba lagi nanti.' };
@@ -1108,7 +1110,7 @@ export async function createOrder(
       if (err instanceof Error && err.message.includes('Kode unik nominal')) {
         // Kolam kode unik penuh (audit MEDIUM 2026-10-10 / keputusan owner):
         // sekali saja per order, bebaskan slot dari pesanan pending_payment
-        // tua (usia > 6 jam; expires_at = created+24h → cutoff now+18h) lewat
+        // tua (usia > 2 jam; expires_at = created+4h -> cutoff now+2h) lewat
         // sapuan darurat, lalu alokasi ulang pada attempt berikutnya. Sapuan
         // ini HANYA menyentuh pending_payment — aktivasi macet & batal-7-hari
         // tetap memakai waktu sebenarnya (lihat signature expireStalePendingOrders).
@@ -1116,7 +1118,10 @@ export async function createOrder(
           releasedStaleUniqueSlots = true;
           await expireStalePendingOrders(
             createdAt,
-            new Date(now.getTime() + (24 - UNIQUE_POOL_RELEASE_AGE_HOURS) * 60 * 60 * 1000).toISOString()
+            new Date(
+              now.getTime() +
+                (PENDING_PAYMENT_EXPIRY_HOURS - UNIQUE_POOL_RELEASE_AGE_HOURS) * 60 * 60 * 1000
+            ).toISOString()
           );
           continue;
         }
@@ -1267,28 +1272,10 @@ export async function createOrder(
     updated_at: updatedAt
   };
 
-  // Notify Telegram Admin (Information only)
-  const discountNote =
-    !legacySinglePath && quote && quote.appliedDiscount > 0
-      ? `Subtotal: Rp ${quote.subtotal.toLocaleString('id-ID')}\n` +
-        `Diskon ${
-          quote.appliedSource === 'coupon'
-            ? `kupon ${couponRecord?.code ?? ''}`.trim()
-            : `bundel ${quote.bundlePercent}%`
-        }: -Rp ${quote.appliedDiscount.toLocaleString('id-ID')}\n`
-      : '';
-  const tgMsg = `🛒 <b>ORDER BARU (BELUM DIBAYAR)</b>\n\n` +
-    `ID: <code>${escapeTelegramHtml(orderId)}</code>\n` +
-    `Template: <b>${escapeTelegramHtml(formatTemplateNames(templateIds))}</b>\n` +
-    `Slug: <code>${escapeTelegramHtml(slugLower)}</code>\n` +
-    `Buyer: ${escapeTelegramHtml(input.buyerName)}\n` +
-    `WA: ${escapeTelegramHtml(input.buyerWhatsapp)}\n` +
-    `Email: ${escapeTelegramHtml(input.buyerEmail)}\n` +
-    discountNote +
-    `Nominal: <b>Rp ${amount.toLocaleString('id-ID')}</b>\n` +
-    `Status: <i>pending_payment</i> (Expired in 24h)`;
-
-  await sendTelegramMessage(env, tgMsg);
+  // v1.6.8: Notifikasi Telegram order baru (pending_payment) sengaja ditunda —
+  // Telegram owner hanya berbunyi saat pembeli mengunggah/mengonfirmasi bukti
+  // bayar di `uploadPaymentProof` agar fake order tidak membanjiri Telegram.
+  // Semua order pending tetap tercatat rapi di Workspace -> Pesanan.
 
   // Send order confirmation email to buyer with direct link to order page
   const baseUrl = env.APP_BASE_URL || getPublicBaseUrl();
@@ -1301,17 +1288,15 @@ export async function createOrder(
     orderUrl,
   });
 
-  // Audit alur bisnis 2026-11-13: struk email yang gagal jangan hilang diam —
-  // owner butuh tahu + link order untuk mengirim manual ke pembeli.
-  if (!emailResult.sent) {
-    await sendTelegramMessage(
-      env,
-      `⚠️ <b>EMAIL STRUK GAGAL TERKIRIM</b>\n` +
-        `Alasan: ${escapeTelegramHtml(emailResult.reason)}\n` +
-        `Order: <code>${escapeTelegramHtml(orderId)}</code>\n` +
-        `Pembeli: ${escapeTelegramHtml(input.buyerEmail)}\n` +
-        `Kirim link manual: <a href="${escapeTelegramHtml(orderUrl)}">${escapeTelegramHtml(orderUrl)}</a>`
-    );
+  // Jangan kirim Telegram pada fase pending_payment meski email struk gagal
+  // (review adversarial v1.6.8: email invalid/Resend 422 bisa dipakai bot untuk
+  // tetap membanjiri Telegram). Pembeli langsung diarahkan ke halaman order +
+  // link tetap tercatat di Workspace -> Pesanan & log server.
+  if (
+    !emailResult.sent &&
+    (cleanEnvVar('NOTIFICATION_PROVIDER') || '').toLowerCase() === 'resend'
+  ) {
+    console.warn(`[createOrder] Email struk gagal terkirim untuk ${orderId}: ${emailResult.reason}`);
   }
 
   return { success: true, order: newOrder, accessToken };

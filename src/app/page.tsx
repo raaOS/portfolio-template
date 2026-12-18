@@ -5,6 +5,7 @@ import { isStorefrontDeployment } from '@/lib/storefront';
 import { SITE_ID } from '@/crud/shared/config';
 import { queryD1 } from '@/lib/cloudflareD1';
 import { getHeroPreviewPosters, getHeroPreviewVideos } from '@/lib/services/heroVideoService';
+import { getBasePrice, getBundleTiers } from '@/lib/services/pricingConfigService';
 import { loadHomepageData } from '@/lib/loaders';
 import { loadAboutData } from '@/lib/about';
 import { mapD1ToTemplateData } from '@/lib/templates/dataMapper';
@@ -48,9 +49,11 @@ export default async function Home() {
     // poster otomatis (v1.3.57) dibaca dari D1 (panel admin "Video Hero",
     // owner-only); kegagalan apa pun jatuh ke `{}` di dalam service — hero
     // tetap tampil dengan gambar screenshot statis.
-    const [heroVideos, heroPosters] = await Promise.all([
+    const [heroVideos, heroPosters, basePrice, bundleTiers] = await Promise.all([
       getHeroPreviewVideos(),
       getHeroPreviewPosters(),
+      getBasePrice(),
+      getBundleTiers(),
     ]);
     // v1.3.99 — preload poster hero di HTML awal. Tanpa ini atlas poster baru
     // diminta SETELAH bundel JS mount (~3 dtk), sehingga lembaran sempat
@@ -58,16 +61,29 @@ export default async function Home() {
     // (React 19) menaruh <link rel="preload"> di <head>; URL dinormalkan
     // persis seperti yang dipakai atlas (same-origin + cache-buster) agar
     // browser memakai respons yang sama, bukan mengunduh dua kali.
+    // Batasi maksimal 4 poster preload prioritas tinggi agar ketika katalog
+    // berkembang menjadi 20+ template tidak membanjiri <head> & menghambat LCP.
+    const MAX_PRELOADED_POSTERS = 4;
+    let preloadedCount = 0;
     for (const poster of Object.values(heroPosters)) {
       if (!poster) continue;
+      if (preloadedCount >= MAX_PRELOADED_POSTERS) break;
       const href = sameOriginMediaUrl(poster);
       preload(href, {
         as: 'image',
         fetchPriority: 'high',
         crossOrigin: /^https?:/i.test(href) ? 'anonymous' : undefined,
       });
+      preloadedCount += 1;
     }
-    return <LandingPage heroVideos={heroVideos} heroPosters={heroPosters} />;
+    return (
+      <LandingPage
+        heroVideos={heroVideos}
+        heroPosters={heroPosters}
+        basePrice={basePrice}
+        bundleTiers={bundleTiers}
+      />
+    );
   }
 
   // --- Mode klien: render portofolio deployment ini ---

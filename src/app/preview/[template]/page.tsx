@@ -8,6 +8,7 @@ import { SITE_ID } from '@/crud/shared/config';
 import { DEFAULT_SITE_URL } from '@/lib/constants';
 import { getPublishedCanvasSafe } from '@/lib/services/infiniteCanvasLayoutService';
 import InfiniteCanvasRenderer from '@/components/templates/infinite-canvas/InfiniteCanvasRenderer';
+import { PreviewDeviceFrame } from '@/components/templates/PreviewDeviceFrame';
 
 export const revalidate = 300;
 
@@ -110,22 +111,44 @@ export default async function PreviewPage({
   });
 
   // Render template berdasarkan slug
+  const titleMap: Record<string, string> = {
+    'infinite-canvas': 'Infinite Canvas',
+    'spatial-gallery': 'Spatial Gallery',
+    'os-desktop': 'OS Desktop',
+    leafthrough: 'LeafThrough',
+  };
+  const previewTitle = titleMap[templateSlug] ?? templateMeta.name ?? 'Portfolio';
+
   switch (templateSlug) {
     case 'infinite-canvas': {
       const canvasDoc = await getPublishedCanvasSafe(SITE_ID);
-      return <InfiniteCanvasRenderer data={templateData} doc={canvasDoc} />;
+      return (
+        <PreviewDeviceFrame templateTitle={previewTitle}>
+          <InfiniteCanvasRenderer data={templateData} doc={canvasDoc} />
+        </PreviewDeviceFrame>
+      );
     }
-    case 'spatial-gallery':
+    case 'spatial-gallery': {
       const { default: SpatialGalleryRenderer } = await import(
         '@/components/templates/spatial-gallery/SpatialGalleryRenderer'
       );
-      return <SpatialGalleryRenderer data={templateData} />;
-    case 'os-desktop':
+      return (
+        <PreviewDeviceFrame templateTitle={previewTitle}>
+          <SpatialGalleryRenderer data={templateData} />
+        </PreviewDeviceFrame>
+      );
+    }
+    case 'os-desktop': {
       // Redirect ke homepage jika pilih OS Desktop
       const { default: OSDesktopRenderer } = await import(
         '@/components/templates/os-desktop/OSDesktopRenderer'
       );
-      return <OSDesktopRenderer data={templateData} />;
+      return (
+        <PreviewDeviceFrame templateTitle={previewTitle}>
+          <OSDesktopRenderer data={templateData} />
+        </PreviewDeviceFrame>
+      );
+    }
     case 'leafthrough': {
       // Preview pembeli: tampilkan layout published milik site owner; bila
       // belum ada, fallback ke scaffold 4 halaman + data portofolio demo.
@@ -138,7 +161,11 @@ export default async function PreviewPage({
       const publishedDoc = await getPublishedMagazineSafe();
       const siteName = templateData.site.title || templateData.site.slug || 'Portfolio';
       const doc = publishedDoc ?? createScaffoldDoc({ siteName });
-      return <LeafThroughRenderer data={templateData} doc={doc} />;
+      return (
+        <PreviewDeviceFrame templateTitle={previewTitle}>
+          <LeafThroughRenderer data={templateData} doc={doc} />
+        </PreviewDeviceFrame>
+      );
     }
     default:
       notFound();
