@@ -12,14 +12,8 @@ Target produk V6 adalah **full Cloudflare**, bukan Vercel:
 - Jika menemukan referensi Vercel di kode/dokumen, perlakukan sebagai legacy/migration debt kecuali pengguna secara eksplisit meminta kompatibilitas sementara.
 
 ## Batasan Perubahan
-UI OS Desktop saat ini sangat kompleks dan merupakan fitur utama produk.
-**Jangan pecah atau refactor file-file UI core berikut kecuali diminta:**
-- `src/components/os/core/Dock.tsx`
-- `src/components/os/windows/Window.tsx`
-- `src/components/os/context/OSSystemContext.tsx`
-- `src/components/os/core/DesktopEnvironment.tsx`
-- `src/components/os/hooks/useJellyDrag.ts`
-- `src/components/canvas/InfiniteCanvasView.tsx`
+Tidak ada daftar file yang haram dipecah (keputusan owner 2026-12-25). Refactor boleh jika tugas membutuhkannya, tanpa mengubah perilaku tanpa izin, dengan tes area tersentuh. Detail: `AGENTS.md` §5.
+Tampilan visual shell OS tidak di-redesign tanpa izin owner.
 
 ## Status Firebase
 Firebase **SUDAH TIDAK DIPAKAI**. Sistem database sepenuhnya bergantung pada Cloudflare D1 (terstruktur) dan Cloudflare R2 (media). 

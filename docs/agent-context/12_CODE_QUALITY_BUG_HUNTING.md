@@ -1,7 +1,7 @@
 # 12. Standar Menulis Kode & Berburu Bug (Critical → Saran)
 
 > **Wajib dibaca** sebelum: menulis/mengubah logika, memperbaiki bug, atau melakukan audit/review.
-> Dokumen ini **melengkapi**, bukan menggantikan: aturan Ponytail + checklist OpenCodeReview (`AGENTS.md` §0), batasan refactor (`AGENTS.md` §3), dan aturan UI (`11_UI_UX_DESIGN_RULES.md`). Bila bertentangan, `AGENTS.md` menang.
+> Dokumen ini **melengkapi**, bukan menggantikan: aturan Ponytail + checklist kode (`AGENTS.md` §0), aturan refactor (`AGENTS.md` §5), dan aturan UI (`11_UI_UX_DESIGN_RULES.md`). Bila bertentangan, `AGENTS.md` menang.
 > **Owner:** prompt siap salin untuk meminta AI lain mengecek/memperbaiki bug ada di **§10**.
 
 Prinsip inti: **bug tersembunyi hampir selalu ada di perbatasan** (antar modul, antar lingkungan, antar format data) dan **di jalur yang jarang dijalankan** (error, retry, backup/restore, request bersamaan). AI yang hanya membaca file yang terbuka akan melewatkannya.
@@ -31,7 +31,7 @@ Prinsip inti: **bug tersembunyi hampir selalu ada di perbatasan** (antar modul, 
 1. **Pahami dulu.** Baca tracker yang relevan, lalu telusuri kode yang terdampak, termasuk **semua caller** (`rg "namaFungsi"`).
 2. **Tangga Ponytail** (`AGENTS.md` §0): perlu dibuat? → sudah ada di repo? → stdlib → fitur native → dependency yang sudah terpasang → satu baris → baru kode baru seminimal mungkin.
 3. **Ikuti pola yang sudah ada** di modul itu (penamaan, error handling, bentuk respons API, mock tes).
-4. **Diff sekecil mungkin.** Tidak ada "sekalian refactor". Protected Core (§3a) tidak disentuh.
+4. **Diff sekecil mungkin.** Tidak ada "sekalian refactor" di luar tugas. File yang dulu dikunci boleh disentuh jika tugas membutuhkannya; perilaku tidak berubah tanpa izin owner.
 5. **Verifikasi** (lihat §6), lalu laporkan apa yang **sudah** dan **belum** dicek.
 
 ### 2b. Aturan logika
@@ -115,7 +115,7 @@ Tambahan sesuai kasus: tes regresi untuk setiap bug 🟠 ke atas, verifikasi bro
 - **Dampak:** apa yang rusak, untuk siapa (owner / klien / pengunjung)
 - **Akar masalah:** kenapa, bukan hanya di mana
 - **Usulan perbaikan:** minimal, sesuai pola repo
-- **Butuh izin owner?** ya/tidak (ya bila mengubah logika yang sudah ada, bisnis, harga, teks hukum, atau Protected Core)
+- **Butuh izin owner?** ya/tidak (ya bila mengubah logika yang sudah ada, bisnis, harga, teks hukum, atau tampilan visual shell OS)
 - **Bukti/verifikasi:** tes / perintah / output
 ```
 

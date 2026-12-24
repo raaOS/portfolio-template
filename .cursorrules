@@ -47,7 +47,7 @@ Ini adalah batasan absolut yang **tidak boleh dilanggar** oleh AI dalam kondisi 
 ---
 
 ## 6. Integrasi dengan Aturan Repositori
-* Aturan di atas bersifat komplementer dan memperkuat panduan teknis yang ada pada [AGENTS.md](file:///c:/Users/USER/Documents/portfolio-shared-vercel/AGENTS.md).
+* Aturan di atas bersifat komplementer dan memperkuat panduan teknis yang ada pada [AGENTS.md](AGENTS.md).
 * AI harus menyelaraskan pemecahan masalah dengan arsitektur Next.js, Cloudflare D1/R2, dan kebijakan keamanan CSRF/rate-limiting yang sudah terdokumentasi dalam repositori ini.
 
 ---
