@@ -51,6 +51,13 @@ export const TEMPLATES: TemplateMeta[] = [
     minBuild: '1.4.0',
     orderable: true,
   },
+  {
+    id: 'depth-scroll',
+    name: 'Depth Scroll',
+    description:
+      'Depth Scroll Effects: 12 variasi efek scroll 3D mendalam — koridor foto, galeri putih, tunnel, spiral, dan banyak lagi.',
+    orderable: false,
+  },
 ];
 
 /**

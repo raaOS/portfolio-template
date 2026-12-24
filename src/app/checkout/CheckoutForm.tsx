@@ -9,7 +9,9 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowLeft } from 'lucide-react';
 import { BASE_PRICE, formatIdr } from '@/constants/pricing';
 import { CheckMark, SF_EASE } from '@/components/storefront/StorefrontMotion';
+import { VacationModeBanner } from '@/components/storefront/VacationModeBanner';
 import { DEFAULT_BUNDLE_TIERS, type BundleTier } from '@/lib/services/checkoutPricing';
+import type { VacationModeConfig } from '@/lib/services/vacationModeService';
 import { TEMPLATES } from '@/lib/templates/registry';
 
 const ORDERABLE_TEMPLATES = TEMPLATES.filter((t) => t.orderable !== false);
@@ -70,7 +72,15 @@ interface QuoteData {
 const NORMALIZE_COUPON = (value: string) =>
   value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
 
-export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?: string }) {
+export default function CheckoutForm({
+  initialTemplateId,
+  initialTemplateIds,
+  vacationMode,
+}: {
+  initialTemplateId?: string;
+  initialTemplateIds?: string[];
+  vacationMode?: VacationModeConfig | null;
+}) {
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
   const [printingIntro, setPrintingIntro] = useState(true);
@@ -86,9 +96,20 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
     message: string;
   }>({ slug: '', state: 'idle', message: '' });
   const [selectedIds, setSelectedIds] = useState<string[]>(() => {
-    const known = ORDERABLE_TEMPLATES.find((t) => t.id === initialTemplateId);
+    const candidates =
+      initialTemplateIds && initialTemplateIds.length > 0
+        ? initialTemplateIds
+        : initialTemplateId
+          ? [initialTemplateId]
+          : [];
+    const valid = Array.from(
+      new Set(
+        candidates.filter((id) => ORDERABLE_TEMPLATES.some((t) => t.id === id))
+      )
+    );
+    if (valid.length > 0) return valid;
     const fallback = ORDERABLE_TEMPLATES[0]?.id ?? TEMPLATES[0].id;
-    return [known ? known.id : fallback];
+    return [fallback];
   });
   const [couponInput, setCouponInput] = useState('');
   const [couponApplied, setCouponApplied] = useState<string | null>(null);
@@ -529,6 +550,7 @@ export default function CheckoutForm({ initialTemplateId }: { initialTemplateId?
       </header>
 
       <main id="main-content" className="checkout-stage">
+        <VacationModeBanner vacationMode={vacationMode} />
         {/* Bodi Mesin Cetak — lubang slot logam + struk meluncur keluar */}
         <section className="checkout-machine-head" aria-label="Mesin cetak pesanan">
           <div className="checkout-slot-telemetry">

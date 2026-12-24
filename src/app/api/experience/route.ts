@@ -3,6 +3,7 @@ import { experienceService } from '@/lib/services/experienceService';
 import { updateExperienceSchema } from '@/lib/validations';
 import { validationError } from '@/lib/api-response';
 import { validateSiteMutationRequest } from '@/lib/admin/siteMutationAuth';
+import { validateAdminRequest } from '@/lib/auth';
 import {
   assertKnownSite,
   revalidateSiteContentPaths,
@@ -13,12 +14,16 @@ import {
 
 export async function GET(request?: NextRequest) {
   try {
-    const siteId = await resolveRequestSiteId(
-      request ?? new NextRequest('http://localhost/api/experience')
-    );
-    const data = await experienceService.getExperienceData(false, false, siteId);
+    const req = request ?? new NextRequest('http://localhost/api/experience');
+    const siteId = await resolveRequestSiteId(req);
+    const isAdmin = request ? await validateAdminRequest(request, { checkCsrf: false }) : false;
+    const data = await experienceService.getExperienceData(isAdmin, true, siteId);
     return NextResponse.json(data, {
-      headers: { 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600' },
+      headers: {
+        'Cache-Control': isAdmin
+          ? 'no-store, no-cache, must-revalidate'
+          : 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600',
+      },
     });
   } catch (error) {
     if (error instanceof SiteContextError) {

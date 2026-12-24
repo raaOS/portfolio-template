@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback } from 'react';
+import { getWritableCsrfToken } from '@/lib/security/client-csrf';
 
 interface UseStorageUploadOptions {
   folder?: string;
@@ -55,11 +56,35 @@ function postFormDataWithProgress(
   headers: Record<string, string>,
   onUploadProgress?: (progress: number) => void
 ): Promise<UploadResponse> {
-  return new Promise((resolve, reject) => {
+  return new Promise<UploadResponse>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
+    let settled = false;
+    const settleResolve = (value: UploadResponse) => {
+      if (settled) return;
+      settled = true;
+      window.removeEventListener('offline', handleOffline);
+      resolve(value);
+    };
+    const settleReject = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      window.removeEventListener('offline', handleOffline);
+      reject(err);
+    };
+    const handleOffline = () => {
+      xhr.abort();
+      settleReject(new Error('Koneksi internet terputus saat mengunggah.'));
+    };
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      reject(new Error('Koneksi internet terputus. Periksa jaringan lalu coba lagi.'));
+      return;
+    }
 
     xhr.open('POST', url);
     xhr.withCredentials = true;
+    xhr.timeout = 180_000;
+    window.addEventListener('offline', handleOffline);
 
     Object.entries(headers).forEach(([key, value]) => {
       xhr.setRequestHeader(key, value);
@@ -81,26 +106,26 @@ function postFormDataWithProgress(
         try {
           data = JSON.parse(xhr.responseText) as UploadResponse;
         } catch {
-          reject(new Error('Invalid response from server'));
+          settleReject(new Error('Invalid response from server'));
           return;
         }
       }
 
       if (xhr.status >= 200 && xhr.status < 300) {
         if (data.success === false) {
-          reject(new Error(data.error || 'Upload failed'));
+          settleReject(new Error(data.error || 'Upload failed'));
           return;
         }
-        resolve(data);
+        settleResolve(data);
         return;
       }
 
-      reject(new Error(data.error || xhr.statusText || `Upload failed with status ${xhr.status}`));
+      settleReject(new Error(data.error || xhr.statusText || `Upload failed with status ${xhr.status}`));
     };
 
-    xhr.onerror = () => reject(new Error('Network error during upload'));
-    xhr.onabort = () => reject(new Error('Upload cancelled'));
-    xhr.ontimeout = () => reject(new Error('Upload timed out'));
+    xhr.onerror = () => settleReject(new Error('Network error during upload'));
+    xhr.onabort = () => settleReject(new Error('Upload cancelled'));
+    xhr.ontimeout = () => settleReject(new Error('Waktu unggah habis (timeout).'));
 
     xhr.send(formData);
   });
@@ -123,10 +148,11 @@ export function useStorageUpload(options: UseStorageUploadOptions = {}) {
         }
 
         const query = params.toString();
+        const activeCsrf = getWritableCsrfToken(csrfToken);
         const data = await postFormDataWithProgress(
           `/api/admin/upload${query ? `?${query}` : ''}`,
           formData,
-          csrfToken ? { 'x-csrf-token': csrfToken } : {},
+          activeCsrf ? { 'x-csrf-token': activeCsrf } : {},
           uploadOptions.onUploadProgress
         );
 
@@ -184,12 +210,13 @@ export function useStorageUpload(options: UseStorageUploadOptions = {}) {
         }
 
         // 1) Ask the server for a signed URL.
+        const activeCsrf = getWritableCsrfToken(csrfToken);
         const presignRes = await fetch('/api/admin/upload/presign', {
           method: 'POST',
           credentials: 'include',
           headers: {
             'Content-Type': 'application/json',
-            ...(csrfToken ? { 'x-csrf-token': csrfToken } : {}),
+            ...(activeCsrf ? { 'x-csrf-token': activeCsrf } : {}),
           },
           body: JSON.stringify({
             folder: folder || 'wallpapers',
@@ -212,12 +239,36 @@ export function useStorageUpload(options: UseStorageUploadOptions = {}) {
 
         // 2) PUT the file straight to R2 with progress reporting.
         await new Promise<void>((resolve, reject) => {
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            reject(new Error('Koneksi internet terputus. Periksa jaringan lalu coba lagi.'));
+            return;
+          }
           const xhr = new XMLHttpRequest();
+          let settled = false;
+          const finishResolve = () => {
+            if (settled) return;
+            settled = true;
+            window.removeEventListener('offline', handleOffline);
+            resolve();
+          };
+          const finishReject = (err: Error) => {
+            if (settled) return;
+            settled = true;
+            window.removeEventListener('offline', handleOffline);
+            reject(err);
+          };
+          const handleOffline = () => {
+            xhr.abort();
+            finishReject(new Error('Koneksi internet terputus saat mengunggah ke R2.'));
+          };
+
           xhr.open('PUT', presigned.uploadUrl);
+          xhr.timeout = 180_000;
+          window.addEventListener('offline', handleOffline);
           xhr.setRequestHeader('Content-Type', presigned.contentType);
           xhr.setRequestHeader('Cache-Control', presigned.cacheControl);
-          if (csrfToken) {
-            xhr.setRequestHeader('x-csrf-token', csrfToken);
+          if (activeCsrf) {
+            xhr.setRequestHeader('x-csrf-token', activeCsrf);
           }
 
           xhr.upload.onprogress = (event) => {
@@ -232,16 +283,16 @@ export function useStorageUpload(options: UseStorageUploadOptions = {}) {
 
           xhr.onload = () => {
             if (xhr.status >= 200 && xhr.status < 300) {
-              resolve();
+              finishResolve();
               return;
             }
-            reject(
+            finishReject(
               new Error(`R2 upload failed (${xhr.status}): ${xhr.responseText.slice(0, 200)}`)
             );
           };
-          xhr.onerror = () => reject(new Error('Network error during R2 upload'));
-          xhr.onabort = () => reject(new Error('R2 upload cancelled'));
-          xhr.ontimeout = () => reject(new Error('R2 upload timed out'));
+          xhr.onerror = () => finishReject(new Error('Network error during R2 upload'));
+          xhr.onabort = () => finishReject(new Error('R2 upload cancelled'));
+          xhr.ontimeout = () => finishReject(new Error('Waktu unggah video ke R2 habis (timeout).'));
           xhr.send(file);
         });
 
@@ -271,10 +322,11 @@ export function useStorageUpload(options: UseStorageUploadOptions = {}) {
             // URL. JPG q82 dari canvas sudah cukup kecil.
             posterParams.append('skipImageOptimization', '1');
 
+            const posterCsrf = getWritableCsrfToken(csrfToken);
             const posterData = await postFormDataWithProgress(
               `/api/admin/upload?${posterParams.toString()}`,
               posterForm,
-              csrfToken ? { 'x-csrf-token': csrfToken } : {}
+              posterCsrf ? { 'x-csrf-token': posterCsrf } : {}
             );
             posterUrl = posterData.url;
           } catch (posterErr) {

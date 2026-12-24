@@ -9,6 +9,7 @@ const {
   resolveRequestSiteIdMock,
   getAdminSiteContextMock,
   enforceSiteStorageQuotaMock,
+  requireTemplateEditorAccessMock,
   ProjectQuotaErrorMock,
 } = vi.hoisted(() => {
   class ProjectQuotaError extends Error {
@@ -28,6 +29,7 @@ const {
     resolveRequestSiteIdMock: vi.fn(),
     getAdminSiteContextMock: vi.fn(),
     enforceSiteStorageQuotaMock: vi.fn(),
+    requireTemplateEditorAccessMock: vi.fn(),
     ProjectQuotaErrorMock: ProjectQuotaError,
   };
 });
@@ -62,6 +64,10 @@ vi.mock('@/lib/r2Storage', () => ({
   isR2StorageConfigured: isConfiguredMock,
 }));
 
+vi.mock('@/lib/templates/previewAccess', () => ({
+  requireTemplateEditorAccess: requireTemplateEditorAccessMock,
+}));
+
 import { POST } from './route';
 
 function buildRequest(body: Record<string, unknown>): NextRequest {
@@ -85,6 +91,7 @@ describe('POST /api/upload/presign', () => {
       quota: { storageMb: 500, projectLimit: 5, mediaPerProject: 10 },
     });
     enforceSiteStorageQuotaMock.mockResolvedValue({ available: true });
+    requireTemplateEditorAccessMock.mockResolvedValue(null);
   });
 
   it('blocks unauthenticated requests', async () => {
@@ -238,5 +245,45 @@ describe('POST /api/upload/presign', () => {
     expect(response.status).toBe(403);
     expect(body.errorCode).toBe('STORAGE_LIMIT_EXCEEDED');
     expect(createPresignedMock).not.toHaveBeenCalled();
+  });
+
+  it('mengarahkan presign wallpaper tenant ke templates/os-desktop/wallpapers dan menolak tanpa entitlement', async () => {
+    validateAdminRequestMock.mockResolvedValue(true);
+    resolveRequestSiteIdMock.mockResolvedValue('site-1');
+    createPresignedMock.mockResolvedValue({
+      uploadUrl: 'https://r2.example.com/upload?signed=ok',
+      publicUrl: '/r2/sites/site-1/templates/os-desktop/wallpapers/hero.mp4',
+      key: 'sites/site-1/templates/os-desktop/wallpapers/123-hero.mp4',
+      cacheControl: 'public, max-age=31536000, immutable',
+      expiresInSeconds: 600,
+    });
+
+    const okRes = await POST(
+      buildRequest({
+        folder: 'wallpapers',
+        filename: 'hero.mp4',
+        contentType: 'video/mp4',
+        size: 1024,
+      }) as never
+    );
+    expect(okRes.status).toBe(200);
+    expect(createPresignedMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        key: expect.stringMatching(/^sites\/site-1\/templates\/os-desktop\/wallpapers\//),
+      })
+    );
+
+    requireTemplateEditorAccessMock.mockResolvedValueOnce(
+      Response.json({ error: 'Template tidak termasuk dalam akses situs ini.' }, { status: 403 })
+    );
+    const deniedRes = await POST(
+      buildRequest({
+        folder: 'wallpapers',
+        filename: 'hero.mp4',
+        contentType: 'video/mp4',
+        size: 1024,
+      }) as never
+    );
+    expect(deniedRes.status).toBe(403);
   });
 });

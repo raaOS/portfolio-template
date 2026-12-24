@@ -3,6 +3,7 @@ import {
   Video as VideoIcon,
   Image as ImageIcon,
   File as FileIcon,
+  FileText,
   MonitorPlay,
 } from 'lucide-react';
 import { m } from 'motion/react';
@@ -35,9 +36,14 @@ export default function FileThumbnail({
 
   const isVideo = file.fileType === 'video';
   const isImage = file.fileType === 'image';
+  const isPdf = file.fileType === 'pdf';
   const videoPoster = isVideo ? file.thumbnailUrl || getVideoPosterSource(file.url) : undefined;
   const videoPreview = isVideo ? getVideoPreviewSource(file.url) || file.url : undefined;
-  const src = isVideo ? videoPoster || videoPreview : file.thumbnailUrl || file.url;
+  const src = isVideo
+    ? videoPoster || videoPreview
+    : isImage
+      ? file.thumbnailUrl || file.url
+      : file.thumbnailUrl || undefined;
 
   const sizeClasses = {
     xs: 'w-5 h-5',
@@ -58,6 +64,8 @@ export default function FileThumbnail({
             <VideoIcon size={size === 'xs' ? 12 : 24} className="text-gray-400 opacity-60" />
           ) : isImage ? (
             <ImageIcon size={size === 'xs' ? 12 : 24} className="text-green-500 opacity-60" />
+          ) : isPdf ? (
+            <FileText size={size === 'xs' ? 12 : 24} className="text-red-500/85" />
           ) : (
             <FileIcon size={size === 'xs' ? 12 : 24} className="text-gray-400 opacity-60" />
           )}

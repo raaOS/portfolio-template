@@ -2,21 +2,34 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { StrictMode } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import HomepageLoaderGate from '../HomepageLoaderGate';
+import { resolveLoaderConfigForTemplate } from '@/lib/loaderConfig';
 import type { Project } from '@/types/projects';
 import type { LoaderConfig } from '@/types/about';
 
 // Mock DeckRevealLoader (dynamic import, ssr:false) supaya mudah dideteksi di DOM.
 vi.mock('@/components/shared/DeckRevealLoader', () => ({
   __esModule: true,
-  default: ({ images }: { images: string[] }) => (
-    <div data-testid="deck-reveal-loader" data-images={images.join(',')} />
+  default: ({
+    images,
+    backgroundColor,
+  }: {
+    images: string[];
+    backgroundColor?: string;
+  }) => (
+    <div
+      data-testid="deck-reveal-loader"
+      data-images={images.join(',')}
+      data-bg={backgroundColor ?? ''}
+    />
   ),
 }));
 
 // Mock HelloIntro (dynamic import, ssr:false) — komponen asli butuh lottie.
 vi.mock('@/components/shared/HelloIntro', () => ({
   __esModule: true,
-  default: () => <div data-testid="hello-intro" />,
+  default: ({ allowEmbedded }: { allowEmbedded?: boolean }) => (
+    <div data-testid="hello-intro" data-allow-embedded={String(Boolean(allowEmbedded))} />
+  ),
 }));
 
 function makeProject(id: string, cover: string): Project {
@@ -119,6 +132,21 @@ describe('HomepageLoaderGate', () => {
     expect(images).toBe('/assets/projects/c.jpg,/assets/projects/a.jpg');
   });
 
+  it('meneruskan backgroundColor ke DeckRevealLoader', async () => {
+    render(
+      <HomepageLoaderGate
+        config={{ ...baseConfig, backgroundColor: '#0D0D10' }}
+        projects={projects}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('deck-reveal-loader')).toBeInTheDocument(),
+    );
+    expect(
+      screen.getByTestId('deck-reveal-loader').getAttribute('data-bg'),
+    ).toBe('#0D0D10');
+  });
+
   it('fallback ke semua project ber-cover gambar saat imageProjectIds kosong', async () => {
     render(<HomepageLoaderGate config={baseConfig} projects={projects} />);
     await waitFor(() =>
@@ -199,5 +227,95 @@ describe('HomepageLoaderGate', () => {
     await waitFor(() =>
       expect(screen.queryByTestId('hello-intro')).toBeNull(),
     );
+  });
+
+  it('alwaysPlay=true tetap memutar loader meski sessionStorage sudah terisi (demo storefront)', async () => {
+    sessionStorage.setItem('portfolio_loader_played', '1');
+    render(
+      <HomepageLoaderGate
+        config={baseConfig}
+        projects={projects}
+        activeTemplateKey="os-desktop"
+        alwaysPlay
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('deck-reveal-loader')).toBeInTheDocument(),
+    );
+  });
+
+  it('alwaysPlay=true + gaya hello + spatial-gallery → render HelloIntro dengan allowEmbedded=true', async () => {
+    render(
+      <HomepageLoaderGate
+        config={{ ...baseConfig, style: 'hello' }}
+        projects={projects}
+        activeTemplateKey="spatial-gallery"
+        alwaysPlay
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('hello-intro')).toBeInTheDocument(),
+    );
+    expect(screen.getByTestId('hello-intro').getAttribute('data-allow-embedded')).toBe('true');
+  });
+
+  it('gaya hello + leafthrough → render HelloIntro', async () => {
+    render(
+      <HomepageLoaderGate
+        config={{ ...baseConfig, style: 'hello' }}
+        projects={[]}
+        activeTemplateKey="leafthrough"
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('hello-intro')).toBeInTheDocument(),
+    );
+  });
+});
+
+describe('resolveLoaderConfigForTemplate', () => {
+  it('mengembalikan override perTemplate saat tersedia', () => {
+    const cfg: LoaderConfig = {
+      enabled: true,
+      style: 'deck-reveal',
+      imageProjectIds: ['p1'],
+      backgroundColor: '#F8F8F6',
+      perTemplate: {
+        'infinite-canvas': {
+          enabled: true,
+          style: 'hello',
+          imageProjectIds: [],
+        },
+        leafthrough: {
+          enabled: true,
+          style: 'deck-reveal',
+          imageProjectIds: ['p3'],
+          durationMs: 3200,
+        },
+      },
+    };
+
+    expect(resolveLoaderConfigForTemplate(cfg, 'infinite-canvas')?.style).toBe('hello');
+    expect(resolveLoaderConfigForTemplate(cfg, 'leafthrough')).toEqual({
+      enabled: true,
+      style: 'deck-reveal',
+      imageProjectIds: ['p3'],
+      durationMs: 3200,
+    });
+    // Fallback ke root untuk template tanpa override
+    expect(resolveLoaderConfigForTemplate(cfg, 'os-desktop')?.style).toBe('deck-reveal');
+    expect(resolveLoaderConfigForTemplate(cfg, 'os-desktop')?.imageProjectIds).toEqual(['p1']);
+    expect(resolveLoaderConfigForTemplate(cfg, 'os-desktop')?.backgroundColor).toBe('#F8F8F6');
+  });
+
+  it('leafthrough default nonaktif saat perTemplate.leafthrough belum diatur', () => {
+    const cfg: LoaderConfig = {
+      enabled: true,
+      style: 'deck-reveal',
+      imageProjectIds: ['p1'],
+    };
+
+    expect(resolveLoaderConfigForTemplate(cfg, 'leafthrough')?.enabled).toBe(false);
+    expect(resolveLoaderConfigForTemplate(cfg, 'os-desktop')?.enabled).toBe(true);
   });
 });

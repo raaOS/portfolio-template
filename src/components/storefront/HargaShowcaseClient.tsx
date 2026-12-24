@@ -14,6 +14,8 @@ import {
   SF_EASE,
   StorefrontScrollProgress,
 } from './StorefrontMotion';
+import { VacationModeBanner } from './VacationModeBanner';
+import type { VacationModeConfig } from '@/lib/services/vacationModeService';
 
 const TEMPLATE_OPTIONS = [
   {
@@ -80,7 +82,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Apakah saya bisa ganti-ganti gaya template nanti?',
-    a: 'Kalau kamu membeli lebih dari satu gaya template, kamu bisa berpindah gaya tanpa kehilangan data proyek, profil, atau pengalaman yang sudah kamu isi.',
+    a: 'Kalau kamu membeli lebih dari satu gaya template, kamu bisa bebas berpindah gaya langsung dari Workspace tanpa kehilangan data proyek, profil, atau pengalaman yang sudah kamu isi. Paket bundel berlaku untuk 1 website/domain (1 pemilik) agar bisa berganti tampilan, bukan untuk dibagi ke beberapa website atau orang berbeda.',
   },
   {
     q: 'Bagaimana kalau saya ingin membatalkan atau refund?',
@@ -91,9 +93,11 @@ const FAQ_ITEMS = [
 export function HargaShowcaseClient({
   basePrice,
   bundleTiers,
+  vacationMode,
 }: {
   basePrice: number;
   bundleTiers: BundleTier[];
+  vacationMode?: VacationModeConfig | null;
 }) {
   const [selectedIds, setSelectedIds] = useState<string[]>(['os-desktop']);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -117,7 +121,11 @@ export function HargaShowcaseClient({
   const finalTotal = Math.max(0, subtotal - discountAmount);
 
   const checkoutHref =
-    count === 1 ? `/checkout?template=${selectedIds[0]}` : '/checkout';
+    count === 1
+      ? `/checkout?template=${encodeURIComponent(selectedIds[0])}`
+      : count > 1
+        ? `/checkout?templates=${selectedIds.map(encodeURIComponent).join(',')}`
+        : '/checkout';
 
   const bestTier = [...bundleTiers].sort((a, b) => b.percent - a.percent)[0];
 
@@ -138,6 +146,8 @@ export function HargaShowcaseClient({
           </p>
         </Reveal>
       </header>
+
+      <VacationModeBanner vacationMode={vacationMode} />
 
       {/* 01: Kalkulator Paket Interaktif */}
       <section className="sf-section">

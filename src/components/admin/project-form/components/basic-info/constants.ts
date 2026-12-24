@@ -1,7 +1,5 @@
 import type { SoftwareCategory } from './types';
 
-export const DEFAULT_VISIBLE_SOFTWARE = ['photoshop'];
-
 export const ALL_SOFTWARE_CATEGORIES: SoftwareCategory[] = [
   {
     title: 'Adobe Creative Cloud',

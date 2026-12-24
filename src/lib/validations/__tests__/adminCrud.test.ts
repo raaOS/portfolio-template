@@ -421,6 +421,7 @@ describe('updateAboutSchema loaderConfig', () => {
     imageProjectIds: ['p-1', 'p-2'],
     durationMs: 2800,
     accentColor: '#1500E1',
+    backgroundColor: '#FFFFFF',
     showCounter: true,
   };
 
@@ -456,6 +457,13 @@ describe('updateAboutSchema loaderConfig', () => {
   it('rejects invalid accent color', () => {
     const result = updateAboutSchema.safeParse({
       loaderConfig: { ...validLoader, accentColor: 'biru' },
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects invalid background color', () => {
+    const result = updateAboutSchema.safeParse({
+      loaderConfig: { ...validLoader, backgroundColor: 'putih' },
     });
     expect(result.success).toBe(false);
   });

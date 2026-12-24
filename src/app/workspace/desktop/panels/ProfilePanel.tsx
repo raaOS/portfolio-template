@@ -1,17 +1,10 @@
 'use client';
 
-import { useState } from 'react';
-import dynamic from 'next/dynamic';
-import { User, Compass } from 'lucide-react';
+import { AlertCircle, RefreshCw } from 'lucide-react';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
 import { useAdminContent } from '@/app/workspace/hooks/useAdminContent';
 import ProfessionalSectionForm from '@/app/workspace/content/components/ProfessionalSectionForm';
 import AdminLoading from '@/components/admin/AdminLoading';
-
-const DesignPhilosophyForm = dynamic(
-  () => import('@/components/admin/about/DesignPhilosophyForm'),
-  { loading: () => <AdminLoading size="default" /> }
-);
 
 export default function ProfilePanel({
   variant = 'default',
@@ -19,75 +12,70 @@ export default function ProfilePanel({
   variant?: 'default' | 'canvas';
 }) {
   const { csrfToken } = useAdminAuth();
-  const { contentData, loading, error, projects, handleUpdateContent } = useAdminContent(csrfToken);
-
-  const [activeSubTab, setActiveSubTab] = useState<'info' | 'philosophy'>('info');
+  const { contentData, loading, error, projects, saveContent } = useAdminContent(csrfToken);
 
   if (loading && !contentData) {
-    return <AdminLoading size="default" />;
+    return (
+      <div className="p-4 md:p-6">
+        <AdminLoading size="default" />
+      </div>
+    );
   }
 
   if (!contentData) {
     return (
-      <div className="flex items-center justify-center py-8">
-        <p className="text-red-600">Gagal memuat data profil.</p>
+      <div className="p-4 md:p-6">
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-700"
+        >
+          <div className="flex items-center gap-2 text-xs font-semibold">
+            <AlertCircle className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+            <span>Gagal memuat data profil. Periksa koneksi lalu coba muat ulang halaman.</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="inline-flex h-8 min-h-0 min-w-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent px-1 text-xs font-semibold text-red-700 transition-colors hover:text-red-900 focus-visible:underline"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Muat ulang</span>
+          </button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="ws-modal-root mx-auto max-w-4xl space-y-6 p-4 md:p-6">
+      {/* Header Halaman + Konteks Lokasi Tampil */}
+      <header className="space-y-1">
+        <h2 className="text-xl font-bold tracking-tight text-[#0D0D10]">Bio &amp; Status</h2>
+        <p className="text-xs text-[#64646E]">
+          {variant === 'canvas'
+            ? 'Kelola identitas, foto/video profil, status ketersediaan, motto, dan bio yang tampil di struk tengah, drawer, dan pop-up About Infinite Canvas.'
+            : 'Kelola status ketersediaan, motto, dan bio yang tampil di tab About Me pada situs portofoliomu.'}
+        </p>
+      </header>
+
       {error && (
-        <div className="rounded border border-red-400 bg-red-100 px-4 py-3 text-red-700">
-          {error}
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700"
+        >
+          <AlertCircle className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+          <span>{error}</span>
         </div>
       )}
 
-      <div className="flex gap-1 border-b border-zinc-200" role="tablist" aria-label="Bagian profil">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeSubTab === 'info'}
-          onClick={() => setActiveSubTab('info')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-zinc-900 ${
-            activeSubTab === 'info'
-              ? 'border-zinc-900 text-zinc-950'
-              : 'border-transparent text-zinc-500 hover:border-zinc-300 hover:text-zinc-900'
-          }`}
-        >
-          <User className="h-4 w-4" aria-hidden="true" />
-          Info Utama &amp; Status
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeSubTab === 'philosophy'}
-          onClick={() => setActiveSubTab('philosophy')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-zinc-900 ${
-            activeSubTab === 'philosophy'
-              ? 'border-zinc-900 text-zinc-950'
-              : 'border-transparent text-zinc-500 hover:border-zinc-300 hover:text-zinc-900'
-          }`}
-        >
-          <Compass className="h-4 w-4" aria-hidden="true" />
-          Filosofi Desain
-        </button>
-      </div>
-
-      <div className="min-h-[400px] w-full rounded-lg border border-gray-200 bg-white p-6">
-        {activeSubTab === 'info' ? (
-          <ProfessionalSectionForm
-            data={contentData.professional}
-            heroData={contentData.hero}
-            projects={projects}
-            onUpdate={handleUpdateContent}
-            canvasMode={variant === 'canvas'}
-            csrfToken={csrfToken}
-          />
-        ) : (
-          <DesignPhilosophyForm />
-        )}
-      </div>
+      <ProfessionalSectionForm
+        data={contentData.professional}
+        heroData={contentData.hero}
+        projects={projects}
+        onUpdate={saveContent}
+        canvasMode={variant === 'canvas'}
+        csrfToken={csrfToken}
+      />
     </div>
   );
 }

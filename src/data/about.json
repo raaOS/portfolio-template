@@ -376,6 +376,7 @@
     "imageProjectIds": [],
     "durationMs": 2800,
     "accentColor": "#1500E1",
+    "backgroundColor": "#FFFFFF",
     "showCounter": true
   },
   "dockConfig": {

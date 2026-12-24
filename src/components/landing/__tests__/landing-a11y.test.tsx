@@ -33,6 +33,10 @@ vi.mock('../MagazineShowcase', () => ({
   default: () => <div data-testid="magazine-showcase" />,
 }));
 
+vi.mock('../SpiralHero', () => ({
+  default: () => <div data-testid="spiral-hero" />,
+}));
+
 vi.mock('../PublicNav', () => ({
   PublicNav: () => <nav data-testid="public-nav" />,
 }));
@@ -42,13 +46,16 @@ vi.mock('@/lib/storefront', () => ({
 }));
 
 describe('Landing & PublicChrome A11y (T-112)', () => {
-  it('LandingPage memiliki #main-content, heading terlihat, dan Escape menutup menu mobile', () => {
+  it('LandingPage memiliki #main-content, h1 sr-only tetap ada, dan Escape menutup menu mobile', () => {
     const { container } = render(<LandingPage basePrice={249000} />);
 
     expect(container.querySelector('main#main-content')).toBeInTheDocument();
+    // v1.6.25 — blok hero copy dihapus; h1 dipertahankan sr-only untuk
+    // pembaca layar & SEO tanpa tampil visual.
     const h1 = screen.getByRole('heading', { level: 1 });
     expect(h1).toHaveTextContent(/Portofolio interaktif sekali bayar/i);
-    expect(h1).not.toHaveClass('sr-only');
+    expect(h1).toHaveClass('sr-only');
+    expect(container.querySelector('.wave-hero-copy')).toBeNull();
     expect(screen.getAllByText(/Rp 249\.000/i).length).toBeGreaterThan(0);
 
     const burger = screen.getByRole('button', { name: 'Buka menu' });
@@ -57,6 +64,35 @@ describe('Landing & PublicChrome A11y (T-112)', () => {
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(container.querySelector('#wave-nav-sheet')).not.toBeInTheDocument();
+  });
+
+  it('gaya hero memilih MagazineShowcase (stack) atau SpiralHero (spiral)', () => {
+    const stack = render(<LandingPage />);
+    expect(screen.getByTestId('magazine-showcase')).toBeInTheDocument();
+    expect(screen.queryByTestId('spiral-hero')).not.toBeInTheDocument();
+    stack.unmount();
+
+    render(<LandingPage heroStyle="spiral" />);
+    expect(screen.getByTestId('spiral-hero')).toBeInTheDocument();
+    expect(screen.queryByTestId('magazine-showcase')).not.toBeInTheDocument();
+  });
+
+  it('blok hero copy (judul/subjudul/CTA) tidak lagi dirender di hero', () => {
+    const { container } = render(<LandingPage basePrice={249000} />);
+
+    expect(container.querySelector('.wave-hero-copy')).toBeNull();
+    expect(container.querySelector('.wave-hero-title')).toBeNull();
+    expect(container.querySelector('.wave-hero-btn')).toBeNull();
+    // Toggle pola Dot/Grid tetap dipertahankan; tombol CTA "Pesan" di header
+    // (dan sheet HP) dihapus; pintu masuk checkout tetap di section bawah.
+    expect(container.querySelector('.wave-nav-center')).not.toBeNull();
+    expect(container.querySelector('.wave-pattern-switcher')).not.toBeNull();
+    expect(screen.getByRole('button', { name: /Dot/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Grid/i })).toBeInTheDocument();
+    expect(container.querySelector('.wave-nav-cta')).toBeNull();
+    expect(container.querySelector('.wave-nav-sheet-cta')).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Pesan$/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Pesan Sekarang/i })).toBeInTheDocument();
   });
 
   it('Section interaktif homepage (pipeline Cloudflare, Workspace, FAQ) dan panel info Live Web bekerja', async () => {

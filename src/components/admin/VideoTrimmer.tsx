@@ -55,6 +55,19 @@ export default function VideoTrimmer({ file, onConfirm, onCancel }: VideoTrimmer
     };
   }, [file]);
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        onCancel();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [onCancel]);
+
   // Safety check for video element ref
   useEffect(() => {
     if (containerRef.current) {
@@ -165,16 +178,27 @@ export default function VideoTrimmer({ file, onConfirm, onCancel }: VideoTrimmer
   ];
 
   return (
-    <div className="animate-in motion-reduce:animate-none fade-in fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-90 p-4 duration-200">
-      <div className="flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg bg-white">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Potong Video"
+      onClick={(e) => e.stopPropagation()}
+      className="animate-in motion-reduce:animate-none fade-in fixed inset-0 z-50 flex items-center justify-center bg-[#0D0D10]/85 p-4 duration-200"
+    >
+      <div className="flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border-[1.5px] border-[#0D0D10] bg-white">
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between border-b p-4">
+        <div className="flex shrink-0 items-center justify-between border-b-[1.5px] border-[#0D0D10] bg-[#F8F8F6] p-4">
           <div>
-            <h3 className="text-lg font-bold text-gray-800">Edit Video</h3>
-            <p className="text-xs text-gray-500">Trim duration and Crop area</p>
+            <h3 className="text-base font-bold text-[#0D0D10]">Potong &amp; Sesuaikan Video</h3>
+            <p className="text-xs text-[#64646E]">Atur durasi dan area tampilan sebelum memilih kompresi</p>
           </div>
 
-          <button onClick={onCancel} className="text-gray-500 hover:text-gray-700">
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="Tutup pemotong video"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border-[1.5px] border-transparent text-[#2E2E35] transition-colors hover:border-[#0D0D10] hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB]"
+          >
             ✕
           </button>
         </div>
@@ -202,20 +226,20 @@ export default function VideoTrimmer({ file, onConfirm, onCancel }: VideoTrimmer
           />
 
           {/* Controls Overlay (Top Right) */}
-          <div className="absolute right-4 top-4 z-10 flex flex-col gap-2 rounded bg-white p-2 text-xs">
-            <span className="flex items-center gap-1 font-bold uppercase text-gray-500">
-              <Maximize2 size={12} /> Ratio
+          <div className="absolute right-4 top-4 z-10 flex flex-col gap-2 rounded-lg border-[1.5px] border-[#0D0D10] bg-white p-2 text-xs">
+            <span className="flex items-center gap-1 font-bold text-[#0D0D10]">
+              <Maximize2 size={12} /> Rasio
             </span>
             <div className="flex flex-col gap-1">
               {aspectOptions.map((opt) => (
                 <button
                   key={opt.label}
+                  type="button"
                   onClick={() => setAspect(opt.value)}
-                  className={`rounded border px-2 py-1 transition-colors ${
-                    // Complex check for 'Free' vs 'Original' when naturalAspect might match others
+                  className={`rounded border px-2 py-1 font-semibold transition-colors ${
                     aspect === opt.value && (opt.value !== undefined || aspect === undefined)
-                      ? 'border-violet-600 bg-violet-600 text-white'
-                      : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                      ? 'border-[#0D0D10] bg-[#1E45FB] text-white'
+                      : 'border-[#0D0D10]/30 bg-white text-[#0D0D10] hover:bg-[#F8F8F6]'
                   }`}
                 >
                   {opt.label}
@@ -235,26 +259,28 @@ export default function VideoTrimmer({ file, onConfirm, onCancel }: VideoTrimmer
         </div>
 
         {/* Bottom Panel */}
-        <div className="shrink-0 space-y-4 border-t bg-gray-50 p-4">
+        <div className="shrink-0 space-y-4 border-t-[1.5px] border-[#0D0D10] bg-[#F8F8F6] p-4">
           <div className="flex items-end gap-4">
             {/* Play Button */}
             <button
+              type="button"
               onClick={togglePlay}
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-violet-100 text-violet-600 transition-colors hover:bg-violet-200"
-              title={isPlaying ? 'Pause' : 'Play'}
+              aria-label={isPlaying ? 'Jeda video' : 'Putar video'}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-[1.5px] border-[#0D0D10] bg-white text-[#0D0D10] transition-colors hover:bg-[#1E45FB] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB]"
+              title={isPlaying ? 'Jeda' : 'Putar'}
             >
               {isPlaying ? (
-                <Pause size={24} fill="currentColor" />
+                <Pause size={20} fill="currentColor" />
               ) : (
-                <Play size={24} fill="currentColor" className="ml-1" />
+                <Play size={20} fill="currentColor" className="ml-0.5" />
               )}
             </button>
 
             {/* Slider & Info */}
             <div className="flex-1 space-y-2">
-              <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-gray-500">
-                <span>Timeline</span>
-                <span>
+              <div className="flex items-center justify-between text-xs font-bold text-[#0D0D10]">
+                <span>Durasi</span>
+                <span className="font-mono">
                   {formatTime(range[0])} - {formatTime(range[1])} / {formatTime(duration)}
                 </span>
               </div>
@@ -266,10 +292,10 @@ export default function VideoTrimmer({ file, onConfirm, onCancel }: VideoTrimmer
                   step={0.1}
                   value={range}
                   onChange={handleSliderChange as (value: number | number[]) => void}
-                  trackStyle={[{ backgroundColor: '#7c3aed', height: 6 }]}
+                  trackStyle={[{ backgroundColor: '#1E45FB', height: 6 }]}
                   handleStyle={[
                     {
-                      borderColor: '#7c3aed',
+                      borderColor: '#0D0D10',
                       backgroundColor: '#fff',
                       opacity: 1,
                       height: 18,
@@ -278,7 +304,7 @@ export default function VideoTrimmer({ file, onConfirm, onCancel }: VideoTrimmer
                       cursor: 'ew-resize',
                     },
                     {
-                      borderColor: '#7c3aed',
+                      borderColor: '#0D0D10',
                       backgroundColor: '#fff',
                       opacity: 1,
                       height: 18,
@@ -294,33 +320,36 @@ export default function VideoTrimmer({ file, onConfirm, onCancel }: VideoTrimmer
           </div>
 
           {/* Footer Actions */}
-          <div className="mt-2 flex items-center justify-between border-t border-gray-200 pt-2">
+          <div className="mt-2 flex items-center justify-between border-t border-[#0D0D10]/15 pt-3">
             <div className="flex items-center gap-2">
-              <ZoomIn size={16} className="text-gray-400" />
+              <ZoomIn size={16} className="text-[#2E2E35]" aria-hidden="true" />
               <input
                 type="range"
                 min={1}
                 max={3}
                 step={0.1}
                 value={zoom}
+                aria-label="Perbesar area video"
                 onChange={(e) => setZoom(Number(e.target.value))}
-                className="h-1.5 w-32 cursor-pointer appearance-none rounded-lg bg-gray-300"
-                title="Zoom"
+                className="h-1.5 w-32 cursor-pointer appearance-none rounded-lg bg-[#0D0D10]/15 accent-[#1E45FB]"
+                title="Perbesar"
               />
             </div>
 
-            <div className="flex gap-3">
+            <div className="flex gap-2.5">
               <button
+                type="button"
                 onClick={onCancel}
-                className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                className="inline-flex h-9 items-center justify-center rounded-lg border-[1.5px] border-[#0D0D10] bg-white px-4 text-sm font-semibold text-[#0D0D10] transition-colors hover:bg-[#F8F8F6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB]"
               >
-                Cancel
+                Batal
               </button>
               <button
+                type="button"
                 onClick={() => onConfirm(range[0], range[1], croppedAreaPixels)}
-                className="rounded-md bg-violet-600 px-6 py-2 text-sm font-medium text-white hover:bg-violet-700"
+                className="inline-flex h-9 items-center justify-center rounded-lg border-[1.5px] border-[#0D0D10] bg-[#1E45FB] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1738D8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB]"
               >
-                Process Video
+                Lanjut Pilih Kompresi
               </button>
             </div>
           </div>

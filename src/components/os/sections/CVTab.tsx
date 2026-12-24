@@ -11,7 +11,9 @@ interface CVTabProps {
 
 export const CVTab = ({ experienceData }: CVTabProps) => {
   const { locale } = useLanguage();
-  const workExperience = experienceData?.workExperience ?? [];
+  const workExperience = (experienceData?.workExperience ?? []).filter(
+    (job) => job.isActive !== false
+  );
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-2 min-w-0 space-y-6 duration-500">
@@ -24,16 +26,25 @@ export const CVTab = ({ experienceData }: CVTabProps) => {
             const job = localizeWorkExperience(rawJob, locale);
             return (
               <article
-                key={idx}
+                key={rawJob.id || idx}
                 className="cv-card group flex min-w-0 flex-col rounded-2xl border border-gray-100 bg-gray-50/30 p-5 transition-all duration-300 hover:border-black/10 hover:bg-white"
               >
-                <div className="flex flex-col">
-                  <h3 className="break-words text-base font-semibold tracking-tight text-gray-900">
-                    {job.position}
-                  </h3>
-                  <div className="mt-0.5 break-words text-[15px] text-gray-800">{job.company}</div>
-                  <div className="mt-0.5 break-words text-sm text-gray-500">
-                    {job.year} <span className="mx-1">-</span> {job.duration}
+                <div className="flex items-start gap-3">
+                  {rawJob.imageUrl?.trim() && (
+                    <img
+                      src={rawJob.imageUrl}
+                      alt={job.company}
+                      className="mt-0.5 h-10 w-10 shrink-0 rounded-lg border border-gray-200/80 bg-white object-cover"
+                    />
+                  )}
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <h3 className="break-words text-base font-semibold tracking-tight text-gray-900">
+                      {job.position}
+                    </h3>
+                    <div className="mt-0.5 break-words text-[15px] text-gray-800">{job.company}</div>
+                    <div className="mt-0.5 break-words text-sm text-gray-500">
+                      {job.year} {job.duration && <><span className="mx-1">-</span> {job.duration}</>}
+                    </div>
                   </div>
                 </div>
                 <div className="mt-4 pt-2">

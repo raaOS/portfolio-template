@@ -13,7 +13,6 @@ import React, { startTransition, useCallback, useEffect, useMemo } from 'react';
 import { AnimatePresence, m, LazyMotion, domMax } from 'motion/react';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
-import { useClientSiteAuth } from '@/hooks/useClientSiteAuth';
 import { useLayoutPersistence } from '../contexts/LayoutPersistenceContext';
 import { useDesktopWindowContext } from '../context/DesktopWindowContext';
 import { useStickyNotes } from '../hooks/useStickyNotes';
@@ -133,15 +132,26 @@ export default function DesktopEnvironment({
   const { mounted, isMobile } = useDesktopLock();
   const bootSequence = useBootSequence({ forceSkip: suppressIntro });
   const { needsPowerOn, isBooting } = bootSequence;
-  const { isAdmin, csrfToken, logout: originalLogout, isLoading: isAuthLoading } = useClientSiteAuth(siteId);
+  // Mode edit tata letak admin dipindahkan total ke Workspace (Desktop → Tata Letak Desktop).
+  // Halaman publik selalu berjalan dalam mode Visitor murni tanpa tombol Exit Admin.
+  const isAdmin = false;
+  const csrfToken: string | null = null;
+  const isAuthLoading = false;
+  const originalLogout = useCallback(async () => {}, []);
   const isWhatsAppEnabled = aboutData?.dockConfig?.whatsapp?.isHidden !== true;
   const { dynamicContacts, testimonialContacts } = useChatContacts(testimonialsData);
 
   const commercialProjects = useMemo(() => {
-    const visibleIds = aboutData?.desktopPreferences?.visibleProjectIds;
+    const prefs = aboutData?.desktopPreferences;
+    const visibleIds = prefs?.visibleProjectIds;
     if (visibleIds && visibleIds.length > 0) {
       const filtered = projects.filter((p) => visibleIds.includes(p.id));
       if (filtered.length > 0) return filtered;
+    }
+    // Jika admin secara eksplisit menyimpan Tata Letak Desktop dengan 0 ikon proyek
+    // (terdeteksi dari posisi shortcut-home yang tersimpan), hormati pilihan kosong.
+    if (Array.isArray(visibleIds) && visibleIds.length === 0 && prefs?.iconPositions?.['shortcut-home']) {
+      return [];
     }
     return projects;
   }, [projects, aboutData]);

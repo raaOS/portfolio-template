@@ -1,7 +1,14 @@
 'use client';
 
-import { useRef, useCallback } from 'react';
+import { useRef, useCallback, useEffect } from 'react';
 import type { FFmpeg } from '@ffmpeg/ffmpeg';
+import {
+  type ActiveCompressionPresetId,
+  type CompressionContext,
+  type VideoCompressionSpec,
+  type VideoEncodingSpeed,
+  getVideoSpecForPreset,
+} from '@/lib/media/compressionPresets';
 
 interface TrimOptions {
   start: number;
@@ -57,49 +64,103 @@ export type VideoCompressionProfile = 'standard' | 'high' | 'ultra';
 
 interface CompressVideoOptions {
   trimOptions?: TrimOptions;
+  /** Profil legacy (`standard` | `high` | `ultra`). */
   profile?: VideoCompressionProfile;
+  /** Preset kompresi baru (`low` | `medium` | `high`). */
+  compressionPreset?: ActiveCompressionPresetId;
+  /** Konteks preset (`default` | `wallpaper`). */
+  context?: CompressionContext;
+  /** Override eksplisit untuk `-preset` x264 (`veryfast` | `fast` | `medium`). */
+  speedPreset?: VideoEncodingSpeed;
+  /**
+   * Jika `true` (default saat tidak trim) dan hasil encode justru lebih besar dari file
+   * MP4/WebM asli, kembalikan file asli agar tidak memboroskan kuota R2.
+   */
+  keepOriginalIfLarger?: boolean;
 }
 
-interface ProfileSpec {
-  targetHeight: number;
-  crf: string;
-  /** Bitrate cap in Mbps (anti-VBR-spike). */
-  maxrate: string;
-  /** Buffer size — convention is 2× maxrate for x264. */
-  bufsize: string;
-}
-
-const PROFILE_PRESETS: Record<VideoCompressionProfile, ProfileSpec> = {
+const PROFILE_PRESETS: Record<VideoCompressionProfile, VideoCompressionSpec> = {
   // Standard tetap pakai film tune-equivalent default (no tune flag) di
   // bawah supaya project thumbnail tidak terdampak quality bump.
-  standard: { targetHeight: 720, crf: '24', maxrate: '3M', bufsize: '6M' },
-  high: { targetHeight: 1440, crf: '18', maxrate: '8M', bufsize: '16M' },
-  ultra: { targetHeight: 2160, crf: '20', maxrate: '18M', bufsize: '36M' },
+  standard: { targetHeight: 720, crf: '24', maxrate: '3M', bufsize: '6M', ffmpegPreset: 'fast' },
+  high: { targetHeight: 1440, crf: '18', maxrate: '8M', bufsize: '16M', ffmpegPreset: 'fast' },
+  ultra: { targetHeight: 2160, crf: '20', maxrate: '18M', bufsize: '36M', ffmpegPreset: 'medium' },
 };
+
+function resolveVideoSpec(options: CompressVideoOptions): VideoCompressionSpec {
+  const base = options.compressionPreset
+    ? getVideoSpecForPreset(options.compressionPreset, options.context ?? 'default')
+    : PROFILE_PRESETS[options.profile ?? 'standard'];
+
+  if (options.speedPreset) {
+    return { ...base, ffmpegPreset: options.speedPreset };
+  }
+  return base;
+}
 
 export function useFFmpeg(onStatusUpdate: (status: string) => void) {
   const ffmpegRef = useRef<FFmpeg | null>(null);
+  const loadingPromiseRef = useRef<Promise<FFmpeg> | null>(null);
+  const blobUrlsRef = useRef<string[]>([]);
+
+  // Bersihkan Web Worker WASM dan BlobURL 32 MB saat komponen unmount.
+  useEffect(() => {
+    return () => {
+      if (ffmpegRef.current) {
+        try {
+          ffmpegRef.current.terminate();
+        } catch {
+          // Abaikan bila worker sudah berhenti.
+        }
+        ffmpegRef.current = null;
+      }
+      for (const url of blobUrlsRef.current) {
+        URL.revokeObjectURL(url);
+      }
+      blobUrlsRef.current = [];
+      loadingPromiseRef.current = null;
+    };
+  }, []);
 
   const loadFFmpeg = useCallback(async (): Promise<FFmpeg> => {
     if (ffmpegRef.current) return ffmpegRef.current;
-    onStatusUpdate('Loading Compression Core...');
+    if (loadingPromiseRef.current) return loadingPromiseRef.current;
 
-    const { FFmpeg } = await import('@ffmpeg/ffmpeg');
-    const { toBlobURL } = await import('@ffmpeg/util');
+    const loadTask = (async () => {
+      onStatusUpdate('Loading Compression Core...');
 
-    const ffmpeg = new FFmpeg();
+      const { FFmpeg } = await import('@ffmpeg/ffmpeg');
+      const { toBlobURL } = await import('@ffmpeg/util');
+
+      const ffmpeg = new FFmpeg();
+      let coreURL = '';
+      let wasmURL = '';
+      try {
+        const configuredBaseURL = process.env.NEXT_PUBLIC_FFMPEG_BASE_URL?.replace(/\/+$/, '');
+        const baseURL = configuredBaseURL || window.location.origin + '/ffmpeg';
+        coreURL = await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript');
+        wasmURL = await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm');
+        blobUrlsRef.current.push(coreURL, wasmURL);
+        await ffmpeg.load({ coreURL, wasmURL });
+      } catch {
+        if (coreURL) URL.revokeObjectURL(coreURL);
+        if (wasmURL) URL.revokeObjectURL(wasmURL);
+        blobUrlsRef.current = blobUrlsRef.current.filter((u) => u !== coreURL && u !== wasmURL);
+        throw new Error('Compression engine failed to load.');
+      }
+      ffmpegRef.current = ffmpeg;
+      return ffmpeg;
+    })();
+
+    loadingPromiseRef.current = loadTask;
     try {
-      const configuredBaseURL = process.env.NEXT_PUBLIC_FFMPEG_BASE_URL?.replace(/\/+$/, '');
-      const baseURL = configuredBaseURL || window.location.origin + '/ffmpeg';
-      await ffmpeg.load({
-        coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript'),
-        wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm'),
-      });
-    } catch {
-      throw new Error('Compression engine failed to load.');
+      return await loadTask;
+    } finally {
+      // Reset agar kegagalan load tidak pernah ter-cache permanen.
+      if (loadingPromiseRef.current === loadTask) {
+        loadingPromiseRef.current = null;
+      }
     }
-    ffmpegRef.current = ffmpeg;
-    return ffmpeg;
   }, [onStatusUpdate]);
 
   const compressVideo = useCallback(
@@ -119,7 +180,7 @@ export function useFFmpeg(onStatusUpdate: (status: string) => void) {
         return options as CompressVideoOptions;
       })();
       const trimOptions = normalized.trimOptions;
-      const profile = PROFILE_PRESETS[normalized.profile ?? 'standard'];
+      const profile = resolveVideoSpec(normalized);
 
       onStatusUpdate('Initializing Compressor...');
       const ffmpeg = await loadFFmpeg();
@@ -129,21 +190,19 @@ export function useFFmpeg(onStatusUpdate: (status: string) => void) {
       const outputName = 'output.mp4';
       const startTime = Date.now();
 
-      const { fetchFile } = await import('@ffmpeg/util');
-      await ffmpeg.writeFile(inputName, await fetchFile(file));
-
-      ffmpeg.on('progress', ({ progress }: { progress: number }) => {
-        const percent = Math.round(progress * 100);
+      const handleProgress = ({ progress }: { progress: number }) => {
+        const clamped = Math.min(1, Math.max(0, Number.isFinite(progress) ? progress : 0));
+        const percent = Math.round(clamped * 100);
         onProgress(percent);
-        if (progress > 0) {
+        if (clamped > 0) {
           const elapsed = (Date.now() - startTime) / 1000;
-          const estimatedTotal = elapsed / progress;
-          const remaining = Math.round(estimatedTotal - elapsed);
+          const estimatedTotal = elapsed / clamped;
+          const remaining = Math.max(0, Math.round(estimatedTotal - elapsed));
           onStatusUpdate(`Compressing Video (${percent}%) - ~${remaining}s remaining...`);
         } else {
           onStatusUpdate(`Compressing Video (${percent}%)...`);
         }
-      });
+      };
 
       const ffmpegArgs: string[] = [];
 
@@ -166,10 +225,6 @@ export function useFFmpeg(onStatusUpdate: (status: string) => void) {
       }
 
       // Match the short edge to the target; never upscale (`min(...,ih)`).
-      // CATATAN: kita tidak set `fps=30` — biarkan native source fps.
-      // Source 60 fps (umum di motion graphics / live wallpaper) yang
-      // di-paksa 30 fps kelihatan judder. Standard profile (project
-      // thumbnail) juga aman karena encoder x264 efisien di any fps.
       const target = profile.targetHeight;
       filters.push(
         `scale='if(gt(iw,ih),-2,min(${target},iw))':'if(gt(iw,ih),min(${target},ih),-2)'`
@@ -178,65 +233,48 @@ export function useFFmpeg(onStatusUpdate: (status: string) => void) {
 
       ffmpegArgs.push('-c:v', 'libx264');
       ffmpegArgs.push('-crf', profile.crf);
-      // Preset `fast` di sisi klien (WASM).
-      // Trade-off vs `medium`:
-      //   - WASM ffmpeg single thread, jadi preset apapun cost-nya
-      //     wall-clock-nya proporsional terhadap "complexity" preset.
-      //     Pengamatan informal di developer machine: `medium` butuh
-      //     sekitar 2-3× wall-clock dari `fast` untuk source 4K 30
-      //     detik. Belum di-A/B test rigorous, jadi rasionya bisa
-      //     beda di hardware lain.
-      //   - x264 docs menjelaskan `fast` mengurangi motion estimation
-      //     teliti dibanding `medium`. Quality drop di scene complex
-      //     "biasanya" ada tapi besarnya tergantung content; saya
-      //     belum mengukur untuk video portfolio sendiri.
-      //   - Knob lain (CRF agresif, maxrate cap, GOP eksplisit, no
-      //     `-tune film`, no `fps=30` drop, cap `-r 60`) lebih
-      //     dominan untuk profile motion graphics ambient yang
-      //     dipakai sebagai wallpaper.
-      // Server-side ffmpeg native pakai `medium` karena native
-      // multi-thread tidak terkena penalty WASM yang sama.
-      ffmpegArgs.push('-preset', 'fast');
-      // Bitrate cap eksplisit. Tanpa ini, x264 bisa pop bitrate ke
-      // 30+ Mbps dadakan saat scene complex, browser drop frame karena
-      // playback buffer kewalahan → terasa stutter.
+      // Variasi preset aman untuk WASM single-thread: veryfast / fast / medium.
+      ffmpegArgs.push('-preset', profile.ffmpegPreset);
       ffmpegArgs.push('-maxrate', profile.maxrate);
       ffmpegArgs.push('-bufsize', profile.bufsize);
-      // GOP (keyframe interval) eksplisit. Default x264 = 250 frame.
-      // Untuk loop wallpaper 5-15 detik, keyframe yang tidak align
-      // dengan akhir loop bikin frame harus didecode dari keyframe
-      // jauh sebelumnya saat re-loop → micro-stutter di seam.
-      // 60 frame ≈ 1 detik di 60fps / 2 detik di 30fps — selalu ada
-      // keyframe dekat akhir clip pendek manapun.
       ffmpegArgs.push('-g', '60');
       ffmpegArgs.push('-keyint_min', '60');
-      // Cap output framerate ke 60 fps. Source ≤ 60 fps tidak terdampak
-      // (lewat 1:1). Source > 60 fps (mis. screen capture iPhone 120
-      // fps, slowmo 240 fps) di-decimate ke 60 fps. Display web
-      // mayoritas 60 Hz refresh, frame di atas itu tidak terlihat
-      // tapi tetap menggerogoti bitrate budget yang sudah di-cap
-      // via maxrate. Cap ini mempertahankan bitrate budget untuk
-      // frame yang akan terlihat.
-      //
-      // Catatan jujur: cap ini belum di-A/B test pada repo ini.
-      // Heuristik dari rule of thumb x264 community + asumsi target
-      // display web. Kalau ada kasus di mana ini terasa kurang halus,
-      // perlu eksperimen ulang per profile.
       ffmpegArgs.push('-r', '60');
       ffmpegArgs.push('-pix_fmt', 'yuv420p');
       ffmpegArgs.push('-an');
-      // `+faststart` pindah moov atom ke awal file → browser bisa
-      // start playback setelah ~100 KB download, tidak harus wait
-      // seluruh file. Critical untuk cold-cache visitor.
       ffmpegArgs.push('-movflags', '+faststart');
       ffmpegArgs.push(outputName);
 
-      await ffmpeg.exec(ffmpegArgs);
+      ffmpeg.on('progress', handleProgress);
+      try {
+        const { fetchFile } = await import('@ffmpeg/util');
+        await ffmpeg.writeFile(inputName, await fetchFile(file));
 
-      const data = await ffmpeg.readFile(outputName);
-      const blob = new Blob([data as BlobPart], { type: 'video/mp4' });
-      const outputFileName = file.name.replace(/\.[^.]+$/, '') + '.mp4';
-      return new File([blob], outputFileName, { type: 'video/mp4' });
+        const exitCode = await ffmpeg.exec(ffmpegArgs);
+        if (typeof exitCode === 'number' && exitCode !== 0) {
+          throw new Error(`FFmpeg gagal memproses video (kode ${exitCode}).`);
+        }
+
+        const data = await ffmpeg.readFile(outputName);
+        const blob = new Blob([data as BlobPart], { type: 'video/mp4' });
+        const rawBase = file.name.replace(/\.[^.]+$/, '').trim();
+        const outputFileName = `${rawBase || 'video'}.mp4`;
+        const outputFile = new File([blob], outputFileName, { type: 'video/mp4' });
+
+        // Jangan biarkan re-encode memperbesar file MP4/WebM yang sudah ringkas
+        // (kecuali sedang trim/crop atau pemanggil meminta paksa re-encode).
+        const keepOriginalIfLarger = normalized.keepOriginalIfLarger ?? !trimOptions;
+        const isAlreadyWebPlayable = file.type === 'video/mp4' || file.type === 'video/webm';
+        if (keepOriginalIfLarger && isAlreadyWebPlayable && outputFile.size >= file.size) {
+          return file;
+        }
+
+        return outputFile;
+      } finally {
+        ffmpeg.off('progress', handleProgress);
+        await ffmpeg.deleteFile(inputName).catch(() => undefined);
+        await ffmpeg.deleteFile(outputName).catch(() => undefined);
+      }
     },
     [loadFFmpeg, onStatusUpdate]
   );

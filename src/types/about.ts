@@ -94,9 +94,27 @@ export interface WorkflowStep {
 }
 
 export interface DesignPhilosophy {
+  enabled?: boolean;
   heading: string;
   subheading: string;
   workflowSteps: WorkflowStep[];
+}
+
+export interface PhotoGalleryItem {
+  id: string;
+  url: string;
+  caption?: string;
+  location?: string;
+  order?: number;
+  isActive?: boolean;
+  createdAt?: string;
+}
+
+export interface AboutPhotoGallery {
+  enabled?: boolean;
+  heading?: string;
+  subheading?: string;
+  photos: PhotoGalleryItem[];
 }
 
 // OS Configuration Types
@@ -112,6 +130,8 @@ export interface Wallpaper {
    */
   posterUrl?: string;
   startTime?: number; // Optional custom start time in seconds
+  /** Tingkat blur spesifik wallpaper ini (0–20px). Fallback ke WallpaperConfig.blur bila kosong. */
+  blur?: number;
 }
 
 export interface WallpaperConfig {
@@ -193,7 +213,7 @@ export interface WindowPreferences {
 
 export type LoaderStyle = 'deck-reveal' | 'hello';
 
-export interface LoaderConfig {
+export interface LoaderTemplateConfig {
   enabled: boolean;
   /** Gaya loader — enum supaya nanti bisa tambah gaya lain tanpa breaking change. */
   style: LoaderStyle;
@@ -206,8 +226,18 @@ export interface LoaderConfig {
   durationMs?: number;
   /** Warna placeholder layer (hex) (hanya gaya `deck-reveal`). */
   accentColor?: string;
+  /** Warna latar layar loader (hex) (hanya gaya `deck-reveal`). */
+  backgroundColor?: string;
   /** Tampilkan counter [0]→[100] (hanya gaya `deck-reveal`). */
   showCounter?: boolean;
+}
+
+export interface LoaderConfig extends LoaderTemplateConfig {
+  /**
+   * Override konfigurasi loader per template (dipakai di mode Owner & klien
+   * multi-template agar setiap demo/template bisa memilih loader berbeda).
+   */
+  perTemplate?: Partial<Record<string, LoaderTemplateConfig>>;
 }
 
 export interface AboutData {
@@ -215,6 +245,7 @@ export interface AboutData {
   professional: AboutProfessional;
   softSkills: AboutSoftSkills;
   designPhilosophy?: DesignPhilosophy;
+  photoGallery?: AboutPhotoGallery;
 
   // OS & Template Configuration
   desktopPreferences?: DesktopPreferences;
@@ -253,6 +284,7 @@ export interface UpdateAboutData {
   professional?: Partial<AboutProfessional>;
   softSkills?: Partial<AboutSoftSkills>;
   designPhilosophy?: Partial<DesignPhilosophy>;
+  photoGallery?: AboutPhotoGallery;
 
   // OS & Template Configuration
   desktopPreferences?: Partial<DesktopPreferences>;

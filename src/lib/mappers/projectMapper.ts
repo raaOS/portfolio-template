@@ -1,4 +1,5 @@
 import { Project } from '@/types/projects';
+import { normalizeVisibleTemplates } from '@/lib/templates/projectVisibility';
 
 type ProjectMetadata = Partial<Project> & Record<string, unknown>;
 
@@ -81,6 +82,11 @@ export function mapSqlToProject(
     galleryGroups: metadata.galleryGroups,
   };
 
+  const visibleTemplates = normalizeVisibleTemplates(metadata.visibleTemplates);
+  if (visibleTemplates) {
+    project.visibleTemplates = visibleTemplates;
+  }
+
   // Map narrative from DB narrativeRow (with fallback to metadata narrative)
   if (narrativeRow) {
     project.narrative = {
@@ -98,21 +104,36 @@ export function mapSqlToProject(
   // Map gallery media
   if (mediaRows && mediaRows.length > 0) {
     const sortedMedia = [...mediaRows].sort((a, b) => a.sort_order - b.sort_order);
-    project.galleryItems = sortedMedia.map((m) => ({
-      kind: m.public_url.match(/\.(mp4|webm|mov)$/i) ? 'video' : 'image',
-      src: m.public_url,
-      alt: m.alt_text || projectRow.title,
-    }));
-    
-    // Set cover if cover_media_id matches
-    if (projectRow.cover_media_id) {
-      const coverMedia = sortedMedia.find(m => m.id === projectRow.cover_media_id);
-      if (coverMedia) {
-        project.cover = coverMedia.public_url;
+    // Pertahankan metadata galeri penuh (isActive, poster, width, height) dari metadata.galleryItems
+    const metadataBySrc = new Map(
+      (Array.isArray(metadata.galleryItems) ? metadata.galleryItems : []).map((item) => [
+        item.src,
+        item,
+      ])
+    );
+    project.galleryItems = sortedMedia.map((m) => {
+      const meta = metadataBySrc.get(m.public_url);
+      return {
+        kind: meta?.kind ?? (m.public_url.match(/\.(mp4|webm|mov)$/i) ? 'video' : 'image'),
+        src: m.public_url,
+        alt: meta?.alt ?? (m.alt_text || projectRow.title),
+        ...(meta?.width !== undefined ? { width: meta.width } : {}),
+        ...(meta?.height !== undefined ? { height: meta.height } : {}),
+        ...(meta?.isActive !== undefined ? { isActive: meta.isActive } : {}),
+        ...(meta?.poster ? { poster: meta.poster } : {}),
+      };
+    });
+
+    // Prioritaskan metadata.cover eksplisit; cover_media_id hanya dipakai bila metadata.cover kosong.
+    if (!metadata.cover) {
+      if (projectRow.cover_media_id) {
+        const coverMedia = sortedMedia.find((m) => m.id === projectRow.cover_media_id);
+        if (coverMedia) {
+          project.cover = coverMedia.public_url;
+        }
+      } else if (sortedMedia.length > 0) {
+        project.cover = sortedMedia[0].public_url;
       }
-    } else if (!metadata.cover && sortedMedia.length > 0) {
-      // Fallback: pakai item gallery pertama HANYA jika metadata.cover kosong.
-      project.cover = sortedMedia[0].public_url;
     }
   } else if (metadata.galleryItems) {
     project.galleryItems = metadata.galleryItems;

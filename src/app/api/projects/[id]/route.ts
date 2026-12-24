@@ -16,6 +16,8 @@ import { isOwnerMode } from '@/lib/ownerMode';
 import { SITE_ID } from '@/crud/shared/config';
 import { revalidateSiteProjectPaths } from '@/lib/admin/siteRequestContext';
 import { buildCommentPath } from '@/lib/projectEngagement';
+import { queryD1 } from '@/lib/cloudflareD1';
+import { isProjectVisibleInTemplate } from '@/lib/templates/projectVisibility';
 
 const submittedCommentsSchema = commentSchema.array().max(1000, 'Too many comments');
 
@@ -63,9 +65,25 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
       return NextResponse.json({ error: 'Project not found' }, { status: 404 });
     }
 
-    // SECURITY FIX: Unauthenticated callers cannot view draft projects.
-    if (project.status !== 'published') {
-      if (!(await validateAdminRequest(request, { checkCsrf: false }))) {
+    const isAdmin = await validateAdminRequest(request, { checkCsrf: false });
+
+    // SECURITY FIX: Unauthenticated callers cannot view draft projects or
+    // projects excluded from the site's currently active template.
+    if (!isAdmin) {
+      if (project.status !== 'published') {
+        return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+      }
+      let activeTemplateKey = 'os-desktop';
+      try {
+        const rows = await queryD1<{ active_template_key: string | null }>(
+          'SELECT active_template_key FROM sites WHERE id = ? LIMIT 1',
+          [siteId]
+        );
+        activeTemplateKey = rows[0]?.active_template_key || 'os-desktop';
+      } catch (err) {
+        console.warn('[API/Projects/[id] GET] Gagal membaca active_template_key:', err);
+      }
+      if (!isProjectVisibleInTemplate(project, activeTemplateKey)) {
         return NextResponse.json({ error: 'Project not found' }, { status: 404 });
       }
     }

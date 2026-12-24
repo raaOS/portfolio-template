@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useProjectForm, type ProjectFormData } from '@/hooks/useProjectForm';
+import { useProjectForm } from '@/hooks/useProjectForm';
 import type { CreateProjectData, Project, UpdateProjectData } from '@/types/projects';
 import type { Label } from '@/types/labels';
 import type { Comment } from '@/lib/magic';
 import { useStorageUpload } from '@/app/workspace/components/file-upload/hooks/useStorageUpload';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
+import { getWritableCsrfToken } from '@/lib/security/client-csrf';
 import { useToast } from '@/contexts/ToastContext';
 import { useConfirm } from '@/components/admin/ConfirmDialog';
+import { useWorkspaceNavigationGuard } from '@/components/admin/WorkspaceNavigationGuard';
 import { extractStoragePath } from '@/lib/media';
 import ProjectEditorPanel from './components/ProjectEditorPanel';
 import ProjectMediaStage from './components/ProjectMediaStage';
@@ -14,13 +16,8 @@ import ProjectStepActions from './components/ProjectStepActions';
 import ProjectWindowModal from './components/ProjectWindowModal';
 import { useProjectPurge } from './hooks/useProjectPurge';
 import { useProjectWizard } from './hooks/useProjectWizard';
-import type { AIResponse } from './ProjectAIHelper';
-import {
-  countFilledProjectContentFields,
-  createPreviewSlug,
-  type AIUpdatableField,
-} from './projectFormUtils';
-import type { ProjectCreationMode, ProjectFormTabId } from './types';
+import { createPreviewSlug } from './projectFormUtils';
+import type { ProjectFormTabId } from './types';
 
 interface ProjectFormProps {
   project?: Project;
@@ -42,6 +39,7 @@ export default function ProjectForm({
   const {
     formData,
     errors,
+    isDirty,
     isDetectingDimensions,
     updateField,
     addGalleryItem,
@@ -54,7 +52,6 @@ export default function ProjectForm({
     toggleGalleryItemInGroup,
     updateGroupName,
     getSubmitData,
-    setFieldError,
   } = useProjectForm(project);
 
   const { csrfToken } = useAdminAuth();
@@ -63,34 +60,30 @@ export default function ProjectForm({
   const { confirm } = useConfirm();
 
   const [activeTab, setActiveTab] = useState<ProjectFormTabId>('ringkasan');
-  const [showViralStats, setShowViralStats] = useState(
-    (formData.likes ?? 0) > 0 || (formData.shares ?? 0) > 0 || !!project?.id
-  );
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
   const [comments, setComments] = useState<Comment[]>([]);
-  const [isProjectLiked, setIsProjectLiked] = useState(false);
-  const [creationMode, setCreationMode] = useState<ProjectCreationMode>(
-    project?.id ? 'manual' : 'undecided'
-  );
-  const [hasGeneratedContent, setHasGeneratedContent] = useState(project?.id ? true : false);
-  const [isAIHelperExpanded, setIsAIHelperExpanded] = useState(true);
   const [pendingCoverFile, setPendingCoverFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [isGalleryUploading, setIsGalleryUploading] = useState(false);
+  const [isBeforeUploading, setIsBeforeUploading] = useState(false);
   const [isSavedSuccessfully, setIsSavedSuccessfully] = useState(false);
   const [submitUploadProgress, setSubmitUploadProgress] = useState<number | null>(null);
+  const submittingRef = useRef(false);
 
   const { mediaFormat, setMediaFormat } = useProjectWizard(project);
-  const { trackNewUpload, executeCleanup, handleCancelCleanup, purgeUrl } = useProjectPurge(
-    project,
-    csrfToken
-  );
+  const {
+    trackNewUpload,
+    isSessionUpload,
+    executeCleanup,
+    handleCancelCleanup,
+    purgeUrl,
+    hasSessionUploads,
+  } = useProjectPurge(project, csrfToken);
+
+  const isAnyUploading = isUploading || isGalleryUploading || isBeforeUploading;
 
   const coverBlobUrlRef = useRef<string | null>(null);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
-  const originalCommentsRef = useRef<Comment[] | null>(null);
-  const originalMetricsRef = useRef<{ likes: number; shares: number } | null>(null);
-  const hasGeneratedViralRef = useRef<boolean>(false);
-  const generatedCommentsRef = useRef<Comment[] | null>(null);
 
   const revokeCoverBlobUrl = useCallback((url = coverBlobUrlRef.current) => {
     if (url?.startsWith('blob:')) {
@@ -114,15 +107,6 @@ export default function ProjectForm({
   }, [formData.description]);
 
   useEffect(() => {
-    if (project && originalMetricsRef.current === null) {
-      originalMetricsRef.current = {
-        likes: project.likes || 0,
-        shares: project.shares || 0,
-      };
-    }
-  }, [project]);
-
-  useEffect(() => {
     const slug = project?.slug;
     if (!slug) return;
 
@@ -134,9 +118,6 @@ export default function ProjectForm({
         const loadedComments = data?.data?.comments ?? data?.comments;
         if (Array.isArray(loadedComments)) {
           setComments(loadedComments);
-          if (originalCommentsRef.current === null) {
-            originalCommentsRef.current = loadedComments;
-          }
         }
       })
       .catch((err: unknown) => {
@@ -147,29 +128,41 @@ export default function ProjectForm({
     return () => controller.abort();
   }, [project?.slug]);
 
-  const metrics = useMemo(() => {
-    return {
-      likes: Number(formData.likes) || 0,
-      shares: Number(formData.shares) || 0,
-    };
-  }, [formData.likes, formData.shares]);
-
   const totalCommentCount = useMemo(
     () => comments.reduce((acc, comment) => acc + 1 + (comment.replies?.length || 0), 0),
     [comments]
   );
-  const filledContentFieldCount = countFilledProjectContentFields(formData);
   const activeProjectSlug = formData.slug || project?.slug || createPreviewSlug(formData.title);
+  const hasUnsavedChanges = isDirty || pendingCoverFile !== null || hasSessionUploads;
+
+  useEffect(() => {
+    if ((!hasUnsavedChanges && !isAnyUploading) || isSavedSuccessfully) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [hasUnsavedChanges, isAnyUploading, isSavedSuccessfully]);
+
+  useWorkspaceNavigationGuard(
+    `project-form-${project?.id || 'new'}`,
+    (hasUnsavedChanges || isAnyUploading) && !isSavedSuccessfully
+      ? () =>
+          isAnyUploading
+            ? 'Unggahan media Showcase masih berjalan. Jika berpindah sekarang, berkas bisa tidak tersimpan.'
+            : 'Ada perubahan Showcase yang belum disimpan dan akan hilang jika kamu berpindah menu.'
+      : null
+  );
 
   const deleteMedia = useCallback(
     async (path: string) => {
       try {
+        const token = getWritableCsrfToken(csrfToken);
         const res = await fetch(`/api/admin/upload?path=${encodeURIComponent(path)}`, {
           method: 'DELETE',
           credentials: 'include',
-          headers: {
-            'x-csrf-token': csrfToken || '',
-          },
+          headers: token ? { 'x-csrf-token': token } : undefined,
         });
         return res.ok;
       } catch (e) {
@@ -189,31 +182,30 @@ export default function ProjectForm({
     if (!url) return;
 
     const isBlob = url.startsWith('blob:');
+    const uploadedThisSession = isSessionUpload(url);
 
     if (!isBlob) {
       const storagePath = extractStoragePath(url);
-      if (storagePath) {
+      if (storagePath && uploadedThisSession) {
         const confirmDelete = await confirm({
-          title: 'Hapus file ini?',
-          message: 'File akan dihapus permanen dari Storage. Aksi ini tidak bisa di-undo.',
+          title: 'Hapus berkas media baru ini?',
+          message: 'Berkas yang baru diunggah ini akan dihapus dari penyimpanan.',
           confirmText: 'Hapus',
           cancelText: 'Batal',
           tone: 'danger',
         });
-        if (confirmDelete) {
-          const success = await deleteMedia(storagePath);
-          if (!success) {
-            showError('Gagal menghapus file dari Storage. Silakan coba lagi.');
-            return;
-          }
-        } else {
+        if (!confirmDelete) return;
+        const success = await deleteMedia(storagePath);
+        if (!success) {
+          showError('Gagal menghapus berkas dari penyimpanan. Silakan coba lagi.');
           return;
         }
       } else {
         const ok = await confirm({
-          title: 'Hapus link media ini?',
-          message: 'Hanya menghapus referensi media dari form, tanpa menyentuh Storage.',
-          confirmText: 'Hapus link',
+          title: 'Lepas media ini dari showcase?',
+          message:
+            'Perubahan baru berlaku setelah kamu klik Simpan. Jika Batal, media tetap aman di situs publik.',
+          confirmText: 'Lepas Media',
           cancelText: 'Batal',
         });
         if (!ok) return;
@@ -251,67 +243,48 @@ export default function ProjectForm({
     updateField('cover', nextUrl);
   };
 
-  const handleContentGenerated = useCallback(
-    (data: AIResponse, options?: { revealEditor?: boolean }) => {
-      const updates: Array<[AIUpdatableField, ProjectFormData[AIUpdatableField]]> = [
-        ['title', data.title],
-        ['description', data.description],
-        ['client', data.client],
-        ['role', data.role],
-        ['team', data.team],
-        ['timeline', data.timeline],
-        ['software', data.software || []],
-        ['narrative', data.narrative as ProjectFormData['narrative']],
-        ['tags', data.tags?.join(', ') || ''],
-      ];
+  const handleSubmit = async (
+    eventOrStatus?: React.FormEvent | 'published' | 'draft'
+  ) => {
+    let overrideStatus: 'published' | 'draft' | undefined;
+    if (eventOrStatus === 'published' || eventOrStatus === 'draft') {
+      overrideStatus = eventOrStatus;
+    } else if (eventOrStatus) {
+      eventOrStatus.preventDefault();
+    }
 
-      updates.forEach(([field, value]) => {
-        if (value !== undefined) updateField(field, value);
-      });
-
-      if (options?.revealEditor) {
-        setHasGeneratedContent(true);
-        setIsAIHelperExpanded(false);
+    if (submittingRef.current || isAnyUploading) {
+      if (isGalleryUploading || isBeforeUploading) {
+        showError('Tunggu unggahan media selesai sebelum menyimpan showcase.');
       }
-    },
-    [updateField]
-  );
+      return;
+    }
 
-  const handleViralGenerated = useCallback(
-    (
-      likes: number,
-      shares: number,
-      commentsCount: number,
-      generatedComments?: Comment[],
-      options?: { revealEditor?: boolean }
-    ) => {
-      updateField('likes', likes);
-      updateField('shares', shares);
-      updateField('initialCommentCount', project?.id ? 0 : commentsCount);
-      updateField('allowComments', true);
-      setShowViralStats(true);
-
-      if (generatedComments) {
-        setComments(generatedComments);
-        generatedCommentsRef.current = generatedComments;
-        updateField('comments', generatedComments);
+    const submitData = getSubmitData(overrideStatus);
+    if (!submitData) {
+      const hasBasicFieldError =
+        !formData.title.trim() ||
+        formData.title.trim().length < 2 ||
+        !formData.client.trim() ||
+        !formData.description.trim() ||
+        formData.description.trim().length < 5;
+      const hasEmptyGroup = formData.galleryGroups.some((g) => !g.name.trim());
+      if (!hasBasicFieldError && hasEmptyGroup) {
+        setActiveTab('galeri');
+      } else if (activeTab !== 'ringkasan') {
+        setActiveTab('ringkasan');
       }
+      showError(
+        !hasBasicFieldError && hasEmptyGroup
+          ? 'Nama grup galeri tidak boleh kosong.'
+          : 'Lengkapi kolom wajib yang ditandai merah terlebih dahulu.'
+      );
+      return;
+    }
 
-      hasGeneratedViralRef.current = true;
-
-      if (options?.revealEditor) {
-        setHasGeneratedContent(true);
-        setIsAIHelperExpanded(false);
-      }
-    },
-    [project?.id, updateField]
-  );
-
-  const handleSubmit = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    const submitData = getSubmitData();
-    if (!submitData) return;
-
+    submittingRef.current = true;
+    let uploadedCoverUrl: string | null = null;
+    let dbSaved = false;
     try {
       setIsUploading(true);
 
@@ -324,63 +297,87 @@ export default function ProjectForm({
         } = await upload(pendingCoverFile, {
           onUploadProgress: setSubmitUploadProgress,
         });
-        if (!success) throw new Error(uploadError || 'Upload failed');
+        if (!success || !url) {
+          throw new Error(uploadError || 'Unggah cover gagal.');
+        }
+        uploadedCoverUrl = url;
         setSubmitUploadProgress(100);
         submitData.cover = url;
       }
 
-      if (hasGeneratedViralRef.current) {
-        submitData.comments = generatedCommentsRef.current ?? comments;
-      }
-
       await onSubmit(submitData);
+      dbSaved = true;
 
-      hasGeneratedViralRef.current = false;
       setIsSavedSuccessfully(true);
-
-      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await new Promise((resolve) => setTimeout(resolve, 450));
 
       await executeCleanup(submitData);
       setPendingCoverFile(null);
 
       onCancel();
     } catch (error) {
-      const failedCoverUrl = submitData.cover;
-      if (pendingCoverFile && failedCoverUrl && failedCoverUrl !== project?.cover) {
-        await purgeUrl(failedCoverUrl);
+      if (!dbSaved && uploadedCoverUrl && uploadedCoverUrl !== project?.cover) {
+        await purgeUrl(uploadedCoverUrl);
       }
       console.error('Submit failed', error);
-      showError('Gagal menyimpan project. Silakan coba lagi.');
+      if (!uploadedCoverUrl && pendingCoverFile) {
+        const msg = error instanceof Error ? error.message : 'Unggah cover gagal. Silakan coba lagi.';
+        showError(msg);
+      }
     } finally {
+      submittingRef.current = false;
       setIsUploading(false);
       setSubmitUploadProgress(null);
     }
   };
 
   const handleFormCancel = async () => {
-    const canCancel = await handleCancelCleanup();
-    if (canCancel) {
-      onCancel();
+    if (isAnyUploading) return;
+
+    if (hasSessionUploads) {
+      const canCancel = await handleCancelCleanup();
+      if (canCancel) onCancel();
+      return;
     }
+
+    if (hasUnsavedChanges && !isSavedSuccessfully) {
+      const discard = await confirm({
+        title: 'Buang perubahan belum disimpan?',
+        message: 'Perubahan yang sudah kamu tulis pada showcase ini belum disimpan.',
+        confirmText: 'Buang Perubahan',
+        cancelText: 'Lanjut Edit',
+        tone: 'warning',
+      });
+      if (!discard) return;
+    }
+
+    onCancel();
   };
 
   return (
     <ProjectWindowModal
       onClose={handleFormCancel}
       title={title}
+      status={formData.status}
+      onStatusChange={(nextStatus) => updateField('status', nextStatus)}
       actions={
         <ProjectStepActions
-          isUploading={isUploading}
+          isUploading={isAnyUploading}
           isSuccess={isSavedSuccessfully}
+          hasUnsavedChanges={hasUnsavedChanges}
           project={project}
+          status={formData.status}
           uploadProgress={submitUploadProgress}
           onCancel={handleFormCancel}
-          onSubmit={() => handleSubmit()}
+          onSubmit={(overrideStatus) => void handleSubmit(overrideStatus)}
         />
       }
     >
-      <form onSubmit={handleSubmit} className="project-form-container flex min-h-0 flex-col">
-        <div className="grid min-h-[550px] grid-cols-1 gap-8 lg:grid-cols-12">
+      <form
+        onSubmit={(event) => void handleSubmit(event)}
+        className="project-form-container flex min-h-0 flex-col"
+      >
+        <div className="grid min-h-[520px] grid-cols-1 gap-6 lg:grid-cols-12">
           <ProjectMediaStage
             formData={formData}
             errors={errors}
@@ -392,44 +389,27 @@ export default function ProjectForm({
             comments={comments}
             setComments={setComments}
             totalCommentCount={totalCommentCount}
-            isProjectLiked={isProjectLiked}
-            setIsProjectLiked={setIsProjectLiked}
             activeProjectSlug={activeProjectSlug}
+            isExistingProject={Boolean(project?.id)}
             pendingCoverFile={pendingCoverFile}
-            metrics={metrics}
             updateField={updateField}
             onDeleteMedia={handleDeleteMedia}
             onCoverFileSelect={handleCoverFileSelect}
             onCoverDeferredUpload={handleCoverDeferredUpload}
             onCoverUrlChange={handleCoverUrlChange}
             onNewUpload={trackNewUpload}
+            onBeforeUploadingChange={setIsBeforeUploading}
           />
 
           <ProjectEditorPanel
-            project={project}
             allProjects={allProjects}
             labels={labels}
             formData={formData}
             errors={errors}
-            pendingCoverFile={pendingCoverFile}
-            activeProjectSlug={activeProjectSlug}
-            filledContentFieldCount={filledContentFieldCount}
-            totalCommentCount={totalCommentCount}
             activeTab={activeTab}
             setActiveTab={setActiveTab}
-            creationMode={creationMode}
-            setCreationMode={setCreationMode}
-            hasGeneratedContent={hasGeneratedContent}
-            setHasGeneratedContent={setHasGeneratedContent}
-            isAIHelperExpanded={isAIHelperExpanded}
-            setIsAIHelperExpanded={setIsAIHelperExpanded}
-            showViralStats={showViralStats}
-            setShowViralStats={setShowViralStats}
             descriptionRef={descriptionRef}
             updateField={updateField}
-            setFieldError={setFieldError}
-            onContentGenerated={handleContentGenerated}
-            onViralGenerated={handleViralGenerated}
             addGalleryItem={addGalleryItem}
             removeGalleryItem={removeGalleryItem}
             toggleGalleryItem={toggleGalleryItem}
@@ -440,6 +420,7 @@ export default function ProjectForm({
             toggleGalleryItemInGroup={toggleGalleryItemInGroup}
             updateGroupName={updateGroupName}
             onNewUpload={trackNewUpload}
+            onGalleryUploadingChange={setIsGalleryUploading}
           />
         </div>
       </form>

@@ -10,6 +10,7 @@ import { explorerService } from '@/lib/services/explorerService';
 import { extractProjectAssets } from '@/lib/services/project/projectStorage';
 import { getDefaultQuota, getEffectiveSiteQuotaById } from '@/lib/product/siteQuota';
 import { getSiteStorageUsageSafe } from '@/lib/product/siteStorageUsage';
+import { getSiteSetting } from '@/crud/shared/settings/site';
 import {
   buildCategory,
   countByKind,
@@ -194,11 +195,91 @@ async function runStats(): Promise<StorageStatsResponse> {
       });
     }
   }
+
+  const templateMediaRefs: StorageReference[] = [];
+  const isTenantSite = SITE_ID !== 'default-site';
+  if (isTenantSite) {
+    const pushTemplateUrl = (url: unknown) => {
+      if (typeof url === 'string' && url.trim()) {
+        templateMediaRefs.push({ url, storagePath: extractStoragePath(url) });
+      }
+    };
+    pushTemplateUrl(aboutData?.hero?.avatarUrl);
+    pushTemplateUrl(aboutData?.spatialGalleryConfig?.centerModelUrl);
+
+    const [magDraft, magPub, canvasDraft, canvasPub] = await Promise.all([
+      safeCollect(
+        'magazineDraft',
+        warnings,
+        () =>
+          getSiteSetting<{
+            pages?: Array<{
+              background?: { kind?: string; value?: string };
+              blocks?: Array<{ content?: { mediaUrl?: string } }>;
+            }>;
+          }>(SITE_ID, 'leafthrough.layout.draft'),
+        null
+      ),
+      safeCollect(
+        'magazinePublished',
+        warnings,
+        () =>
+          getSiteSetting<{
+            pages?: Array<{
+              background?: { kind?: string; value?: string };
+              blocks?: Array<{ content?: { mediaUrl?: string } }>;
+            }>;
+          }>(SITE_ID, 'leafthrough.layout.published'),
+        null
+      ),
+      safeCollect(
+        'canvasDraft',
+        warnings,
+        () =>
+          getSiteSetting<{ photos?: Array<{ mediaUrl?: string }> }>(
+            SITE_ID,
+            'infinite-canvas.layout.draft'
+          ),
+        null
+      ),
+      safeCollect(
+        'canvasPublished',
+        warnings,
+        () =>
+          getSiteSetting<{ photos?: Array<{ mediaUrl?: string }> }>(
+            SITE_ID,
+            'infinite-canvas.layout.published'
+          ),
+        null
+      ),
+    ]);
+
+    for (const doc of [magDraft, magPub]) {
+      for (const page of doc?.pages || []) {
+        if (page?.background?.kind === 'image') pushTemplateUrl(page.background.value);
+        for (const block of page?.blocks || []) pushTemplateUrl(block?.content?.mediaUrl);
+      }
+    }
+    for (const doc of [canvasDraft, canvasPub]) {
+      for (const photo of doc?.photos || []) pushTemplateUrl(photo?.mediaUrl);
+    }
+  }
+
   const sitePrefix = SITE_ID === 'default-site' ? 'assets' : `sites/${SITE_ID}`;
-  const wallpapersPrefix = `${sitePrefix}/wallpapers/`;
+  const wallpapersPrefix =
+    SITE_ID === 'default-site'
+      ? `${sitePrefix}/wallpapers/`
+      : `${sitePrefix}/templates/os-desktop/wallpapers/`;
+  const legacyWallpapersPrefix = SITE_ID === 'default-site' ? [] : [`${sitePrefix}/wallpapers/`];
   const projectsPrefix = `${sitePrefix}/projects/`;
   const iconsPrefix = `${sitePrefix}/icons-library/`;
   const explorerPrefix = `${sitePrefix}/explorer/`;
+  const templateMediaPrefix = `${sitePrefix}/profile/`;
+  const templateMediaExtraPrefixes = [
+    `${sitePrefix}/templates/infinite-canvas/`,
+    `${sitePrefix}/templates/leafthrough/`,
+    `${sitePrefix}/templates/spatial-gallery/`,
+  ];
 
   const explorerManagedRefs = explorerRefs.filter((ref) =>
     ref.storagePath?.startsWith(explorerPrefix)
@@ -278,6 +359,22 @@ async function runStats(): Promise<StorageStatsResponse> {
         danglingPaths: [],
         sidecarCount: 0,
       },
+      ...(isTenantSite
+        ? [
+            {
+              id: 'templateMedia',
+              label: 'Template & Profil Media',
+              prefix: templateMediaPrefix,
+              d1: countByKind(templateMediaRefs),
+              r2: emptyCounts(),
+              orphans: 0,
+              dangling: 0,
+              orphanKeys: [],
+              danglingPaths: [],
+              sidecarCount: 0,
+            },
+          ]
+        : []),
     ];
   } else {
     categories = await Promise.all([
@@ -285,6 +382,7 @@ async function runStats(): Promise<StorageStatsResponse> {
         id: 'wallpapers',
         label: 'Desktop Wallpaper',
         prefix: wallpapersPrefix,
+        extraPrefixes: legacyWallpapersPrefix,
         references: wallpaperRefs,
         includeVideoSidecars: true,
       }),
@@ -319,6 +417,17 @@ async function runStats(): Promise<StorageStatsResponse> {
         references: explorerLegacyRefs,
         allowUnreferencedR2: true,
       }),
+      ...(isTenantSite
+        ? [
+            buildCategory({
+              id: 'templateMedia',
+              label: 'Template & Profil Media',
+              prefix: templateMediaPrefix,
+              extraPrefixes: templateMediaExtraPrefixes,
+              references: templateMediaRefs,
+            }),
+          ]
+        : []),
     ]);
   }
 

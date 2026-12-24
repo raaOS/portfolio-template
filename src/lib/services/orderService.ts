@@ -1,7 +1,11 @@
 import crypto from 'crypto';
 import { queryD1 } from '@/lib/cloudflareD1';
 import { cleanEnvVar } from '@/lib/utils/env';
-import { getPublicBaseUrl } from '@/lib/constants';
+import {
+  DEFAULT_ORDER_EMAIL,
+  DEFAULT_SUPPORT_EMAIL,
+  getPublicBaseUrl,
+} from '@/lib/constants';
 import { isSlugAvailable } from './slugService';
 import { getPaymentConfig, type PaymentConfig } from './paymentConfigService';
 import { logActivity } from '@/lib/services/auditLogger';
@@ -572,6 +576,7 @@ async function sendOrderEmail({
       body: JSON.stringify({
         from,
         to,
+        reply_to: cleanEnvVar('NOTIFICATION_ORDER_REPLY_TO') || DEFAULT_ORDER_EMAIL,
         subject: `Struk Pesanan ${orderId} — Portfolio OS`,
         text: [
           `Halo ${buyerName},`,
@@ -662,6 +667,7 @@ async function sendOrderExpiredEmail({
       body: JSON.stringify({
         from,
         to,
+        reply_to: cleanEnvVar('NOTIFICATION_ORDER_REPLY_TO') || DEFAULT_ORDER_EMAIL,
         subject: `⏳ Pesanan ${orderId} Telah Kedaluwarsa — Portfolio OS`,
         text: [
           `Halo ${buyerName},`,
@@ -743,6 +749,7 @@ async function sendOrderCanceledEmail({
       body: JSON.stringify({
         from,
         to,
+        reply_to: cleanEnvVar('NOTIFICATION_ORDER_REPLY_TO') || DEFAULT_ORDER_EMAIL,
         subject: `🚫 Pesanan ${orderId} Dibatalkan Otomatis — Portfolio OS`,
         text: [
           `Halo ${buyerName},`,
@@ -873,6 +880,7 @@ async function sendActivationEmail({
       body: JSON.stringify({
         from,
         to,
+        reply_to: cleanEnvVar('NOTIFICATION_SUPPORT_REPLY_TO') || DEFAULT_SUPPORT_EMAIL,
         subject: `✅ Pembayaran Terverifikasi — Website Sedang Disiapkan`,
         text: [
           `Halo ${nameText},`,

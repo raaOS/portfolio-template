@@ -1,5 +1,9 @@
 import React, { useRef, useEffect } from 'react';
-import { AdminNoteToolbar } from './AdminNoteToolbar';
+import {
+  AdminNoteToolbar,
+  DEFAULT_NOTE_THEME,
+  type NoteSurfaceTheme,
+} from './AdminNoteToolbar';
 import { sanitize } from '@/lib/security/sanitization';
 
 interface AdminNoteEditorProps {
@@ -7,6 +11,7 @@ interface AdminNoteEditorProps {
   onChange: (value: string) => void;
   fontSize: number;
   onFontSizeChange: (newSize: number) => void;
+  theme?: NoteSurfaceTheme;
 }
 
 export const AdminNoteEditor = ({
@@ -14,19 +19,24 @@ export const AdminNoteEditor = ({
   onChange,
   fontSize,
   onFontSizeChange,
+  theme = DEFAULT_NOTE_THEME,
 }: AdminNoteEditorProps) => {
   const editorRef = useRef<HTMLDivElement>(null);
   const innerContentRef = useRef(value);
+  const isFocusedRef = useRef(false);
 
-  // Sync only when value changes externally
+  // Sync hanya ketika nilai berubah dari luar saat editor tidak sedang diketik (cegah kursor loncat),
+  // kecuali bila isi DOM saat ini memang berbeda akibat Discard/Reset di Safari/touch.
   useEffect(() => {
-    if (editorRef.current) {
-      const currentDOM = editorRef.current.innerHTML;
-      const sanitizedValue = sanitize.richText(value || '');
-      if (currentDOM !== sanitizedValue) {
-        editorRef.current.innerHTML = sanitizedValue;
-        innerContentRef.current = sanitizedValue;
-      }
+    if (!editorRef.current) return;
+    const sanitizedValue = sanitize.richText(value || '');
+    const currentDOM = editorRef.current.innerHTML;
+    if (isFocusedRef.current && sanitize.richText(innerContentRef.current) === sanitizedValue) {
+      return;
+    }
+    if (currentDOM !== sanitizedValue) {
+      editorRef.current.innerHTML = sanitizedValue;
+      innerContentRef.current = sanitizedValue;
     }
   }, [value]);
 
@@ -37,15 +47,19 @@ export const AdminNoteEditor = ({
   const handleContentChange = (e: React.FormEvent<HTMLDivElement> | EditorElement) => {
     const newHtml = e.currentTarget.innerHTML;
     innerContentRef.current = newHtml;
+    onChange(sanitize.richText(newHtml));
   };
 
   const handleBlur = () => {
+    isFocusedRef.current = false;
     const sanitizedValue = sanitize.richText(innerContentRef.current);
     innerContentRef.current = sanitizedValue;
-    if (editorRef.current) {
+    if (editorRef.current && editorRef.current.innerHTML !== sanitizedValue) {
       editorRef.current.innerHTML = sanitizedValue;
     }
-    onChange(sanitizedValue);
+    if (sanitizedValue !== sanitize.richText(value || '')) {
+      onChange(sanitizedValue);
+    }
   };
 
   const execFormat = (command: string, val?: string) => {
@@ -65,18 +79,24 @@ export const AdminNoteEditor = ({
   };
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-lg border border-gray-200 bg-white">
-      <div className="border-b border-gray-100 bg-gray-50/50 p-2">
-        <AdminNoteToolbar
-          onFormat={execFormat}
-          onInsertChecklist={insertChecklist}
-          fontSize={fontSize}
-          onFontSizeChange={onFontSizeChange}
-        />
-      </div>
+    <div className="flex flex-1 flex-col gap-3">
+      <AdminNoteToolbar
+        onFormat={execFormat}
+        onInsertChecklist={insertChecklist}
+        fontSize={fontSize}
+        onFontSizeChange={onFontSizeChange}
+        theme={theme}
+      />
+
       <div
         ref={editorRef}
+        role="textbox"
+        aria-multiline="true"
+        aria-label="Isi catatan tempel"
         contentEditable={true}
+        onFocus={() => {
+          isFocusedRef.current = true;
+        }}
         onInput={handleContentChange}
         onBlur={handleBlur}
         onPaste={(event) => {
@@ -84,8 +104,9 @@ export const AdminNoteEditor = ({
           const text = event.clipboardData.getData('text/plain');
           document.execCommand('insertText', false, text);
         }}
-        className="max-h-[400px] min-h-[160px] w-full overflow-y-auto whitespace-pre-wrap p-4 text-lg leading-snug text-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-300"
+        className="max-h-[380px] min-h-[160px] w-full flex-1 overflow-y-auto whitespace-pre-wrap rounded-md px-1 py-1 leading-snug focus-visible:outline focus-visible:outline-1 focus-visible:outline-current/40"
         style={{
+          color: theme.ink,
           fontFamily: 'var(--font-handwritten, "Comic Sans MS", "Chalkboard SE", cursive)',
           fontSize: `${fontSize}px`,
         }}

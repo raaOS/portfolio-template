@@ -13,7 +13,6 @@ const REVEAL_VIEWPORT = {
 
 /** Garis progres scroll tipis di tepi atas layar agar halaman terasa responsif saat di-scroll. */
 export function StorefrontScrollProgress() {
-  const reduced = useReducedMotion();
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
     stiffness: 220,
@@ -21,11 +20,14 @@ export function StorefrontScrollProgress() {
     restDelta: 0.001,
   });
 
-  if (reduced) return null;
-
+  // Jangan sembunyikan lewat `useReducedMotion()` di sini: nilainya berbeda
+  // antara SSR (null) dan render klien pertama (true) sehingga memicu
+  // hydration mismatch. Elemen selalu dirender; CSS `@media
+  // (prefers-reduced-motion: reduce)` di globals.css yang menyembunyikannya.
   return (
     <motion.div
       aria-hidden="true"
+      className="sf-scroll-progress"
       style={{
         position: 'fixed',
         top: 0,

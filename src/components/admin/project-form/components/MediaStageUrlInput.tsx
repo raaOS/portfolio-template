@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 interface MediaStageUrlInputProps {
   value: string;
   placeholder: string;
@@ -11,18 +13,25 @@ export default function MediaStageUrlInput({
   label,
   onValueChange,
 }: MediaStageUrlInputProps) {
+  const inputId = useId();
+
   return (
-    <label className="flex min-w-0 flex-1 flex-col gap-1">
-      <span className="font-mono text-[8px] font-bold uppercase tracking-[0.22em] text-slate-600 dark:text-slate-400">
+    <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <label htmlFor={inputId} className="text-xs font-semibold text-[#2E2E35]">
         {label}
-      </span>
+      </label>
       <input
+        id={inputId}
         type="text"
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
-        className="h-8 min-w-0 rounded-md border border-slate-200 bg-white/90 px-2.5 text-[11px] text-slate-800 outline-none backdrop-blur-md transition-colors placeholder:text-slate-400 focus:border-slate-400 focus:outline-none focus:ring-0 dark:border-slate-800 dark:bg-slate-950/90 dark:text-slate-100 dark:placeholder:text-slate-600 dark:focus:border-slate-700"
+        onBlur={(event) => {
+          const trimmed = event.target.value.trim();
+          if (trimmed !== event.target.value) onValueChange(trimmed);
+        }}
+        className="h-9 min-w-0 rounded-md border border-zinc-300 bg-white px-3 text-xs text-[#0D0D10] placeholder:text-[#64646E] transition-colors hover:border-[#0D0D10] focus:border-[#1E45FB] focus:outline-none"
         placeholder={placeholder}
       />
-    </label>
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { PublicShell } from '@/components/landing/PublicChrome';
+import { DEFAULT_SUPPORT_EMAIL } from '@/lib/constants';
 import { isStorefrontDeployment } from '@/lib/storefront';
 
 export const metadata: Metadata = {
@@ -29,14 +30,14 @@ export default function KebijakanPrivasiPage() {
         <h1 className="lp-title">Kebijakan Privasi</h1>
         <p className="lp-lead">
           Berlaku sejak 8 Oktober 2026 — Make it Better Studio ·{' '}
-          <a href="mailto:m4keitbetter@gmail.com">m4keitbetter@gmail.com</a>
+          <a href={`mailto:${DEFAULT_SUPPORT_EMAIL}`}>{DEFAULT_SUPPORT_EMAIL}</a>
         </p>
 
         <h2>1. Siapa yang memegang data Anda</h2>
         <p>
           Make it Better Studio (&ldquo;kami&rdquo;) yang bertindak sebagai penjual template
           dan penyelenggara website Anda. Pertanyaan soal data pribadi:{' '}
-          <a href="mailto:m4keitbetter@gmail.com">m4keitbetter@gmail.com</a>.
+          <a href={`mailto:${DEFAULT_SUPPORT_EMAIL}`}>{DEFAULT_SUPPORT_EMAIL}</a>.
         </p>
 
         <h2>2. Data yang kami kumpulkan</h2>
@@ -148,7 +149,7 @@ export default function KebijakanPrivasiPage() {
           Anda/pengirim meminta penghapusannya. Log audit keamanan dipangkas setelah 90 hari
           atau maksimal 1.000 entri. Anda berhak meminta akses, koreksi, atau penghapusan
           data (termasuk data pesanan maupun konten/chat/komentar) melalui kontak resmi{' '}
-          <a href="mailto:m4keitbetter@gmail.com">m4keitbetter@gmail.com</a> — kami memproses
+          <a href={`mailto:${DEFAULT_SUPPORT_EMAIL}`}>{DEFAULT_SUPPORT_EMAIL}</a> — kami memproses
           permintaan dalam waktu wajar. Penghapusan website berarti konten dan data di
           deployment tersebut ikut dihapus.
         </p>

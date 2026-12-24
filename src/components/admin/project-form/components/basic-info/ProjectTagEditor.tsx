@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { Plus, Tag, X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { ProjectFormData } from '@/hooks/useProjectForm';
 import type { ProjectBasicInfoUpdateField } from './types';
 
@@ -10,187 +9,94 @@ interface ProjectTagEditorProps {
 }
 
 export default function ProjectTagEditor({ formData, updateField }: ProjectTagEditorProps) {
-  const [isAddingNewTag, setIsAddingNewTag] = useState(false);
   const [newTagValue, setNewTagValue] = useState('');
-  const [morphingTag, setMorphingTag] = useState<string | null>(null);
 
   const currentTagsList = useMemo(() => {
     return formData.tags
       .split(',')
       .map((t) => t.trim())
-      .filter((t) => t);
+      .filter(Boolean);
   }, [formData.tags]);
 
-  const handleToggleTag = (tag: string) => {
-    const normalizedTag = tag.trim();
-    if (!normalizedTag) return;
-
-    const current = new Set(
-      formData.tags
-        .split(',')
-        .map((t) => t.trim())
-        .filter((t) => t)
+  const handleRemoveTag = (tagToRemove: string) => {
+    const remaining = currentTagsList.filter(
+      (tag) => tag.toLowerCase() !== tagToRemove.toLowerCase()
     );
-
-    let found = false;
-    for (const t of Array.from(current)) {
-      if (t.toLowerCase() === normalizedTag.toLowerCase()) {
-        current.delete(t);
-        found = true;
-        break;
-      }
-    }
-
-    if (!found) {
-      current.add(normalizedTag);
-    }
-
-    updateField('tags', Array.from(current).join(', '));
+    updateField('tags', remaining.join(', '));
   };
 
-  const commitNewTag = (tag: string) => {
-    const normalizedTag = tag.trim();
-    if (!normalizedTag) return;
+  const commitNewTag = (raw: string) => {
+    const incoming = raw
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+    if (incoming.length === 0) return;
 
-    const isExistingTag = currentTagsList.some(
-      (currentTag) => currentTag.toLowerCase() === normalizedTag.toLowerCase()
-    );
-    if (!isExistingTag) {
-      setMorphingTag(normalizedTag);
+    const existingLower = new Set(currentTagsList.map((tag) => tag.toLowerCase()));
+    const next = [...currentTagsList];
+    for (const item of incoming) {
+      if (!existingLower.has(item.toLowerCase())) {
+        existingLower.add(item.toLowerCase());
+        next.push(item);
+      }
     }
-
-    handleToggleTag(normalizedTag);
+    updateField('tags', next.join(', '));
+    setNewTagValue('');
   };
 
   return (
-    <div className="space-y-4 pt-2">
-      <div className="flex items-center gap-2 border-b border-slate-100 pb-2">
-        <Tag className="h-3.5 w-3.5 text-slate-400" />
-        <h4 className="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400">
-          Tags & Kategori
-        </h4>
-      </div>
-      <div>
-        <div className="flex flex-wrap items-center gap-2">
-          {currentTagsList.length === 0 && !isAddingNewTag ? (
-            <span className="mr-1 font-mono text-[9px] uppercase tracking-wider text-slate-400">
-              Belum ada tag
-            </span>
-          ) : (
-            currentTagsList.map((tag) => {
-              const isMorphing = morphingTag?.toLowerCase() === tag.toLowerCase();
-              return (
-                <motion.div
-                  key={tag}
-                  layout
-                  initial={
-                    isMorphing
-                      ? { width: 144, height: 36, opacity: 0.96, borderRadius: 8, scale: 0.98 }
-                      : false
-                  }
-                  animate={{ width: 'auto', height: 32, opacity: 1, borderRadius: 999, scale: 1 }}
-                  transition={{
-                    width: { type: 'spring', stiffness: 240, damping: 24 },
-                    height: { duration: 0.32, ease: [0.22, 1, 0.36, 1] },
-                    borderRadius: { duration: 0.48, ease: [0.22, 1, 0.36, 1] },
-                    opacity: { duration: 0.2 },
-                    scale: { duration: 0.34, ease: [0.22, 1, 0.36, 1] },
-                  }}
-                  onAnimationComplete={() => {
-                    if (isMorphing) setMorphingTag(null);
-                  }}
-                  className="flex h-8 items-center gap-2.5 rounded-full border border-slate-200 bg-white pl-4 pr-2.5 text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition"
-                >
-                  <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-slate-600">
-                    {tag}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleTag(tag)}
-                    className="flex h-4 w-4 cursor-pointer items-center justify-center text-slate-400 transition-colors hover:text-red-500"
-                    style={{ minWidth: 'unset', minHeight: 'unset' }}
-                    title={`Hapus tag ${tag}`}
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </motion.div>
-              );
-            })
-          )}
+    <section className="space-y-2.5 border-t border-zinc-200 pt-5" aria-label="Tag dan kategori">
+      <label htmlFor="showcase-tag-input" className="block text-xs font-bold text-[#0D0D10]">
+        Tag & Kategori
+      </label>
 
-          <AnimatePresence>
-            {isAddingNewTag && (
-              <motion.div
-                layout
-                initial={{ width: 0, opacity: 0 }}
-                animate={{ width: 152, opacity: 1 }}
-                exit={{ width: 0, opacity: 0 }}
-                transition={{
-                  width: { type: 'spring', stiffness: 260, damping: 28 },
-                  opacity: { duration: 0.18 },
-                }}
-                className="flex flex-shrink-0 items-center overflow-hidden p-1"
-              >
-                <input
-                  type="text"
-                  value={newTagValue} aria-label="Tag baru"
-                  onChange={(e) => setNewTagValue(e.target.value)}
-                  onBlur={() => {
-                    const val = newTagValue.trim();
-                    if (val) {
-                      commitNewTag(val);
-                    }
-                    setIsAddingNewTag(false);
-                    setNewTagValue('');
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ',') {
-                      e.preventDefault();
-                      const val = newTagValue.trim();
-                      if (val) {
-                        commitNewTag(val);
-                      }
-                      setIsAddingNewTag(false);
-                      setNewTagValue('');
-                    } else if (e.key === 'Escape') {
-                      setIsAddingNewTag(false);
-                      setNewTagValue('');
-                    } else if (e.key === 'Backspace' && newTagValue === '') {
-                      setIsAddingNewTag(false);
-                    }
-                  }}
-                  autoFocus
-                  placeholder="Tag..."
-                  className="h-9 w-36 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] font-medium tracking-normal text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none transition-[border-color,box-shadow] placeholder:text-slate-400 hover:border-slate-300 focus:border-slate-300 focus:shadow-[0_0_0_2px_rgba(148,163,184,0.14)] focus:ring-0"
-                />
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          <AnimatePresence initial={false}>
-            {!isAddingNewTag && (
-              <motion.button
-                layout
+      {currentTagsList.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
+          {currentTagsList.map((tag) => (
+            <span
+              key={tag}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#0D0D10]"
+            >
+              <span>#{tag}</span>
+              <button
                 type="button"
-                onClick={() => setIsAddingNewTag(true)}
-                initial={{ opacity: 0, scale: 0.85, x: -4 }}
-                animate={{ opacity: 1, scale: 1, x: 0 }}
-                exit={{ opacity: 0, scale: 0.85, x: -4 }}
-                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                className="group flex h-[22px] w-[22px] cursor-pointer items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50/10 text-slate-500 transition-colors hover:border-slate-400 hover:bg-slate-50/40 hover:text-slate-700"
-                style={{ minWidth: 'unset', minHeight: 'unset' }}
-                title="Tambah Tag"
+                onClick={() => handleRemoveTag(tag)}
+                aria-label={`Hapus tag ${tag}`}
+                title={`Hapus tag ${tag}`}
+                className="flex h-5 w-5 min-h-0 min-w-0 cursor-pointer items-center justify-center border-0 bg-transparent text-[#0D0D10]/55 transition-colors hover:text-red-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E45FB]"
               >
-                <Plus className="h-3.5 w-3.5 text-slate-400 transition-colors group-hover:text-slate-600" />
-              </motion.button>
-            )}
-          </AnimatePresence>
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </span>
+          ))}
         </div>
-        <p className="mt-2.5 font-mono text-[8px] text-slate-400">
-          Pilih tag kategori yang akan ditampilkan di halaman detail proyek. Klik (+) untuk menambah
-          atau mengetik tag baru secara langsung.
-        </p>
+      )}
+
+      <div className="flex items-center gap-3">
+        <input
+          id="showcase-tag-input"
+          type="text"
+          value={newTagValue}
+          onChange={(e) => setNewTagValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ',') {
+              e.preventDefault();
+              commitNewTag(newTagValue);
+            }
+          }}
+          placeholder="Ketik tag lalu tekan Enter (contoh: branding, ui/ux)"
+          className="h-9 min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-[#0D0D10] placeholder:text-[#64646E] transition-colors hover:border-[#0D0D10] focus:border-[#1E45FB] focus:outline-none"
+        />
+        <button
+          type="button"
+          onClick={() => commitNewTag(newTagValue)}
+          disabled={!newTagValue.trim()}
+          className="inline-flex h-9 min-h-0 min-w-0 flex-shrink-0 cursor-pointer items-center gap-1 border-0 bg-transparent px-1 text-xs font-semibold text-[#0D0D10] transition-colors hover:text-[#1E45FB] disabled:cursor-not-allowed disabled:text-zinc-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB]"
+        >
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Tambah</span>
+        </button>
       </div>
-    </div>
+    </section>
   );
 }

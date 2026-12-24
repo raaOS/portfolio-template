@@ -8,7 +8,7 @@
  */
 import { HardSkill, HardSkillsData } from '@/types/hardSkill';
 import { ContentService } from '@/lib/services/contentService';
-import { deleteStorageAsset } from '@/lib/services/storageCleanup';
+import { deleteStorageAsset, deleteStorageAssets } from '@/lib/services/storageCleanup';
 import hardSkillsDataFallback from '@/data/hardSkills.json';
 
 const service = new ContentService<HardSkillsData>(
@@ -41,7 +41,7 @@ function normalizeHardSkill(
   return {
     id: skill.id,
     name: skill.name,
-    iconUrl: skill.iconUrl || getDefaultIconUrl(skill),
+    iconUrl: skill.iconUrl !== undefined ? skill.iconUrl : getDefaultIconUrl(skill),
     level: skill.level || 'Intermediate',
     order: typeof skill.order === 'number' ? skill.order : index + 1,
     description: skill.description,
@@ -75,11 +75,32 @@ async function getHardSkills(
 }
 
 async function saveHardSkills(skills: HardSkill[], message: string, siteId = 'default-site'): Promise<boolean> {
+  let previousIcons: string[] = [];
+  try {
+    const current = await getHardSkills(true, true, siteId);
+    previousIcons = (current.skills || [])
+      .map((skill) => skill.iconUrl)
+      .filter((url): url is string => Boolean(url));
+  } catch {
+    previousIcons = [];
+  }
+
+  const normalizedSkills = skills.map((skill, index) => normalizeHardSkill(skill, index));
   const data: HardSkillsData = {
-    skills: skills.map((skill, index) => normalizeHardSkill(skill, index)),
+    skills: normalizedSkills,
     lastUpdated: new Date().toISOString(),
   };
-  return await service.saveData(data, message, siteId);
+  const saved = await service.saveData(data, message, siteId);
+  if (saved && previousIcons.length > 0) {
+    const nextIconSet = new Set(normalizedSkills.map((skill) => skill.iconUrl).filter(Boolean));
+    const orphanedIcons = previousIcons.filter((url) => !nextIconSet.has(url));
+    if (orphanedIcons.length > 0) {
+      deleteStorageAssets(orphanedIcons, 'HardSkillService', siteId).catch((e) =>
+        console.warn('[HardSkillService] Failed to clean up orphaned icons:', e)
+      );
+    }
+  }
+  return saved;
 }
 
 async function createHardSkill(

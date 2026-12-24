@@ -4,6 +4,7 @@ import { ExplorerFormatBadge } from '@/components/ui/ExplorerFormatBadge';
 import type { ExplorerFile } from '@/types/explorer';
 import { getExplorerFileDisplayName, getExplorerActualFormat } from '@/lib/utils/explorerName';
 import ExplorerVideoPreview from './ExplorerVideoPreview';
+import { ExplorerPdfViewer } from './ExplorerPdfViewer';
 
 const formatSize = (bytes: number) => {
   if (bytes === 0) return '0 B';
@@ -55,8 +56,15 @@ export default function InlineFilePreview({ file }: { file: ExplorerFile }) {
           </div>
         ) : file.fileType === 'video' ? (
           <ExplorerVideoPreview key={file.id} file={file} />
-        ) : file.fileType === 'pdf' || file.fileType === 'text' ? (
-          <iframe src={file.url} title={displayName} className="h-full w-full border-0 bg-white" />
+        ) : file.fileType === 'pdf' ? (
+          <ExplorerPdfViewer key={file.id} url={file.url} title={displayName} />
+        ) : file.fileType === 'text' ? (
+          <iframe
+            src={file.url}
+            title={displayName}
+            sandbox=""
+            className="h-full w-full border-0 bg-white"
+          />
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-slate-400">
             <FileIcon size={40} strokeWidth={1.5} />

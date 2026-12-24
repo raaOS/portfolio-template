@@ -20,7 +20,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import type { Project } from '@/types/projects';
-import type { LoaderConfig } from '@/types/about';
+import type { LoaderTemplateConfig } from '@/types/about';
 import { resolveCover } from '@/lib/images';
 
 const DeckRevealLoader = dynamic(
@@ -44,40 +44,41 @@ function pickProjectImage(project?: Project): string | null {
 }
 
 export type HomepageLoaderGateProps = {
-  config: LoaderConfig;
+  config: LoaderTemplateConfig;
   projects: Project[];
-  /** Key template aktif — gaya `hello` hanya bermain di os-desktop. */
+  /** Key template aktif — gaya `hello` bermain di os-desktop & leafthrough. */
   activeTemplateKey?: string;
+  /**
+   * Putar selalu tanpa diblokir sessionStorage (dipakai halaman `/preview/[template]`
+   * agar setiap demo template dari tumpukan storefront selalu memainkan loader).
+   */
+  alwaysPlay?: boolean;
 };
 
 export default function HomepageLoaderGate({
   config,
   projects,
   activeTemplateKey = 'os-desktop',
+  alwaysPlay = false,
 }: HomepageLoaderGateProps) {
   // Cek sesi hanya di client; default false supaya SSR aman.
   const [shouldPlay, setShouldPlay] = useState(false);
 
   useEffect(() => {
     if (!config.enabled) return;
-    // Keputusan sesi DI DALAM callback timer, bukan di badan effect:
-    // React StrictMode (dev, `reactStrictMode: true`) menjalankan
-    // setup → cleanup → setup. Kalau flag sesi dibaca/ditulis di badan effect,
-    // run pertama mengonsumsi flag lalu cleanup membatalkan timer-nya —
-    // run kedua melihat flag terisi dan loader tidak pernah tampil.
-    // Dengan menaruh keputusan di callback, timer yang selamat dari siklus
-    // StrictMode-lah yang mengambil keputusan (sekali, idempoten).
     const timer = setTimeout(() => {
-      try {
-        if (sessionStorage.getItem(SESSION_KEY)) return; // sudah pernah main
-        sessionStorage.setItem(SESSION_KEY, '1');
-      } catch {
-        // sessionStorage unavailable (private mode dsb.) — putuskan main.
+      if (!alwaysPlay) {
+        try {
+          if (sessionStorage.getItem(SESSION_KEY)) return; // sudah pernah main
+          sessionStorage.setItem(SESSION_KEY, '1');
+        } catch {
+          // sessionStorage unavailable (private mode dsb.) — putuskan main.
+        }
       }
       setShouldPlay(true);
     }, 0);
     return () => clearTimeout(timer);
-  }, [config.enabled]);
+  }, [alwaysPlay, config.enabled]);
 
   const images = useMemo(() => {
     const byId = new Map(projects.map((p) => [p.id, p]));
@@ -102,10 +103,14 @@ export default function HomepageLoaderGate({
   if (!shouldPlay) return null;
 
   if (config.style === 'hello') {
-    // Template dengan intro HELLO bawaan (spatial-gallery & infinite-canvas):
-    // gate diam, intro bawaan yang memutar → tidak pernah dobel.
-    if (activeTemplateKey !== 'os-desktop') return null;
-    return <HelloIntro />;
+    // Di situs publik (/), spatial-gallery & infinite-canvas punya intro HELLO
+    // bawaan (dengan penjagaan ready-scene 3D di spatial) → gate diam agar tidak dobel.
+    // Di /preview/* (alwaysPlay=true), intro bawaan disenyapkan oleh server dan
+    // gate memutar <HelloIntro allowEmbedded /> agar demo iframe storefront tidak ke-skip.
+    if (!alwaysPlay && activeTemplateKey !== 'os-desktop' && activeTemplateKey !== 'leafthrough') {
+      return null;
+    }
+    return <HelloIntro allowEmbedded={alwaysPlay} />;
   }
 
   if (images.length === 0) return null;
@@ -115,6 +120,7 @@ export default function HomepageLoaderGate({
       images={images}
       durationMs={config.durationMs}
       accentColor={config.accentColor}
+      backgroundColor={config.backgroundColor}
       showCounter={config.showCounter !== false}
     />
   );

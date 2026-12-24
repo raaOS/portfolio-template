@@ -35,6 +35,7 @@ interface BuildCategoryArgs {
   id: string;
   label: string;
   prefix: string;
+  extraPrefixes?: string[];
   references: StorageReference[];
   includeVideoSidecars?: boolean;
   allowUnreferencedR2?: boolean;
@@ -76,16 +77,18 @@ export async function buildCategory({
   id,
   label,
   prefix,
+  extraPrefixes = [],
   references,
   includeVideoSidecars,
   allowUnreferencedR2 = false,
 }: BuildCategoryArgs): Promise<CategoryStats> {
+  const allPrefixes = Array.from(new Set([prefix, ...extraPrefixes].filter(Boolean)));
   const d1 = countByKind(references);
   const primaryPathsInPrefix = new Set<string>();
   const derivedSidecarPaths = new Set<string>();
 
   for (const ref of references) {
-    if (!ref.storagePath?.startsWith(prefix)) continue;
+    if (!ref.storagePath || !allPrefixes.some((p) => ref.storagePath?.startsWith(p))) continue;
 
     primaryPathsInPrefix.add(ref.storagePath);
 
@@ -117,7 +120,8 @@ export async function buildCategory({
   }
 
   const r2 = emptyCounts();
-  const r2Keys = await listR2ObjectKeys({ prefix });
+  const keyGroups = await Promise.all(allPrefixes.map((p) => listR2ObjectKeys({ prefix: p })));
+  const r2Keys = Array.from(new Set(keyGroups.flat()));
   for (const key of r2Keys) {
     bumpCounts(r2, classifyUrl(key));
   }
@@ -228,6 +232,19 @@ export function describeCategory(cat: CategoryStats): string {
       return `${cat.orphans} object R2 di prefix ini tidak punya referensi Explorer.`;
     }
     return `${cat.d1.total} URL Explorer tersinkron dengan ${cat.r2.total} object R2.`;
+  }
+
+  if (cat.id === 'templateMedia') {
+    if (cat.d1.total === 0 && cat.r2.total === 0) {
+      return 'Belum ada media profil atau dekorasi khusus template.';
+    }
+    if (cat.dangling > 0) {
+      return `${cat.dangling} media template/profil merujuk file yang hilang dari R2.`;
+    }
+    if (cat.orphans > 0) {
+      return `${cat.orphans} file media template/profil di R2 belum terhubung ke layout aktif atau draft.`;
+    }
+    return `${cat.d1.total} URL media template/profil tersinkron dengan ${cat.r2.total} object R2.`;
   }
 
   return '';

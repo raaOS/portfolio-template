@@ -11,6 +11,7 @@ import {
   ProjectNarrativeSqlRow,
   MediaAssetSqlRow,
 } from '@/lib/mappers/projectMapper';
+import { normalizeVisibleTemplates } from '@/lib/templates/projectVisibility';
 import { logOperationalEvent } from '@/lib/observability/operationalLog';
 
 type D1Param = string | number | boolean | null;
@@ -56,7 +57,7 @@ function buildProjectMetadata(
   data: Partial<CreateProjectData | UpdateProjectData>,
   existing: ProjectMetadata = {}
 ) {
-  return {
+  const next: ProjectMetadata = {
     ...existing,
     ...Object.fromEntries(
       Object.entries({
@@ -89,6 +90,22 @@ function buildProjectMetadata(
       }).filter(([, value]) => value !== undefined)
     ),
   };
+
+  if (data.comparison === null) {
+    delete next.comparison;
+  }
+
+  if (data.visibleTemplates !== undefined) {
+    const normalizedVisibility = normalizeVisibleTemplates(data.visibleTemplates);
+    if (normalizedVisibility) {
+      next.visibleTemplates = normalizedVisibility;
+    } else {
+      // Array kosong berarti tampil di semua template: hapus filter lama agar tidak tertinggal.
+      delete next.visibleTemplates;
+    }
+  }
+
+  return next;
 }
 
 async function getProjectMediaR2Keys(siteId: string, projectId: string) {
@@ -314,8 +331,8 @@ export const projectSqlService = {
         });
       }
 
-      // Update cover
-      if (mediaRows.length > 0) {
+      // Hanya pakai mediaRows[0] sebagai cover_media_id bila proyek tidak punya metadata cover eksplisit.
+      if (mediaRows.length > 0 && !data.cover) {
         await queryD1(`UPDATE projects SET cover_media_id = ? WHERE id = ? AND site_id = ?`, [
           mediaRows[0].id,
           projectId,
@@ -398,9 +415,9 @@ export const projectSqlService = {
     updates.push('updated_at = ?');
     params.push(now);
 
-    // FIX: Update cover tanpa galleryItems → lepas referensi cover_media_id
-    // agar mapper membaca metadata.cover yang baru (bukan media gallery basi).
-    if (data.cover !== undefined && !data.galleryItems) {
+    // Jika cover eksplisit diisi (walau galleryItems ikut dikirim), lepas cover_media_id
+    // agar mapper selalu memprioritaskan metadata.cover dan tidak membajak cover ke galeri #1.
+    if (data.cover !== undefined) {
       updates.push('cover_media_id = NULL');
     }
 
@@ -462,17 +479,20 @@ export const projectSqlService = {
         );
       }
       
-      // Update cover_media_id in projects
-      const mediaRows = await queryD1<{ id: string }>(
-        `SELECT id FROM media_assets WHERE project_id = ? AND site_id = ? ORDER BY sort_order ASC LIMIT 1`,
-        [id, siteId]
-      );
-      if (mediaRows.length > 0) {
-        await queryD1(`UPDATE projects SET cover_media_id = ? WHERE id = ? AND site_id = ?`, [
-          mediaRows[0].id,
-          id,
-          siteId,
-        ]);
+      // Hanya fallback cover_media_id ke galeri #1 jika tidak ada cover eksplisit.
+      const effectiveCover = data.cover !== undefined ? data.cover : currentProject?.cover;
+      if (!effectiveCover) {
+        const mediaRows = await queryD1<{ id: string }>(
+          `SELECT id FROM media_assets WHERE project_id = ? AND site_id = ? ORDER BY sort_order ASC LIMIT 1`,
+          [id, siteId]
+        );
+        if (mediaRows.length > 0) {
+          await queryD1(`UPDATE projects SET cover_media_id = ? WHERE id = ? AND site_id = ?`, [
+            mediaRows[0].id,
+            id,
+            siteId,
+          ]);
+        }
       }
     }
 

@@ -1,7 +1,6 @@
-import { Cpu, Plus } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { ProjectFormData } from '@/hooks/useProjectForm';
-import { DEFAULT_VISIBLE_SOFTWARE } from './constants';
-import SoftwareToolCard from './SoftwareToolCard';
+import { getIconMap } from '@/constants/skillIcons';
 import type { ProjectBasicInfoUpdateField } from './types';
 
 interface ProjectSoftwareSectionProps {
@@ -10,64 +9,80 @@ interface ProjectSoftwareSectionProps {
   onOpenModal: () => void;
 }
 
+function formatSoftwareName(tool: string) {
+  return tool
+    .replace('affinity_', '')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
 export default function ProjectSoftwareSection({
   formData,
   updateField,
   onOpenModal,
 }: ProjectSoftwareSectionProps) {
   const selectedSoftware = formData.software || [];
-  const visibleTools = selectedSoftware.length > 0 ? selectedSoftware : DEFAULT_VISIBLE_SOFTWARE;
 
-  const toggleSoftware = (tool: string) => {
-    if (selectedSoftware.includes(tool)) {
-      updateField(
-        'software',
-        selectedSoftware.filter((t) => t !== tool)
-      );
-    } else {
-      updateField('software', [...selectedSoftware, tool]);
-    }
+  const removeSoftware = (tool: string) => {
+    updateField(
+      'software',
+      selectedSoftware.filter((t) => t !== tool)
+    );
   };
 
   return (
-    <div className="space-y-4 pt-2">
-      <div className="flex items-center gap-2 border-b border-slate-100 pb-2">
-        <Cpu className="h-3.5 w-3.5 text-slate-400" />
-        <h4 className="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400">
-          Software & Tools
-        </h4>
+    <section className="space-y-2.5 border-t border-zinc-200 pt-5" aria-label="Perangkat lunak dan alat">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-xs font-bold text-[#0D0D10]">Perangkat Lunak & Alat</h3>
+        <button
+          type="button"
+          onClick={onOpenModal}
+          className="inline-flex h-7 min-h-0 min-w-0 cursor-pointer items-center gap-1 border-0 bg-transparent px-0.5 text-xs font-semibold text-[#0D0D10] transition-colors hover:text-[#1E45FB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB]"
+        >
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Pilih Alat</span>
+        </button>
       </div>
-      <div>
-        <div className="flex flex-wrap gap-2.5">
-          {visibleTools.map((tool) => (
-            <SoftwareToolCard
-              key={tool}
-              tool={tool}
-              isSelected={selectedSoftware.includes(tool)}
-              variant="summary"
-              onToggle={toggleSoftware}
-            />
-          ))}
 
-          <button
-            type="button"
-            onClick={onOpenModal}
-            className="group flex h-[90px] w-[94px] flex-shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50/20 p-2 transition hover:border-slate-300 hover:bg-slate-50/60"
-            title="Tambah Software & Tools Lainnya"
-          >
-            <div className="group-hover:text-slate-650 flex h-9 w-9 items-center justify-center !rounded-md text-slate-400 transition-colors group-hover:bg-slate-200/80">
-              <Plus className="h-5 w-5" />
-            </div>
-            <span className="mt-2.5 font-mono text-[8.5px] font-bold uppercase tracking-wider text-slate-400 group-hover:text-slate-600">
-              Lainnya
-            </span>
-          </button>
+      {selectedSoftware.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {selectedSoftware.map((tool) => {
+            const iconNode = getIconMap(
+              'h-4 w-4 !rounded-sm !text-[8px] !font-bold tracking-normal'
+            )[tool];
+            const label = formatSoftwareName(tool);
+
+            return (
+              <span
+                key={tool}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D0D10]"
+              >
+                <span className="flex h-4 w-4 flex-shrink-0 items-center justify-center">
+                  {iconNode || (
+                    <span className="flex h-4 w-4 items-center justify-center rounded bg-zinc-200 text-[9px] font-bold uppercase text-[#2E2E35]">
+                      {tool.slice(0, 2)}
+                    </span>
+                  )}
+                </span>
+                <span>{label}</span>
+                <button
+                  type="button"
+                  onClick={() => removeSoftware(tool)}
+                  aria-label={`Hapus ${label}`}
+                  title={`Hapus ${label}`}
+                  className="flex h-5 w-5 min-h-0 min-w-0 cursor-pointer items-center justify-center border-0 bg-transparent text-[#0D0D10]/55 transition-colors hover:text-red-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E45FB]"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </span>
+            );
+          })}
         </div>
-        <p className="mt-2.5 font-mono text-[8px] text-slate-400">
-          Pilih ikon software yang akan ditampilkan di halaman detail proyek. Klik (+) untuk
-          menambah tools lainnya.
+      ) : (
+        <p className="text-xs text-[#64646E]">
+          Opsional — pilih aplikasi atau tools yang dipakai untuk membuat showcase ini.
         </p>
-      </div>
-    </div>
+      )}
+    </section>
   );
 }

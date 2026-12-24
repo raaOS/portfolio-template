@@ -16,6 +16,7 @@ const DEV_WARMUP_PATHS = [
   '/preview/infinite-canvas',
   '/preview/spatial-gallery',
   '/preview/leafthrough',
+  '/preview/depth-scroll',
 ];
 
 function warmUrl(port, pathname) {

@@ -5,10 +5,12 @@ import { isStorefrontDeployment } from '@/lib/storefront';
 import { SITE_ID } from '@/crud/shared/config';
 import { queryD1 } from '@/lib/cloudflareD1';
 import { getHeroPreviewPosters, getHeroPreviewVideos } from '@/lib/services/heroVideoService';
+import { getHeroStyle } from '@/lib/services/heroStyleService';
 import { getBasePrice, getBundleTiers } from '@/lib/services/pricingConfigService';
 import { loadHomepageData } from '@/lib/loaders';
 import { loadAboutData } from '@/lib/about';
 import { mapD1ToTemplateData } from '@/lib/templates/dataMapper';
+import { filterProjectsForTemplate } from '@/lib/templates/projectVisibility';
 import LayoutClient from '@/components/layout/LayoutClient';
 import VersionGuard from '@/components/shared/VersionGuard';
 import SmoothScroll from '@/components/layout/SmoothScroll';
@@ -18,6 +20,7 @@ import OSDesktopRenderer from '@/components/templates/os-desktop/OSDesktopRender
 import InfiniteCanvasRenderer from '@/components/templates/infinite-canvas/InfiniteCanvasRenderer';
 import SpatialGalleryRenderer from '@/components/templates/spatial-gallery/SpatialGalleryRenderer';
 import HomepageLoaderGate from '@/components/shared/HomepageLoaderGate';
+import { resolveLoaderConfigForTemplate } from '@/lib/loaderConfig';
 import { getPublishedMagazineSafe } from '@/lib/services/magazineLayoutService';
 import { getPublishedCanvasSafe } from '@/lib/services/infiniteCanvasLayoutService';
 
@@ -49,12 +52,17 @@ export default async function Home() {
     // poster otomatis (v1.3.57) dibaca dari D1 (panel admin "Video Hero",
     // owner-only); kegagalan apa pun jatuh ke `{}` di dalam service — hero
     // tetap tampil dengan gambar screenshot statis.
-    const [heroVideos, heroPosters, basePrice, bundleTiers] = await Promise.all([
-      getHeroPreviewVideos(),
-      getHeroPreviewPosters(),
-      getBasePrice(),
-      getBundleTiers(),
-    ]);
+    // Gaya hero (v1.6.25, panel admin "Video Hero", owner-only): `stack` =
+    // koridor majalah WebGL, `spiral` = Spiral Museum Ramp. Fallback aman
+    // `stack` bila D1 kosong/gagal sehingga homepage tidak pernah kosong.
+    const [heroVideos, heroPosters, basePrice, bundleTiers, heroStyle] =
+      await Promise.all([
+        getHeroPreviewVideos(),
+        getHeroPreviewPosters(),
+        getBasePrice(),
+        getBundleTiers(),
+        getHeroStyle(),
+      ]);
     // v1.3.99 — preload poster hero di HTML awal. Tanpa ini atlas poster baru
     // diminta SETELAH bundel JS mount (~3 dtk), sehingga lembaran sempat
     // tampil hitam (lapisan video kosong) atau abu placeholder. `preload`
@@ -80,6 +88,7 @@ export default async function Home() {
       <LandingPage
         heroVideos={heroVideos}
         heroPosters={heroPosters}
+        heroStyle={heroStyle}
         basePrice={basePrice}
         bundleTiers={bundleTiers}
       />
@@ -103,6 +112,7 @@ export default async function Home() {
   const activeTemplateKey = siteRow?.active_template_key || 'os-desktop';
 
   const homepageData = await loadHomepageData(SITE_ID);
+  const filteredProjects = filterProjectsForTemplate(homepageData.projects || [], activeTemplateKey);
   const templateData = mapD1ToTemplateData({
     site: {
       id: SITE_ID,
@@ -112,22 +122,55 @@ export default async function Home() {
       status: 'active',
       active_template_key: activeTemplateKey,
     },
-    homepageData,
+    homepageData: {
+      ...homepageData,
+      projects: filteredProjects,
+    },
   });
 
-  // LeafThrough = pengalaman majalah penuh: tanpa chrome OS/dock, tanpa gate
-  // loader desktop. Import dinamis agar bundle three/leafthrough tidak ikut
-  // dimuat deployment template lain.
+  const aboutData = await loadAboutData(SITE_ID);
+  const loaderConfig = resolveLoaderConfigForTemplate(aboutData?.loaderConfig, activeTemplateKey);
+
+  // LeafThrough = pengalaman majalah penuh: tanpa chrome OS/dock.
+  // Tetap menghormati override loader per-template bila diaktifkan secara eksplisit.
+  if (activeTemplateKey === 'depth-scroll') {
+    const { default: DepthScrollRenderer } = await import(
+      '@/components/templates/depth-scroll/DepthScrollRenderer'
+    );
+    const depthLoader = aboutData?.loaderConfig?.perTemplate?.['depth-scroll'];
+    return (
+      <>
+        {depthLoader?.enabled && (
+          <HomepageLoaderGate
+            config={depthLoader}
+            projects={templateData.projects}
+            activeTemplateKey="depth-scroll"
+          />
+        )}
+        <DepthScrollRenderer />
+      </>
+    );
+  }
+
   if (activeTemplateKey === 'leafthrough') {
     const [{ default: LeafThroughRenderer }, magazineDoc] = await Promise.all([
       import('@/components/templates/leafthrough/LeafThroughRenderer'),
       getPublishedMagazineSafe(),
     ]);
-    return <LeafThroughRenderer data={templateData} doc={magazineDoc} />;
+    const leafLoader = aboutData?.loaderConfig?.perTemplate?.leafthrough;
+    return (
+      <>
+        {leafLoader?.enabled && (
+          <HomepageLoaderGate
+            config={leafLoader}
+            projects={templateData.projects}
+            activeTemplateKey="leafthrough"
+          />
+        )}
+        <LeafThroughRenderer data={templateData} doc={magazineDoc} />
+      </>
+    );
   }
-
-  const aboutData = await loadAboutData(SITE_ID);
-  const loaderConfig = aboutData?.loaderConfig;
 
   // Loader app aktif (gaya deck-reveal) = gate homepage memegang animasi boot
   // tunggal → intro HELLO bawaan template (spatial/canvas) disenyapkan supaya

@@ -46,4 +46,6 @@ export interface AdminFileUploadProps {
   customValidator?: (files: File[]) => Promise<string | null> | string | null;
   /** UI display mode: 'default' (large dropzone), 'compact' (slim bar), or 'button' (icon button). */
   variant?: 'default' | 'compact' | 'button';
+  /** Label teks opsional untuk variant="button" (borderless inline trigger). */
+  buttonLabel?: string;
 }

@@ -9,66 +9,46 @@ interface SoftwareToolCardProps {
 }
 
 function getToolLabel(tool: string) {
-  return tool.replace('affinity_', '').replace('_', ' ');
+  return tool
+    .replace('affinity_', '')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
-function getFallbackIcon(tool: string, variant: SoftwareToolCardProps['variant']) {
-  const sizeClass = variant === 'summary' ? 'h-9 w-9 text-[10px]' : 'h-7 w-7 text-[9px]';
-
+function getFallbackIcon(tool: string) {
   return (
-    <div
-      className={`${sizeClass} flex items-center justify-center !rounded-md border border-slate-200/50 bg-slate-100 !font-semibold uppercase text-slate-500`}
-    >
+    <span className="flex h-7 w-7 items-center justify-center rounded border border-zinc-300 bg-[#F8F8F6] text-[10px] font-bold uppercase text-[#2E2E35]">
       {tool.substring(0, 2)}
-    </div>
+    </span>
   );
 }
 
 export default function SoftwareToolCard({
   tool,
   isSelected,
-  variant,
   onToggle,
 }: SoftwareToolCardProps) {
-  const iconClass =
-    variant === 'summary'
-      ? 'h-9 w-9 !rounded-md !text-[10px] !font-semibold tracking-normal'
-      : 'h-7 w-7 !rounded-md !text-[9px] !font-semibold tracking-normal';
-  const iconNode = getIconMap(iconClass)[tool] || getFallbackIcon(tool, variant);
-  const cardClass =
-    variant === 'summary'
-      ? `flex flex-col items-center justify-center p-2 rounded-lg border transition w-[94px] h-[90px] flex-shrink-0 ${
-          isSelected
-            ? 'border-slate-300 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/40 opacity-100 scale-102 font-semibold shadow-xs'
-            : 'border-slate-200/60 bg-white/40 dark:border-slate-900/20 dark:bg-transparent opacity-65 hover:opacity-95 hover:border-slate-300'
-        }`
-      : `flex flex-col items-center justify-center p-2 rounded-lg border text-center transition h-[80px] w-full ${
-          isSelected
-            ? 'border-emerald-500 bg-emerald-50/20 text-slate-900 shadow-xs scale-102 font-semibold'
-            : 'border-slate-200/60 bg-white text-slate-500 hover:border-slate-300 hover:bg-slate-50/30'
-        }`;
+  const iconNode =
+    getIconMap('h-7 w-7 !rounded-md !text-[10px] !font-semibold tracking-normal')[tool] ||
+    getFallbackIcon(tool);
+  const label = getToolLabel(tool);
 
   return (
     <button
       type="button"
       onClick={() => onToggle(tool)}
-      className={cardClass}
-      title={tool.replace('_', ' ').toUpperCase()}
+      aria-pressed={isSelected}
+      className={`flex h-[78px] min-h-0 min-w-0 w-full cursor-pointer flex-col items-center justify-center gap-2 border-0 bg-transparent p-2 text-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB] ${
+        isSelected
+          ? 'font-bold text-[#1E45FB]'
+          : 'font-medium text-[#0D0D10] hover:text-[#1E45FB]'
+      }`}
     >
       <div className="flex items-center justify-center">{iconNode}</div>
 
-      <div className="mt-2.5 flex w-full items-center justify-center gap-1.5 px-1">
-        {isSelected ? (
-          <div className="shadow-xs flex h-3 w-3 flex-shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">
-            <Check className="h-1.5 w-1.5 stroke-[4]" />
-          </div>
-        ) : (
-          <div className="h-3 w-3 flex-shrink-0 rounded-full border border-slate-300 bg-white" />
-        )}
-        <span className="truncate text-center font-mono text-[8.5px] font-bold uppercase tracking-wider text-slate-500">
-          {getToolLabel(tool)}
-        </span>
-        <div className="pointer-events-none h-3 w-3 flex-shrink-0 opacity-0" />
+      <div className="flex w-full items-center justify-center gap-1 px-1">
+        {isSelected && <Check className="h-3 w-3 flex-shrink-0 stroke-[3]" aria-hidden="true" />}
+        <span className="truncate text-[11px]">{label}</span>
       </div>
     </button>
   );

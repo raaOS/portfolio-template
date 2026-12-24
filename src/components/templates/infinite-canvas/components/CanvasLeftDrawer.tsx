@@ -37,6 +37,8 @@ import type { Testimonial } from '@/types/testimonial';
 import type { SiteProfileHeader } from '@/types/template';
 import { buildWhatsAppLink } from '@/utils/whatsappLink';
 import { useModalA11y } from '../hooks/useModalA11y';
+import { resolveAboutPhotoGallery } from '@/constants/photoGallery';
+import { AboutPhotoGallery } from '@/components/shared/AboutPhotoGallery';
 
 export type CanvasLeftPanelType = 'about' | 'wa' | 'contact' | 'notes';
 
@@ -241,9 +243,16 @@ export function CanvasLeftDrawer({
 
   // Design philosophy workflow (pola PhilosophyTab OS) — flowchart reuse.
   const philosophy = about?.designPhilosophy;
-  const philosophySteps = philosophy?.workflowSteps
-    ? localizeWorkflowSteps(philosophy.workflowSteps, locale)
-    : [];
+  const philosophySteps =
+    philosophy?.enabled !== false && philosophy?.workflowSteps
+      ? localizeWorkflowSteps(philosophy.workflowSteps, locale)
+      : [];
+
+  const resolvedGallery = resolveAboutPhotoGallery(about?.photoGallery);
+  const activeGalleryPhotos = resolvedGallery.photos.filter(
+    (p) => p.isActive !== false && Boolean(p.url?.trim())
+  );
+  const showGallery = resolvedGallery.enabled !== false && activeGalleryPhotos.length > 0;
 
   // Title per panel
   const panelTitles: Record<CanvasLeftPanelType, { title: string; subtitle: string; icon: React.ReactNode }> = {
@@ -489,35 +498,51 @@ export function CanvasLeftDrawer({
                   )}
 
                   {/* Career Experience */}
-                  {experiences && experiences.length > 0 && (
+                  {experiences && experiences.filter((exp) => exp.isActive !== false).length > 0 && (
                     <div className="space-y-3">
                       <div className="flex items-center gap-2">
                         <Briefcase className="w-4 h-4 text-neutral-700 dark:text-neutral-300" />
                         <h3 className="text-xs font-mono uppercase tracking-wider text-neutral-700 dark:text-neutral-300 font-bold">
-                          {locale === 'en' ? 'Work Experience' : 'Pengalaman Kerja'} ({experiences.length})
+                          {locale === 'en' ? 'Work Experience' : 'Pengalaman Kerja'} (
+                          {experiences.filter((exp) => exp.isActive !== false).length})
                         </h3>
                       </div>
                       <div className="space-y-3 pl-2">
-                        {experiences.map((exp, idx) => (
-                          <div
-                            key={exp.id || idx}
-                            className="relative pl-4 border-l-2 border-neutral-200 dark:border-neutral-700 space-y-1"
-                          >
-                            <span className="absolute -left-[5px] top-1 w-2 h-2 rounded-full bg-neutral-900 dark:bg-white ring-4 ring-white dark:ring-neutral-900" />
-                            <div className="flex items-center justify-between">
-                              <span className="text-neutral-900 dark:text-white text-xs font-bold">{exp.position}</span>
-                              <span className="text-[10px] font-mono text-neutral-600 dark:text-neutral-400 bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded">
-                                {exp.year}
-                              </span>
+                        {experiences
+                          .filter((exp) => exp.isActive !== false)
+                          .map((exp, idx) => (
+                            <div
+                              key={exp.id || idx}
+                              className="relative pl-4 border-l-2 border-neutral-200 dark:border-neutral-700 space-y-1"
+                            >
+                              <span className="absolute -left-[5px] top-1 w-2 h-2 rounded-full bg-neutral-900 dark:bg-white ring-4 ring-white dark:ring-neutral-900" />
+                              <div className="flex items-start gap-2.5">
+                                {exp.imageUrl?.trim() && (
+                                  <img
+                                    src={exp.imageUrl}
+                                    alt={exp.company}
+                                    className="mt-0.5 h-7 w-7 shrink-0 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white object-cover"
+                                  />
+                                )}
+                                <div className="min-w-0 flex-1 space-y-1">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-neutral-900 dark:text-white text-xs font-bold">{exp.position}</span>
+                                    {exp.year && (
+                                      <span className="text-[10px] font-mono text-neutral-600 dark:text-neutral-400 bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded shrink-0">
+                                        {exp.year}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-neutral-600 dark:text-neutral-400 text-xs font-medium">{exp.company}</p>
+                                  {exp.description && exp.description.length > 0 && (
+                                    <p className="text-neutral-500 dark:text-neutral-400 text-xs leading-relaxed">
+                                      {Array.isArray(exp.description) ? exp.description.join(' ') : exp.description}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
                             </div>
-                            <p className="text-neutral-600 dark:text-neutral-400 text-xs font-medium">{exp.company}</p>
-                            {exp.description && exp.description.length > 0 && (
-                              <p className="text-neutral-500 dark:text-neutral-400 text-xs leading-relaxed">
-                                {Array.isArray(exp.description) ? exp.description.join(' ') : exp.description}
-                              </p>
-                            )}
-                          </div>
-                        ))}
+                          ))}
                       </div>
                     </div>
                   )}
@@ -537,6 +562,19 @@ export function CanvasLeftDrawer({
                         </p>
                       )}
                       <FlowchartProcess workflowSteps={philosophySteps} />
+                    </div>
+                  )}
+
+                  {/* Personal Photo Gallery (Editorial Masonry + Lightbox) */}
+                  {showGallery && (
+                    <div className="space-y-3 pt-2 border-t border-neutral-100 dark:border-neutral-800">
+                      <AboutPhotoGallery
+                        photos={activeGalleryPhotos}
+                        heading={locale === 'en' ? 'Photo Gallery' : resolvedGallery.heading}
+                        subheading={resolvedGallery.subheading}
+                        theme="light"
+                        columns={2}
+                      />
                     </div>
                   )}
                 </div>

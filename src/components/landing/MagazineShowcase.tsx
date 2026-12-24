@@ -58,6 +58,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ExternalLink, Info } from 'lucide-react';
 import { LiveTemplateInfoPanel } from './LiveTemplateInfoPanel';
+import { TemplateFallbackGrid } from './TemplateFallbackGrid';
 import {
   altOf,
   makeConfig,
@@ -67,7 +68,6 @@ import {
   previewVideoOf,
   srcOf,
   templateIdOf,
-  type MagazineImage,
   type MagazineShowcaseProps,
 } from './magazine/magazineConfig';
 import { MagazineScene } from './magazine/MagazineScene';
@@ -98,8 +98,8 @@ const NON_SPATIAL_READY_TIMEOUT_MS = 4000;
 const DEFERRED_READY_POLL_MS = 100;
 const DEFERRED_READY_TIMEOUT_MS = 12000;
 const KEEP_ALIVE_TTL_MS = 60000;
-/** Template WebGL 3D tidak diparkir agar tidak memicu 2 konteks WebGL aktif bersamaan. */
-const KEEP_ALIVE_EXCLUDED_TEMPLATES = new Set(['spatial-gallery', 'leafthrough']);
+/** Template WebGL/WebGPU 3D tidak diparkir agar tidak memicu 2 konteks GPU aktif bersamaan. */
+const KEEP_ALIVE_EXCLUDED_TEMPLATES = new Set(['spatial-gallery', 'leafthrough', 'depth-scroll']);
 /** Template yang menampilkan penanda `data-preview-loading` selama inisialisasi 3D/raster. */
 const DEFERRED_READY_TEMPLATES = new Set(['spatial-gallery', 'leafthrough']);
 
@@ -182,70 +182,6 @@ export {
   templateIdOf,
   videoSlotIndices,
 } from './magazine/magazineConfig';
-
-/** Penyesuaian #4: kartu statis — dipakai saat reduced-motion/gagal WebGL;
-    klik kartu membuka demo live di tab baru (tanpa popup). */
-function FallbackGrid({ images }: { images: MagazineImage[] }) {
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        inset: 0,
-        overflowY: 'auto',
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 42vw), 1fr))',
-        gap: 16,
-        alignContent: 'safe center',
-        padding: '16px clamp(16px, 6vw, 80px)',
-      }}
-    >
-      {images.map((img, i) => {
-        const label = altOf(img) || `Template ${i + 1}`;
-        return (
-          <button
-            key={img.previewUrl || `${img.src}-${i}`}
-            type="button"
-            onClick={() => openDemo(img)}
-            aria-label={`Buka demo ${label}`}
-            style={{
-              position: 'relative',
-              aspectRatio: '16 / 10',
-              borderRadius: 12,
-              overflow: 'hidden',
-              border: '1.5px solid #0d0d10',
-              background: '#fff',
-              cursor: 'pointer',
-              padding: 0,
-            }}
-          >
-            <img
-              src={srcOf(img)}
-              alt={altOf(img)}
-              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-            />
-            <span
-              style={{
-                position: 'absolute',
-                left: 10,
-                bottom: 10,
-                padding: '4px 9px',
-                borderRadius: 6,
-                background: 'rgba(13, 13, 16, 0.88)',
-                color: '#ffffff',
-                fontSize: 11.5,
-                fontWeight: 600,
-                lineHeight: 1.2,
-                pointerEvents: 'none',
-              }}
-            >
-              {label}
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 export default function MagazineShowcase({
   images,
@@ -594,7 +530,7 @@ export default function MagazineShowcase({
   if (fallback) {
     return (
       <>
-        <FallbackGrid images={images} />
+        <TemplateFallbackGrid images={images} />
         <nav aria-label="Pilih template" className="sr-only">
           {images.map((img, i) => (
             <button key={img.previewUrl || `${img.src}-${i}`} type="button" onClick={() => openDemo(img)}>
@@ -641,11 +577,11 @@ export default function MagazineShowcase({
             touchAction: 'pan-y',
           }}
         />
-        {!live && (
+        {!live && arming && (
           <span
             // v1.4.4 — saat "Menyiapkan demo live…" status ini informatif,
             // jadi jangan disembunyikan dari pembaca layar.
-            aria-hidden={arming ? undefined : true}
+            role="status"
             style={{
               position: 'absolute',
               left: '50%',
@@ -666,16 +602,8 @@ export default function MagazineShowcase({
               backdropFilter: 'blur(6px)',
             }}
           >
-            {arming ? (
-              /* v1.4.4 — umpan balik instan sejak tap (rise 0,43 dtk). */
-              <span role="status">Menyiapkan demo live…</span>
-            ) : (
-              <>
-                <span style={{ opacity: 0.7 }}>geser</span>
-                <span>·</span>
-                <span>ketuk lembaran untuk mencoba web live</span>
-              </>
-            )}
+            {/* v1.4.4 — umpan balik instan sejak tap (rise 0,43 dtk). */}
+            Menyiapkan demo live…
           </span>
         )}
 

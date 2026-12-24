@@ -115,6 +115,7 @@ describe('passwordResetService', () => {
       expect(url).toBe('https://api.resend.com/emails');
       const payload = JSON.parse(init.body);
       expect(payload.to).toBe('pemilik@contoh.com');
+      expect(payload.reply_to).toBe('support@makeitbetter.my.id');
       expect(payload.text).toContain('/workspace/reset-password?token=');
     });
 

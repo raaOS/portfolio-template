@@ -40,6 +40,12 @@ import { getWritableCsrfToken } from '@/lib/security/client-csrf';
 import { UploadedAsset } from '@/app/workspace/components/file-upload/types';
 import { AboutData } from '@/types/about';
 import { readVideoDimensions } from '@/lib/videoMeta';
+import {
+  type CompressionPresetId,
+  formatCompressionBytes,
+  getCompressionPresetLabel,
+} from '@/lib/media/compressionPresets';
+import { compressImageFile } from '@/lib/media/clientImageCompress';
 
 /**
  * Profil yang relevan untuk wallpaper. `standard` (720p) tidak diekspos
@@ -69,11 +75,18 @@ export interface BackgroundUploadTask {
   error?: string;
   type: 'wallpaper';
   profile?: WallpaperUploadProfile;
+  compressionPreset?: CompressionPresetId;
 }
 
 interface BackgroundUploadContextType {
   tasks: BackgroundUploadTask[];
-  enqueueWallpaperUpload: (file: File, options?: { profile?: WallpaperUploadProfile }) => void;
+  enqueueWallpaperUpload: (
+    file: File,
+    options?: {
+      profile?: WallpaperUploadProfile;
+      compressionPreset?: CompressionPresetId;
+    }
+  ) => void;
   removeTask: (id: string) => void;
   hasActiveUploads: boolean;
   totalProgress: number;
@@ -236,8 +249,18 @@ export function BackgroundUploadProvider({ children }: { children: ReactNode }) 
   }, [hasActiveUploads]);
 
   const enqueueWallpaperUpload = useCallback(
-    async (file: File, options?: { profile?: WallpaperUploadProfile }) => {
-      const profile = options?.profile ?? DEFAULT_WALLPAPER_PROFILE;
+    async (
+      file: File,
+      options?: {
+        profile?: WallpaperUploadProfile;
+        compressionPreset?: CompressionPresetId;
+      }
+    ) => {
+      const explicitPreset = options?.compressionPreset;
+      const resolvedPreset: CompressionPresetId =
+        explicitPreset ?? (options?.profile === 'ultra' ? 'high' : 'medium');
+      const profile: WallpaperUploadProfile =
+        options?.profile ?? (resolvedPreset === 'high' ? 'ultra' : DEFAULT_WALLPAPER_PROFILE);
       const taskId = `task-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
       setTasks((prev) => [
@@ -249,6 +272,7 @@ export function BackgroundUploadProvider({ children }: { children: ReactNode }) 
           status: 'starting',
           type: 'wallpaper',
           profile,
+          compressionPreset: resolvedPreset,
         },
       ]);
 
@@ -278,12 +302,34 @@ export function BackgroundUploadProvider({ children }: { children: ReactNode }) 
         // Hemat bandwidth visitor: WebP q82 ~30-50% lebih kecil dari
         // JPEG q85, dengan quality visually identical.
         if (isImage) {
-          updateTask(taskId, { status: 'uploading', progress: 5 });
+          let imageToUpload = file;
+          if (resolvedPreset !== 'original') {
+            updateTask(taskId, {
+              status: 'compressing',
+              progress: 10,
+              statusDetail: `Mengompres gambar (${getCompressionPresetLabel(resolvedPreset)})...`,
+            });
+            const compressed = await compressImageFile(file, resolvedPreset, 'wallpaper');
+            imageToUpload = compressed.file;
+            if (compressed.compressed) {
+              const ratio = Math.max(
+                0,
+                Math.round((1 - compressed.finalSize / compressed.originalSize) * 100)
+              );
+              showSuccess(
+                `Wallpaper gambar dikompres (${getCompressionPresetLabel(resolvedPreset)}): ${formatCompressionBytes(compressed.originalSize)} → ${formatCompressionBytes(compressed.finalSize)} (-${ratio}%)`
+              );
+            }
+          }
 
-          // Upload via FormData. Tidak pakai `skipImageOptimization`
-          // → server transcode ke WebP + resize ke 4K-ready dimension.
+          updateTask(taskId, {
+            status: 'uploading',
+            progress: resolvedPreset !== 'original' ? 35 : 5,
+            statusDetail: undefined,
+          });
+
           const formData = new FormData();
-          formData.append('file', file);
+          formData.append('file', imageToUpload);
 
           const token = getWritableCsrfToken(csrfToken);
           const uploadRes = await fetch('/api/admin/upload?folder=wallpapers', {
@@ -329,6 +375,7 @@ export function BackgroundUploadProvider({ children }: { children: ReactNode }) 
                 id: `w-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
                 url: uploadBody.url!,
                 name: 'Custom Wallpaper',
+                type: 'image' as const,
                 // posterUrl SENGAJA tidak diisi — image bukan video,
                 // tidak butuh poster sidecar.
               };
@@ -423,13 +470,15 @@ export function BackgroundUploadProvider({ children }: { children: ReactNode }) 
         }
 
         const isAlreadySmall =
+          !explicitPreset &&
           file.size <= skipBudget.sizeBytes &&
           (dimensions ? dimensions.width <= skipBudget.widthPx : true);
-        const shouldCompress = !isAlreadySmall;
+        const shouldCompress = resolvedPreset !== 'original' && !isAlreadySmall;
 
         let fileToUpload: File = file;
 
-        if (shouldCompress) {
+        if (resolvedPreset !== 'original' && !isAlreadySmall) {
+          const activeVideoPreset = resolvedPreset;
           updateTask(taskId, { status: 'compressing', progress: 1 });
 
           // Serialize multiple concurrent ffmpeg invocations through a
@@ -466,12 +515,12 @@ export function BackgroundUploadProvider({ children }: { children: ReactNode }) 
                     const mapped = 1 + (encodePercent / 100) * 69;
                     updateTask(taskId, { progress: Math.min(70, mapped) });
                   },
-                  { profile }
+                  { compressionPreset: activeVideoPreset, context: 'wallpaper' }
                 );
                 const newSize = compressed.size;
-                const profileLabel = profile === 'ultra' ? 'Ultra (2160p)' : 'High (1440p)';
+                const presetLabel = getCompressionPresetLabel(activeVideoPreset);
                 showSuccess(
-                  `Wallpaper compressed [${profileLabel}]: ${(originalSize / 1024 / 1024).toFixed(1)} MB → ${(
+                  `Wallpaper compressed [${presetLabel}]: ${(originalSize / 1024 / 1024).toFixed(1)} MB → ${(
                     newSize /
                     1024 /
                     1024
@@ -592,6 +641,7 @@ export function BackgroundUploadProvider({ children }: { children: ReactNode }) 
               url: newAsset.url,
               posterUrl: newAsset.posterUrl,
               name: 'Custom Wallpaper',
+              type: 'video' as const,
             };
 
             // Atomic add via dedicated endpoint. Server reads the

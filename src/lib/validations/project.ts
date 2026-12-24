@@ -13,14 +13,34 @@ const nullableOptionalString = z.preprocess(
   z.string().optional()
 );
 
+/** Hanya izinkan path relatif internal (`/…`, bukan `//…`) atau URL `http://` / `https://`. */
+const isSafeMediaUrl = (value: string) =>
+  value === '' || /^(\/(?!\/)|https?:\/\/)/i.test(value);
+
+export const safeMediaUrlSchema = z
+  .string()
+  .trim()
+  .max(2048)
+  .refine(isSafeMediaUrl, 'URL media harus diawali /, http://, atau https://');
+
+const requiredSafeMediaUrlSchema = z
+  .string()
+  .trim()
+  .min(1, 'Cover image is required')
+  .max(2048)
+  .refine(
+    (value) => /^(\/(?!\/)|https?:\/\/)/i.test(value),
+    'URL cover harus diawali /, http://, atau https://'
+  );
+
 export const GalleryItemSchema = z.object({
   kind: z.enum(['image', 'video']),
-  src: z.string(),
-  alt: z.string().optional(),
+  src: safeMediaUrlSchema,
+  alt: z.string().max(500).optional(),
   width: z.number().optional(),
   height: z.number().optional(),
   isActive: z.boolean().optional(),
-  poster: z.string().optional(),
+  poster: safeMediaUrlSchema.optional(),
 });
 
 export const GalleryGroupSchema = z.object({
@@ -42,9 +62,9 @@ export const NarrativeSchema = z.object({
 });
 
 export const ComparisonSchema = z.object({
-  beforeImage: z.string(),
+  beforeImage: safeMediaUrlSchema,
   beforeType: z.enum(['image', 'video']).optional(),
-  afterImage: z.string(),
+  afterImage: safeMediaUrlSchema,
   afterType: z.enum(['image', 'video']).optional(),
 });
 
@@ -58,7 +78,7 @@ export const ProjectSchema = z.object({
   description: z.string(),
   description_id: z.string().optional(),
   title_id: z.string().optional(),
-  cover: z.string().min(1, 'Cover image is required'),
+  cover: requiredSafeMediaUrlSchema,
   coverWidth: z.number().default(800),
   coverHeight: z.number().default(600),
   autoplay: z.boolean().default(false),
@@ -83,6 +103,10 @@ export const ProjectSchema = z.object({
   gallery: z.array(z.string()).optional(),
   galleryItems: z.array(GalleryItemSchema).optional(),
   galleryGroups: z.array(GalleryGroupSchema).optional(),
+  visibleTemplates: z
+    .array(z.enum(['os-desktop', 'infinite-canvas', 'spatial-gallery', 'leafthrough', 'depth-scroll']))
+    .max(5)
+    .optional(),
 
   initialCommentCount: z.number().optional(),
   order: z.number().default(0),
@@ -103,6 +127,7 @@ export const CreateProjectSchema = ProjectSchema.omit({
 export const UpdateProjectSchema = CreateProjectSchema.partial().extend({
   id: z.string(), // Required untuk update operation
   slug: z.string().optional(),
+  comparison: ComparisonSchema.nullable().optional(),
 });
 
 export type Project = z.infer<typeof ProjectSchema>;

@@ -206,9 +206,11 @@ describe('CanvasEditor (builder)', () => {
 
     expect(screen.getByRole('navigation', { name: /konten canvas/i })).toBeInTheDocument();
     for (const label of [
-      'Karya',
-      'Profil',
-      'Skills',
+      'Showcase',
+      'Bio & Status',
+      'Cara Kerja',
+      'Galeri Foto',
+      'Keahlian',
       'Pengalaman',
       'Kontak',
       'Testimoni',
@@ -226,7 +228,7 @@ describe('CanvasEditor (builder)', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Konten' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Profil' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bio & Status' }));
     expect(await screen.findByText('Panel Profil')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Kanvas' }));

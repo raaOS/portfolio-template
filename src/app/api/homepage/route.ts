@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { loadHomepageData } from '@/lib/loaders';
+import { queryD1 } from '@/lib/cloudflareD1';
+import { filterProjectsForTemplate } from '@/lib/templates/projectVisibility';
 import {
   assertKnownSite,
   resolveRequestSiteId,
@@ -15,7 +17,23 @@ export async function GET(request: NextRequest) {
     await assertKnownSite(siteId);
     const data = await loadHomepageData(siteId);
 
-    return NextResponse.json(data, {
+    let activeTemplateKey = 'os-desktop';
+    try {
+      const rows = await queryD1<{ active_template_key: string | null }>(
+        'SELECT active_template_key FROM sites WHERE id = ? LIMIT 1',
+        [siteId]
+      );
+      activeTemplateKey = rows[0]?.active_template_key || 'os-desktop';
+    } catch (err) {
+      console.warn('[API/Homepage] Gagal membaca active_template_key (fallback os-desktop):', err);
+    }
+
+    const filteredData = {
+      ...data,
+      projects: filterProjectsForTemplate(data.projects || [], activeTemplateKey),
+    };
+
+    return NextResponse.json(filteredData, {
       headers: {
         'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600',
       },

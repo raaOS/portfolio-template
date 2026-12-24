@@ -126,9 +126,18 @@ export async function revalidateSiteContentPaths(siteId: string, paths: string[]
 }
 
 export async function revalidateSiteProjectPaths(siteId: string, projectSlugs: string[] = []) {
+  const previewPaths = [
+    '/preview/os-desktop',
+    '/preview/infinite-canvas',
+    '/preview/spatial-gallery',
+    '/preview/leafthrough',
+    '/preview/depth-scroll',
+  ];
+
   if (siteId === DEFAULT_SITE_ID) {
     revalidate('/', 'layout');
     revalidate('/projects');
+    previewPaths.forEach((path) => revalidate(path));
     projectSlugs.filter(Boolean).forEach((slug) => revalidate(`/projects/${slug}`));
     return;
   }
@@ -139,6 +148,7 @@ export async function revalidateSiteProjectPaths(siteId: string, projectSlugs: s
 
   revalidate(`/${slug}`, 'layout');
   revalidate(`/${slug}/projects`);
+  previewPaths.forEach((path) => revalidate(path));
   projectSlugs.filter(Boolean).forEach((projectSlug) => {
     revalidate(`/${slug}/projects/${projectSlug}`);
   });

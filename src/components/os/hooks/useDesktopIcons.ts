@@ -33,7 +33,7 @@ export function useDesktopIcons({
   }, []);
 
   const projectIcons = useMemo(() => {
-    if (!mounted || !commercialProjects || !commercialProjects.length || !windowSize.width)
+    if (!mounted || !Array.isArray(commercialProjects) || !windowSize.width)
       return [];
 
     // Merge props prefs with local state overrides

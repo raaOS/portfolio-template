@@ -21,10 +21,18 @@ import {
 import { mediaDisabled } from '@/lib/api-response';
 import {
   extractPngFromIcns,
+  extractTemplateKeyFromFolder,
   extFromContentType,
+  isModelUploadFolder,
+  isPdfMagicBytes,
+  isSafeUploadFolder,
+  isWallpaperUploadFolder,
+  parseTemplateFolder,
+  resolveUploadTargetDir,
   sanitizeFilename,
   scopeUploadDirectory,
 } from '@/lib/media/uploadHelpers';
+import { requireTemplateEditorAccess } from '@/lib/templates/previewAccess';
 import { getAdminSiteContext, ProjectQuotaError } from '@/lib/admin/projectSiteContext';
 import {
   enforceSiteStorageQuotaUnlocked,
@@ -42,6 +50,45 @@ export async function POST(req: NextRequest) {
   try {
     if (!(await validateSiteMutationRequest(req, SITE_ID, { checkCsrf: true }))) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const siteId = await resolveRequestSiteId(req);
+    if (!(await validateSiteMutationRequest(req, siteId, { checkCsrf: true }))) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const rawCustomFilename = searchParams.get('filename');
+    const customFilename = sanitizeFilename(rawCustomFilename);
+    if (rawCustomFilename && !customFilename) {
+      return NextResponse.json(
+        {
+          error: 'Invalid filename. Use only alphanumeric characters, hyphens, and underscores.',
+        },
+        { status: 400 }
+      );
+    }
+
+    const folderParam = searchParams.get('folder');
+    if (folderParam && !isSafeUploadFolder(folderParam)) {
+      return NextResponse.json({ error: 'Forbidden path' }, { status: 403 });
+    }
+    const parsedTemplateFolder = parseTemplateFolder(folderParam);
+    if (parsedTemplateFolder.isTemplateFolder && !parsedTemplateFolder.templateKey) {
+      return NextResponse.json({ error: 'Template folder tidak valid' }, { status: 400 });
+    }
+
+    if (!isR2StorageConfigured()) {
+      // Deferred R2 (v1.3.78): 503 ramah tanpa membocorkan nama kunci env.
+      return mediaDisabled();
+    }
+
+    await assertKnownSite(siteId);
+
+    const scopedTemplateKey = extractTemplateKeyFromFolder(folderParam);
+    if (scopedTemplateKey) {
+      const templateDenied = await requireTemplateEditorAccess(siteId, scopedTemplateKey);
+      if (templateDenied) return templateDenied;
     }
 
     const formData = await req.formData();
@@ -80,113 +127,37 @@ export async function POST(req: NextRequest) {
       'audio/mp4',
       'audio/x-m4a',
       'audio/flac',
+      'application/pdf',
     ];
 
     const fileExtension = file.name.split('.').pop()?.toLowerCase();
     const isIcnsFile = fileExtension === 'icns';
+    const isPdfFile = fileExtension === 'pdf' || file.type === 'application/pdf';
+    const isModelFolder = isModelUploadFolder(folderParam);
+    const isModelFile = isModelFolder && (fileExtension === 'glb' || fileExtension === 'gltf');
     const isAcceptedMime =
       validTypes.includes(file.type) ||
+      (isPdfFile &&
+        (file.type === 'application/pdf' ||
+          file.type === 'application/octet-stream' ||
+          file.type === '')) ||
       (isIcnsFile &&
         (file.type === 'image/x-icns' ||
           file.type === 'image/icns' ||
           file.type === 'application/octet-stream' ||
+          file.type === '')) ||
+      (isModelFile &&
+        (file.type === 'model/gltf-binary' ||
+          file.type === 'model/gltf+json' ||
+          file.type === 'application/octet-stream' ||
+          file.type === 'application/json' ||
           file.type === ''));
 
     if (!isAcceptedMime) {
       return NextResponse.json({ error: 'Invalid file type' }, { status: 400 });
     }
 
-    // Server-side size ceilings. Keeping this hard cap server-side
-    // (in addition to client validation) prevents bypasses via direct
-    // /api/upload POST or DevTools tampering. Limits are picked to
-    // match the dominant use case of each media type:
-    //   - Image  : 30 MB. Sharp decode RGBA buffer is ~width*height*4
-    //              bytes; 30 MB JPEG ≈ 30-40 megapixel ≈ 120-160 MB
-    //              raw — fits in typical 1024 MB function memory with
-    //              headroom for re-encode pipelines.
-    //   - Video  : 60 MB. Match `MAX_WALLPAPER_FILE_SIZE` di
-    //              WallpaperManager. /api/upload/presign juga punya
-    //              200 MB ceiling sendiri tapi itu untuk direct-to-R2
-    //              path; FormData-based upload di sini harus stricter.
-    //   - Audio  : 25 MB. Cukup untuk satu trek musik (MP3/M4A) berdurasi
-    //              normal; dipakai pemutar musik, bukan efek suara.
-    const originalBuffer = Buffer.from(await file.arrayBuffer());
-    let buffer: Buffer<ArrayBufferLike> = originalBuffer;
-    let contentType = file.type;
-
-    if (isIcnsFile) {
-      const extracted = extractPngFromIcns(originalBuffer);
-      if (!extracted) {
-        return NextResponse.json(
-          { error: 'Gagal mengekstrak gambar dari file ICNS. Pastikan file ICNS valid.' },
-          { status: 400 }
-        );
-      }
-      buffer = extracted;
-      if (
-        extracted.length >= 3 &&
-        extracted[0] === 0xff &&
-        extracted[1] === 0xd8 &&
-        extracted[2] === 0xff
-      ) {
-        contentType = 'image/jpeg';
-      } else {
-        contentType = 'image/png';
-      }
-    }
-
-    const isVideoUpload = contentType.startsWith('video/');
-    const isImageUpload = contentType.startsWith('image/');
-    const isAudioUpload = contentType.startsWith('audio/');
-
-    const MAX_IMAGE_BYTES = 30 * 1024 * 1024;
-    const MAX_VIDEO_BYTES_FORMDATA = 60 * 1024 * 1024;
-    const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
-
-    const currentSize = buffer.length;
-
-    if (isImageUpload && currentSize > MAX_IMAGE_BYTES) {
-      return NextResponse.json(
-        {
-          error: `Image ${(currentSize / 1024 / 1024).toFixed(1)} MB melewati batas ${MAX_IMAGE_BYTES / 1024 / 1024} MB.`,
-        },
-        { status: 413 }
-      );
-    }
-    if (isVideoUpload && currentSize > MAX_VIDEO_BYTES_FORMDATA) {
-      return NextResponse.json(
-        {
-          error: `Video ${(currentSize / 1024 / 1024).toFixed(1)} MB melewati batas ${MAX_VIDEO_BYTES_FORMDATA / 1024 / 1024} MB untuk upload langsung. Pakai direct-to-R2 path untuk file besar.`,
-        },
-        { status: 413 }
-      );
-    }
-    if (isAudioUpload && currentSize > MAX_AUDIO_BYTES) {
-      return NextResponse.json(
-        {
-          error: `Audio ${(currentSize / 1024 / 1024).toFixed(1)} MB melewati batas ${MAX_AUDIO_BYTES / 1024 / 1024} MB.`,
-        },
-        { status: 413 }
-      );
-    }
-
-    if (!isR2StorageConfigured()) {
-      // Deferred R2 (v1.3.78): 503 ramah tanpa membocorkan nama kunci env.
-      return mediaDisabled();
-    }
-
-    const { searchParams } = new URL(req.url);
-    const siteId = await resolveRequestSiteId(req);
-    if (!(await validateSiteMutationRequest(req, siteId, { checkCsrf: true }))) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-    await assertKnownSite(siteId);
-    const rawCustomFilename = searchParams.get('filename');
-    const folderParam = searchParams.get('folder');
-    if (folderParam && (folderParam.includes('..') || folderParam.includes('\\'))) {
-      return NextResponse.json({ error: 'Forbidden path' }, { status: 403 });
-    }
-    const isWallpaperFolder = folderParam === 'wallpapers';
+    const isWallpaperFolder = isWallpaperUploadFolder(folderParam);
 
     // Wallpaper-specific format restrictions.
     //
@@ -213,14 +184,112 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // FIXED (BUG-010): Sanitize custom filename
-    const customFilename = sanitizeFilename(rawCustomFilename);
-    if (rawCustomFilename && !customFilename) {
+    // Server-side size ceilings. Keeping this hard cap server-side
+    // (in addition to client validation) prevents bypasses via direct
+    // /api/upload POST or DevTools tampering. Limits are picked to
+    // match the dominant use case of each media type:
+    //   - Image  : 30 MB. Sharp decode RGBA buffer is ~width*height*4
+    //              bytes; 30 MB JPEG ≈ 30-40 megapixel ≈ 120-160 MB
+    //              raw — fits in typical 1024 MB function memory with
+    //              headroom for re-encode pipelines.
+    //   - Video  : 60 MB. Match `MAX_WALLPAPER_FILE_SIZE` di
+    //              WallpaperManager. /api/upload/presign juga punya
+    //              200 MB ceiling sendiri tapi itu untuk direct-to-R2
+    //              path; FormData-based upload di sini harus stricter.
+    //   - Audio  : 25 MB. Cukup untuk satu trek musik (MP3/M4A) berdurasi
+    //              normal; dipakai pemutar musik, bukan efek suara.
+    //   - 3D     : 50 MB. Match `SpatialModelManager` (.glb / .gltf).
+    const originalBuffer = Buffer.from(await file.arrayBuffer());
+    let buffer: Buffer<ArrayBufferLike> = originalBuffer;
+    let contentType = isPdfFile
+      ? 'application/pdf'
+      : isModelFile
+        ? fileExtension === 'glb'
+          ? 'model/gltf-binary'
+          : 'model/gltf+json'
+        : file.type;
+
+    if (isPdfFile && !isPdfMagicBytes(originalBuffer)) {
+      return NextResponse.json(
+        { error: 'File PDF tidak valid. Pastikan berkas benar-benar berformat PDF.' },
+        { status: 400 }
+      );
+    }
+
+    if (isIcnsFile) {
+      const extracted = extractPngFromIcns(originalBuffer);
+      if (!extracted) {
+        return NextResponse.json(
+          { error: 'Gagal mengekstrak gambar dari file ICNS. Pastikan file ICNS valid.' },
+          { status: 400 }
+        );
+      }
+      buffer = extracted;
+      if (
+        extracted.length >= 3 &&
+        extracted[0] === 0xff &&
+        extracted[1] === 0xd8 &&
+        extracted[2] === 0xff
+      ) {
+        contentType = 'image/jpeg';
+      } else {
+        contentType = 'image/png';
+      }
+    }
+
+    const isVideoUpload = contentType.startsWith('video/');
+    const isImageUpload = contentType.startsWith('image/');
+    const isAudioUpload = contentType.startsWith('audio/');
+    const isModelUpload = contentType.startsWith('model/');
+    const isPdfUpload = contentType === 'application/pdf';
+
+    const MAX_IMAGE_BYTES = 30 * 1024 * 1024;
+    const MAX_VIDEO_BYTES_FORMDATA = 60 * 1024 * 1024;
+    const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
+    const MAX_MODEL_BYTES = 50 * 1024 * 1024;
+    const MAX_PDF_BYTES = 30 * 1024 * 1024;
+
+    const currentSize = buffer.length;
+
+    if (isPdfUpload && currentSize > MAX_PDF_BYTES) {
       return NextResponse.json(
         {
-          error: 'Invalid filename. Use only alphanumeric characters, hyphens, and underscores.',
+          error: `PDF ${(currentSize / 1024 / 1024).toFixed(1)} MB melewati batas ${MAX_PDF_BYTES / 1024 / 1024} MB.`,
         },
-        { status: 400 }
+        { status: 413 }
+      );
+    }
+
+    if (isImageUpload && currentSize > MAX_IMAGE_BYTES) {
+      return NextResponse.json(
+        {
+          error: `Image ${(currentSize / 1024 / 1024).toFixed(1)} MB melewati batas ${MAX_IMAGE_BYTES / 1024 / 1024} MB.`,
+        },
+        { status: 413 }
+      );
+    }
+    if (isVideoUpload && currentSize > MAX_VIDEO_BYTES_FORMDATA) {
+      return NextResponse.json(
+        {
+          error: `Video ${(currentSize / 1024 / 1024).toFixed(1)} MB melewati batas ${MAX_VIDEO_BYTES_FORMDATA / 1024 / 1024} MB untuk upload langsung. Pakai direct-to-R2 path untuk file besar.`,
+        },
+        { status: 413 }
+      );
+    }
+    if (isAudioUpload && currentSize > MAX_AUDIO_BYTES) {
+      return NextResponse.json(
+        {
+          error: `Audio ${(currentSize / 1024 / 1024).toFixed(1)} MB melewati batas ${MAX_AUDIO_BYTES / 1024 / 1024} MB.`,
+        },
+        { status: 413 }
+      );
+    }
+    if (isModelUpload && currentSize > MAX_MODEL_BYTES) {
+      return NextResponse.json(
+        {
+          error: `Model 3D ${(currentSize / 1024 / 1024).toFixed(1)} MB melewati batas ${MAX_MODEL_BYTES / 1024 / 1024} MB.`,
+        },
+        { status: 413 }
       );
     }
 
@@ -257,26 +326,27 @@ export async function POST(req: NextRequest) {
 
     if (customFilename) {
       finalFilename = `${customFilename}.${ext}`;
-      // Pre-existing default for the project form: when a custom filename
-      // is provided without an explicit folder, place it under
-      // `assets/projects`. New folders (wallpapers, models, …) honor the
-      // user-supplied folder so a custom filename + dedicated bucket can
-      // coexist.
-      if (folderParam === 'wallpapers') {
-        targetDir = 'assets/wallpapers';
-      } else if (folderParam === 'models') {
-        targetDir = 'assets/models';
-      } else if (folderParam && folderParam.startsWith('assets/')) {
-        targetDir = folderParam;
-      } else {
-        targetDir = 'assets/projects';
-      }
+      targetDir = resolveUploadTargetDir(folderParam, true);
     } else if (folderParam === 'comparisons') {
       const rawSlug = searchParams.get('slug');
       const cleanSlug = rawSlug ? sanitizeFilename(rawSlug) : null;
       const cleanName = cleanSlug ? `${cleanSlug}-before` : file.name.split('.')[0];
       finalFilename = `${cleanName}.${ext}`;
       targetDir = 'assets/projects/comparisons';
+    } else if (folderParam === 'about-gallery') {
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const dateStamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+      const uniq = crypto.randomUUID().slice(0, 6);
+      const baseName = file.name
+        .replace(/\.[^.]+$/, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 32);
+      finalFilename = `galeri-foto-${dateStamp}-${uniq}${baseName ? `-${baseName}` : ''}.${ext}`;
+      targetDir = resolveUploadTargetDir(folderParam, false);
     } else {
       // Strip the source extension first so we can append the canonical
       // one consistently (matters for images that get transcoded to a
@@ -285,22 +355,8 @@ export async function POST(req: NextRequest) {
         .replace(/\.[^.]+$/, '')
         .toLowerCase()
         .replace(/[^a-z0-9]/g, '-');
-      finalFilename = `${Date.now()}-${baseName}.${ext}`;
-
-      // Respect the folder param if provided and safe
-      if (
-        folderParam &&
-        (folderParam.startsWith('assets/') ||
-          folderParam === 'temp' ||
-          folderParam === 'wallpapers' ||
-          folderParam === 'models')
-      ) {
-        if (folderParam === 'wallpapers') targetDir = 'assets/wallpapers';
-        else if (folderParam === 'models') targetDir = 'assets/models';
-        else targetDir = folderParam;
-      } else {
-        targetDir = 'assets/media';
-      }
+      finalFilename = `${Date.now()}-${crypto.randomUUID().slice(0, 6)}-${baseName}.${ext}`;
+      targetDir = resolveUploadTargetDir(folderParam, false);
     }
 
     targetDir = scopeUploadDirectory(siteId, targetDir);

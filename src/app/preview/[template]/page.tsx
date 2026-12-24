@@ -1,9 +1,13 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { loadHomepageData } from '@/lib/loaders';
+import { loadAboutData } from '@/lib/about';
+import { resolveLoaderConfigForTemplate } from '@/lib/loaderConfig';
+import HomepageLoaderGate from '@/components/shared/HomepageLoaderGate';
 import { mapD1ToTemplateData } from '@/lib/templates/dataMapper';
 import { getTemplate } from '@/lib/templates/registry';
 import { canRenderPreviewTemplate } from '@/lib/templates/previewAccess';
+import { filterProjectsForTemplate } from '@/lib/templates/projectVisibility';
 import { SITE_ID } from '@/crud/shared/config';
 import { DEFAULT_SITE_URL } from '@/lib/constants';
 import { getPublishedCanvasSafe } from '@/lib/services/infiniteCanvasLayoutService';
@@ -14,7 +18,7 @@ export const revalidate = 300;
 
 // `leafthrough` punya route statis sendiri (`/preview/leafthrough`) yang sudah
 // menangani layout published + fallback demo; jangan di-generate ganda di sini.
-const PREVIEW_SLUGS = ['os-desktop', 'infinite-canvas', 'spatial-gallery'] as const;
+const PREVIEW_SLUGS = ['os-desktop', 'infinite-canvas', 'spatial-gallery', 'depth-scroll'] as const;
 
 // Tanpa ini /preview/* selalu render penuh per-request (TTFB 6.3s terukur di
 // produksi). Dengan gSP, halaman jadi ISR: pre-render saat build + cache 300s
@@ -41,7 +45,9 @@ export async function generateMetadata({
           ? '3D Spatial Gallery Template Demo'
           : templateSlug === 'leafthrough'
             ? 'LeafThrough 3D Magazine Template Demo'
-            : 'Portfolio Template Demo';
+            : templateSlug === 'depth-scroll'
+              ? 'Depth Scroll Effects Template Demo'
+              : 'Portfolio Template Demo';
 
   return {
     title,
@@ -96,8 +102,18 @@ export default async function PreviewPage({
     notFound();
   }
 
-  // Load data
-  const homepageData = await loadHomepageData(SITE_ID);
+  // Load data + konfigurasi loader efektif untuk template ini
+  const [homepageData, aboutData] = await Promise.all([
+    loadHomepageData(SITE_ID),
+    loadAboutData(SITE_ID),
+  ]);
+  const loaderConfig = resolveLoaderConfigForTemplate(aboutData?.loaderConfig, templateSlug);
+  // Di /preview/*, jika loaderConfig aktif (baik deck-reveal maupun hello),
+  // HomepageLoaderGate memegang boot tunggal (alwaysPlay + allowEmbedded),
+  // sehingga intro bawaan template disenyapkan agar tidak dobel di tab baru.
+  const suppressIntro = loaderConfig?.enabled === true;
+  const suppressBoot = loaderConfig?.enabled === true;
+  const filteredProjects = filterProjectsForTemplate(homepageData.projects || [], templateSlug);
   const templateData = mapD1ToTemplateData({
     site: {
       id: SITE_ID,
@@ -107,7 +123,10 @@ export default async function PreviewPage({
       status: 'active',
       active_template_key: templateSlug,
     },
-    homepageData,
+    homepageData: {
+      ...homepageData,
+      projects: filteredProjects,
+    },
   });
 
   // Render template berdasarkan slug
@@ -116,15 +135,31 @@ export default async function PreviewPage({
     'spatial-gallery': 'Spatial Gallery',
     'os-desktop': 'OS Desktop',
     leafthrough: 'LeafThrough',
+    'depth-scroll': 'Depth Scroll',
   };
   const previewTitle = titleMap[templateSlug] ?? templateMeta.name ?? 'Portfolio';
+
+  const loaderGate =
+    loaderConfig?.enabled ? (
+      <HomepageLoaderGate
+        config={loaderConfig}
+        projects={templateData.projects}
+        activeTemplateKey={templateSlug}
+        alwaysPlay
+      />
+    ) : null;
 
   switch (templateSlug) {
     case 'infinite-canvas': {
       const canvasDoc = await getPublishedCanvasSafe(SITE_ID);
       return (
         <PreviewDeviceFrame templateTitle={previewTitle}>
-          <InfiniteCanvasRenderer data={templateData} doc={canvasDoc} />
+          {loaderGate}
+          <InfiniteCanvasRenderer
+            data={templateData}
+            doc={canvasDoc}
+            suppressIntro={suppressIntro}
+          />
         </PreviewDeviceFrame>
       );
     }
@@ -134,24 +169,34 @@ export default async function PreviewPage({
       );
       return (
         <PreviewDeviceFrame templateTitle={previewTitle}>
-          <SpatialGalleryRenderer data={templateData} />
+          {loaderGate}
+          <SpatialGalleryRenderer data={templateData} suppressIntro={suppressIntro} />
         </PreviewDeviceFrame>
       );
     }
     case 'os-desktop': {
-      // Redirect ke homepage jika pilih OS Desktop
       const { default: OSDesktopRenderer } = await import(
         '@/components/templates/os-desktop/OSDesktopRenderer'
       );
       return (
         <PreviewDeviceFrame templateTitle={previewTitle}>
-          <OSDesktopRenderer data={templateData} />
+          {loaderGate}
+          <OSDesktopRenderer data={templateData} suppressIntro={suppressBoot} />
+        </PreviewDeviceFrame>
+      );
+    }
+    case 'depth-scroll': {
+      const { default: DepthScrollRenderer } = await import(
+        '@/components/templates/depth-scroll/DepthScrollRenderer'
+      );
+      return (
+        <PreviewDeviceFrame templateTitle={previewTitle}>
+          {loaderGate}
+          <DepthScrollRenderer />
         </PreviewDeviceFrame>
       );
     }
     case 'leafthrough': {
-      // Preview pembeli: tampilkan layout published milik site owner; bila
-      // belum ada, fallback ke scaffold 4 halaman + data portofolio demo.
       const [{ default: LeafThroughRenderer }, { getPublishedMagazineSafe }, { createScaffoldDoc }] =
         await Promise.all([
           import('@/components/templates/leafthrough/LeafThroughRenderer'),
@@ -161,8 +206,17 @@ export default async function PreviewPage({
       const publishedDoc = await getPublishedMagazineSafe();
       const siteName = templateData.site.title || templateData.site.slug || 'Portfolio';
       const doc = publishedDoc ?? createScaffoldDoc({ siteName });
+      const leafLoader = aboutData?.loaderConfig?.perTemplate?.leafthrough;
       return (
         <PreviewDeviceFrame templateTitle={previewTitle}>
+          {leafLoader?.enabled && (
+            <HomepageLoaderGate
+              config={leafLoader}
+              projects={templateData.projects}
+              activeTemplateKey="leafthrough"
+              alwaysPlay
+            />
+          )}
           <LeafThroughRenderer data={templateData} doc={doc} />
         </PreviewDeviceFrame>
       );

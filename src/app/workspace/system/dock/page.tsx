@@ -10,7 +10,7 @@ import AdminLoading from '@/components/admin/AdminLoading';
 
 function DockClientContent() {
   const { csrfToken } = useAdminAuth();
-  const { systemData, loading, error, handleUpdateSystem } = useAdminSystem(csrfToken);
+  const { systemData, loading, error, saveSystem } = useAdminSystem(csrfToken);
 
   if (loading && !systemData) {
     return (
@@ -48,7 +48,8 @@ function DockClientContent() {
         <div className="min-h-[500px] w-full overflow-hidden rounded-lg border border-gray-200 bg-white p-6 shadow-sm lg:p-8">
           <DockConfigForm
             data={systemData.dockConfig || {}}
-            onUpdate={(data) => handleUpdateSystem({ dockConfig: data })}
+            wallpaperConfig={systemData.wallpaperConfig}
+            onUpdate={(data) => saveSystem({ dockConfig: data })}
           />
         </div>
       </div>

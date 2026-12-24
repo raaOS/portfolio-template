@@ -4,7 +4,12 @@ import type { LucideIcon } from 'lucide-react';
  * Template yang dikonsumsi sebuah app admin. Nilainya = key template di
  * `sites.active_template_key` / `src/lib/templates/registry.ts`.
  */
-export type TemplateScope = 'os-desktop' | 'infinite-canvas' | 'spatial-gallery' | 'leafthrough';
+export type TemplateScope =
+  | 'os-desktop'
+  | 'infinite-canvas'
+  | 'spatial-gallery'
+  | 'leafthrough'
+  | 'depth-scroll';
 
 // ─── Window state for each open CRUD window ───
 export interface AdminWindowState {
@@ -22,6 +27,12 @@ export interface AdminWindowState {
   height: number;
 }
 
+export interface AdminNavGroup {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+}
+
 // ─── App definition inside a zone folder ───
 export interface AdminApp {
   id: string;
@@ -32,6 +43,8 @@ export interface AdminApp {
   /** default window dimensions */
   defaultWidth: number;
   defaultHeight: number;
+  /** Grup accordion opsional di sidebar Workspace (mis. "About Me"). */
+  navGroup?: AdminNavGroup;
   /**
    * App khusus deployment owner (superadmin). Hanya tampil di desktop admin
    * saat `NEXT_PUBLIC_OWNER_MODE=true`; di site klien app disaring keluar

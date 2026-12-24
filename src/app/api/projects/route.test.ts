@@ -12,6 +12,7 @@ const {
   revalidatePathMock,
   generateGenZCommentsMock,
   validateSiteMutationRequestMock,
+  queryD1Mock,
 } = vi.hoisted(() => ({
   validateAdminRequestMock: vi.fn(),
   isOwnerModeMock: vi.fn(),
@@ -24,6 +25,7 @@ const {
   revalidatePathMock: vi.fn(),
   generateGenZCommentsMock: vi.fn(),
   validateSiteMutationRequestMock: vi.fn(),
+  queryD1Mock: vi.fn(),
 }));
 
 vi.mock('@/lib/auth', () => ({
@@ -77,6 +79,10 @@ vi.mock('next/cache', () => ({
   revalidatePath: revalidatePathMock,
 }));
 
+vi.mock('@/lib/cloudflareD1', () => ({
+  queryD1: queryD1Mock,
+}));
+
 import { GET, POST } from './route';
 
 const validProjectPayload = {
@@ -126,6 +132,7 @@ describe('GET /api/projects', () => {
     vi.resetAllMocks();
     isOwnerModeMock.mockReturnValue(false);
     resolveProjectSiteIdMock.mockReturnValue('default-site');
+    queryD1Mock.mockResolvedValue([{ active_template_key: 'os-desktop' }]);
     getProjectsSqlMock.mockResolvedValue({
       projects: [mockProject],
       lastUpdated: '2025-01-01T00:00:00Z',
@@ -176,6 +183,41 @@ describe('GET /api/projects', () => {
     expect(response.status).toBe(500);
     expect(body.success).toBe(false);
     expect(body.error).toBe('Failed to load projects');
+  });
+
+  it('GET publik menyaring proyek sesuai active_template_key dan GET admin melihat seluruh proyek', async () => {
+    getProjectsSqlMock.mockResolvedValue({
+      projects: [
+        { ...mockProject, id: 'p-all' },
+        { ...mockProject, id: 'p-os', visibleTemplates: ['os-desktop'] },
+        { ...mockProject, id: 'p-spatial', visibleTemplates: ['spatial-gallery'] },
+      ],
+      lastUpdated: '2025-01-01T00:00:00Z',
+    });
+    queryD1Mock.mockResolvedValue([{ active_template_key: 'spatial-gallery' }]);
+
+    const publicRes = await GET(buildGet('') as never);
+    const publicBody = await publicRes.json();
+    expect(publicBody.data.projects.map((p: { id: string }) => p.id)).toEqual([
+      'p-all',
+      'p-spatial',
+    ]);
+
+    validateAdminRequestMock.mockResolvedValue(true);
+    const adminRes = await GET(buildGet('') as never);
+    const adminBody = await adminRes.json();
+    expect(adminBody.data.projects.map((p: { id: string }) => p.id)).toEqual([
+      'p-all',
+      'p-os',
+      'p-spatial',
+    ]);
+
+    const adminPublicScopeRes = await GET(buildGet('?scope=public') as never);
+    const adminPublicScopeBody = await adminPublicScopeRes.json();
+    expect(adminPublicScopeBody.data.projects.map((p: { id: string }) => p.id)).toEqual([
+      'p-all',
+      'p-spatial',
+    ]);
   });
 });
 
@@ -282,6 +324,18 @@ describe('POST /api/projects', () => {
     expect(response.status).toBe(403);
     expect(body.success).toBe(false);
     expect(body.errorCode).toBe('PROJECT_LIMIT_EXCEEDED');
+    expect(createProjectSqlMock).not.toHaveBeenCalled();
+  });
+
+  it('menolak visibleTemplates dengan key asing atau tipe salah (400)', async () => {
+    const response = await POST(
+      buildPost({
+        ...validProjectPayload,
+        visibleTemplates: ['__proto__', 'template-ilegal'],
+      }) as never
+    );
+
+    expect(response.status).toBe(400);
     expect(createProjectSqlMock).not.toHaveBeenCalled();
   });
 });

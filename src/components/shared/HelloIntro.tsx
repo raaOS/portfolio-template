@@ -23,12 +23,25 @@ interface HelloIntroProps {
    * pengunjung tidak disuguhi layar hitam setelah intro. Default true.
    */
   ready?: boolean;
+  /**
+   * Izinkan animasi tetap berjalan di dalam iframe (mis. demo live storefront
+   * saat Loader Animasi diaktifkan eksplisit, atau pratinjau Workspace).
+   * Default false menjaga perilaku lama intro bawaan agar tidak menutupi iframe.
+   */
+  allowEmbedded?: boolean;
+  /** Dipanggil setelah overlay selesai memudar sepenuhnya. */
+  onDone?: () => void;
 }
 
 const FADE_MS = 700;
 
-export function HelloIntro({ ready = true }: HelloIntroProps) {
+export function HelloIntro({
+  ready = true,
+  allowEmbedded = false,
+  onDone,
+}: HelloIntroProps) {
   const isEmbedded = useIsEmbedded();
+  const skipForEmbed = isEmbedded && !allowEmbedded;
   const [completedOnce, setCompletedOnce] = useState(false);
   const [gone, setGone] = useState(false);
 
@@ -40,14 +53,17 @@ export function HelloIntro({ ready = true }: HelloIntroProps) {
   const leaving = completedOnce && ready;
 
   useEffect(() => {
-    if (isEmbedded || !leaving) return;
-    const t = setTimeout(() => setGone(true), FADE_MS);
+    if (skipForEmbed || !leaving) return;
+    const t = setTimeout(() => {
+      setGone(true);
+      onDone?.();
+    }, FADE_MS);
     return () => clearTimeout(t);
-  }, [isEmbedded, leaving]);
+  }, [skipForEmbed, leaving, onDone]);
 
-  // Saat dibuka di dalam iframe demo live storefront, langsung tampilkan konten
-  // tanpa memutar layar hitam HELLO selama beberapa detik.
-  if (isEmbedded || gone) return null;
+  // Saat dibuka di dalam iframe demo live storefront (tanpa allowEmbedded),
+  // langsung tampilkan konten tanpa memutar layar hitam HELLO selama beberapa detik.
+  if (skipForEmbed || gone) return null;
 
   return (
     <div

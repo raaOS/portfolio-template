@@ -29,6 +29,7 @@ export const TEMPLATE_NAMES: Record<TemplateScope, string> = {
   'infinite-canvas': 'Infinite Canvas',
   'spatial-gallery': 'Spatial Gallery',
   leafthrough: 'Majalah (LeafThrough)',
+  'depth-scroll': 'Depth Scroll',
 };
 
 export const WORKSPACE_VIEW_NAMES: Record<WorkspaceViewKey, string> = {

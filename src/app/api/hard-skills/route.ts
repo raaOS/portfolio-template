@@ -3,6 +3,7 @@ import { hardSkillService } from '@/lib/services/hardSkillService';
 import { enforceRequestRateLimit } from '@/lib/security/request';
 import { bulkUpdateHardSkillsSchema } from '@/lib/validations';
 import { validateSiteMutationRequest } from '@/lib/admin/siteMutationAuth';
+import { validateAdminRequest } from '@/lib/auth';
 import {
   assertKnownSite,
   revalidateSiteContentPaths,
@@ -17,8 +18,11 @@ function resolveSkillsPayload(body: unknown) {
 export async function GET(request: NextRequest) {
   try {
     const siteId = await resolveRequestSiteId(request);
-    const data = await hardSkillService.getHardSkills(false, false, siteId);
-    return NextResponse.json(data.skills);
+    const isAdmin = await validateAdminRequest(request, { checkCsrf: false });
+    const data = await hardSkillService.getHardSkills(isAdmin, true, siteId);
+    return NextResponse.json(data.skills, {
+      headers: isAdmin ? { 'Cache-Control': 'no-store, no-cache, must-revalidate' } : undefined,
+    });
   } catch (error) {
     if (error instanceof SiteContextError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
@@ -40,9 +44,9 @@ export async function POST(request: NextRequest) {
     const rateLimit = await enforceRequestRateLimit(
       request,
       `hard_skills_post:${siteId}`,
-      5,
+      60,
       60_000,
-      300_000
+      30_000
     );
 
     if (!rateLimit.allowed) {

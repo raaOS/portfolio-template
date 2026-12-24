@@ -195,6 +195,7 @@ const workflowStepSchema = z
 
 const designPhilosophySchema = z
   .object({
+    enabled: z.boolean().optional(),
     heading: requiredText(200),
     subheading: requiredText(1000),
     workflowSteps: z.array(workflowStepSchema).max(50),
@@ -237,6 +238,7 @@ export const wallpaperSchema = z
     type: z.enum(['image', 'video']).optional(),
     posterUrl: shortText(1000).optional(),
     startTime: z.coerce.number().min(0).max(250).optional(),
+    blur: z.coerce.number().min(0).max(20).optional(),
   })
   .strict();
 
@@ -321,7 +323,7 @@ const spatialGalleryConfigSchema = z
   })
   .strict();
 
-const loaderConfigSchema = z
+const loaderTemplateConfigSchema = z
   .object({
     enabled: z.boolean(),
     style: z.enum(['deck-reveal', 'hello']),
@@ -332,7 +334,39 @@ const loaderConfigSchema = z
       .trim()
       .regex(/^#[0-9a-fA-F]{3,8}$/, 'Harus berupa hex color valid')
       .optional(),
+    backgroundColor: z
+      .string()
+      .trim()
+      .regex(/^#[0-9a-fA-F]{3,8}$/, 'Harus berupa hex color valid')
+      .optional(),
     showCounter: z.boolean().optional(),
+  })
+  .strict();
+
+const loaderConfigSchema = loaderTemplateConfigSchema
+  .extend({
+    perTemplate: z.record(z.string(), loaderTemplateConfigSchema).optional(),
+  })
+  .strict();
+
+const photoGalleryItemSchema = z
+  .object({
+    id: requiredText(120),
+    url: requiredText(1000),
+    caption: shortText(300).optional(),
+    location: shortText(120).optional(),
+    order: z.coerce.number().int().min(0).max(500).optional(),
+    isActive: z.boolean().optional(),
+    createdAt: shortText(100).optional(),
+  })
+  .strict();
+
+const photoGallerySchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    heading: shortText(200).optional(),
+    subheading: shortText(500).optional(),
+    photos: z.array(photoGalleryItemSchema).max(60),
   })
   .strict();
 
@@ -348,6 +382,7 @@ export const updateAboutSchema = z
     professional: aboutProfessionalSchema.partial().optional(),
     softSkills: aboutSoftSkillsSchema.partial().optional(),
     designPhilosophy: designPhilosophySchema.partial().optional(),
+    photoGallery: photoGallerySchema.optional(),
     desktopPreferences: desktopPreferencesSchema.partial().optional(),
     wallpaperConfig: wallpaperConfigSchema.optional(),
     dockConfig: z.record(z.string(), dockItemConfigSchema).optional(),
@@ -380,7 +415,7 @@ export const hardSkillSchema = z
   .object({
     id: requiredText(120),
     name: requiredText(120),
-    iconUrl: requiredText(1000),
+    iconUrl: shortText(1000),
     level: hardSkillLevelSchema,
     order: z.coerce.number().int().min(0).max(10000),
     description: shortText(1000).optional(),
@@ -476,6 +511,7 @@ export const galleryFeaturedSchema = z
 
 export const updateDesignPhilosophySchema = z
   .object({
+    enabled: z.boolean().optional(),
     heading: requiredText(200),
     subheading: requiredText(1000),
     workflowSteps: z.array(workflowStepSchema).max(50),

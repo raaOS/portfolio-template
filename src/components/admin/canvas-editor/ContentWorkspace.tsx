@@ -6,6 +6,8 @@ import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import {
   Brain,
   BriefcaseBusiness,
+  Camera,
+  Compass,
   FolderKanban,
   Loader2,
   MessageSquare,
@@ -28,6 +30,16 @@ const AdminProjectsClient = dynamic(() => import('@/app/workspace/projects/Admin
 });
 
 const ProfilePanel = dynamic(() => import('@/app/workspace/desktop/panels/ProfilePanel'), {
+  ssr: false,
+  loading: () => <PanelLoading />,
+});
+
+const WorkflowPanel = dynamic(() => import('@/app/workspace/desktop/panels/WorkflowPanel'), {
+  ssr: false,
+  loading: () => <PanelLoading />,
+});
+
+const ArchivePanel = dynamic(() => import('@/app/workspace/desktop/panels/ArchivePanel'), {
   ssr: false,
   loading: () => <PanelLoading />,
 });
@@ -60,6 +72,8 @@ const LoaderPanel = dynamic(() => import('@/app/workspace/desktop/panels/LoaderP
 type PanelKey =
   | 'projects'
   | 'profile'
+  | 'workflow'
+  | 'gallery'
   | 'skills'
   | 'experience'
   | 'contacts'
@@ -67,9 +81,11 @@ type PanelKey =
   | 'loader';
 
 const MENU: { key: PanelKey; label: string; icon: typeof FolderKanban }[] = [
-  { key: 'projects', label: 'Karya', icon: FolderKanban },
-  { key: 'profile', label: 'Profil', icon: User },
-  { key: 'skills', label: 'Skills', icon: Brain },
+  { key: 'projects', label: 'Showcase', icon: FolderKanban },
+  { key: 'profile', label: 'Bio & Status', icon: User },
+  { key: 'workflow', label: 'Cara Kerja', icon: Compass },
+  { key: 'gallery', label: 'Galeri Foto', icon: Camera },
+  { key: 'skills', label: 'Keahlian', icon: Brain },
   { key: 'experience', label: 'Pengalaman', icon: BriefcaseBusiness },
   { key: 'contacts', label: 'Kontak', icon: PhoneCall },
   { key: 'testimonials', label: 'Testimoni', icon: MessageSquare },
@@ -88,6 +104,10 @@ function ActivePanel({
       return <AdminProjectsClient />;
     case 'profile':
       return <ProfilePanel variant={profileVariant} />;
+    case 'workflow':
+      return <WorkflowPanel />;
+    case 'gallery':
+      return <ArchivePanel />;
     case 'skills':
       return <SkillsPanel />;
     case 'experience':
@@ -126,11 +146,10 @@ export default function ContentWorkspace({
                   type="button"
                   onClick={() => setPanel(item.key)}
                   aria-current={active ? 'page' : undefined}
-                  className={`relative flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 ${
-                    active
-                      ? 'font-medium text-neutral-900'
-                      : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
-                  }`}
+                  className={`relative flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 ${active
+                    ? 'font-medium text-neutral-900'
+                    : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
+                    }`}
                 >
                   {active && (
                     <motion.span

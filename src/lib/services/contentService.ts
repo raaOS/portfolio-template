@@ -64,6 +64,7 @@ export class ContentService<T> {
   private fallbackData: T;
   private cacheTTL: number;
   private skipFallbackMerge: boolean;
+  private replacePaths: Set<string>;
   private nodeName: string;
 
   /**
@@ -73,13 +74,20 @@ export class ContentService<T> {
    * @param skipFallbackMerge - Jika true, remote data jadi source of truth (tidak merge dengan fallback).
    *   Ini mencegah field yang dihapus admin muncul lagi dari fallback JSON.
    */
-  constructor(filename: string, fallbackData: T, cacheTTL?: number, skipFallbackMerge = false) {
+  constructor(
+    filename: string,
+    fallbackData: T,
+    cacheTTL?: number,
+    skipFallbackMerge = false,
+    replacePaths: ReadonlyArray<string> = []
+  ) {
     this.nodeName = filename.replace('.json', '');
     this.dataPath = `content/${this.nodeName}`;
     this.fallbackData = fallbackData;
     // About data pakai TTL lebih pendek karena positions sering berubah
     this.cacheTTL = cacheTTL || (this.nodeName === 'about' ? ABOUT_CACHE_TTL : 30_000);
     this.skipFallbackMerge = skipFallbackMerge;
+    this.replacePaths = new Set(replacePaths);
   }
 
   async getData(noCache = false, throwOnError = false, siteId = 'default-site'): Promise<T> {
@@ -148,7 +156,7 @@ export class ContentService<T> {
   /**
    * Deep merge fallback (base) dengan remote data (override).
    */
-  private deepMerge(base: unknown, override: unknown): unknown {
+  private deepMerge(base: unknown, override: unknown, currentPath = ''): unknown {
     if (override === null || override === undefined) {
       return base;
     }
@@ -166,14 +174,19 @@ export class ContentService<T> {
       return override;
     }
 
+    if (currentPath && this.replacePaths.has(currentPath)) {
+      return override;
+    }
+
     // Merge objects
     const result: Record<string, unknown> = { ...(base as Record<string, unknown>) };
 
     for (const key of Object.keys(override as Record<string, unknown>)) {
       const baseVal = (base as Record<string, unknown>)[key];
       const overrideVal = (override as Record<string, unknown>)[key];
+      const childPath = currentPath ? `${currentPath}.${key}` : key;
 
-      result[key] = this.deepMerge(baseVal, overrideVal);
+      result[key] = this.deepMerge(baseVal, overrideVal, childPath);
     }
 
     return result;

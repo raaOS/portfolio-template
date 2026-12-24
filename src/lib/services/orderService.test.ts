@@ -719,6 +719,7 @@ describe('orderService', () => {
 
       const payload = JSON.parse(String(init.body));
       expect(payload.to).toBe('newbuyer@test.com');
+      expect(payload.reply_to).toBe('support@makeitbetter.my.id');
       // Judul & isi jujur: pembayaran masuk, website BELUM online.
       expect(payload.subject).toContain('Pembayaran Terverifikasi');
       expect(payload.subject).toContain('Sedang Disiapkan');
@@ -1096,6 +1097,7 @@ describe('orderService', () => {
       const email = calls.find((c) => c.url === 'https://api.resend.com/emails');
       expect(email).toBeDefined();
       expect(email?.body).toContain('budi@test.com');
+      expect(email?.body).toContain('order@makeitbetter.my.id');
       expect(email?.body).toContain('Dibatalkan Otomatis');
       expect(email?.body).toContain('ORD-AC');
 

@@ -131,10 +131,14 @@ export const generateDesktopIcons = (
       finalY = Math.max(topOffset, Math.min(windowSize.height - bottomOffset, slot.y));
     }
 
-    // Touch target clearance guard (WCAG 2.5.8): prevent overlapping icons
-    for (const p of placedPositions) {
-      if (Math.abs(finalX - p.x) < 40 && Math.abs(finalY - p.y) < 40) {
-        finalY = Math.min(windowSize.height - bottomOffset, p.y + (isMobile ? 80 : 110));
+    // Touch target clearance guard: hanya untuk slot fallback otomatis (tanpa savedPos)
+    // atau di layar mobile — posisi tersimpan dari Tata Letak Desktop sengaja
+    // boleh ditumpuk (layering z-index).
+    if (!savedPos || isMobile) {
+      for (const p of placedPositions) {
+        if (Math.abs(finalX - p.x) < 40 && Math.abs(finalY - p.y) < 40) {
+          finalY = Math.min(windowSize.height - bottomOffset, p.y + (isMobile ? 80 : 110));
+        }
       }
     }
     placedPositions.push({ x: finalX, y: finalY });

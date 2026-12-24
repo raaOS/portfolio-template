@@ -98,6 +98,7 @@ export async function PUT(req: NextRequest) {
     const isAllowedKey =
       payload.key.startsWith('assets/wallpapers/') ||
       /^sites\/[a-zA-Z0-9_-]+\/wallpapers\//.test(payload.key) ||
+      /^sites\/[a-zA-Z0-9_-]+\/templates\/os-desktop\/wallpapers\//.test(payload.key) ||
       /^sites\/[a-zA-Z0-9_-]+\/projects\/(videos|video-posters|video-previews)\//.test(
         payload.key
       );

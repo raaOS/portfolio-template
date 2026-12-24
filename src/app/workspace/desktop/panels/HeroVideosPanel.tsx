@@ -3,8 +3,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Clapperboard, Trash2, Upload } from 'lucide-react';
 import { getWritableCsrfToken } from '@/lib/security/client-csrf';
+import type { HeroStyle } from '@/lib/services/heroStyleService';
 import { useFFmpeg } from '@/app/workspace/components/file-upload/hooks/useFFmpeg';
 import { useConfirm } from '@/components/admin/ConfirmDialog';
+import { useCompressionPreset } from '@/components/admin/CompressionPresetDialog';
 
 /**
  * Panel Video Hero (v1.3.49, auto-poster v1.3.57) — CRUD rekaman demo
@@ -33,6 +35,7 @@ const SLOT_LABELS: Record<string, string> = {
   'infinite-canvas': 'Infinite Canvas',
   'spatial-gallery': 'Spatial Gallery',
   leafthrough: 'LeafThrough',
+  'depth-scroll': 'Depth Scroll',
 };
 const SLOTS = Object.keys(SLOT_LABELS);
 /** Rekaman mentah > 500 MB tidak layak diproses di browser. */
@@ -45,6 +48,25 @@ type SlotState = {
 };
 
 const IDLE_SLOT: SlotState = { busy: false, progress: 0, error: '' };
+
+const HERO_STYLE_OPTIONS: ReadonlyArray<{
+  value: HeroStyle;
+  label: string;
+  description: string;
+}> = [
+  {
+    value: 'stack',
+    label: 'Tumpukan Demo',
+    description:
+      'Koridor majalah 3D — lembaran template berjajar meluncur di panggung hero (tampilan lama).',
+  },
+  {
+    value: 'spiral',
+    label: 'Spiral Museum Ramp',
+    description:
+      'Galeri dinding melengkung putih — 5 kartu template di dinding spiral, klik kartu membuka live preview.',
+  },
+];
 
 /**
  * Auto-poster (v1.3.57): ekstrak 1 frame (±detik ke-1) dari video hasil
@@ -105,6 +127,7 @@ function extractPosterFrame(videoBlob: Blob): Promise<Blob | null> {
 
 export default function HeroVideosPanel() {
   const { confirm } = useConfirm();
+  const { chooseCompressionPreset } = useCompressionPreset();
   const [videos, setVideos] = useState<Record<string, string>>({});
   const [posters, setPosters] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(true);
@@ -112,6 +135,12 @@ export default function HeroVideosPanel() {
   const [notice, setNotice] = useState('');
   const [slots, setSlots] = useState<Record<string, SlotState>>({});
   const [ffmpegStatus, setFfmpegStatus] = useState('');
+  const [heroStyle, setHeroStyle] = useState<HeroStyle>('stack');
+  const [styleDraft, setStyleDraft] = useState<HeroStyle>('stack');
+  const [styleLoading, setStyleLoading] = useState(true);
+  const [styleSaving, setStyleSaving] = useState(false);
+  const [styleError, setStyleError] = useState('');
+  const [styleNotice, setStyleNotice] = useState('');
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   // Satu encode pada satu waktu (WASM FFmpeg single-thread).
@@ -156,6 +185,69 @@ export default function HeroVideosPanel() {
     return () => clearTimeout(timer);
   }, [fetchVideos]);
 
+  const fetchHeroStyle = useCallback(async () => {
+    setStyleLoading(true);
+    setStyleError('');
+    try {
+      const res = await fetch('/api/admin/hero-style', { credentials: 'include' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      const next: HeroStyle = data.style === 'spiral' ? 'spiral' : 'stack';
+      setHeroStyle(next);
+      setStyleDraft(next);
+    } catch (err) {
+      console.error('[HeroVideosPanel] Gagal memuat gaya hero:', err);
+      setStyleError('Gagal memuat gaya hero. Coba segarkan halaman.');
+    } finally {
+      setStyleLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => void fetchHeroStyle(), 0);
+    return () => clearTimeout(timer);
+  }, [fetchHeroStyle]);
+
+  const saveHeroStyle = useCallback(async () => {
+    setStyleSaving(true);
+    setStyleError('');
+    setStyleNotice('');
+    try {
+      const res = await fetch('/api/admin/hero-style', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-csrf-token': getWritableCsrfToken(null),
+        },
+        credentials: 'include',
+        body: JSON.stringify({ style: styleDraft }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      const next: HeroStyle = data.style === 'spiral' ? 'spiral' : 'stack';
+      setHeroStyle(next);
+      setStyleDraft(next);
+      setStyleNotice(
+        `Gaya hero disimpan: ${
+          next === 'spiral' ? 'Spiral Museum Ramp' : 'Tumpukan Demo'
+        }. Homepage storefront memakai gaya baru.`
+      );
+    } catch (err) {
+      console.error('[HeroVideosPanel] Gagal menyimpan gaya hero:', err);
+      setStyleError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Gagal menyimpan gaya hero.'
+      );
+    } finally {
+      setStyleSaving(false);
+    }
+  }, [styleDraft]);
+
   const saveUrl = useCallback(
     async (slot: string, url: string, posterUrl: string) => {
       const res = await fetch('/api/admin/hero-videos', {
@@ -176,6 +268,10 @@ export default function HeroVideosPanel() {
 
   const handleFile = useCallback(
     async (slot: string, file: File) => {
+      if (file.size <= 0) {
+        setSlot(slot, { error: 'Berkas kosong (0 byte) tidak dapat diunggah.' });
+        return;
+      }
       if (!file.type.startsWith('video/')) {
         setSlot(slot, { error: 'File harus video (mp4/webm/mov).' });
         return;
@@ -187,18 +283,46 @@ export default function HeroVideosPanel() {
         return;
       }
 
+      const preset = await chooseCompressionPreset({
+        files: [file],
+        context: 'default',
+        title: `Pilih Kompresi Video Hero (${SLOT_LABELS[slot] || slot})`,
+      });
+      if (!preset) return;
+
+      const MAX_FORMDATA_VIDEO_BYTES = 60 * 1024 * 1024;
+      if (preset === 'original' && file.size > MAX_FORMDATA_VIDEO_BYTES) {
+        setSlot(slot, {
+          error:
+            'Video > 60 MB tidak bisa diunggah tanpa kompresi. Pilih preset Ringan, Seimbang, atau Tajam.',
+        });
+        return;
+      }
+
       setSlot(slot, { busy: true, progress: 0, error: '' });
       setNotice('');
       try {
-        // 1. Kompres di browser → MP4 H.264 720p, audio dibuang, faststart
-        //    (mulai diputar sambil masih diunduh — buka browser cold pun
-        //    video hero langsung hidup).
-        const compressed = await compressVideo(file, (p) =>
-          setSlot(slot, { progress: p })
+        // 1. Kompres di browser sesuai preset yang dipilih (atau unggah asli bila dipilih Asli).
+        const processed =
+          preset === 'original'
+            ? file
+            : await compressVideo(
+                file,
+                (p) => setSlot(slot, { progress: p }),
+                { compressionPreset: preset, context: 'default', keepOriginalIfLarger: false }
+              );
+        if (processed.size > MAX_FORMDATA_VIDEO_BYTES) {
+          throw new Error(
+            'Hasil kompresi video masih melewati batas 60 MB. Pilih preset lebih ringan atau potong durasinya.'
+          );
+        }
+        const named = new File(
+          [processed],
+          `hero-${slot}.${processed.type === 'video/webm' ? 'webm' : 'mp4'}`,
+          {
+            type: processed.type || 'video/mp4',
+          }
         );
-        const named = new File([await compressed.arrayBuffer()], `hero-${slot}.mp4`, {
-          type: 'video/mp4',
-        });
 
         // 2. Auto-poster (v1.3.57): ekstrak 1 frame dari video terkompres
         //    → foto dasar lembaran ikut terunggah & berganti otomatis.
@@ -274,7 +398,7 @@ export default function HeroVideosPanel() {
         setFfmpegStatus('');
       }
     },
-    [compressVideo, saveUrl, setSlot]
+    [chooseCompressionPreset, compressVideo, saveUrl, setSlot]
   );
 
   const handleDelete = useCallback(
@@ -319,6 +443,92 @@ export default function HeroVideosPanel() {
           screenshot.
         </p>
       </div>
+
+      <section
+        aria-labelledby="hero-style-heading"
+        className="rounded-xl border border-neutral-200 p-4"
+      >
+        <div className="mb-3">
+          <h2
+            id="hero-style-heading"
+            className="text-sm font-semibold text-neutral-800"
+          >
+            Gaya Hero Homepage
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-neutral-500">
+            Pilih tampilan bagian hero di homepage storefront (khusus owner).
+            Berlaku untuk pengunjung setelah disimpan.
+          </p>
+        </div>
+
+        {styleLoading ? (
+          <p role="status" className="text-sm text-neutral-500">
+            Memuat gaya hero…
+          </p>
+        ) : (
+          <fieldset disabled={styleSaving} className="min-w-0 border-0 p-0">
+            <legend className="sr-only">Gaya hero homepage</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {HERO_STYLE_OPTIONS.map((option) => {
+                const active = styleDraft === option.value;
+                return (
+                  <label
+                    key={option.value}
+                    className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${
+                      active
+                        ? 'border-neutral-900 bg-neutral-50 ring-1 ring-neutral-900'
+                        : 'border-neutral-200 hover:border-neutral-400'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="hero-style"
+                      value={option.value}
+                      checked={active}
+                      onChange={() => {
+                        setStyleDraft(option.value);
+                        setStyleNotice('');
+                        setStyleError('');
+                      }}
+                      className="mt-0.5 h-4 w-4 accent-neutral-900"
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-neutral-800">
+                        {option.label}
+                      </span>
+                      <span className="mt-0.5 block text-xs leading-relaxed text-neutral-500">
+                        {option.description}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void saveHeroStyle()}
+                disabled={
+                  styleSaving || styleLoading || styleDraft === heroStyle
+                }
+                className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {styleSaving ? 'Menyimpan…' : 'Simpan gaya hero'}
+              </button>
+              {styleNotice && (
+                <p role="status" className="text-xs text-emerald-700">
+                  {styleNotice}
+                </p>
+              )}
+              {styleError && (
+                <p role="alert" className="text-xs text-red-600">
+                  {styleError}
+                </p>
+              )}
+            </div>
+          </fieldset>
+        )}
+      </section>
 
       {notice && (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm text-emerald-700">

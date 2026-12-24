@@ -85,9 +85,25 @@ describe('GET /api/about/philosophy', () => {
     const res = await GET();
     expect(res.status).toBe(200);
     const body = await res.json();
+    expect(body.enabled).toBe(true);
     expect(body.heading).toBe('Custom Heading');
     expect(body.subheading).toBe('Custom Subheading');
     expect(body.workflowSteps.length).toBe(1);
+  });
+
+  it('preserves enabled: false when disabled by user', async () => {
+    aboutServiceGetMock.mockResolvedValue({
+      designPhilosophy: {
+        enabled: false,
+        heading: 'Cara Kerja',
+        subheading: 'Subjudul',
+        workflowSteps: [validWorkflowStep],
+      },
+    });
+    const res = await GET();
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.enabled).toBe(false);
   });
 
   it('falls back to about.json defaults when service returns empty philosophy', async () => {
@@ -99,14 +115,12 @@ describe('GET /api/about/philosophy', () => {
     expect(body.subheading).toBe(fallbackPhilosophy.subheading);
   });
 
-  it('falls back to defaults on service error', async () => {
+  it('returns an honest 500 instead of masking a service error with demo defaults', async () => {
     aboutServiceGetMock.mockRejectedValue(new Error('D1 down'));
     const res = await GET();
-    // Does NOT return 500 — falls back to JSON defaults
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(500);
     const body = await res.json();
-    expect(body.heading).toBe(fallbackPhilosophy.heading);
-    expect(body.workflowSteps.length).toBeGreaterThan(0);
+    expect(body.error).toBe('Gagal memuat data Cara Kerja.');
   });
 });
 

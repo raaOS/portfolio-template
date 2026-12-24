@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<!--
+			Use the same title in <title>, og:title and twitter:title,
+			and the same description (the article's excerpt) in all three description tags.
+		-->
+		<title>Turning Corridors Gallery Scroll Effect | Codrops</title>
+		<meta name="description" content="Walk white gallery corridors joined at sharp corners and steps, each ending in a large picture. Made with three.js, GSAP and Lenis. Part of Codrops' Depth Scroll Effects." />
+		<!--
+			Use the folder the demo will live in (/Demos/ or /Tutorials/), with absolute URLs.
+			For variations (index2.html, ...), point canonical and og:url to that page.
+		-->
+		<link rel="canonical" href="https://tympanus.net/Demos/DepthScrollEffects/index12.html" />
+		<meta name="theme-color" content="#000" />
+		<!-- Social preview: absolute URLs, image 1200x630 -->
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="Codrops" />
+		<meta property="og:title" content="Turning Corridors Gallery Scroll Effect | Codrops" />
+		<meta property="og:description" content="Walk white gallery corridors joined at sharp corners and steps, each ending in a large picture. Made with three.js, GSAP and Lenis. Part of Codrops' Depth Scroll Effects." />
+		<meta property="og:url" content="https://tympanus.net/Demos/DepthScrollEffects/index12.html" />
+		<meta property="og:image" content="https://tympanus.net/Demos/DepthScrollEffects/og-image.jpg" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content="A white gallery room hung edge to edge with photographs, its doorway opening onto more rooms beyond." />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:site" content="@codrops" />
+		<meta name="twitter:title" content="Turning Corridors Gallery Scroll Effect | Codrops" />
+		<meta name="twitter:description" content="Walk white gallery corridors joined at sharp corners and steps, each ending in a large picture. Made with three.js, GSAP and Lenis. Part of Codrops' Depth Scroll Effects." />
+		<meta name="twitter:image" content="https://tympanus.net/Demos/DepthScrollEffects/og-image.jpg" />
+		<meta name="twitter:image:alt" content="A white gallery room hung edge to edge with photographs, its doorway opening onto more rooms beyond." />
+		<link rel="icon" type="image/svg+xml" href="https://tympanus.net/favicon/favicon.svg" />
+		<link rel="shortcut icon" href="https://tympanus.net/favicon/favicon.ico" />
+		<link rel="preload" href="fonts/HostGrotesk-Latin.woff2" as="font" type="font/woff2" crossorigin />
+		<link rel="stylesheet" type="text/css" href="css/base.css" />
+		<link rel="stylesheet" type="text/css" href="css/panel.css" />
+		<script>document.documentElement.className = 'js';</script>
+		<script type="application/ld+json">
+		{
+			"@context": "https://schema.org",
+			"@type": "WebPage",
+			"name": "Turning Corridors Gallery Scroll Effect",
+			"description": "Walk white gallery corridors joined at sharp corners and steps, each ending in a large picture. Made with three.js, GSAP and Lenis. Part of Codrops' Depth Scroll Effects.",
+			"url": "https://tympanus.net/Demos/DepthScrollEffects/index12.html",
+			"author": {
+				"@type": "Organization",
+				"name": "Codrops",
+				"url": "https://tympanus.net/codrops/"
+			},
+			"isPartOf": {
+				"@type": "WebSite",
+				"name": "Codrops",
+				"url": "https://tympanus.net/codrops/"
+			},
+			"relatedLink": [
+				"https://github.com/codrops/DepthScrollEffects"
+			]
+		}
+		</script>
+		<!-- Added on the live server only, leave commented out in the repo -->
+		<!--script src="//tympanus.net/codrops/adpacks/analytics.js"></script-->
+	</head>
+	<body class="loading">
+		<main>
+			<header class="frame">
+				<!-- The title, links and variations on one frosted panel (css/base.css) -->
+				<div class="frame__head">
+					<h1 class="frame__title">Depth Scroll Effects</h1>
+					<nav class="frame__links" aria-label="Demo links">
+						<a href="https://tympanus.net/codrops/hub/">All demos</a>
+						<a href="https://github.com/codrops/DepthScrollEffects">GitHub</a>
+					</nav>
+					<nav class="frame__demos" aria-label="Variations">
+						<span class="frame__demos-label">Variations</span>
+						<a class="frame__demo" href="index.html">01</a>
+						<a class="frame__demo" href="index2.html">02</a>
+						<a class="frame__demo" href="index3.html">03</a>
+						<a class="frame__demo" href="index4.html">04</a>
+						<a class="frame__demo" href="index5.html">05</a>
+						<a class="frame__demo" href="index6.html">06</a>
+						<a class="frame__demo" href="index7.html">07</a>
+						<a class="frame__demo" href="index8.html">08</a>
+						<a class="frame__demo" href="index9.html">09</a>
+						<a class="frame__demo" href="index10.html">10</a>
+						<a class="frame__demo" href="index11.html">11</a>
+						<span class="frame__demo frame__demo--current" aria-current="page">12</span>
+					</nav>
+				</div>
+				<nav class="frame__tags" aria-label="Tags">
+					<a href="https://tympanus.net/codrops/hub/tag/scroll/">#scroll</a>
+					<a href="https://tympanus.net/codrops/hub/tag/gsap/">#gsap</a>
+					<a href="https://tympanus.net/codrops/hub/tag/3d/">#3d</a>
+					<a href="https://tympanus.net/codrops/hub/tag/three-js/">#three.js</a>
+					<a href="https://tympanus.net/codrops/hub/tag/webgl/">#webgl</a>
+					<a href="https://tympanus.net/codrops/hub/tag/webgpu/">#webgpu</a>
+					<a href="https://tympanus.net/codrops/hub/tag/tsl/">#tsl</a>
+				</nav>
+			</header>
+			<!-- A white gallery of straight corridors joined at sharp corners, each ending in a picture that faces you; scrolling walks through it.
+			     The canvas draws it (js/turns.js); the list is for screen readers, and the page itself
+			     without WebGL. -->
+			<div class="corridor" data-corridor>
+				<canvas class="corridor__canvas" aria-hidden="true"></canvas>
+				<div class="corridor__pictures">
+				<figure class="corridor__item"><img class="corridor__img" src="img/11.webp" width="960" height="1200" alt="A silhouette between city towers at night, a horned shape in the pink clouds above" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/22.webp" width="960" height="1200" alt="A small figure on a hill covered in red flowers under a blue sky" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/40.webp" width="960" height="1200" alt="A blurred head in silhouette, an orange glow at the eyes, against blue" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/3.webp" width="960" height="1200" alt="A blurred blue sky with a white swirl, framed by green leaves" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/5.webp" width="960" height="1200" alt="A close-up of glossy pink lips" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/46.webp" width="960" height="1200" alt="A woman with tousled blond hair, her hands blurred near her face" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/21.webp" width="960" height="1200" alt="Daisies and red flowers in the grass against a blue sky" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/55.webp" width="960" height="1200" alt="A glowing amber shape balanced on a stack of stones against orange-red" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/56.webp" width="960" height="1200" alt="A face behind windswept dark hair, a fur collar below" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/1.webp" width="960" height="1200" alt="A city at night in haze, streaks of orange light and a red neon sign reading “Save our souls”" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/39.webp" width="960" height="1200" alt="A figure and a white deer on a grassy hill under a great white cloud" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/48.webp" width="960" height="1200" alt="Glassware glinting on a dark table beside a vase of small white flowers" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/51.webp" width="960" height="1200" alt="A woman in white beside a white vase, blurred" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/52.webp" width="960" height="1200" alt="A face with closed eyes, a red star painted under one eye" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/44.webp" width="960" height="1200" alt="A figure pouring from a bottle in tall grass against red" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/27.webp" width="960" height="1200" alt="A dark-haired person holding a white daisy to their face" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/18.webp" width="960" height="1200" alt="A blurred face in red against dark trees" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/24.webp" width="960" height="1200" alt="A face with blond hair, the shadow of leaves across one eye" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/10.webp" width="960" height="1200" alt="A figure in a white bucket hat with a veil over the face, beside a white tent and a green mushroom" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/49.webp" width="960" height="1200" alt="A white dog beside a vase of dried flowers on a white tablecloth" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/43.webp" width="960" height="1200" alt="A face in deep shadow, a white glare across one cheek, against dark green" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/26.webp" width="960" height="1200" alt="A face peeking out between two large pale shapes" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/16.webp" width="960" height="1200" alt="A face hidden by a bunch of pale flowers" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/34.webp" width="960" height="1200" alt="A light hovering over a dark meadow before a line of pine trees at night" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/54.webp" width="960" height="1200" alt="A face in fern-shaped shadow, a spray of sparks in front" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/9.webp" width="960" height="1200" alt="Halved citrus and twisting yellow peel" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/20.webp" width="960" height="1200" alt="A blurred orange flower against dark green" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/12.webp" width="960" height="1200" alt="Lit lamps standing in the sea at dusk" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/31.webp" width="960" height="1200" alt="A still life of roses, a lily, a fig and a dark stone" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/8.webp" width="960" height="1200" alt="A blurred profile in red and blue against a yellow ground" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/19.webp" width="960" height="1200" alt="A tree and a white car on a hill under a blue sky" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/29.webp" width="960" height="1200" alt="A palm tree and a white car on a small island, reflected in still water at dusk" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/2.webp" width="960" height="1200" alt="A dark garden at night, a pale path through the grass and a faint blue light between the trees" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/37.webp" width="960" height="1200" alt="A horse silhouetted on a ridge before a beam of blue light" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/4.webp" width="960" height="1200" alt="Pink flowers against a grey-blue sky" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/30.webp" width="960" height="1200" alt="A figure in a sequinned jacket playing a trumpet, a glowing ring behind the head" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/14.webp" width="960" height="1200" alt="A palm tree silhouetted against a glowing red sky at night" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/13.webp" width="960" height="1200" alt="A single tree under an orange cloud on a green hill" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/36.webp" width="960" height="1200" alt="A face in shadow under a pale bob, an orange glow across the coat" /></figure>
+				<figure class="corridor__item"><img class="corridor__img" src="img/25.webp" width="960" height="1200" alt="A woman looking over her bare shoulder" /></figure>
+				</div>
+			</div>
+			<!-- Gives the page its scroll; the corridor itself stays fixed -->
+			<div class="track" aria-hidden="true"></div>
+		</main>
+		<script src="js/gsap.min.js"></script>
+		<script src="js/lenis.min.js"></script>
+		<script type="module" src="js/index12.js"></script>
+		<!-- Added on the live server only, leave commented out in the repo -->
+		<!--script src="https://tympanus.net/codrops/adpacks/cda_sponsor.js"></script-->
+	</body>
+</html>

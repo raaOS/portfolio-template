@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { isStorefrontDeployment } from '@/lib/storefront';
+import { getVacationMode } from '@/lib/services/vacationModeService';
 import CheckoutForm from './CheckoutForm';
 
 /**
@@ -18,12 +19,28 @@ import CheckoutForm from './CheckoutForm';
 export default async function CheckoutPage({
   searchParams,
 }: {
-  searchParams: Promise<{ template?: string | string[] }>;
+  searchParams: Promise<{ template?: string | string[]; templates?: string | string[] }>;
 }) {
   if (!isStorefrontDeployment()) notFound();
 
-  const { template } = await searchParams;
-  const initialTemplateId = Array.isArray(template) ? template[0] : template;
+  const { template, templates } = await searchParams;
+  const rawTemplates = Array.isArray(templates) ? templates.join(',') : templates;
+  const parsedFromBundle = (rawTemplates ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean);
+  const parsedFromSingle = (Array.isArray(template) ? template : template ? [template] : [])
+    .map((id) => id.trim())
+    .filter(Boolean);
+  const initialTemplateIds = Array.from(new Set([...parsedFromBundle, ...parsedFromSingle]));
+  const initialTemplateId = parsedFromSingle[0] ?? initialTemplateIds[0];
+  const vacationMode = await getVacationMode().catch(() => null);
 
-  return <CheckoutForm initialTemplateId={initialTemplateId} />;
+  return (
+    <CheckoutForm
+      initialTemplateId={initialTemplateId}
+      initialTemplateIds={initialTemplateIds.length > 0 ? initialTemplateIds : undefined}
+      vacationMode={vacationMode}
+    />
+  );
 }

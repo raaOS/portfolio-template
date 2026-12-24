@@ -91,10 +91,19 @@ export default async function getCroppedImg(
   // paste generated rotate image at the top left corner
   ctx.putImageData(data, 0, 0);
 
-  // As Blob
+  // Pertahankan transparansi (alpha channel) untuk PNG/WebP/AVIF; hanya gunakan JPEG bila sumber memang JPEG.
+  const isJpegSource = /^data:image\/jpe?g/i.test(imageSrc) || /\.jpe?g(\?|#|$)/i.test(imageSrc);
+  const outputMime = isJpegSource ? 'image/jpeg' : 'image/png';
+
   return new Promise((resolve) => {
-    canvas.toBlob((file) => {
-      resolve(file);
-    }, 'image/jpeg');
+    canvas.toBlob(
+      (file) => {
+        canvas.width = 0;
+        canvas.height = 0;
+        resolve(file);
+      },
+      outputMime,
+      isJpegSource ? 0.95 : undefined
+    );
   });
 }

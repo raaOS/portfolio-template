@@ -236,4 +236,49 @@ describe('projectSqlService.getProjectsSql (batch, bukan N+1)', () => {
     expect(projects).toEqual([]);
     expect(queryD1Mock).toHaveBeenCalledTimes(1);
   });
+
+  it('menyimpan visibleTemplates dan menghapus filter lama saat di-reset ke array kosong', async () => {
+    const rowWithFilter = {
+      ...beforeRow,
+      metadata_json: JSON.stringify({
+        client: 'Client',
+        year: 2026,
+        tags: ['web'],
+        description: 'Desc',
+        cover: '/r2/sites/default-site/projects/covers/c.webp',
+        visibleTemplates: ['os-desktop'],
+      }),
+    };
+    const rowReset = {
+      ...beforeRow,
+      metadata_json: JSON.stringify({
+        client: 'Client',
+        year: 2026,
+        tags: ['web'],
+        description: 'Desc',
+        cover: '/r2/sites/default-site/projects/covers/c.webp',
+      }),
+    };
+
+    let updatedMetadataJson = '';
+    queryD1Mock.mockImplementation((sql: string, params?: unknown[]) => {
+      if (sql.startsWith('SELECT * FROM projects WHERE id = ? AND site_id = ?')) {
+        return Promise.resolve([updatedMetadataJson ? rowReset : rowWithFilter]);
+      }
+      if (sql.startsWith('UPDATE projects SET')) {
+        updatedMetadataJson = String(params?.[0] ?? '');
+        return Promise.resolve([]);
+      }
+      return Promise.resolve([]);
+    });
+
+    const updated = await projectSqlService.updateProjectSql('default-site', 'proj-1', {
+      id: 'proj-1',
+      visibleTemplates: [],
+    });
+
+    const savedMeta = JSON.parse(updatedMetadataJson) as Record<string, unknown>;
+    expect('visibleTemplates' in savedMeta).toBe(false);
+    expect(updated?.visibleTemplates).toBeUndefined();
+  });
 });

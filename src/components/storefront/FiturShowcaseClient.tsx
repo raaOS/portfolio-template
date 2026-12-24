@@ -98,6 +98,21 @@ const SHOWCASE_TEMPLATES: TemplateShowcaseItem[] = [
     screenshot: '/landing/leafthrough.webp',
     previewUrl: '/preview/leafthrough',
   },
+  {
+    id: 'depth-scroll',
+    name: 'Depth Scroll',
+    tag: 'Baru · 12 Variasi',
+    headline: 'Scroll yang membawa pengunjung menembus ruang gambar.',
+    pitch:
+      'Dua belas variasi efek scroll 3D mendalam: koridor foto, terbang melewati galeri, tunnel, spiral, dan ruang-ruang putih yang berganti mengikuti guliran.',
+    points: [
+      '12 variasi pemandangan 3D dalam satu paket demo',
+      'Koridor foto, flythrough galeri, tunnel, spiral, hills, dan turns',
+      'Ditenagai three.js WebGPU, GSAP, Lenis, dan Observer',
+    ],
+    screenshot: '/landing/depth-scroll.webp',
+    previewUrl: '/preview/depth-scroll',
+  },
 ];
 
 type ZoneTabKey = 'content' | 'look' | 'inbox' | 'care';

@@ -24,7 +24,7 @@ import crypto from 'crypto';
 import { queryD1 } from '@/crud/shared/db/connection';
 import { db } from '@/lib/database';
 import { cleanEnvVar } from '@/lib/utils/env';
-import { getPublicBaseUrl } from '@/lib/constants';
+import { DEFAULT_SUPPORT_EMAIL, getPublicBaseUrl } from '@/lib/constants';
 import { createScryptPasswordRecord } from '@/crud/shared/auth/password';
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -206,6 +206,7 @@ async function sendPasswordResetEmail(to: string, resetUrl: string): Promise<boo
       body: JSON.stringify({
         from,
         to,
+        reply_to: cleanEnvVar('NOTIFICATION_SUPPORT_REPLY_TO') || DEFAULT_SUPPORT_EMAIL,
         subject: 'Atur Ulang Password Workspace',
         text: [
           'Halo,',

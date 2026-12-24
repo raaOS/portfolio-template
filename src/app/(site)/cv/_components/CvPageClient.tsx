@@ -67,10 +67,15 @@ export default function CvPageClient({ aboutData, experienceData, hardSkillsData
     return chunks;
   };
 
-  const softSkills = useMemo(
-    () => (aboutData?.softSkills?.texts ?? []).map((skill) => localizeText(skill, locale)),
-    [aboutData?.softSkills?.texts, locale]
-  );
+  const softSkills = useMemo(() => {
+    const items = aboutData?.softSkills?.items;
+    if (Array.isArray(items) && items.length > 0) {
+      return items
+        .filter((item) => !item.isDraft && item.text?.trim())
+        .map((item) => localizeText(item.text, locale));
+    }
+    return (aboutData?.softSkills?.texts ?? []).map((skill) => localizeText(skill, locale));
+  }, [aboutData?.softSkills?.items, aboutData?.softSkills?.texts, locale]);
   const hardSkills = useMemo(() => {
     const skills = hardSkillsData?.skills || [];
     return skills

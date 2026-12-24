@@ -5,7 +5,14 @@ import { projectSqlService } from '@/lib/services/project/projectSqlService';
 import { generateGenZComments } from '@/lib/magic';
 import { db } from '@/lib/database';
 import { CreateProjectSchema, commentSchema } from '@/lib/validations';
-import { success, created, unauthorized, serverError, validationError } from '@/lib/api-response';
+import {
+  success,
+  created,
+  unauthorized,
+  forbidden,
+  serverError,
+  validationError,
+} from '@/lib/api-response';
 import {
   enforceProjectCreateQuota,
   ProjectQuotaError,
@@ -16,6 +23,10 @@ import { resolveProjectMediaUrls } from '@/lib/urlResolver';
 import { validateAdminRequest } from '@/lib/auth';
 import { revalidateSiteProjectPaths } from '@/lib/admin/siteRequestContext';
 import { buildCommentPath } from '@/lib/projectEngagement';
+import { isOwnerMode } from '@/lib/ownerMode';
+import { SITE_ID } from '@/crud/shared/config';
+import { canRenderPreviewTemplate } from '@/lib/templates/previewAccess';
+import { filterProjectsForTemplate } from '@/lib/templates/projectVisibility';
 
 const submittedCommentsSchema = commentSchema.array().max(1000, 'Too many comments');
 
@@ -25,12 +36,21 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const siteId = resolveProjectSiteId(request);
+    if (siteId !== SITE_ID && !isOwnerMode()) {
+      return forbidden('Forbidden');
+    }
     const isAuthenticated = await validateAdminRequest(request, { checkCsrf: false });
+    if (!isAuthenticated && !(await canRenderPreviewTemplate(siteId, 'os-desktop'))) {
+      return forbidden('Forbidden');
+    }
     const status = isAuthenticated
       ? (searchParams.get('status') || undefined)
       : 'published';
     const { projects, lastUpdated } = await projectSqlService.getProjectsSql(siteId, status);
-    const fixedProjects = resolveProjectMediaUrls(projects);
+    const visibleProjects = isAuthenticated
+      ? projects
+      : filterProjectsForTemplate(projects, 'os-desktop');
+    const fixedProjects = resolveProjectMediaUrls(visibleProjects);
     return success({ projects: fixedProjects, lastUpdated });
   } catch (error) {
     console.error('[API/Templates/OS-Desktop/Projects GET] Error:', error);

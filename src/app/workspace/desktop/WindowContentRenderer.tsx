@@ -29,6 +29,11 @@ const SkillsPanel = dynamic(() => import('./panels/SkillsPanel'), {
   loading: () => <AdminLoading size="page" />,
 });
 
+const WorkflowPanel = dynamic(() => import('./panels/WorkflowPanel'), {
+  ssr: false,
+  loading: () => <AdminLoading size="page" />,
+});
+
 const ArchivePanel = dynamic(() => import('./panels/ArchivePanel'), {
   ssr: false,
   loading: () => <AdminLoading size="page" />,
@@ -50,6 +55,11 @@ const EventPagesPanel = dynamic(
 );
 
 const AppearancePanel = dynamic(() => import('./panels/AppearancePanel'), {
+  ssr: false,
+  loading: () => <AdminLoading size="page" />,
+});
+
+const DesktopIconsPanel = dynamic(() => import('./panels/DesktopIconsPanel'), {
   ssr: false,
   loading: () => <AdminLoading size="page" />,
 });
@@ -155,11 +165,13 @@ export const PANEL_MAP: Record<string, React.ComponentType> = {
   profile: ProfilePanel,
   experience: ExperiencePanel,
   skills: SkillsPanel,
+  workflow: WorkflowPanel,
   archive: ArchivePanel,
   labels: LabelsPanel,
   explorer: ExplorerPanel,
   eventPages: EventPagesPanel,
   appearance: AppearancePanel,
+  desktopIcons: DesktopIconsPanel,
   dock: DockPanel,
   widgets: WidgetsPanel,
   loader: LoaderPanel,
@@ -181,7 +193,7 @@ export const PANEL_MAP: Record<string, React.ComponentType> = {
 };
 
 // Editor visual penuh (Majalah & Canvas) mengelola scroll internalnya sendiri.
-const FULLBLEED_APPS = new Set(['magazine', 'canvas']);
+const FULLBLEED_APPS = new Set(['magazine', 'canvas', 'notifications']);
 
 interface WindowContentRendererProps {
   appId: string;

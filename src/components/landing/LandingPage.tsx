@@ -2,22 +2,24 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Grid, Menu, X } from 'lucide-react';
+import { Grid, Menu, X } from 'lucide-react';
 import { archivoBlack } from '@/app/fonts';
 import { StorefrontScrollProgress } from '@/components/storefront/StorefrontMotion';
 import { BASE_PRICE } from '@/constants/pricing';
 import { DEFAULT_BUNDLE_TIERS, type BundleTier } from '@/lib/services/checkoutPricing';
+import type { HeroStyle } from '@/lib/services/heroStyleService';
 import { TEMPLATES_DATA } from './templates';
 import MagazineShowcase from './MagazineShowcase';
+import SpiralHero from './SpiralHero';
 import LandingSections from './LandingSections';
 import './landing.css';
 
 /**
  * Homepage storefront.
  *
- * Section 1 (Hero): kombinasi copywriting EBT (sekali bayar, tanpa sewa
- * bulanan, 10 GB Cloudflare R2) + panggung koridor majalah WebGL
- * (MagazineShowcase) yang tetap bisa digeser & diketuk untuk Demo Live.
+ * Section 1 (Hero): panggung koridor majalah WebGL (MagazineShowcase) atau
+ * galeri Spiral Museum Ramp (SpiralHero) — pilihan owner di panel Video
+ * Hero; klik kartu membuka demo live.
  *
  * Section 2–6 (`LandingSections`): 4 kartu jaminan konkret, pemilih 4 gaya
  * portofolio, arsitektur kecepatan & keamanan Cloudflare, pratinjau
@@ -32,11 +34,14 @@ const PUBLIC_LINKS = [
 export default function LandingPage({
   heroVideos,
   heroPosters,
+  heroStyle = 'stack',
   basePrice = BASE_PRICE,
   bundleTiers = DEFAULT_BUNDLE_TIERS,
 }: {
   heroVideos?: Record<string, string>;
   heroPosters?: Record<string, string>;
+  /** Gaya hero homepage (owner): `stack` = koridor majalah, `spiral` = Spiral Museum Ramp. */
+  heroStyle?: HeroStyle;
   basePrice?: number;
   bundleTiers?: BundleTier[];
 }) {
@@ -58,6 +63,21 @@ export default function LandingPage({
   }, [menuOpen]);
 
   const priceLabel = `Rp ${basePrice.toLocaleString('id-ID')}`;
+
+  const heroImages = TEMPLATES_DATA.map((tpl) => ({
+    src: heroPosters?.[tpl.id] || tpl.screenshot,
+    alt: tpl.name,
+    previewUrl: tpl.previewUrl,
+    previewVideo: heroVideos?.[tpl.id],
+    orderable: tpl.orderable,
+    subtitle: tpl.subtitle,
+    badge: tpl.badge,
+    audience: tpl.audience,
+    description: tpl.description,
+    features: tpl.features,
+    priceLabel:
+      tpl.orderable === false ? undefined : `${priceLabel} · sekali bayar`,
+  }));
 
   return (
     <main id="main-content" className={`wave-landing-page ${archivoBlack.variable}`}>
@@ -119,10 +139,6 @@ export default function LandingPage({
             </div>
           </div>
 
-          <Link href="/checkout" className="wave-nav-cta">
-            Pesan
-          </Link>
-
           <button
             ref={burgerRef}
             type="button"
@@ -150,13 +166,6 @@ export default function LandingPage({
               {item.label}
             </Link>
           ))}
-          <Link
-            href="/checkout"
-            className="wave-nav-sheet-cta"
-            onClick={() => setMenuOpen(false)}
-          >
-            Pesan Mulai {priceLabel}
-          </Link>
         </nav>
       )}
 
@@ -164,38 +173,18 @@ export default function LandingPage({
           SECTION 1 — HERO EBT + PANGGUNG KORIDOR 3D INTERAKTIF
          ================================================================ */}
       <section className={`wave-hero-viewport pattern-${bgPattern}`}>
-        <div className="wave-hero-copy">
-          <h1 className="wave-hero-title">
-            Portofolio interaktif sekali bayar — milikmu selamanya.
-          </h1>
-          <p className="wave-hero-sub">
-            Tanpa sewa bulanan. Gratis 10 GB ruang media di akun Cloudflare pribadimu, aktif 1×24
-            jam tanpa wajib kartu kredit untuk mulai online.
-          </p>
-          <div className="wave-hero-actions">
-            <Link href="/checkout" className="wave-hero-btn wave-hero-btn-primary">
-              <span>Pesan — {priceLabel}</span>
-              <ArrowRight size={15} strokeWidth={1.75} aria-hidden="true" />
-            </Link>
-          </div>
-        </div>
+        {/* Hero copy block dihapus (v1.6.25); heading tetap tersedia untuk
+            pembaca layar & mesin pencari tanpa tampil visual. */}
+        <h1 className="sr-only">
+          Portofolio interaktif sekali bayar — milikmu selamanya.
+        </h1>
 
         <div className="mag-stage">
-          <MagazineShowcase
-            images={TEMPLATES_DATA.map((tpl) => ({
-              src: heroPosters?.[tpl.id] || tpl.screenshot,
-              alt: tpl.name,
-              previewUrl: tpl.previewUrl,
-              previewVideo: heroVideos?.[tpl.id],
-              orderable: tpl.orderable,
-              subtitle: tpl.subtitle,
-              badge: tpl.badge,
-              audience: tpl.audience,
-              description: tpl.description,
-              features: tpl.features,
-              priceLabel: `${priceLabel} · sekali bayar`,
-            }))}
-          />
+          {heroStyle === 'spiral' ? (
+            <SpiralHero images={heroImages} />
+          ) : (
+            <MagazineShowcase images={heroImages} />
+          )}
         </div>
       </section>
 

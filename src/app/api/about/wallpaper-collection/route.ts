@@ -52,6 +52,7 @@ const wallpaperBodySchema = z
     type: z.enum(['image', 'video']).optional(),
     posterUrl: z.string().trim().max(1000).optional(),
     startTime: z.number().min(0).max(250).optional(),
+    blur: z.number().min(0).max(20).optional(),
   })
   .strict();
 
@@ -73,6 +74,15 @@ const requestSchema = z.discriminatedUnion('action', [
     .object({
       action: z.literal('setActive'),
       id: z.string().trim().min(1).max(120),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('updateMeta'),
+      id: z.string().trim().min(1).max(120),
+      name: z.string().trim().max(200).optional(),
+      blur: z.number().min(0).max(20).optional(),
+      startTime: z.number().min(0).max(250).optional(),
     })
     .strict(),
 ]);
@@ -163,11 +173,32 @@ export async function POST(request: NextRequest) {
         nextActiveId = action.id;
         break;
       }
+
+      case 'updateMeta': {
+        if (!collection.some((w) => w.id === action.id)) {
+          return NextResponse.json(
+            { error: `Wallpaper id "${action.id}" not found`, code: 'not_found' },
+            { status: 404 }
+          );
+        }
+        nextCollection = collection.map((w) => {
+          if (w.id !== action.id) return w;
+          return {
+            ...w,
+            ...(action.name !== undefined ? { name: action.name } : {}),
+            ...(action.blur !== undefined ? { blur: action.blur } : {}),
+            ...(action.startTime !== undefined ? { startTime: action.startTime } : {}),
+          };
+        });
+        nextActiveId = config.activeWallpaperId;
+        break;
+      }
     }
 
     const updated = await aboutService.updateAboutData({
       wallpaperConfig: {
         ...config,
+        ...(action.action === 'updateMeta' && action.blur !== undefined ? { blur: 0 } : {}),
         activeWallpaperId: nextActiveId,
         collection: nextCollection,
       },

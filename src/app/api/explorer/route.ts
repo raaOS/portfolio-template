@@ -22,14 +22,24 @@ const createFolderSchema = z.object({
   parentId: z.string().max(128).nullable().optional().default(null),
 });
 
+const safeExplorerUrlSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(2048)
+  .refine(
+    (value) => /^(\/(?!\/)|https?:\/\/)/i.test(value),
+    'URL file harus diawali /, http://, atau https://'
+  );
+
 const createFileSchema = z.object({
   type: z.literal('file'),
   name: z.string().trim().min(1).max(200),
-  url: z.string().trim().min(1).max(2048),
+  url: safeExplorerUrlSchema,
   fileType: z.string().trim().min(1).max(50),
   parentId: z.string().max(128).nullable().optional().default(null),
-  previewUrl: z.string().max(2048).optional(),
-  thumbnailUrl: z.string().max(2048).optional(),
+  previewUrl: safeExplorerUrlSchema.optional(),
+  thumbnailUrl: safeExplorerUrlSchema.optional(),
   storageKey: z.string().max(512).optional(),
   previewKey: z.string().max(512).optional(),
   thumbnailKey: z.string().max(512).optional(),

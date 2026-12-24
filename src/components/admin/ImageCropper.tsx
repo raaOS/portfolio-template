@@ -1,13 +1,14 @@
 /**
  * Image Cropper — Komponen crop gambar dengan react-easy-crop.
  *
- * Menyediakan UI interaktif untuk memotong gambar sebelum diupload,
+ * Menyediakan UI interaktif untuk memotong gambar sebelum diunggah,
  * mendukung aspect ratio dan zoom yang dapat disesuaikan.
  *
  * @module components/admin/ImageCropper
  */
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import Cropper, { Area } from 'react-easy-crop';
+import { X } from 'lucide-react';
 import getCroppedImg from '@/utils/cropImage';
 
 interface ImageCropperProps {
@@ -17,11 +18,11 @@ interface ImageCropperProps {
 }
 
 const ASPECT_RATIOS = [
-  { label: 'Free', value: undefined },
-  { label: '1:1 (Square)', value: 1 / 1 },
-  { label: '4:5 (Portrait)', value: 4 / 5 },
-  { label: '9:16 (Portrait)', value: 9 / 16 },
-  { label: '16:9 (Landscape)', value: 16 / 9 },
+  { label: 'Bebas', value: undefined },
+  { label: '1:1', value: 1 / 1 },
+  { label: '4:5', value: 4 / 5 },
+  { label: '9:16', value: 9 / 16 },
+  { label: '16:9', value: 16 / 9 },
 ];
 
 export default function ImageCropper({ imageSrc, onCropComplete, onCancel }: ImageCropperProps) {
@@ -30,13 +31,26 @@ export default function ImageCropper({ imageSrc, onCropComplete, onCancel }: Ima
   const [aspect, setAspect] = useState<number | undefined>(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
 
-  const onCropChange = (crop: { x: number; y: number }) => {
-    setCrop(crop);
+  const onCropChange = (nextCrop: { x: number; y: number }) => {
+    setCrop(nextCrop);
   };
 
-  const onCropCompleteEvent = useCallback((_croppedArea: Area, croppedAreaPixels: Area) => {
-    setCroppedAreaPixels(croppedAreaPixels);
+  const onCropCompleteEvent = useCallback((_croppedArea: Area, nextCroppedAreaPixels: Area) => {
+    setCroppedAreaPixels(nextCroppedAreaPixels);
   }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        onCancel();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [onCancel]);
 
   const handleSave = async () => {
     try {
@@ -45,31 +59,35 @@ export default function ImageCropper({ imageSrc, onCropComplete, onCancel }: Ima
       if (croppedImage) {
         onCropComplete(croppedImage);
       }
-    } catch {
-      // Silently ignore crop errors
+    } catch (err) {
+      console.warn('[ImageCropper] Gagal memotong gambar:', err);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-75 p-2 sm:p-4">
-      <div className="flex h-full max-h-[95vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg bg-white sm:max-h-[90vh]">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Potong Gambar"
+      onClick={(e) => e.stopPropagation()}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0D0D10]/70 p-2 sm:p-4"
+    >
+      <div className="flex h-full max-h-[95vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border-[1.5px] border-[#0D0D10] bg-white text-[#0D0D10] sm:max-h-[90vh]">
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between border-b p-3 sm:p-4">
-          <h3 className="text-lg font-bold text-gray-800">Crop Image</h3>
-          <button onClick={onCancel} className="text-gray-500 hover:text-gray-700">
-            <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
+        <div className="flex shrink-0 items-center justify-between border-b-[1.5px] border-[#0D0D10] bg-[#F8F8F6] px-4 py-3">
+          <h3 className="text-base font-bold text-[#0D0D10]">Potong Gambar</h3>
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="Tutup pemotong gambar"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border-[1.5px] border-transparent text-[#2E2E35] transition-colors hover:border-[#0D0D10] hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB]"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Cropper Area */}
-        <div className="relative min-h-0 flex-1 bg-gray-900">
+        <div className="relative min-h-0 flex-1 bg-[#0D0D10]">
           <Cropper
             image={imageSrc}
             crop={crop}
@@ -82,56 +100,61 @@ export default function ImageCropper({ imageSrc, onCropComplete, onCancel }: Ima
         </div>
 
         {/* Controls */}
-        <div className="max-h-[40vh] shrink-0 space-y-3 overflow-y-auto border-t bg-gray-50 p-3 sm:p-4">
+        <div className="max-h-[40vh] shrink-0 space-y-3 overflow-y-auto border-t-[1.5px] border-[#0D0D10] bg-[#F8F8F6] p-3 sm:p-4">
           <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
-              Aspect Ratio
-            </label>
+            <span className="text-xs font-bold text-[#0D0D10]">Rasio Aspek</span>
             <div className="flex flex-wrap gap-2">
-              {ASPECT_RATIOS.map((ratio) => (
-                <button
-                  key={ratio.label}
-                  onClick={() => setAspect(ratio.value)}
-                  className={`rounded border px-3 py-1.5 text-xs font-medium transition-colors ${
-                    aspect === ratio.value
-                      ? 'border-violet-600 bg-violet-600 text-white'
-                      : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
-                  }`}
-                >
-                  {ratio.label}
-                </button>
-              ))}
+              {ASPECT_RATIOS.map((ratio) => {
+                const isSelected = aspect === ratio.value;
+                return (
+                  <button
+                    key={ratio.label}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setAspect(ratio.value)}
+                    className={`rounded-lg border-[1.5px] px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB] ${
+                      isSelected
+                        ? 'border-[#0D0D10] bg-[#1E45FB] text-white'
+                        : 'border-[#0D0D10] bg-white text-[#0D0D10] hover:bg-[#F8F8F6]'
+                    }`}
+                  >
+                    {ratio.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
-              Zoom
+            <label htmlFor="image-cropper-zoom" className="text-xs font-bold text-[#0D0D10]">
+              Perbesar
             </label>
             <input
+              id="image-cropper-zoom"
               type="range"
               value={zoom}
               min={1}
               max={3}
               step={0.1}
-              aria-labelledby="Zoom"
               onChange={(e) => setZoom(Number(e.target.value))}
-              className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-gray-200 accent-violet-600"
+              className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-[#0D0D10]/15 accent-[#1E45FB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1E45FB]"
             />
           </div>
 
-          <div className="flex justify-end gap-3 pt-2">
+          <div className="flex justify-end gap-2.5 pt-2">
             <button
+              type="button"
               onClick={onCancel}
-              className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+              className="inline-flex h-9 items-center justify-center rounded-lg border-[1.5px] border-[#0D0D10] bg-white px-4 text-sm font-semibold text-[#0D0D10] transition-colors hover:bg-[#F8F8F6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB]"
             >
               Batal
             </button>
             <button
+              type="button"
               onClick={handleSave}
-              className="rounded-md bg-violet-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-violet-700"
+              className="inline-flex h-9 items-center justify-center rounded-lg border-[1.5px] border-[#0D0D10] bg-[#1E45FB] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1738D8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB]"
             >
-              Crop & Upload
+              Potong &amp; Lanjut
             </button>
           </div>
         </div>

@@ -37,6 +37,10 @@ vi.mock('@/contexts/BackgroundUploadContext', () => ({
 
 vi.mock('@/components/admin/ConfirmDialog', () => ({
   ConfirmDialogProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  useConfirm: () => ({
+    confirm: vi.fn(async () => true),
+    prompt: vi.fn(async () => null),
+  }),
 }));
 
 vi.mock('@/app/workspace/lib/adminQueries', () => ({

@@ -4,8 +4,8 @@ import { generateMetadata as generateSEOMetadata } from '@/lib/seo';
 import AdminExperienceClient from '@/app/workspace/content/experience/AdminExperienceClient';
 
 export const metadata: Metadata = generateSEOMetadata({
-  title: 'Workspace - Experience Management',
-  description: 'Manage professional experience and skills',
+  title: 'Workspace - Pengalaman & CV',
+  description: 'Kelola riwayat pengalaman kerja yang tampil di tab CV portofolio',
   path: '/workspace/content/experience',
 });
 

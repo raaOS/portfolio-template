@@ -7,8 +7,8 @@ import { SITE_ID } from '@/crud/shared/config';
 import AdminExplorerClient from '@/app/workspace/projects/explorer/AdminExplorerClient';
 
 export const metadata = {
-  title: 'Explorer Manager | Portfolio Workspace',
-  description: 'Manage Project Explorer folders and files.',
+  title: 'Folder Project | Portfolio Workspace',
+  description: 'Kelola folder dan berkas proyek (gambar & PDF) pada desktop macOS.',
 };
 
 export default async function AdminExplorerPage() {
@@ -32,8 +32,8 @@ export default async function AdminExplorerPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-gray-50 text-sm text-gray-500">
-          Loading Explorer Manager...
+        <div className="flex min-h-screen items-center justify-center bg-white text-xs text-[#64646E]">
+          Memuat Folder Project...
         </div>
       }
     >

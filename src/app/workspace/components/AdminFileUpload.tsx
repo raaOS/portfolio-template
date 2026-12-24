@@ -1,9 +1,19 @@
 'use client';
 
-import { useState, useRef, useCallback, type ReactNode } from 'react';
+import { useState, useRef, useCallback, useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useToast } from '@/contexts/ToastContext';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
+import { useCompressionPreset } from '@/components/admin/CompressionPresetDialog';
+import {
+  type CompressionContext,
+  type CompressionPresetId,
+  MAX_FORMDATA_IMAGE_BYTES,
+  MAX_FORMDATA_VIDEO_BYTES,
+  getCompressionPresetLabel,
+  isCompressibleImage,
+} from '@/lib/media/compressionPresets';
+import { compressImageFile } from '@/lib/media/clientImageCompress';
 import { useFileValidation, useFFmpeg, useStorageUpload } from './file-upload/hooks';
 import { UploadProgress, UploadDropzone } from './file-upload/components';
 import type { AdminFileUploadProps, UploadedAsset } from './file-upload/types';
@@ -32,13 +42,29 @@ export default function AdminFileUpload({
   onUploadProgress,
   customValidator,
   variant = 'default',
+  buttonLabel,
 }: AdminFileUploadProps) {
   const [isDragOver, setIsDragOver] = useState(false);
   const [status, setStatus] = useState<string>('');
   const [progress, setProgress] = useState(0);
+
+  // Cegah tutup tab tak sengaja saat upload sedang berjalan di Galeri / Logo / Showcase.
+  useEffect(() => {
+    if (!status) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [status]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoCompressChainRef = useRef<Promise<unknown>>(Promise.resolve());
   const { showSuccess: showSuccessToast, showError, showWarning } = useToast();
   const { csrfToken: _csrfToken } = useAdminAuth();
+  const { chooseCompressionPreset } = useCompressionPreset();
+  const compressionContext: CompressionContext =
+    folder === 'wallpapers' ? 'wallpaper' : 'default';
 
   // Cropping & Trimming State
   const [activeCrop, setActiveCrop] = useState<{ src: string; file: File } | null>(null);
@@ -56,12 +82,18 @@ export default function AdminFileUpload({
   const executeUpload = useCallback(
     async (
       files: File[],
+      compressionPreset: CompressionPresetId,
       trimOptions?: {
         start: number;
         end: number;
         crop?: { x: number; y: number; width: number; height: number } | null;
       }
     ) => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        showError('Koneksi internet sedang offline. Hubungkan jaringan lalu coba unggah lagi.');
+        return;
+      }
+
       const fileProgress = new Array(files.length).fill(0);
       const reportProgress = (value: number) => {
         const next = Math.min(100, Math.max(0, Math.round(value)));
@@ -78,40 +110,135 @@ export default function AdminFileUpload({
       reportProgress(0);
       onUploadStart?.();
 
+      const summary = {
+        compressedImages: 0,
+        imageSavedBytes: 0,
+        compressedVideos: 0,
+        videoSavedBytes: 0,
+        videoPreviews: 0,
+        serverImageSaved: 0,
+        serverImageSavedBytes: 0,
+        serverAudioSaved: 0,
+        serverAudioSavedBytes: 0,
+      };
+
       try {
         const uploadPromises = files.map(async (file, index) => {
           let fileToUpload = file;
           let videoWasClientProcessed = false;
 
           const isVideo = file.type.startsWith('video/');
+          const isImage = isCompressibleImage(file);
           const isWallpaperVideo = isVideo && folder === 'wallpapers';
 
+          // ---------- IMAGE COMPRESSION (Client Canvas -> WebP) ----------
+          if (isImage && compressionPreset !== 'original') {
+            setStatus(`Mengompres gambar (${getCompressionPresetLabel(compressionPreset)})...`);
+            reportFileProgress(index, 12);
+            const compressedImg = await compressImageFile(
+              file,
+              compressionPreset,
+              compressionContext
+            );
+            fileToUpload = compressedImg.file;
+            if (compressedImg.compressed) {
+              summary.compressedImages += 1;
+              summary.imageSavedBytes += Math.max(
+                0,
+                compressedImg.originalSize - compressedImg.finalSize
+              );
+            }
+            reportFileProgress(index, 25);
+          }
+
+          // ---------- VIDEO COMPRESSION / TRIM (Browser FFmpeg WASM) ----------
+          if (isVideo) {
+            const hasTrim = !!trimOptions;
+            const shouldClientCompress = hasTrim || compressionPreset !== 'original';
+
+            if (shouldClientCompress) {
+              const activePreset = compressionPreset === 'original' ? 'high' : compressionPreset;
+              const runVideoEncode = async (): Promise<File> => {
+                const originalSize = file.size;
+                const encoded = await compressVideo(
+                  file,
+                  (p) => reportFileProgress(index, Math.min(70, p * 0.7)),
+                  {
+                    trimOptions,
+                    compressionPreset: activePreset,
+                    context: compressionContext,
+                  }
+                );
+                reportFileProgress(index, 72);
+                summary.compressedVideos += 1;
+                summary.videoSavedBytes += Math.max(0, originalSize - encoded.size);
+                return encoded;
+              };
+
+              // Serialkan FFmpeg WASM agar batch multi-video tidak saling bentrok.
+              const prevChain = videoCompressChainRef.current;
+              const nextTask = prevChain.catch(() => undefined).then(runVideoEncode);
+              videoCompressChainRef.current = nextTask.catch(() => undefined);
+
+              try {
+                fileToUpload = await nextTask;
+                videoWasClientProcessed = true;
+              } catch (e) {
+                if (hasTrim) {
+                  // Jangan pernah membocorkan video mentah yang belum di-trim / masih beraudio.
+                  throw new Error(
+                    'Gagal memotong/mengompres video di browser. Unggahan dibatalkan agar video mentah tidak terunggah.'
+                  );
+                }
+                console.error('Client compression failed, falling back to original', e);
+                showWarning('Mesin kompresi sedang tidak tersedia. Mengunggah file asli...');
+              }
+            }
+          }
+
+          // Cek batas FormData server (30 MB gambar, 60 MB video) termasuk untuk mode deferred
+          // (mis. Cover Proyek yang baru diunggah saat klik Simpan Proyek).
+          if (
+            fileToUpload.type.startsWith('image/') &&
+            fileToUpload.size > MAX_FORMDATA_IMAGE_BYTES
+          ) {
+            throw new Error(
+              `Ukuran gambar (${formatBytes(fileToUpload.size)}) masih melewati batas unggah 30 MB. Pilih preset kompresi lebih ringan.`
+            );
+          }
+
+          if (
+            isVideo &&
+            !isWallpaperVideo &&
+            fileToUpload.size > MAX_FORMDATA_VIDEO_BYTES
+          ) {
+            throw new Error(
+              `Ukuran video (${formatBytes(fileToUpload.size)}) masih melewati batas unggah 60 MB. Pilih preset lebih ringan atau potong durasi video.`
+            );
+          }
+
           // ---------- WALLPAPER VIDEO: direct-to-R2 path ----------
-          // Wallpaper videos go straight to Cloudflare R2 via a
-          // presigned PUT URL, bypassing the application function body
-          // limit that was failing the upload with
-          // "Failed to parse body as FormData". The poster is captured
-          // in-browser (canvas) so the server never has to decode the
-          // mp4 just to make a thumbnail.
           if (isWallpaperVideo && !trimOptions) {
             setStatus('Capturing poster frame...');
-            reportFileProgress(index, 2);
+            const baseProgress = videoWasClientProcessed ? 72 : 2;
+            reportFileProgress(index, baseProgress);
             let posterBlob: Blob | null = null;
             try {
               const { captureVideoPoster } = await import('@/lib/videoPoster');
-              const captured = await captureVideoPoster(file);
+              const captured = await captureVideoPoster(fileToUpload);
               posterBlob = captured.blob;
             } catch (e) {
               console.warn('Poster capture failed (will skip):', e);
             }
 
             setStatus('Uploading Video...');
-            reportFileProgress(index, 5);
-            const result = await uploadVideoDirectToR2(file, {
+            const netStart = videoWasClientProcessed ? 75 : 5;
+            const netSpan = videoWasClientProcessed ? 22 : 90;
+            reportFileProgress(index, netStart);
+            const result = await uploadVideoDirectToR2(fileToUpload, {
               posterBlob,
               onUploadProgress: (networkProgress) => {
-                // 5 → 95 reserved for actual upload bytes
-                reportFileProgress(index, 5 + (networkProgress / 100) * 90);
+                reportFileProgress(index, netStart + (networkProgress / 100) * netSpan);
               },
             });
             if (!result.success) {
@@ -126,54 +253,6 @@ export default function AdminFileUpload({
             } as UploadedAsset;
           }
 
-          // VIDEO COMPRESSION / TRIM (non-wallpaper or trim flow)
-          if (isVideo) {
-            // Skip client-side compression untuk:
-            //  1. Video dengan trim/crop options (perlu ffmpeg client)
-            //  2. Video < 50MB tanpa trim — server ffmpeg native 5-10×
-            //     lebih cepat dari WASM browser. Untuk file moderate
-            //     net wall-clock LEBIH cepat upload original lalu
-            //     compress di server, daripada compress dulu di client
-            //     (CPU-bound) baru upload.
-            //  3. File > 50MB tetap pakai client compression supaya
-            //     network upload-nya tidak besar (hemat bandwidth user).
-            const SKIP_CLIENT_THRESHOLD = 50 * 1024 * 1024; // 50MB
-            const hasTrim = !!trimOptions;
-            const shouldClientCompress = hasTrim || file.size > SKIP_CLIENT_THRESHOLD;
-
-            if (shouldClientCompress) {
-              try {
-                const originalSize = file.size;
-                // Wallpapers fill the whole screen, so they need a
-                // visibly higher target than e.g. project thumbnails.
-                // Bump the encoder to the `high` profile (1440p,
-                // CRF 20) for that folder and keep the existing
-                // `standard` (720p, CRF 24) for the rest.
-                // 1440p match dengan server `optimizeVideoForPortfolio.high`
-                // dan dengan path direct-to-R2 di BackgroundUploadContext —
-                // konsisten lewat semua jalur upload wallpaper.
-                const profile = folder === 'wallpapers' ? 'high' : 'standard';
-                fileToUpload = await compressVideo(
-                  file,
-                  (p) => reportFileProgress(index, Math.min(70, p * 0.7)),
-                  { trimOptions, profile }
-                );
-                reportFileProgress(index, 72);
-                videoWasClientProcessed = true;
-                const newSize = fileToUpload.size;
-                showSuccessToast(
-                  `Video Processed! ${(originalSize / 1024 / 1024).toFixed(2)}MB -> ${(newSize / 1024 / 1024).toFixed(2)}MB`
-                );
-              } catch (e) {
-                console.error('Client compression failed, falling back to original', e);
-                showWarning('Compression engine offline. Uploading original file...');
-              }
-            }
-            // Else: lewati client compression. Server ffmpeg native
-            // akan handle. Status default akan diset ke
-            // "Processing Video on Server..." setelah upload selesai.
-          }
-
           // DEFERRED UPLOAD MODE
           if (autoUpload === false && onFileSelect) {
             onFileSelect(fileToUpload);
@@ -184,11 +263,12 @@ export default function AdminFileUpload({
 
           // IMMEDIATE UPLOAD MODE
           const isUploadingVideo = fileToUpload.type.startsWith('video/');
-          // Progress allocation tergantung apakah client sudah compress.
-          // - Client-compressed: 0-72 untuk encode (sudah dilaporkan), 72-90 upload network, 95-100 finalize
-          // - Server-compressed: 0-90 upload network, 90-100 server processing
-          const uploadStart = videoWasClientProcessed ? 72 : 0;
-          const uploadSpan = videoWasClientProcessed ? 18 : 90;
+          const uploadStart = videoWasClientProcessed
+            ? 72
+            : isImage && compressionPreset !== 'original'
+              ? 25
+              : 0;
+          const uploadSpan = 92 - uploadStart;
 
           setStatus(isUploadingVideo ? 'Uploading Video...' : 'Uploading to Storage...');
           reportFileProgress(index, uploadStart);
@@ -199,7 +279,7 @@ export default function AdminFileUpload({
                 reportFileProgress(index, uploadStart + (networkProgress / 100) * uploadSpan);
                 if (networkProgress >= 100) {
                   setStatus(
-                    isUploadingVideo ? 'Processing Video on Server...' : 'Processing Upload...'
+                    isUploadingVideo ? 'Menyelesaikan Unggahan Video...' : 'Menyelesaikan Unggahan...'
                   );
                 }
               },
@@ -210,30 +290,18 @@ export default function AdminFileUpload({
           setStatus('Finalizing...');
           reportFileProgress(index, 95);
 
-          if (videoStats) {
-            showSuccessToast(
-              `Storage video ready: ${formatBytes(videoStats.optimizedSize)} + preview ${formatBytes(videoStats.previewSize)}`
-            );
+          if (videoStats && videoStats.previewSize > 0) {
+            summary.videoPreviews += 1;
           }
 
           if (imageStats && imageStats.optimizedSize < imageStats.originalSize) {
-            const ratio = Math.max(
-              0,
-              Math.round((1 - imageStats.optimizedSize / imageStats.originalSize) * 100)
-            );
-            showSuccessToast(
-              `Image compressed: ${formatBytes(imageStats.originalSize)} -> ${formatBytes(imageStats.optimizedSize)} (-${ratio}%)`
-            );
+            summary.serverImageSaved += 1;
+            summary.serverImageSavedBytes += imageStats.originalSize - imageStats.optimizedSize;
           }
 
           if (audioStats && audioStats.optimizedSize < audioStats.originalSize) {
-            const ratio = Math.max(
-              0,
-              Math.round((1 - audioStats.optimizedSize / audioStats.originalSize) * 100)
-            );
-            showSuccessToast(
-              `Audio compressed: ${formatBytes(audioStats.originalSize)} -> ${formatBytes(audioStats.optimizedSize)} (-${ratio}%)`
-            );
+            summary.serverAudioSaved += 1;
+            summary.serverAudioSavedBytes += audioStats.originalSize - audioStats.optimizedSize;
           }
 
           reportFileProgress(index, 100);
@@ -249,7 +317,36 @@ export default function AdminFileUpload({
         }
 
         if (autoUpload !== false) {
-          showSuccessToast('All files processed successfully.');
+          const details: string[] = [];
+          if (summary.compressedImages > 0) {
+            details.push(
+              `${summary.compressedImages} gambar dikompres (hemat ${formatBytes(summary.imageSavedBytes)})`
+            );
+          }
+          if (summary.compressedVideos > 0) {
+            details.push(
+              `${summary.compressedVideos} video dikompres (hemat ${formatBytes(summary.videoSavedBytes)})`
+            );
+          }
+          if (summary.videoPreviews > 0) {
+            details.push(`${summary.videoPreviews} video siap dengan preview`);
+          }
+          if (summary.serverImageSaved > 0) {
+            details.push(
+              `${summary.serverImageSaved} gambar dioptimalkan (hemat ${formatBytes(summary.serverImageSavedBytes)})`
+            );
+          }
+          if (summary.serverAudioSaved > 0) {
+            details.push(
+              `${summary.serverAudioSaved} audio dikompres (hemat ${formatBytes(summary.serverAudioSavedBytes)})`
+            );
+          }
+          const fileLabel = files.length === 1 ? 'Berkas' : `${files.length} berkas`;
+          showSuccessToast(
+            details.length > 0
+              ? `${fileLabel} selesai diproses: ${details.join(' · ')}.`
+              : `${fileLabel} selesai diproses.`
+          );
         }
 
         setStatus('Upload Complete!');
@@ -267,6 +364,7 @@ export default function AdminFileUpload({
     },
     [
       compressVideo,
+      compressionContext,
       upload,
       uploadVideoDirectToR2,
       onUpload,
@@ -283,10 +381,39 @@ export default function AdminFileUpload({
     ]
   );
 
+  const promptAndUpload = useCallback(
+    async (
+      files: File[],
+      trimOptions?: {
+        start: number;
+        end: number;
+        crop?: { x: number; y: number; width: number; height: number } | null;
+      }
+    ) => {
+      const hasTrim = Boolean(trimOptions);
+      const preset = await chooseCompressionPreset({
+        files,
+        context: compressionContext,
+        disableOriginal: hasTrim,
+        disableOriginalReason: hasTrim
+          ? 'Video yang dipotong (trim/crop) wajib diproses ulang sehingga opsi Asli dinonaktifkan.'
+          : undefined,
+      });
+      if (!preset) return;
+      await executeUpload(files, preset, trimOptions);
+    },
+    [chooseCompressionPreset, compressionContext, executeUpload]
+  );
+
   const handleFiles = useCallback(
-    async (files: FileList) => {
+    async (files: FileList | File[]) => {
       if (disabled) return;
       const fileArray = Array.from(files);
+
+      if (fileArray.some((f) => f.size <= 0)) {
+        showError('Berkas kosong (0 byte) tidak dapat diunggah.');
+        return;
+      }
 
       if (fileArray.length > maxFiles) {
         showError(`Too many files. Maximum ${maxFiles} files allowed`);
@@ -299,9 +426,6 @@ export default function AdminFileUpload({
         return;
       }
 
-      // Domain-specific validator (mis. resolusi minimum untuk wallpaper).
-      // Dipanggil setelah validasi dasar lolos supaya tidak perlu read
-      // metadata video kalau file size-nya sudah lebih dari batas.
       if (customValidator) {
         try {
           const customError = await customValidator(fileArray);
@@ -316,8 +440,14 @@ export default function AdminFileUpload({
         }
       }
 
-      // Handle crop for single image
-      if (enableCrop && fileArray.length === 1 && fileArray[0].type.startsWith('image/')) {
+      // Handle crop for single raster image (jangan rasterize GIF animasi atau SVG vektor)
+      if (
+        enableCrop &&
+        fileArray.length === 1 &&
+        fileArray[0].type.startsWith('image/') &&
+        fileArray[0].type !== 'image/gif' &&
+        fileArray[0].type !== 'image/svg+xml'
+      ) {
         const file = fileArray[0];
         const reader = new FileReader();
         reader.onload = () => {
@@ -333,13 +463,13 @@ export default function AdminFileUpload({
         return;
       }
 
-      executeUpload(fileArray);
+      await promptAndUpload(fileArray);
     },
     [
       disabled,
       maxFiles,
       validateFiles,
-      executeUpload,
+      promptAndUpload,
       enableCrop,
       enableVideoTrim,
       showError,
@@ -350,12 +480,15 @@ export default function AdminFileUpload({
   // Crop handlers
   const handleCropComplete = async (croppedBlob: Blob) => {
     if (!activeCrop) return;
-    const croppedFile = new File([croppedBlob], activeCrop.file.name, {
-      type: activeCrop.file.type,
+    const outputType = croppedBlob.type || activeCrop.file.type || 'image/png';
+    const baseName = activeCrop.file.name.replace(/\.[^.]+$/, '') || 'cropped';
+    const ext = outputType === 'image/jpeg' ? 'jpg' : 'png';
+    const croppedFile = new File([croppedBlob], `${baseName}.${ext}`, {
+      type: outputType,
       lastModified: Date.now(),
     });
     setActiveCrop(null);
-    executeUpload([croppedFile]);
+    await promptAndUpload([croppedFile]);
   };
 
   const handleCropCancel = () => setActiveCrop(null);
@@ -369,7 +502,7 @@ export default function AdminFileUpload({
     if (!activeTrim) return;
     const file = activeTrim.file;
     setActiveTrim(null);
-    executeUpload([file], { start, end, crop });
+    void promptAndUpload([file], { start, end, crop });
   };
 
   const handleTrimCancel = () => setActiveTrim(null);
@@ -393,7 +526,7 @@ export default function AdminFileUpload({
       e.preventDefault();
       setIsDragOver(false);
       if (!disabled && e.dataTransfer.files.length > 0) {
-        handleFiles(e.dataTransfer.files);
+        void handleFiles(Array.from(e.dataTransfer.files));
       }
     },
     [disabled, handleFiles]
@@ -402,7 +535,9 @@ export default function AdminFileUpload({
   const handleFileInput = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       if (e.target.files && e.target.files.length > 0) {
-        handleFiles(e.target.files);
+        const snapshot = Array.from(e.target.files);
+        e.target.value = '';
+        void handleFiles(snapshot);
       }
     },
     [handleFiles]
@@ -446,26 +581,7 @@ export default function AdminFileUpload({
         {status ? (
           <UploadProgress status={status} progress={progress} />
         ) : variant === 'compact' ? (
-          <div
-            className={`relative flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed p-3 text-center transition-colors ${
-              isDragOver
-                ? 'border-blue-400 bg-blue-50'
-                : 'hover:border-slate-350 border-slate-200 dark:border-slate-800 dark:hover:border-slate-700'
-            } ${disabled ? 'cursor-not-allowed opacity-50' : 'hover:bg-slate-50 dark:hover:bg-slate-900/50'} `}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-            onClick={handleClick}
-            role="button"
-            tabIndex={disabled ? -1 : 0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                handleClick();
-              }
-            }}
-            aria-label="Upload File"
-          >
+          <div className="w-full">
             <input
               ref={fileInputRef}
               type="file"
@@ -475,8 +591,62 @@ export default function AdminFileUpload({
               className="hidden"
               disabled={disabled}
             />
-            <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <button
+              type="button"
+              disabled={disabled}
+              className={`relative flex w-full items-center justify-center gap-2 rounded-lg border-[1.5px] border-dashed px-3 py-2.5 text-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB] ${
+                isDragOver
+                  ? 'border-[#1E45FB] bg-[#1E45FB]/[0.06] text-[#1E45FB]'
+                  : 'border-[#0D0D10] bg-[#F8F8F6] text-[#0D0D10] hover:bg-white'
+              } ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              onClick={handleClick}
+              aria-label="Unggah Berkas"
+            >
+              <span className="flex items-center gap-2">
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
+                  />
+                </svg>
+                <span className="font-mono text-[11px] font-bold uppercase tracking-wider">
+                  {isDragOver ? 'Lepas berkas' : 'Unggah Berkas'}
+                </span>
+              </span>
+            </button>
+          </div>
+        ) : variant === 'button' ? (
+          <div className="inline-flex">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={accept}
+              multiple={multiple}
+              onChange={handleFileInput}
+              className="hidden"
+              disabled={disabled}
+            />
+            <button
+              type="button"
+              disabled={disabled}
+              className={`inline-flex h-8 min-h-0 min-w-0 flex-shrink-0 items-center gap-1.5 border-0 bg-transparent px-1 text-xs font-semibold text-[#0D0D10] transition-colors hover:text-[#1E45FB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB] ${
+                disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+              }`}
+              onClick={handleClick}
+              aria-label={buttonLabel || 'Unggah Berkas'}
+            >
+              <svg
+                className="h-4 w-4 flex-shrink-0"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -484,45 +654,9 @@ export default function AdminFileUpload({
                   d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
                 />
               </svg>
-              <span className="font-mono text-[10px] font-bold uppercase tracking-wider">
-                {isDragOver ? 'Drop file' : 'Upload File'}
-              </span>
-            </div>
+              {buttonLabel && <span>{buttonLabel}</span>}
+            </button>
           </div>
-        ) : variant === 'button' ? (
-          <button
-            type="button"
-            className={`text-slate-550 dark:hover:bg-slate-850 hover:border-slate-350 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-slate-700 ${
-              disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
-            }`}
-            onClick={handleClick}
-            tabIndex={disabled ? -1 : 0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                handleClick();
-              }
-            }}
-            aria-label="Upload File"
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept={accept}
-              multiple={multiple}
-              onChange={handleFileInput}
-              className="hidden"
-              disabled={disabled}
-            />
-            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
-              />
-            </svg>
-          </button>
         ) : (
           <UploadDropzone
             isDragOver={isDragOver}

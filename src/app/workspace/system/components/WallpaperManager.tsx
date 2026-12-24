@@ -11,10 +11,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus, Loader2 } from 'lucide-react';
 import { WallpaperConfig, Wallpaper } from '@/types/about';
 import type { AboutData } from '@/types/about';
-import {
-  useBackgroundUpload,
-  type WallpaperUploadProfile,
-} from '@/contexts/BackgroundUploadContext';
+import { useBackgroundUpload } from '@/contexts/BackgroundUploadContext';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
 import { useQueryClient } from '@tanstack/react-query';
 import { ADMIN_QUERY_KEYS } from '@/app/workspace/lib/adminQueries';
@@ -22,13 +19,16 @@ import { mutate as swrMutate } from 'swr';
 import { getWritableCsrfToken } from '@/lib/security/client-csrf';
 import { extractStoragePath, isVideoLink, detectImageDimensions } from '@/lib/media';
 import { useConfirm } from '@/components/admin/ConfirmDialog';
+import { useCompressionPreset } from '@/components/admin/CompressionPresetDialog';
 import { readVideoDimensions, checkMinResolution } from '@/lib/videoMeta';
 import { useToast } from '@/contexts/ToastContext';
+import SaveActionBar, { useSaveBar, type SaveResult } from '@/components/admin/SaveActionBar';
+import { formatSaveError } from '@/lib/admin/saveFeedback';
 import WallpaperCard from './WallpaperCard';
 
 interface WallpaperManagerProps {
   data?: WallpaperConfig;
-  onUpdate: (data: WallpaperConfig) => void;
+  onUpdate: (data: WallpaperConfig) => Promise<SaveResult | boolean | void> | void;
   /**
    * True selama fetch awal `/api/about` belum selesai (atau saat React
    * Query masih menampilkan placeholder synthetic). Saat ini WallpaperManager
@@ -44,7 +44,8 @@ interface WallpaperManagerProps {
 
 type WallpaperCollectionMutation =
   | { action: 'remove'; id: string }
-  | { action: 'setActive'; id: string };
+  | { action: 'setActive'; id: string }
+  | { action: 'updateMeta'; id: string; name?: string; blur?: number; startTime?: number };
 
 interface WallpaperCollectionResponse {
   success?: boolean;
@@ -66,31 +67,6 @@ const PREVIEW_HEIGHT = 450;
 // Ultra; di sisi lain mencegah upload 100+ MB raw export yang merusak
 // Lighthouse LCP visitor mobile.
 const MAX_WALLPAPER_FILE_SIZE = 60 * 1024 * 1024;
-
-// Persisted toggle: admin pilih sekali, apply untuk semua upload sampai
-// mereka ubah lagi. Simpan di sessionStorage (bukan localStorage) supaya:
-//   1. Pilihan bertahan di tab yang sama (admin tidak harus re-pick
-//      tiap kali pindah halaman).
-//   2. Tab baru / browser restart = preference fresh — penting di
-//      shared computer (kantor) supaya admin lain tidak warisan
-//      pilihan dari sesi sebelumnya.
-//
-// Default: 'high' (1440p) — sweet spot untuk monitor 1080p / 24" QHD.
-const PROFILE_STORAGE_KEY = 'admin.wallpaper-upload-profile';
-const VALID_PROFILES: readonly WallpaperUploadProfile[] = ['high', 'ultra'] as const;
-
-function readStoredProfile(): WallpaperUploadProfile {
-  if (typeof window === 'undefined') return 'high';
-  try {
-    const raw = window.sessionStorage.getItem(PROFILE_STORAGE_KEY);
-    if (raw && (VALID_PROFILES as readonly string[]).includes(raw)) {
-      return raw as WallpaperUploadProfile;
-    }
-  } catch {
-    // Quota / disabled storage → fallback default.
-  }
-  return 'high';
-}
 
 /**
  * Untuk URL Unsplash kita inject query param `w` dan `q` agar CDN-nya melayani
@@ -116,12 +92,15 @@ function buildOptimizedUrl(url: string): string {
 
 export default function WallpaperManager({
   data,
-  onUpdate,
+  onUpdate: _onUpdate,
   isLoading = false,
 }: WallpaperManagerProps) {
   const { csrfToken } = useAdminAuth();
   const { confirm } = useConfirm();
-  const { showError, showSuccess } = useToast();
+  const { chooseCompressionPreset } = useCompressionPreset();
+  const { showError } = useToast();
+  const saveBar = useSaveBar({ warnOnUnload: false });
+  const retryActionRef = useRef<(() => Promise<SaveResult | boolean | void>) | null>(null);
   // No more hard-coded "default"/"minimal" wallpapers. The collection starts
   // empty; the public site has its own DEFAULT_WALLPAPER_URL fallback baked
   // into the bundle (see `os/utils/zIndexLayers.ts`), so visitors always see
@@ -130,25 +109,16 @@ export default function WallpaperManager({
   const [activeId, setActiveId] = useState<string>(
     data?.activeWallpaperId || (data?.collection?.[0]?.id ?? '')
   );
-  // Local state for blur — only saves to database on pointer/mouse up (not every keystroke)
-  const [blurValue, setBlurValue] = useState<number>(data?.blur || 0);
-  // Encode profile untuk wallpaper upload. Persisted di localStorage
-  // supaya pilihan admin (mis. monitor 4K → Ultra) bertahan lintas
-  // session. Default: 'high' (1440p).
-  const [uploadProfile, setUploadProfile] = useState<WallpaperUploadProfile>(() =>
-    readStoredProfile()
-  );
-  const handleProfileChange = useCallback((next: WallpaperUploadProfile) => {
-    setUploadProfile(next);
-    try {
-      if (typeof window !== 'undefined') {
-        window.sessionStorage.setItem(PROFILE_STORAGE_KEY, next);
-      }
-    } catch {
-      // Quota / private mode — preference cuma berlaku untuk session ini.
-    }
-  }, []);
+  // Kartu wallpaper mana yang popover blur-nya sedang terbuka
+  const [blurOpenId, setBlurOpenId] = useState<string | null>(null);
+  const blurSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { enqueueWallpaperUpload, hasActiveUploads } = useBackgroundUpload();
+
+  useEffect(() => {
+    return () => {
+      if (blurSaveTimerRef.current) clearTimeout(blurSaveTimerRef.current);
+    };
+  }, []);
 
   // Track wallpaper card mana yang user hover/active untuk lazy-play video.
   // Tanpa ini semua video di-autoplay → bandwidth habis & preview gambar
@@ -194,7 +164,6 @@ export default function WallpaperManager({
       setWallpapers([]);
       setActiveId('');
     }
-    setBlurValue(data.blur ?? 0);
     setLastData(data);
   }
 
@@ -235,6 +204,7 @@ export default function WallpaperManager({
   const lastHealedFingerprintRef = useRef<string | null>(null);
 
   useEffect(() => {
+    if (isLoading || !csrfToken) return;
     if (!collectionFingerprint) return;
     if (lastHealedFingerprintRef.current === collectionFingerprint) return;
 
@@ -249,7 +219,7 @@ export default function WallpaperManager({
           credentials: 'include',
           headers: {
             'Content-Type': 'application/json',
-            'x-csrf-token': csrfToken || '',
+            'x-csrf-token': getWritableCsrfToken(csrfToken),
           },
           // No body — endpoint reads everything it needs from D1.
           body: '{}',
@@ -301,7 +271,7 @@ export default function WallpaperManager({
       cancelled = true;
       controller.abort();
     };
-  }, [collectionFingerprint, csrfToken, queryClient]);
+  }, [collectionFingerprint, csrfToken, isLoading, queryClient]);
 
   const persistWallpaperCollectionAction = useCallback(
     async (payload: WallpaperCollectionMutation) => {
@@ -338,6 +308,10 @@ export default function WallpaperManager({
 
   const handleFileDrop = async (files: FileList | File[]) => {
     const fileArray = Array.from(files);
+    // Reset input segera supaya berkas yang sama bisa dipilih ulang bila dialog dibatalkan.
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
     if (fileArray.length === 0) return;
 
     // Validate
@@ -347,14 +321,16 @@ export default function WallpaperManager({
       return;
     }
 
-    // Process all files in background dengan profile yang dipilih.
-    for (const file of fileArray) {
-      enqueueWallpaperUpload(file, { profile: uploadProfile });
-    }
+    // Minta pilihan kompresi lewat popup sebelum upload berjalan.
+    const compressionPreset = await chooseCompressionPreset({
+      files: fileArray,
+      context: 'wallpaper',
+      title: 'Pilih Kompresi Wallpaper',
+    });
+    if (!compressionPreset) return;
 
-    // Clear input
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+    for (const file of fileArray) {
+      enqueueWallpaperUpload(file, { compressionPreset });
     }
   };
 
@@ -389,8 +365,11 @@ export default function WallpaperManager({
    */
   const validateWallpaperFiles = useCallback(
     async (files: File[]): Promise<string | null> => {
-      const targetLabel = uploadProfile === 'ultra' ? '2160p (~30-50 MB)' : '1440p (~10-20 MB)';
+      const targetLabel = '1440p (~10-20 MB) atau 2160p (~30-50 MB)';
       for (const file of files) {
+        if (file.size <= 0) {
+          return `Berkas "${file.name}" kosong (0 byte) dan tidak dapat diunggah.`;
+        }
         const isVideo = file.type.startsWith('video/');
         const isImage = file.type.startsWith('image/');
 
@@ -399,6 +378,13 @@ export default function WallpaperManager({
             `File "${file.name}" tipe-nya ${file.type || 'unknown'}. ` +
             `Wallpaper hanya mendukung video (mp4/webm) atau image ` +
             `(jpg/png/webp/avif/heic/heif).`
+          );
+        }
+
+        if (file.type === 'image/gif' || file.type === 'image/svg+xml') {
+          return (
+            `Format ${file.type} tidak didukung untuk wallpaper desktop. ` +
+            `Pakai JPG/PNG/WebP/AVIF atau video MP4/WebM.`
           );
         }
 
@@ -443,49 +429,48 @@ export default function WallpaperManager({
             );
           }
 
-          // 2) Resolusi minimum image — SKIP untuk HEIC/HEIF.
-          //
-          // Browser non-Safari (Chrome/Firefox di Windows/Linux) tidak
-          // decode HEIC native, jadi `<img>` validation akan gagal
-          // walau file-nya valid. Server-side sharp bisa decode HEIC/
-          // HEIF; defer validation ke server, dan kalau resolusinya
-          // di bawah minimum, server akan tolak via response 413/400
-          // (saat sharp pipeline menghasilkan dimensi sub-1080).
-          //
-          // Untuk format yang browser support langsung (JPEG/PNG/WebP/
-          // AVIF di browser modern), validate di client supaya feedback
-          // instant.
+          // 2) Resolusi minimum image + verifikasi browser dapat men-decode format (termasuk HEIC/HEIF).
+          // Sejak runtime Cloudflare Workers tidak menjalankan Sharp di server, HEIC/HEIF wajib
+          // dapat di-decode oleh browser saat ini agar dikonversi ke WebP sebelum disimpan ke R2.
           const isHeic = file.type === 'image/heic' || file.type === 'image/heif';
-          if (!isHeic) {
-            const objectUrl = URL.createObjectURL(file);
-            try {
-              const dim = await detectImageDimensions(objectUrl);
-              const check = checkMinResolution(dim, 1920, 1080);
-              if (!check.ok) {
-                return (
-                  `Image "${file.name}" beresolusi ${check.width}x${check.height}. ` +
-                  `Wallpaper image minimal 1920x1080 supaya tampilan tidak pecah ` +
-                  `saat di-fullscreen. Silakan upload versi resolusi lebih tinggi.`
-                );
-              }
-            } catch (err) {
-              console.error('validateWallpaperFiles: gagal baca metadata image', err);
+          const objectUrl = URL.createObjectURL(file);
+          try {
+            const dim = await detectImageDimensions(objectUrl);
+            const check = checkMinResolution(dim, 1920, 1080);
+            if (!check.ok) {
               return (
-                `Tidak bisa membaca metadata image "${file.name}". ` +
-                `Pastikan file tidak rusak dan formatnya JPG/PNG/WebP/AVIF/HEIC/HEIF.`
+                `Image "${file.name}" beresolusi ${check.width}x${check.height}. ` +
+                `Wallpaper image minimal 1920x1080 supaya tampilan tidak pecah ` +
+                `saat di-fullscreen. Silakan upload versi resolusi lebih tinggi.`
               );
-            } finally {
-              URL.revokeObjectURL(objectUrl);
             }
+          } catch (err) {
+            console.error('validateWallpaperFiles: gagal baca metadata image', err);
+            if (isHeic) {
+              return (
+                `Browser ini tidak dapat memproses foto HEIC/HEIF "${file.name}" secara langsung. ` +
+                `Simpan sebagai JPG, PNG, atau WebP terlebih dahulu agar wallpaper tampil di semua browser.`
+              );
+            }
+            return (
+              `Tidak bisa membaca metadata image "${file.name}". ` +
+              `Pastikan file tidak rusak dan formatnya JPG/PNG/WebP/AVIF.`
+            );
+          } finally {
+            URL.revokeObjectURL(objectUrl);
           }
         }
       }
       return null;
     },
-    [uploadProfile]
+    []
   );
 
   const handleDelete = async (id: string) => {
+    if (blurSaveTimerRef.current) {
+      clearTimeout(blurSaveTimerRef.current);
+      blurSaveTimerRef.current = null;
+    }
     const wallpaperToDelete = wallpapers.find((w) => w.id === id);
 
     const storagePath = wallpaperToDelete ? extractStoragePath(wallpaperToDelete.url) : null;
@@ -507,6 +492,7 @@ export default function WallpaperManager({
 
     const previousWallpapers = wallpapers;
     const previousActive = activeId;
+    if (blurOpenId === id) setBlurOpenId(null);
     const newCollection = wallpapers.filter((w) => w.id !== id);
     setWallpapers(newCollection);
     // If the active wallpaper was deleted, fall back to the first remaining
@@ -518,14 +504,21 @@ export default function WallpaperManager({
       setActiveId(newActive);
     }
 
-    try {
-      await persistWallpaperCollectionAction({ action: 'remove', id });
-      showSuccess('Wallpaper berhasil dihapus.');
-    } catch (e) {
+    const action = async (): Promise<SaveResult> => {
+      try {
+        await persistWallpaperCollectionAction({ action: 'remove', id });
+        return { ok: true };
+      } catch (e) {
+        setWallpapers(previousWallpapers);
+        setActiveId(previousActive);
+        return { ok: false, error: formatSaveError(e) };
+      }
+    };
+    retryActionRef.current = action;
+    const result = await saveBar.runSave(action);
+    if (!result.ok) {
       setWallpapers(previousWallpapers);
       setActiveId(previousActive);
-      const message = e instanceof Error ? e.message : 'Unknown error';
-      showError(`Gagal menghapus wallpaper: ${message}`);
       return;
     }
 
@@ -568,24 +561,74 @@ export default function WallpaperManager({
   };
 
   const handleSetActive = async (id: string) => {
+    if (blurSaveTimerRef.current) {
+      clearTimeout(blurSaveTimerRef.current);
+      blurSaveTimerRef.current = null;
+    }
     // Don't apply a wallpaper accidentally while the user is editing its
-    // name; the click target is the same card.
-    if (renamingId === id) return;
+    // name or blur; the click target is the same card.
+    if (renamingId === id || blurOpenId === id) return;
     if (id === activeId) return;
 
     const previousActive = activeId;
+    setBlurOpenId(null);
     setActiveId(id);
-    try {
-      await persistWallpaperCollectionAction({ action: 'setActive', id });
-      showSuccess('Wallpaper utama diperbarui.');
-    } catch (e) {
-      setActiveId(previousActive);
-      const message = e instanceof Error ? e.message : 'Unknown error';
-      showError(`Gagal menerapkan wallpaper: ${message}`);
+    const action = async (): Promise<SaveResult> => {
+      try {
+        await persistWallpaperCollectionAction({ action: 'setActive', id });
+        return { ok: true };
+      } catch (e) {
+        setActiveId(previousActive);
+        return { ok: false, error: formatSaveError(e) };
+      }
+    };
+    retryActionRef.current = action;
+    await saveBar.runSave(action, { allowSupersede: true });
+  };
+
+  const handleToggleBlur = (id: string) => {
+    if (renamingId === id) cancelRename();
+    setBlurOpenId((prev) => (prev === id ? null : id));
+  };
+
+  const persistPerWallpaperBlur = (id: string, clamped: number) => {
+    // Gunakan mutasi atomik updateMeta agar tidak menimpa collection & menghapus wallpaper R2 baru.
+    setWallpapers((prev) => prev.map((w) => (w.id === id ? { ...w, blur: clamped } : w)));
+    const action = async (): Promise<SaveResult> => {
+      try {
+        await persistWallpaperCollectionAction({ action: 'updateMeta', id, blur: clamped });
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: formatSaveError(e) };
+      }
+    };
+    retryActionRef.current = action;
+    void saveBar.runSave(action, { allowSupersede: true });
+  };
+
+  const handleBlurPreview = (id: string, nextBlur: number) => {
+    const clamped = Math.max(0, Math.min(20, Math.round(nextBlur)));
+    setWallpapers((prev) =>
+      prev.map((w) => (w.id === id ? { ...w, blur: clamped } : w))
+    );
+    if (blurSaveTimerRef.current) clearTimeout(blurSaveTimerRef.current);
+    blurSaveTimerRef.current = setTimeout(() => {
+      blurSaveTimerRef.current = null;
+      persistPerWallpaperBlur(id, clamped);
+    }, 350);
+  };
+
+  const handleBlurCommit = (id: string, nextBlur: number) => {
+    if (blurSaveTimerRef.current) {
+      clearTimeout(blurSaveTimerRef.current);
+      blurSaveTimerRef.current = null;
     }
+    const clamped = Math.max(0, Math.min(20, Math.round(nextBlur)));
+    persistPerWallpaperBlur(id, clamped);
   };
 
   const startRename = (wp: Wallpaper) => {
+    setBlurOpenId(null);
     setRenamingId(wp.id);
     setRenameDraft(wp.name || '');
     setStartTimeDraft(wp.startTime !== undefined ? wp.startTime.toString() : '');
@@ -598,6 +641,10 @@ export default function WallpaperManager({
   };
 
   const commitRename = (id: string) => {
+    if (blurSaveTimerRef.current) {
+      clearTimeout(blurSaveTimerRef.current);
+      blurSaveTimerRef.current = null;
+    }
     const trimmed = renameDraft.trim();
     const fallback = 'Custom Wallpaper';
     const nextName = trimmed.length > 0 ? trimmed.slice(0, 200) : fallback;
@@ -626,252 +673,156 @@ export default function WallpaperManager({
       return;
     }
 
-    const newCollection = wallpapers.map((w) =>
-      w.id === id ? { ...w, name: nextName, startTime: parsedStartTime } : w
+    setWallpapers((prev) =>
+      prev.map((w) => (w.id === id ? { ...w, name: nextName, startTime: parsedStartTime } : w))
     );
-    setWallpapers(newCollection);
     cancelRename();
 
-    onUpdate({
-      activeWallpaperId: activeId,
-      collection: newCollection,
-      blur: data?.blur,
-    });
+    const action = async (): Promise<SaveResult> => {
+      try {
+        await persistWallpaperCollectionAction({
+          action: 'updateMeta',
+          id,
+          name: nextName,
+          ...(parsedStartTime !== undefined ? { startTime: parsedStartTime } : {}),
+        });
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: formatSaveError(e) };
+      }
+    };
+    retryActionRef.current = action;
+    void saveBar.runSave(action, { allowSupersede: true });
   };
 
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="mb-2 text-lg font-medium text-gray-900">Desktop Wallpaper</h3>
-        <p className="mb-6 text-sm text-gray-600">
-          Pilih wallpaper utama sistem. Klik untuk menerapkan (Auto-Save).
-        </p>
-
         {isLoading ? (
-          // Loading state: tampilkan skeleton card supaya user tidak
-          // melihat slot "Upload New" sendirian (yang terlihat seperti
-          // koleksi kosong) sebelum data dari D1 selesai dimuat.
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             {Array.from({ length: 4 }).map((_, i) => (
               <div
                 key={`skeleton-${i}`}
-                className="aspect-video rounded-xl bg-gradient-to-br from-gray-100 to-gray-200 ring-1 ring-gray-200"
+                className="aspect-video rounded-xl border-[1.5px] border-[#0D0D10]/15 bg-[#F8F8F6]"
               />
             ))}
           </div>
         ) : (
-          <>
-            <div className="mb-6 rounded-lg border border-gray-200 bg-gray-50 p-4">
-              <div className="mb-2 flex items-center justify-between">
-                <label className="block text-sm font-medium text-gray-700">
-                  Blur Intensity (0-20px)
-                </label>
-                <span className="rounded border border-gray-200 bg-white px-2 py-1 font-mono text-sm text-gray-600">
-                  {blurValue}px
-                </span>
-              </div>
-              <input
-                type="range"
-                min="0"
-                max="20"
-                step="1"
-                value={blurValue}
-                onChange={(e) => setBlurValue(parseInt(e.target.value))}
-                onPointerUp={(e) => {
-                  if (!data) return;
-                  onUpdate({
-                    ...data,
-                    collection: wallpapers,
-                    activeWallpaperId: activeId,
-                    blur: parseInt((e.target as HTMLInputElement).value),
-                  });
-                }}
-                onMouseUp={(e) => {
-                  if (!data) return;
-                  onUpdate({
-                    ...data,
-                    collection: wallpapers,
-                    activeWallpaperId: activeId,
-                    blur: parseInt((e.target as HTMLInputElement).value),
-                  });
-                }}
-                className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-gray-200 accent-blue-600"
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            {wallpapers.map((wp, index) => (
+              <WallpaperCard
+                key={wp.id}
+                wp={wp}
+                isActive={activeId === wp.id}
+                isHovered={hoveredId === wp.id}
+                isRenaming={renamingId === wp.id}
+                isBlurOpen={blurOpenId === wp.id}
+                effectiveBlur={wp.blur ?? (activeId === wp.id ? (data?.blur ?? 0) : 0)}
+                renameDraft={renameDraft}
+                startTimeDraft={startTimeDraft}
+                renameInputRef={renameInputRef}
+                // Pertama tampil di viewport: prioritize. Sisanya
+                // lazy load oleh next/image otomatis.
+                priority={index === 0}
+                onSelect={() => handleSetActive(wp.id)}
+                onMouseEnter={() => setHoveredId(wp.id)}
+                onMouseLeave={() => setHoveredId((prev) => (prev === wp.id ? null : prev))}
+                onStartRename={() => startRename(wp)}
+                onRenameDraftChange={setRenameDraft}
+                onStartTimeDraftChange={setStartTimeDraft}
+                onCommitRename={() => commitRename(wp.id)}
+                onCancelRename={cancelRename}
+                onToggleBlur={() => handleToggleBlur(wp.id)}
+                onBlurPreview={(val) => handleBlurPreview(wp.id, val)}
+                onBlurCommit={(val) => handleBlurCommit(wp.id, val)}
+                onCloseBlur={() => setBlurOpenId(null)}
+                onDelete={() => handleDelete(wp.id)}
               />
-              <p className="mt-2 text-xs text-gray-500">
-                Geser untuk mengatur tingkat keburaman wallpaper desktop. 0 = Tajam.
-              </p>
-            </div>
+            ))}
 
-            {/* Encode Quality Toggle */}
-            <div className="mb-6 rounded-lg border border-gray-200 bg-gray-50 p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Upload Quality</label>
-                  <p className="mt-0.5 text-xs text-gray-500">
-                    Kualitas encode untuk video wallpaper baru. Pilihan bertahan sampai tab ini
-                    ditutup.
-                  </p>
-                </div>
-                {hasActiveUploads && (
-                  <span
-                    className="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-amber-700"
-                    title="Ubah profile selesai upload selesai"
-                  >
-                    Locked
-                  </span>
-                )}
-              </div>
-              <div
-                role="radiogroup"
-                aria-label="Wallpaper encode profile"
-                className="grid grid-cols-2 gap-2"
-              >
-                {(
-                  [
-                    {
-                      value: 'high' as WallpaperUploadProfile,
-                      label: 'High',
-                      sub: '1440p · CRF 18',
-                      hint: 'Sweet spot untuk monitor 1080p / 24" QHD. ~10-20 MB.',
-                    },
-                    {
-                      value: 'ultra' as WallpaperUploadProfile,
-                      label: 'Ultra',
-                      sub: '2160p · CRF 20',
-                      hint: 'Pakai kalau target monitor 4K. ~30-50 MB.',
-                    },
-                  ] as const
-                ).map((opt) => {
-                  const isSelected = uploadProfile === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={isSelected}
-                      disabled={hasActiveUploads}
-                      onClick={() => handleProfileChange(opt.value)}
-                      title={opt.hint}
-                      className={`flex flex-col items-start gap-0.5 rounded-md border px-3 py-2 text-left transition ${
-                        isSelected
-                          ? 'border-blue-500 bg-blue-50 text-blue-700 shadow-sm ring-1 ring-blue-200'
-                          : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50'
-                      } ${hasActiveUploads ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
-                    >
-                      <span className="text-sm font-semibold">{opt.label}</span>
-                      <span
-                        className={`font-mono text-[10px] uppercase tracking-wider ${
-                          isSelected ? 'text-blue-600' : 'text-gray-500'
-                        }`}
-                      >
-                        {opt.sub}
-                      </span>
-                      <span className="mt-1 text-[11px] leading-snug text-gray-500">
-                        {opt.hint}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              {wallpapers.map((wp, index) => (
-                <WallpaperCard
-                  key={wp.id}
-                  wp={wp}
-                  isActive={activeId === wp.id}
-                  isHovered={hoveredId === wp.id}
-                  isRenaming={renamingId === wp.id}
-                  renameDraft={renameDraft}
-                  startTimeDraft={startTimeDraft}
-                  renameInputRef={renameInputRef}
-                  // Pertama tampil di viewport: prioritize. Sisanya
-                  // lazy load oleh next/image otomatis.
-                  priority={index === 0}
-                  onSelect={() => handleSetActive(wp.id)}
-                  onMouseEnter={() => setHoveredId(wp.id)}
-                  onMouseLeave={() => setHoveredId((prev) => (prev === wp.id ? null : prev))}
-                  onStartRename={() => startRename(wp)}
-                  onRenameDraftChange={setRenameDraft}
-                  onStartTimeDraftChange={setStartTimeDraft}
-                  onCommitRename={() => commitRename(wp.id)}
-                  onCancelRename={cancelRename}
-                  onDelete={() => handleDelete(wp.id)}
-                />
-              ))}
-
-              {/* Clean Upload Area */}
-              <div
-                role="button"
-                tabIndex={0}
-                aria-label="Unggah wallpaper dengan memilih file atau menyeretnya ke sini"
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setIsDragOver(true);
-                }}
-                onDragLeave={(e) => {
-                  e.preventDefault();
-                  setIsDragOver(false);
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setIsDragOver(false);
-                  if (e.dataTransfer.files) handleFileDrop(e.dataTransfer.files);
-                }}
-                onClick={() => fileInputRef.current?.click()}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    fileInputRef.current?.click();
-                  }
-                }}
-                className={`border-3 relative aspect-video cursor-pointer rounded-xl border-dashed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
-                  hasActiveUploads
-                    ? 'border-amber-400 bg-amber-50/20'
-                    : isDragOver
-                      ? 'border-blue-500 bg-blue-50/20'
-                      : 'border-gray-200 bg-gray-50/50 hover:border-blue-400 hover:bg-blue-50/10'
-                } group flex flex-col items-center justify-center gap-4 overflow-hidden transition`}
-              >
+              {/* Minimal Brutalism Upload Tile */}
+              <div className="aspect-video w-full">
                 <input
                   type="file"
                   ref={fileInputRef}
                   className="hidden"
                   accept="video/mp4,video/webm,image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif"
                   multiple
-                  onChange={(e) => e.target.files && handleFileDrop(e.target.files)}
+                  onChange={(e) => {
+                    if (e.target.files) void handleFileDrop(e.target.files);
+                  }}
                 />
-                <div
-                  className={`pointer-events-none rounded-full p-4 shadow-sm transition-transform ${
-                    hasActiveUploads
-                      ? 'bg-amber-50 text-amber-500'
-                      : 'bg-white text-blue-500'
+                <button
+                  type="button"
+                  aria-label="Unggah wallpaper dengan memilih file atau menyeretnya ke sini"
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDragOver(true);
+                  }}
+                  onDragLeave={(e) => {
+                    e.preventDefault();
+                    setIsDragOver(false);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setIsDragOver(false);
+                    if (e.dataTransfer.files) void handleFileDrop(e.dataTransfer.files);
+                  }}
+                  onClick={() => fileInputRef.current?.click()}
+                  className={`group relative flex h-full w-full cursor-pointer flex-col items-center justify-center gap-3 overflow-hidden rounded-xl border-[1.5px] border-dashed px-4 text-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB] ${
+                    isDragOver
+                      ? 'border-[#1E45FB] bg-[#1E45FB]/[0.06]'
+                      : hasActiveUploads
+                        ? 'border-[#0D0D10] bg-[#F8F8F6]'
+                        : 'border-[#0D0D10] bg-[#F8F8F6] hover:bg-white'
                   }`}
                 >
-                  {hasActiveUploads ? (
-                    <Loader2 size={32} className="animate-spin" />
-                  ) : (
-                    <Plus size={32} />
-                  )}
-                </div>
-                <div className="pointer-events-none text-center">
-                  <h4 className="font-semibold text-gray-700">
-                    {hasActiveUploads ? 'Uploading in background...' : 'Upload Video'}
-                  </h4>
-                  <p className="mt-1 text-xs text-gray-400">
-                    {hasActiveUploads
-                      ? 'Safe to close window'
-                      : `Min. 1920x1080 · Max. ${MAX_WALLPAPER_FILE_SIZE / 1024 / 1024} MB · Encode ${
-                          uploadProfile === 'ultra' ? 'Ultra (2160p)' : 'High (1440p)'
-                        }`}
-                  </p>
-                </div>
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none flex h-12 w-12 items-center justify-center rounded-lg border-[1.5px] border-[#0D0D10] transition-colors ${
+                      hasActiveUploads
+                        ? 'bg-[#CDF22B] text-[#0D0D10]'
+                        : isDragOver
+                          ? 'bg-[#1E45FB] text-white'
+                          : 'bg-white text-[#0D0D10] group-hover:bg-[#1E45FB] group-hover:text-white'
+                    }`}
+                  >
+                    {hasActiveUploads ? (
+                      <Loader2 size={24} className="animate-spin motion-reduce:animate-none" />
+                    ) : (
+                      <Plus size={24} />
+                    )}
+                  </span>
+                  <span className="pointer-events-none block">
+                    <span className="block text-sm font-bold text-[#0D0D10]">
+                      {hasActiveUploads
+                        ? 'Mengunggah di latar belakang…'
+                        : isDragOver
+                          ? 'Lepas berkas di sini'
+                          : 'Unggah Wallpaper'}
+                    </span>
+                    <span className="mt-1 block text-xs text-[#64646E]">
+                      {hasActiveUploads
+                        ? 'Aman pindah menu · Klik lagi untuk menambah antrean'
+                        : `Gambar atau Video · Min. 1920×1080 · Maks. ${MAX_WALLPAPER_FILE_SIZE / 1024 / 1024} MB`}
+                    </span>
+                  </span>
+                </button>
               </div>
-            </div>
-          </>
+          </div>
         )}
       </div>
+
+      <SaveActionBar
+        status={saveBar.status}
+        errorMessage={saveBar.errorMessage}
+        savingLabel="Menyimpan pengaturan wallpaper…"
+        savedLabel="Wallpaper tersimpan"
+        onSave={() => {
+          if (retryActionRef.current) void saveBar.runSave(retryActionRef.current);
+        }}
+        onDismissError={saveBar.dismissToIdle}
+      />
     </div>
   );
 }

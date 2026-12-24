@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { PublicShell } from '@/components/landing/PublicChrome';
+import { DEFAULT_SUPPORT_EMAIL } from '@/lib/constants';
 import { isStorefrontDeployment } from '@/lib/storefront';
 
 export const metadata: Metadata = {
@@ -31,7 +32,7 @@ export default function SyaratKetentuanPage() {
         <h1 className="lp-title">Syarat &amp; Ketentuan</h1>
         <p className="lp-lead">
           Berlaku sejak 8 Oktober 2026 — Make it Better Studio ·{' '}
-          <a href="mailto:m4keitbetter@gmail.com">m4keitbetter@gmail.com</a>
+          <a href={`mailto:${DEFAULT_SUPPORT_EMAIL}`}>{DEFAULT_SUPPORT_EMAIL}</a>
         </p>
 
         <h2>1. Tentang layanan</h2>
@@ -41,7 +42,7 @@ export default function SyaratKetentuanPage() {
           pemakaian website siap pakai beserta akses panel admin mandiri, sementara{' '}
           <em>source code</em> template tetap menjadi milik kami. Setup, pembuatan akun
           email dan akun Cloudflare untuk website Anda, serta deployment ke Cloudflare kami
-          kerjakan penuh. Kontak resmi kami: m4keitbetter@gmail.com.
+          kerjakan penuh. Kontak resmi kami: <a href={`mailto:${DEFAULT_SUPPORT_EMAIL}`}>{DEFAULT_SUPPORT_EMAIL}</a>.
         </p>
 
         <h2>2. Harga &amp; pemesanan</h2>
@@ -80,7 +81,7 @@ export default function SyaratKetentuanPage() {
           <li>
             <strong>Sebelum aktivasi:</strong> Anda boleh membatalkan kapan saja selama
             status menunggu pembayaran dengan menghubungi kami lewat WhatsApp atau email
-            (m4keitbetter@gmail.com). Sudah bayar tetapi pesanan dibatalkan → uang
+            (<a href={`mailto:${DEFAULT_SUPPORT_EMAIL}`}>{DEFAULT_SUPPORT_EMAIL}</a>). Sudah bayar tetapi pesanan dibatalkan → uang
             dikembalikan penuh; potongan hanya biaya transfer/QRIS yang benar-benar terpakai
             (jika ada), dengan bukti mutasi.
           </li>
@@ -112,7 +113,11 @@ export default function SyaratKetentuanPage() {
           <li>
             Setup awal kami urus sepenuhnya: akun email dan akun Cloudflare untuk website
             Anda kami buatkan sendiri, dan pemasangan serta perawatan website kami jalankan
-            di akun tersebut — Anda tidak perlu membuat akun Cloudflare sendiri.
+            di akun tersebut — Anda tidak perlu membuat akun Cloudflare sendiri. Setelah serah
+            terima, Anda memegang kendali penuh atas akses panel admin (kata sandi dapat diganti
+            kapan saja), sedangkan akses deploy teknis hanya dipakai untuk pembaruan/perbaikan
+            dan dapat Anda cabut kapan saja dari dashboard Cloudflare bila ingin mengelola
+            sepenuhnya secara mandiri.
           </li>
           <li>
             Untuk mengunggah foto/video, penyimpanan media (Cloudflare R2) di akun tersebut
@@ -135,9 +140,12 @@ export default function SyaratKetentuanPage() {
         <h2>6. Lisensi pemakaian &amp; source code</h2>
         <p>
           Pembayaran sekali memberi Anda lisensi pemakaian website portfolio beserta panel
-          admin untuk portofolio pribadi Anda sendiri. <em>Source code</em> template tetap
-          menjadi milik Make it Better Studio — Anda dilarang menyalin, menjual ulang, atau
-          mendistribusikan ulang template tersebut sebagai produk.
+          admin untuk 1 website/domain pribadi Anda sendiri. Pembelian paket bundel (2–4
+          gaya template) berlaku sebagai opsi ganti tampilan di 1 website yang sama dan tidak
+          dapat dipecah, dipindahkan, atau dibagi ke website maupun pihak lain.{' '}
+          <em>Source code</em> template tetap menjadi milik Make it Better Studio — Anda
+          dilarang menyalin, menjual ulang, atau mendistribusikan ulang template tersebut
+          sebagai produk.
         </p>
 
         <h2>7. Perubahan ketentuan</h2>
@@ -148,7 +156,10 @@ export default function SyaratKetentuanPage() {
         </p>
 
         <h2>8. Kontak</h2>
-        <p>Pertanyaan soal ketentuan ini: m4keitbetter@gmail.com.</p>
+        <p>
+          Pertanyaan soal ketentuan ini:{' '}
+          <a href={`mailto:${DEFAULT_SUPPORT_EMAIL}`}>{DEFAULT_SUPPORT_EMAIL}</a>.
+        </p>
       </div>
     </PublicShell>
   );

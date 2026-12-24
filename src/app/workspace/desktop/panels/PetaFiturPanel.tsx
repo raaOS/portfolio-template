@@ -30,20 +30,20 @@ const TEMPLATES: { key: TemplateKey; label: string }[] = [
 ];
 
 const ROWS: PetaRow[] = [
-  { app: 'Proyek Karya', zona: 'Konten & Berkas', konten: 'Project + media + detail (narasi, galeri, komentar)', os: true, canvas: true, spatial: true, leafthrough: true },
-  { app: 'Info Profil', zona: 'Konten & Berkas', konten: 'Hero, bio, motto, availability, soft skills, philosophy', os: true, canvas: true, spatial: true, leafthrough: true },
-  { app: 'Pengalaman', zona: 'Konten & Berkas', konten: 'Riwayat kerja / CV', os: true, canvas: true, spatial: true, leafthrough: true },
-  { app: 'Keahlian', zona: 'Konten & Berkas', konten: 'Hard skills', os: true, canvas: true, spatial: true, leafthrough: true },
+  { app: 'Showcase', zona: 'Konten & Berkas', konten: 'Showcase + media + detail (narasi, galeri, komentar)', os: true, canvas: true, spatial: true, leafthrough: true },
+  { app: 'About Me → Bio & Status', zona: 'Konten & Berkas', konten: 'Identitas, avatar, status ketersediaan, motto, bio', os: true, canvas: true, spatial: true, leafthrough: true },
+  { app: 'About Me → Pengalaman & CV', zona: 'Konten & Berkas', konten: 'Riwayat kerja / CV', os: true, canvas: true, spatial: true, leafthrough: true },
+  { app: 'About Me → Keahlian', zona: 'Konten & Berkas', konten: 'Hard skills & soft skills', os: true, canvas: true, spatial: true, leafthrough: true },
+  { app: 'About Me → Cara Kerja', zona: 'Konten & Berkas', konten: 'Tahapan proses kerja (opsional, bisa disembunyikan)', os: true, canvas: true, spatial: false, leafthrough: false },
+  { app: 'About Me → Galeri Foto', zona: 'Konten & Berkas', konten: 'Galeri foto pribadi editorial masonry + lightbox (opsional)', os: true, canvas: true, spatial: true, leafthrough: false },
   { app: 'Loader Animasi', zona: 'Tampilan', konten: 'Loader boot homepage', os: true, canvas: true, spatial: true, leafthrough: true },
   { app: 'WhatsApp & Notif', zona: 'Komunikasi', konten: 'Testimoni klien (+ pengaturan WA/notifikasi)', os: true, canvas: true, spatial: true, leafthrough: true, catatan: 'Testimoni: chat di macOS, list di Canvas, Spatial & Majalah' },
   { app: 'Info Kontak', zona: 'Komunikasi', konten: 'Email, telepon, alamat, sosmed + chat visitor', os: true, canvas: true, spatial: true, leafthrough: true },
-  { app: 'Tampilan (Appearance)', zona: 'Tampilan', konten: 'Wallpaper (macOS) + Objek 3D tengah (Spatial)', os: true, canvas: false, spatial: true, leafthrough: false, catatan: 'Split: Canvas & Majalah tidak memakai keduanya' },
-  { app: 'Sistem Dock', zona: 'Tampilan', konten: 'Ikon, label, sembunyikan dock', os: true, canvas: false, spatial: false, leafthrough: false, catatan: 'Eksklusif macOS (keputusan owner)' },
-  { app: 'Widget & Catatan', zona: 'Tampilan', konten: 'Sticky notes dari database', os: true, canvas: false, spatial: false, leafthrough: false },
-  { app: 'File Explorer', zona: 'Konten & Berkas', konten: 'Virtual file system (folder & file)', os: true, canvas: false, spatial: false, leafthrough: false },
-  { app: 'Arsip Galeri', zona: 'Konten & Berkas', konten: 'Arsip file galeri', os: true, canvas: false, spatial: false, leafthrough: false },
-  { app: 'Event Pages', zona: 'Konten & Berkas', konten: 'Landing page event per folder', os: true, canvas: false, spatial: false, leafthrough: false },
-  { app: 'Label & Tag', zona: 'Konten & Berkas', konten: 'Kategori filter proyek (halaman /projects)', os: true, canvas: false, spatial: false, leafthrough: false },
+  { app: 'Desktop → Wallpaper', zona: 'Tampilan', konten: 'Wallpaper desktop (macOS) + Objek 3D tengah (Spatial)', os: true, canvas: false, spatial: true, leafthrough: false, catatan: 'Split: Canvas & Majalah tidak memakai keduanya' },
+  { app: 'Desktop → Tata Letak Desktop', zona: 'Tampilan', konten: 'Live studio posisi/ukuran/tumpukan ikon Showcase, catatan tempel, & jendela About Me di desktop macOS', os: true, canvas: false, spatial: false, leafthrough: false },
+  { app: 'Desktop → Dock', zona: 'Tampilan', konten: 'Ikon, label, sembunyikan dock', os: true, canvas: false, spatial: false, leafthrough: false, catatan: 'Eksklusif macOS (keputusan owner)' },
+  { app: 'Desktop → Catatan Tempel', zona: 'Tampilan', konten: 'Sticky notes di desktop macOS', os: true, canvas: false, spatial: false, leafthrough: false },
+  { app: 'Folder Project', zona: 'Konten & Berkas', konten: 'Folder & berkas proyek (gambar & PDF interaktif + Mode Buku)', os: true, canvas: false, spatial: false, leafthrough: false },
   { app: 'Feedback', zona: 'Komunikasi', konten: 'Feedback exit-intent pengunjung', os: true, canvas: false, spatial: false, leafthrough: false },
 ];
 

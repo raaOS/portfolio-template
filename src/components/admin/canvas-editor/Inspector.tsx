@@ -722,6 +722,7 @@ export function Inspector({
         csrfToken={csrfToken}
         projects={projects}
         aboutData={aboutData}
+        uploadFolder="assets/templates/infinite-canvas/media"
         onClose={() => setPhotoPickerOpen(false)}
         onSelect={(url, alt) => {
           if (selectedPhoto) {

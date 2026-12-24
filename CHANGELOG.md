@@ -3,6 +3,196 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.6.27] - 2026-12-24
+
+### Fix Simpan Gaya Hero Gagal karena Token CSRF Client Basi
+
+- **Gejala:** memilih **Spiral Museum Ramp** di panel **Video Hero** lalu klik **Simpan gaya hero** tidak mengubah database (`platform_settings.hero_style` tetap `stack`), sehingga homepage `/` tetap memakai hero lama. Request `PUT /api/admin/hero-style` ditolak `403 Invalid or missing CSRF token` (pesan error kecil di panel mudah terlewat).
+- **Akar masalah:** `src/lib/security/client-csrf.ts` meng-cache token CSRF di memori modul seumur tab. Saat cookie `csrf_token` kedaluwarsa lalu diterbitkan ulang server lewat `/api/auth/check-auth` (mis. tab admin lama dibuka kembali), cache client tetap mengirim token lama sehingga validasi double-submit cookie gagal. Ini memengaruhi **semua mutasi admin**, bukan hanya Video Hero.
+- **Perbaikan:** `getWritableCsrfToken()` kini selalu membaca cookie `csrf_token` segar (tanpa cache modul); helper cache mati dihapus. Ditambah test regresi `src/lib/security/client-csrf.test.ts` (token berubah → fungsi mengembalikan token terbaru; fallback saat cookie tidak ada).
+- **Verifikasi:** reproduksi Playwright lokal sebelum perbaikan → `PUT` 403 setelah cookie CSRF diganti; sesudah perbaikan → `PUT` 200 & status "Gaya hero disimpan: Spiral Museum Ramp." `tsc` 0 error, `eslint` file tersentuh bersih, `vitest` penuh 245/246 file PASS (1 timeout flaky `MagazineEditor.test.tsx` lolos saat dijalankan ulang 6/6).
+
+## [1.6.26] - 2026-12-24
+
+### Hapus CTA Pesan Header & Petunjuk Hero Storefront
+
+- **Header storefront:** tombol CTA **Pesan** di header dihapus (termasuk tombol *Pesan Mulai* di sheet menu HP); toggle pola latar **Dot / Grid** tetap dipertahankan dan mengatur pola hero seperti sebelumnya.
+- **Hero stack (`MagazineShowcase`):** pil petunjuk statis "geser · ketuk lembaran untuk mencoba web live" dihapus; status sementara "Menyiapkan demo live…" tetap dipertahankan saat lembaran diketuk.
+- **Ruang lingkup:** tidak mengubah alur checkout; tautan pemesanan di section halaman dan overlay live template tetap tersedia. CSS tombol nav yang tak terpakai dibersihkan.
+
+## [1.6.25] - 2026-12-23
+
+### Gaya Hero Homepage Spiral Museum Ramp + Hero Copy Dihapus (Owner-Only)
+
+- **Dua gaya hero di CRUD owner:** `platform_settings.hero_style` (`stack` default atau `spiral`) dibaca `getHeroStyle()` saat render homepage. Pengaturan disimpan lewat `GET/PUT /api/admin/hero-style` (owner-only, `requireOwnerMode()` → 404 di situs klien, auth admin + CSRF, validasi enum, `revalidatePath('/')`). Nilai tidak valid atau D1 gagal selalu jatuh ke `stack` sehingga homepage tidak pernah kosong.
+- **Panel Video Hero:** section **Gaya Hero Homepage** (radio *Tumpukan Demo* / *Spiral Museum Ramp* + tombol *Simpan gaya hero*) ditambahkan di app owner Video Hero (`/workspace/hero-videos`), lengkap dengan status sukses/gagal yang aman.
+- **Spiral Museum Ramp:** komponen `SpiralHero` mengadaptasi variasi 8 Depth Scroll mode `#room=1` sebagai hero: `three.js` diimpor dinamis, **lorong galeri putih** dengan dinding kiri/kanan + lantai + langit-langit melengkung, barisan gambar besar 5 template di kedua dinding yang memudar ke kegelapan di kejauhan, kamera off-axis yang menikung mengikuti pointer (spring + intro sweep), dan tombol `<button>` asli yang area kliknya diproyeksikan mengikuti bidang gambar melengkung (klik + keyboard + pembaca layar). Klik kartu membuka **satu** iframe demo live dengan panel info template, pemilih perangkat, tombol *Pesan* (disembunyikan bila `orderable: false`), *Tab Baru*, dan *Tutup*.
+- **Fallback aman:** `prefers-reduced-motion`, hemat data, lebar ≤820px / tinggi ≤480px, atau WebGL gagal → grid kartu statis (`TemplateFallbackGrid`); klik kartu tetap membuka overlay live yang sama. `MagazineShowcase` kini memakai komponen grid fallback bersama.
+- **Hero copy dihapus:** blok judul/subjudul/tombol hero lama di homepage dihapus beserta aturan CSS `.wave-hero-copy*`; heading `h1` sr-only dipertahankan untuk aksesibilitas/SEO. Navigasi dan CTA lain tidak berubah.
+- **Fix hydration mismatch `StorefrontScrollProgress` saat `prefers-reduced-motion: reduce`:** garis progres scroll tidak lagi disembunyikan lewat `useReducedMotion()` + `return null` (nilai SSR `null` berbeda dari client `true` sehingga memicu hydration mismatch). Elemen selalu dirender dengan kelas `.sf-scroll-progress` dan disembunyikan lewat `@media (prefers-reduced-motion: reduce)` di `globals.css`. Ditambah test regresi `StorefrontMotion.test.tsx`.
+
+## [1.6.24] - 2026-12-22
+
+### Template Baru: Depth Scroll Effects — 12 Variasi Demo (Frontend Dulu)
+
+- **Demo disalin utuh:** Seluruh demo Codrops *Depth Scroll Effects* (lisensi MIT, `three.js` WebGPU/WebGL + GSAP + Lenis + Observer) disalin apa adanya ke `public/depth-scroll/`: `index.html`, `index2.html`–`index12.html`, `css/`, `js/`, `img/` (56 WebP), dan `fonts/`. Semua path relatif dipertahankan sehingga 12 variasi berjalan identik dengan sumbernya, termasuk navigasi antarvariasi di header demo.
+- **Renderer template:** `DepthScrollRenderer` (`src/components/templates/depth-scroll/DepthScrollRenderer.tsx`) membingkai demo dalam iframe full-viewport. Homepage merender template ini tanpa chrome OS/dock saat `active_template_key='depth-scroll'`; route `/preview/depth-scroll` tersedia lewat `PreviewDeviceFrame` (desktop, tablet, HP). Loader per-template tetap opsional dan default nonaktif seperti LeafThrough.
+- **Pendaftaran lintas lapisan:** `depth-scroll` masuk registry template, preparasi preview/metadata, `revalidatePath`, `visibleTemplates` validasi proyek, scope Workspace admin, label panel (Loader/Video Hero/ProjectCard), sitemap, dan warmup dev server.
+- **Storefront:** Kartu Depth Scroll tampil di koridor hero homepage, `/fitur`, dan katalog template dengan tangkapan layar asli `public/landing/depth-scroll.webp` (1280×800). Ditandai `orderable: false` agar tidak muncul tombol "Pesan" sebelum backend/CRUD siap.
+- **Ruang lingkup:** Fase ini frontend saja; integrasi CRUD/backend dan app admin khusus Depth Scroll menyusul. Pipeline data dan template lain tidak diubah.
+
+## [1.6.23] - 2026-12-22
+
+### WhatsApp & Testimoni — Workspace Satu Tangan (Mobile-First) + Hapus Tab "Notifikasi Bar Atas"
+
+- **Satu sumber data:** Tab "Notifikasi Bar Atas" dibuang dari UI karena datanya mati (`about.islandNotifications`; Dynamic Island sudah dihapus) tanpa menghapus baris D1. Halaman `/workspace/communications/notifications` kini hanya mengelola `testimonials`: satu daftar kontak, satu editor, dan pratinjau yang diturunkan dari draf yang sama. Label admin untuk field tersimpan `notificationText` diganti menjadi **Kutipan Testimoni** (nama field & API tidak berubah).
+- **Desktop (≥769px):** Rail kiri 288px (cari, filter Semua/Aktif/Draf, tombol Baru) + panel chat WhatsApp; pil aksi muncul saat hover/fokus gelembung; menu `⋯` berisi Pratinjau / Duplikat / Hapus; Info kontak sebagai drawer kanan 380px.
+- **Mobile (≤768px):** Satu panel — daftar → layar chat. Baris 72px tanpa switch inline, FAB `+` 56px, header chat 52px, bottom sheet untuk aksi / `+` / edit pesan / kontak baru, Info layar penuh, Pratinjau layar penuh (tab WhatsApp / Kutipan). Target sentuh ≥44px, input ≥16px, tinggi mengikuti `visualViewport` saat keyboard iOS muncul, dan `env(safe-area-inset-*)` dihormati.
+- **Simpan eksplisit + pengaman:** Bar tipis `Perubahan belum disimpan [Simpan]` di atas composer; tombol kembali, ganti kontak, dan navigasi aplikasi meminta konfirmasi sebelum membuang perubahan. Duplikat membuat draf lokal belum tersimpan. Generate AI mengisi gelembung dari topik + jumlah pesan lewat endpoint yang ada. Hapus gambar gelembung ikut menghapus berkas R2 setelah konfirmasi.
+- **Pratinjau:** "Pratinjau Tampilan Publik" menampilkan simulasi gelembung WhatsApp dan kartu Kutipan Testimoni; keduanya mengikuti perubahan yang belum disimpan.
+
+## [1.6.22] - 2026-12-21
+
+### Perbaikan Animasi Slider Navigasi Sidebar Workspace Terpotong
+
+- **Penyebab:** Setiap item navigasi sidebar (`.ws-nav-item`) memakai `overflow: hidden`; saat pil aktif `layoutId="ws-nav-active-pill"` (Motion) meluncur dari satu tab ke tab lain, pil keluar dari kotak tombol asal/tujuan dan terpotong di batas tombol.
+- **Perbaikan:** `overflow: hidden` di `.ws-nav-item` diganti `overflow: visible` sehingga pil bebas meluncur antar item (termasuk lintas submenu accordion). Pemangkasan teks panjang tetap aman karena dipindahkan ke `.ws-nav-text` dengan `min-width: 0` + `text-overflow: ellipsis`.
+- **Verifikasi:** Dicek langsung di browser saat transisi `Showcase` → `Loader Animasi` dan sebaliknya: pil berada di luar kotak item aktif selama animasi dan tidak terpotong; `overflow` item = `visible`.
+
+## [1.6.21] - 2026-12-21
+
+### `Gambar Loader` — Strip Thumbnail Rapat + Dialog "Kelola Gambar"
+
+- **Hapus Galeri Ganda:** Section `Urutan Tumpukan Aset` dan `Pilih Gambar dari Showcase` yang menampilkan cover yang sama dua kali digabung menjadi satu section **Gambar Loader**. Main panel kini hanya berupa strip cover rapat 5 kolom (2 baris untuk 10 gambar) dengan badge nomor `#1..#10`, label **Pembuka** pada gambar pertama, pegangan drag, dan tombol hapus yang muncul saat hover/focus (selalu tampil di layar sentuh).
+- **Dialog "Kelola Gambar":** Semua cover Showcase hanya tampil di dialog native `<dialog>` (top layer, Escape & focus bawaan) berisi pencarian judul, hitungan `x/10 terpilih`, tombol Kosongkan, badge urutan pada cover terpilih, status batas 10 gambar, dan tombol Selesai. Pilihan tetap langsung memperbarui formulir (`imageProjectIds`) yang sama.
+- **Empty state kreatif:** Saat tumpukan kosong (mode otomatis), tampil tumpukan 5 cover pertama yang saling menumpuk + penjelasan bahwa loader memakai cover Showcase pertama otomatis sampai pengguna memilih manual.
+- **Micro-interaction & a11y:** Hover cover di dialog memperbesar gambar halus (`motion-reduce` dihormati), tombol memakai `role="checkbox"`/`aria-checked`/`aria-label` deskriptif, pencarian berlabel sr-only, dan badge urutan diumumkan di label.
+
+## [1.6.20] - 2026-12-21
+
+### Board "Loader per Template" + Pemilih Gaya Visual di CRUD Loader Animasi
+
+- **Board Semua Template Sekaligus:** Di mode owner/multi-template, tab switcher diganti section **Loader per Template** berisi satu baris per template (macOS Desktop, Infinite Canvas, Spatial Gallery, Majalah) dengan status aktif, dua chip gaya visual (`HELLO` dan `DECK REVEAL`) ala radio, tombol pratinjau ▶ per baris, dan ringkasan jumlah aktif. Semua perubahan tetap disimpan sekali lewat satu tombol Simpan.
+- **Pemilih Gaya Visual:** Kartu gaya teks diganti `LoaderStyleOptionCard` dengan mini-stage `LoaderStyleVisual` — Deck Reveal menampilkan tumpukan cover Showcase asli dengan latar mengikuti `backgroundColor`, HELLO menampilkan wordmark oranye di latar gelap. Hover/focus memicu animasi mikro (layer melebar, tracking huruf melebar) yang menghormati `prefers-reduced-motion`, dan input radio asli menjaga aksesibilitas keyboard.
+- **Layout Split View (Master-Detail):** Di layar lebar, board **Loader per Template** menjadi rail kiri selebar 300px yang sticky saat detail di-scroll, sementara panel detail (status aktif, durasi, background, counter, urutan & pemilihan cover) tampil di kolom kanan — klik baris lain langsung mengganti detail tanpa scroll dan tanpa membuka-tutup. Pilihan template tetap diingat lewat `selectedTemplate`; di layar sempit, detail muncul sebagai accordion tepat di bawah baris yang dipilih (`order` flex + `display: contents`), lengkap dengan chevron penanda baris terbuka.
+- **Detail per Template:** Klik nama baris/chip memilih template yang diatur di panel detail (durasi, background, counter, urutan cover). Pada mode multi-template, panel detail menampilkan ringkasan gaya terpilih dan mengarahkan ke board, bukan menduplikasi kontrol. Tombol pratinjau memakai konfigurasi template yang sedang dipratinjau. SaveActionBar tetap satu untuk semua template.
+
+## [1.6.19] - 2026-12-20
+
+### Ganti Kontrol "Warna Aksen" Loader Deck Reveal Menjadi "Warna Background"
+
+- **Kontrol CRUD Loader:** Panel Loader Animasi (`LoaderManagerForm`) pada gaya Deck Reveal kini menampilkan color picker **Warna Background** (`loader-background`) yang mengubah latar layar loader Deck Reveal; `accentColor` tidak lagi dapat diubah dari UI dan tetap memakai aksen tersimpan (default `#1500E1`).
+- **DeckRevealLoader:** Prop baru `backgroundColor` (default `#ffffff`) dipakai untuk latar overlay `.boot-loader` dan `boxShadow` patch reveal saat animasi membuka halaman, sehingga warna latar konsisten dari awal sampai transisi selesai. Warna aksen counter & placeholder layer tidak berubah.
+- **Data & Validasi:** `LoaderTemplateConfig.backgroundColor` ditambahkan di tipe About dan `loaderConfigSchema` (hex valid, opsional, `.strict()` tetap); `resolveLoaderConfigForTemplate` dan `HomepageLoaderGate` meneruskan `backgroundColor` per template; default `src/data/about.json` memakai `#FFFFFF`.
+
+## [1.6.18] - 2026-12-20
+
+### Rombak Animasi & Permukaan `SaveActionBar` (Light Glass + Kilau Menyapu)
+
+- **Permukaan Hitam Diganti Kaca Terang:** Bilah simpan tidak lagi memakai latar hitam `#0D0D10`; kini kartu kaca putih transparan (`bg-white/90 backdrop-blur-xl`) dengan hairline halus, teks tinta `#0D0D10`, dan state gagal berlatar merah muda lembut (`bg-red-50/95`) — ringan dan menyatu dengan panel Workspace terang.
+- **Animasi Progress Bar Baru — Garis Tipis + Kilau:** Garis progress palsu 0→86% yang tampak macet diganti track tipis 3px biru muda (`#DCE3FF`) di tepi bawah dengan satu kilau lembut (cobalt `#1E45FB` → biru terang → putih) yang menyapu perlahan dari kiri ke kanan selama menyimpan, tanpa angka persen karangan. Saat berhasil, garis memanjang penuh emerald (`#10B981`); saat gagal memanjang penuh merah (`#EF4444`). Menghormati `prefers-reduced-motion` (segmen statis 40% tanpa animasi).
+- **Kontras & Aksesibilitas:** Ikon loading cobalt, ceklis emerald, error merah, tombol `Batal`/`Simpan`/`Coba Lagi` dengan focus ring cobalt yang terlihat, serta `role="progressbar"` berlabel aksi simpan.
+
+## [1.6.17] - 2026-12-20
+
+### Perbaikan Layout Popup Pengaturan Ikon di Panel Dock Workspace
+
+- **Popup Tidak Lagi Menimpa Bilah Dock:** Memindahkan Floating Action Bubble (`DockConfigForm`) ke dalam pembungkus relatif yang sama dengan bilah Dock dan menempelkannya dengan `bottom-full mb-4`, sehingga posisi popup selalu berada di atas bilah Dock (termasuk saat ukuran ikon/baris aksi berubah) dan tidak menutupi ikon.
+- **Ruang Pratinjau Lebih Lega:** Menaikkan tinggi minimum panggung pratinjau Dock (`min-h-[380px]`) agar popup yang terbuka — termasuk saat mode ubah nama atau baris aksi terlipat di layar sempit — tetap utuh di dalam panggung dan tidak menabrak label status di pojok kiri atas.
+
+## [1.6.16] - 2026-12-20
+
+### Perbaikan 8 Temuan Partial Audit CRUD Workspace
+
+- **Data Demo Tidak Lagi Menimpa Data Asli D1 (#1):** Menghapus `ADMIN_PLACEHOLDER_DATA` dan seluruh fallback JSON demo dari query admin (`adminQueries.ts`, `useAdminProjects.ts`, `MagazineEditor.tsx`) sehingga form tidak lagi terisi data statis saat cold start; endpoint admin `/api/experience`, `/api/hard-skills`, `/api/about/philosophy` kini memakai `throwOnError` + `Cache-Control: no-store`, `/api/about/philosophy` membalas error jujur (`500`) alih-alih `200 OK` berisi data demo, serta menyimpan Cara Kerja memanggil `invalidateAboutCache()`.
+- **Reset Dock & Posisi Ikon Bersih (#9):** `mergeDesktopPreferences` memperlakukan `iconPositions` sebagai snapshot penuh (map baru menggantikan map lama, termasuk key yang dihapus), `dockConfig` diganti utuh saat dikirim, dan `ContentService` About tidak lagi deep-merge `dockConfig`/`iconPositions` dengan `about.json`.
+- **Pesan Sesi Login Berakhir (#19):** `useAdminProjects` mendeteksi HTTP `401` pada create/update/delete/reorder dan menampilkan pesan `Sesi login berakhir. Silakan login ulang di tab baru lalu coba lagi.` alih-alih error generik atau kegagalan diam-diam.
+- **Guard Perubahan Belum Disimpan di Keahlian & Pengalaman (#22):** `SkillEditor` dan `ExperienceForm` melaporkan status dirty ke parent; `HardSkillsManager` dan `AdminExperienceClient` memakai `SaveActionBar` untuk mencegah editan hilang saat pindah baris/filter/tambah baru (dengan dialog konfirmasi), serta pencarian ikon otomatis memakai `AbortController` + guard ID agar tidak menimpa skill lain.
+- **Cleanup File R2 Orphan (#24):** `ProfessionalSectionForm` dan `GalleryManager` melacak aset yang diunggah pada sesi berjalan dan menghapus avatar/foto yang diganti, dibuang, gagal disimpan, atau melebihi batas galeri lewat `DELETE /api/admin/upload`; simpan diblokir selama avatar masih diunggah.
+- **PDF Reader Explorer Lebih Aman (#33):** `ExplorerPdfViewer` membatasi navigasi panah keyboard hanya saat jendelanya aktif, menghancurkan `loadingTask` PDF.js di `finally`/cleanup, me-revoke blob URL, menampilkan pesan error jaringan/404 yang jujur dengan tombol `Coba Lagi`, serta menonaktifkan Prev/Next saat halaman mode buku masih dirender.
+- **Media Stage & Deteksi Dimensi Stabil (#37):** `ProjectMediaStage` memberi `key={src}` pada media video/gambar, input URL manual di-trim saat blur, `MediaImage` mereset status loading/error saat `src` berubah, dan deteksi dimensi cover memakai debounce + sequence guard.
+- **Unggah Batch Tanpa Spam Toast (#38):** Toast unggah banyak file digabung menjadi satu ringkasan batch (`ProjectGalleryManager`, `AdminFileUpload`), video mentah >200 MB ditolak sebelum FFmpeg, nama file explorer dipotong maksimal 200 karakter dengan ekstensi tetap, dan tombol unggah nonaktif selama proses berlangsung.
+
+## [1.6.15] - 2026-12-19
+
+### Rombak UI/UX CRUD Workspace: Modul Showcase (Minimal Brutalism)
+
+- **Penyeragaman Penamaan ke `Showcase`:** Menyatukan seluruh label menu, judul halaman, tombol, dan pesan validasi/toast di Workspace (`registry.ts`, `ContentWorkspace.tsx`, `projects/page.tsx`, `PetaFiturPanel.tsx`, `LoaderManagerForm.tsx`, `useAdminProjects.ts`, `useProjectForm.ts`) ke satu nama **Showcase** dalam Bahasa Indonesia yang konsisten.
+- **Halaman Daftar Showcase Baru (`AdminProjectsClient`, `ProjectToolbar`, `ProjectCard`, `Pagination`):**
+  - Menghapus duplikasi status `D1 Connected` & modal koneksi data (sudah ada di Top Bar Workspace) dan memperjelas tombol perisai menjadi **`Filter Komentar`**.
+  - Menambahkan **pencarian instan** (judul, klien, tag), **filter status** (`Semua` / `Publik` / `Draf`), dan **toggle tampilan Grid / List**.
+  - Memperbaiki mental model kartu: klik cover atau judul langsung membuka **Edit Showcase**; seleksi massal memakai **Mode `Pilih`** ala Apple Photos (lingkaran pilih baru muncul saat mode aktif agar tidak ambigu); drag-and-drop urutan memakai **drag handle eksplisit** (`GripVertical`) sehingga aman di perangkat sentuh; status `Publik`/`Draf` tampil tegas dan bisa diklik; konfirmasi hapus massal memakai `ConfirmDialog` (menggantikan `window.confirm()`).
+  - Melengkapi state loading skeleton (Grid & List), empty state dengan tombol aksi langsung, serta error state dengan tombol **`Coba lagi`**.
+- **Editor Showcase Baru (`ProjectForm` & subkomponen):**
+  - Menghapus gerbang "Pilih Metode Pengisian", panel **Viral Stats AI Simulator** (`AIViralSection`), input pemalsu angka Likes/Shares/Komentar Awal, dan panel AI form (`ProjectAIHelper` / `AIContentSection`) yang sebelumnya gagal `403` di situs klien (Opsi 2A). Default `initialCommentCount` kini `0` dan default software mulai kosong `[]`.
+  - Menghapus modal drag (`transform: translate3d`) serta nested SVG browser-tabs di `ProjectEditorPanel` dan `ProjectNarrative`, menggantinya dengan layout Minimal Brutalism flat tanpa shadow, tab 1 tingkat (`Detail` | `Cerita Proses` | `Galeri`), dan 3 bidang narasi vertikal yang bisa dibaca sekaligus.
+  - Merapikan **Media Stage** (menarik input tautan URL keluar dari atas gambar ke disclosure rapi di bawah preview, pill dimensi solid berkontras tinggi, dan tombol **`Kelola Komentar Pengunjung`** yang jujur), mendukung **multi-upload galeri (`multiple`)** dengan 1 dialog preset kompresi + konfirmasi hapus grup, serta memperbaiki modal pemilih perangkat lunak (`role="dialog"`, tutup `Esc`, portal viewport).
+- **Grup Accordion `About Me` di Sidebar Workspace & Penyederhanaan `Cara Kerja` (Opsi A):**
+  - Mengelompokkan seluruh CRUD jendela **About Me** ke dalam 1 menu accordion **`About Me`** di sidebar Workspace (`AdminDesktopShell`, `registry.ts`, `types.ts`, `WindowContentRenderer.tsx`, `admin-desktop.css`): **`Bio & Status`**, **`Pengalaman & CV`**, **`Keahlian`**, dan **`Cara Kerja`**.
+  - Memisahkan **`Bio & Status`** (`ProfilePanel`) agar langsung menampilkan form identitas/status/bio tanpa sub-tab ganda, menerapkan standar *Editorial Minimalist* Workspace (pilihan cepat 1-klik **`Tersedia` / `Terbatas` / `Penuh`**, tanpa kotak bersarang, tanpa garis bawah tab, tanpa double border).
+  - Menyederhanakan **`Cara Kerja`** (`WorkflowPanel` + `DesignPhilosophyForm`) ke Opsi A: cukup **Judul**, **Subjudul**, **5 langkah sederhana (Judul + Deskripsi singkat)**, dan toggle **`Tampilkan di halaman About`** (`designPhilosophy.enabled`) — menghapus pengaturan teknis warna/ikon/loop/sub-langkah dari UI sambil menjaga kompatibilitas penuh data diagram publik (`AboutContent`, `CanvasAboutModal`, `CanvasLeftDrawer`).
+- **Rombak UI/UX Modul `Pengalaman & CV` (Interactive Timeline — Opsi A):**
+  - Menghapus blok **`Global Statistics`** (`StatsSection.tsx`) yang sebelumnya tidak tampil di situs publik mana pun.
+  - Merombak `AdminExperienceClient`, `ExperienceCard`, dan `ExperienceForm` menjadi **Interactive Timeline** bergaya *Editorial Minimalist*: filter `Semua` / `Publik` / `Draf`, drag-and-drop urutan (`GripVertical` + `@dnd-kit/sortable`), klik baris langsung buka inline editor di tempat, serta editor poin pencapaian interaktif (`Enter` untuk poin baru, `Backspace` di baris kosong hapus poin — menggantikan input koma lama).
+  - Mengganti input URL logo perusahaan menjadi **unggah gambar (`AdminFileUpload`)** dengan preview, tombol hapus, dan disclosure tautan URL manual opsional, serta menampilkan logo perusahaan & filter status `Publik`/`Draf` secara konsisten di `CVTab` (macOS), `CanvasAboutModal`, `CanvasLeftDrawer`, dan `SpatialInfoOverlay`.
+- **Rombak UI/UX Modul `Keahlian` (Satu Halaman Vertikal 2 Seksi — Opsi A):**
+  - Menggabungkan **Keahlian Teknis & Alat (Hard Skills)** di atas dan **Keahlian Interpersonal (Soft Skills)** di bawah dalam 1 halaman bersih tanpa sub-tab, menyamai urutan tampilan publik di tab Skillset (`SkillsPanel`, `skills/page.tsx`).
+  - Menghapus tombol **AI Auto-Fill** (`/api/ai/suggest-skills`) yang gagal `403` di situs klien.
+  - Merombak `HardSkillsManager`, `SkillListItem`, `SkillEditor`, dan `useHardSkills`: drag-and-drop urutan (`GripVertical` + `@dnd-kit/sortable`), klik baris langsung buka inline editor, toggle switch **`Publik`/`Draf`** langsung di baris aksi, unggah ikon via `AdminFileUpload` + cari ikon otomatis, pemilih tingkat penguasaan borderless (`Pemula`/`Menengah`/`Mahir`/`Ahli`), dan editor poin kemampuan interaktif (`Enter`/`Backspace`).
+  - Merombak `SoftSkillsSectionForm`: default item baru **`Publik`** (bukan Draf), toggle switch `Publik`/`Draf` per baris, serta input inline bersih tanpa kotak bersarang (auto-save otomatis).
+- **Transformasi `Arsip Galeri` → `About Me → Galeri Foto` (Opsi 1 Grid Apple Photos + Opsi P1 Editorial Masonry & Lightbox):**
+  - Memindahkan menu `Arsip Galeri` ke dalam accordion **`About Me`** dengan nama **`Galeri Foto`**, menggantikan pemilih aset project lama menjadi galeri **foto pribadi** dengan toggle **`Tampilkan di halaman About`** (`about.photoGallery.enabled`).
+  - Mendukung multi-upload (`AdminFileUpload`) lengkap dengan **popup pilihan kualitas kompresi (`CompressionPresetDialog`)**, format nama file rapi di storage/database (`about-gallery/galeri-foto-YYYYMMDD-HHmmss`), auto-cleanup aset R2 di `aboutService.ts`, drag-and-drop urutan (`@dnd-kit/sortable`), toggle switch `Publik`/`Draf`, dan edit caption/lokasi inline.
+  - Menampilkan **Editorial Masonry + Lightbox Zoom** (`AboutPhotoGallery.tsx`) secara otomatis di jendela **About Me** (macOS), **Infinite Canvas** (`CanvasAboutModal`, `CanvasLeftDrawer`), dan **Spatial Gallery** (`SpatialInfoOverlay`), dilengkapi 4 foto dummy editorial asli di `public/images/about-gallery/`.
+- **Penyederhanaan Zona Konten & Berkas + `Folder Project` + PDF Reader Hybrid (`LeafThrough` 3D):**
+  - Menghapus menu **`Label & Tag`** dan **`Event Pages`** dari sidebar Workspace (`registry.ts`, `PetaFiturPanel.tsx`).
+  - Mengganti nama **`File Explorer`** menjadi **`Folder Project`** dan merombak tampilannya ke gaya *Editorial Minimalist* (`AdminExplorerClient.tsx`, `MoveDialog.tsx`) dengan dukungan unggah **Gambar & PDF (maks 30 MB)** lengkap dengan validasi magic bytes `%PDF-` di `/api/admin/upload` dan thumbnail PDF bersih di `FileThumbnail.tsx`.
+  - Membangun **`ExplorerPdfViewer`** (Opsi 3 Hybrid) di jendela `ExplorerWindow` (`InlineFilePreview.tsx`): **macOS Preview** (zoom, panah halaman, thumbnail strip, unduh) + tombol switch **`Mode Buku`** menggunakan mesin lipatan kertas 3D **`leafthrough/react`** (`layout="auto"` → 2 halaman berdampingan di Desktop/Tablet, otomatis 1 halaman lipat ke belakang di HP) dengan `pdfjs-dist` lazy-loaded (`public/pdf.worker.min.mjs`).
+- **Rombak Zona `Tampilan` (Accordion `Desktop` + `Loader Animasi` Pratinjau & Per-Template + Fix Bug Skip Loader Demo Storefront):**
+  - Mengelompokkan menu tampilan macOS ke dalam 1 accordion **`Desktop`** di sidebar Workspace (`registry.ts`, `AdminDesktopShell.tsx`, `WindowContentRenderer.tsx`, `PetaFiturPanel.tsx`): **`Wallpaper`**, **`Ikon Desktop`**, **`Dock`**, dan **`Catatan Tempel`**, sementara **`Loader Animasi`** berdiri sejajar di Zona Tampilan. Di tampilan `Spatial Gallery`, item tunggal otomatis tampil tanpa accordion dan langsung membuka **`Objek 3D Spatial`** (`AppearancePanel.tsx`).
+  - Merombak **`Wallpaper`** (`WallpaperManager`, `WallpaperCard`, `DesktopBackground`, `wallpaperSchema`): menghapus kotak info kompresi & judul ganda, memindahkan kontrol **`Blur` (`0–20px`) per wallpaper** ke baris aksi di dalam kartu (sejajar `Ubah nama` & `Hapus`) lengkap dengan pratinjau blur langsung di kartu dan normalisasi agar blur antar wallpaper tidak saling bocor.
+  - Membangun **`Tata Letak Desktop` (Live Desktop Studio)** (`DesktopLayoutStudio`, `desktopStudioMath`, `DesktopIconsPanel`) dan **memindahkan total mode edit tata letak Admin dari halaman publik `/`** ke Workspace (`DesktopEnvironment` berjalan 100% sebagai mode Visitor murni tanpa tombol `Exit Admin`, `windowFactory` menghormati `isOpenByDefault` & `zIndex`, `desktopLayoutUtils` menjaga tumpukan `zIndex` tersimpan): panggung live 16:10 (`1440×900` persentase responsif) untuk atur posisi/ukuran/tumpukan ikon Showcase, catatan tempel, & jendela `About Me`, serta rak horizontal aset Showcase dengan animasi spring masuk/keluar (`LayoutGroup` `motion/react`).
+  - Merombak **`Dock`** (`DockPanel`, `DockConfigForm`) menjadi **pratinjau bilah kaca ala macOS Dock** dengan tooltip hover dan **bubble aksi terkunci saat diklik** (`Publik`/`Sembunyi`, `Ubah Nama`, `Ganti Ikon`, geser urutan `←`/`→`, dan `Reset` bawaan), serta peringatan jika seluruh ikon disembunyikan.
+  - Merombak **`Catatan Tempel`** (`WidgetsPanel`, `StickyNotesManager`, `AdminNoteEditor`, `AdminNoteToolbar`): kartu penuh mengikuti warna kertas yang dipilih dengan pasangan warna tinta, ikon, dan toolbar kontras tinggi adaptif, sinkronisasi `contentEditable` real-time tanpa kehilangan teks saat klik simpan cepat, serta guard `beforeunload` saat ada perubahan belum disimpan.
+  - **Sistem Simpan Terpadu (`SaveActionBar` + `useSaveBar` + `formatSaveError`) — Tanpa Spam Notifikasi Toast:**
+    - Membangun 1 komponen bilah simpan melayang standar (`SaveActionBar.tsx` + `saveFeedback.ts`) dengan **bar progress animasi** saat menyimpan, **animasi ceklis hijau SVG (`✓ Tersimpan`)** yang menutup otomatis saat berhasil, tombol **`Batal`** (kembalikan snapshot terakhir), guard `beforeunload`, proteksi race condition (`editVersionRef` + `allowSupersede` antrean 1-slot + kunci double-submit), serta **penjelasan alasan gagal berbahasa Indonesia yang jujur + tombol `Coba Lagi`** (offline, sesi 401, token CSRF 403, ukuran 413, rate limit 429, validasi 400, gangguan server 5xx).
+    - Mengubah form **`Dock`**, **`Loader Animasi`**, **`Soft Skills`**, **`Bio & Status`**, **`Cara Kerja`**, **`Catatan Tempel`**, dan **`Tata Letak Desktop`** ke **Manual Save** via `SaveActionBar`, serta memasang umpan balik progress + animasi ceklis yang sama (tanpa spam toast) untuk aksi 1-klik di **`Wallpaper`**, **`Galeri Foto`**, **`Hard Skills`**, dan **`Pengalaman & CV`** (`useAdminSystem`, `useAdminContent`, `useHardSkills`, `useAdminExperience`).
+  - Merombak **`Loader Animasi`** (`LoaderPanel`, `LoaderManagerForm`, `loader/page.tsx`): menghapus banner ungu, menambahkan **pratinjau langsung (`Putar Pratinjau`)** yang memutar komponen asli `DeckRevealLoader` / `HelloIntro` dengan tombol `Putar Ulang` & `Tutup (Esc)`, **drag-and-drop urutan tumpukan gambar (`#1–#10`)** berbasis `@dnd-kit/sortable`, debounce simpan slider/warna, serta **konfigurasi per-template (`perTemplate`)** yang otomatis tampil di Owner Mode & klien multi-template dan tersembunyi rapi di klien single-template (`src/lib/loaderConfig.ts`, `src/types/about.ts`, `src/lib/validations/adminCrud.ts`).
+  - **Fix Bug Live-Web Skip Loader pada Tumpukan Demo Storefront:** Menghubungkan `HomepageLoaderGate` (`alwaysPlay`) ke `/preview/[template]` dan `/preview/leafthrough`, menambahkan prop `allowEmbedded` + `onDone` pada `HelloIntro` agar loader eksplisit tetap bermain di dalam iframe demo tanpa merusak default intro, serta mengecualikan `/preview/*` dari skip same-host `document.referrer` di `layout.tsx` dan `useBootSequence.ts` sehingga demo `macOS Desktop` tidak lagi melewati animasi pembuka saat diklik dari halaman utama storefront.
+
+## [1.6.14] - 2026-12-19
+
+### Popup Pilihan Kompresi Gambar & Video Sebelum Unggah + Rombak Tampilan Upload Workspace (Minimal Brutalism)
+
+- **Popup Pilihan Kompresi Sebelum Unggah (`CompressionPresetDialog`):** Setiap kali memilih atau menyeret berkas gambar maupun video di seluruh Workspace (Wallpaper, Sampul/Media Proyek, Galeri Proyek, Explorer, Foto/Video Profil, Editor Majalah, dan Video Hero), popup pilihan preset otomatis muncul dan unggahan baru dimulai setelah dikonfirmasi:
+  - **Ringan & Cepat** (`veryfast`, 720p / 1080p wallpaper; gambar maks 1280px / 1920px WebP)
+  - **Seimbang** *(Rekomendasi)* (`fast`, 1080p / 1440p wallpaper; gambar maks 1920px / 2560px WebP)
+  - **Tajam & Padat** (`medium`, 1440p / 2160p wallpaper; gambar maks 2560px / 3840px WebP)
+  - **Asli (Tanpa Kompres)** — otomatis dinonaktifkan secara aman jika video sedang di-trim, berformat non-MP4/WebM (`.mov`), atau >60 MB pada jalur FormData.
+- **Kompresi Gambar Otomatis di Browser (`clientImageCompress.ts`):** Memakai Canvas API bawaan browser (tanpa dependency tambahan) untuk mengecilkan resolusi dan mengonversi gambar raster ke WebP. Tidak pernah memperbesar ukuran file, melewati SVG/GIF/ICNS secara aman, dan membebaskan memori canvas segera setelah encode.
+- **Peningkatan Mesin Video FFmpeg WASM (`useFFmpeg.ts`):** Mendukung variasi resolusi + preset kecepatan (`veryfast` / `fast` / `medium`), tidak memperbesar video MP4/WebM yang sudah ringkas, membersihkan listener progress, file sementara MEMFS, Web Worker, serta BlobURL saat unmount.
+- **Rombak Tampilan Upload & Wallpaper (Minimal Brutalism):** Memperbarui `WallpaperManager`, `WallpaperCard`, `UploadDropzone`, `UploadProgress`, `AdminFileUpload`, dan `UploadsPopout` ke palet Minimal Brutalism (`#FFFFFF` / `#F8F8F6`, border tegas `#0D0D10`, Electric Cobalt `#1E45FB`, Acid Lime `#CDF22B`, flat tanpa shadow/blur ungu) serta memperbaiki aksesibilitas keyboard & struktur `<input type="file">` di luar `<button>`.
+- **Hardening Audit Adversarial & Audit Ulang:** Mencegah kebocoran video mentah saat trim gagal, mengunci batas 30 MB gambar & 60 MB video termasuk pada Cover Proyek (`autoUpload={false}`), melindungi animasi **APNG** & **Animated WebP** agar tidak berubah jadi 1 frame statis, menjaga transparansi PNG saat *crop* (`cropImage.ts`) serta memperbaiki `type="button"` pada portal `ImageCropper` & `VideoTrimmer` agar tidak men-submit `ProjectForm` secara prematur, mewajibkan konversi HEIC/HEIF ke WebP (atau pesan jujur di browser non-Safari), menyegarkan token CSRF via `getWritableCsrfToken` di `useStorageUpload`, mengubah bar progres ke GPU `scaleX`, mengunci upload konkuren di `ProjectGalleryManager`, menahan tombol `Esc` (`onCancel` + capture) agar tidak menutup modal induk, memperbaiki navigasi panah keyboard, menambahkan `type: 'image' | 'video'` pada koleksi wallpaper baru, mengunci snapshot folder tujuan Explorer, menolak berkas 0-byte, dan menyinkronkan `APP_VERSION` (`1.6.14`).
+
+## [1.6.13] - 2026-12-18
+
+### 1 Gudang Konten Bersama + Kurasi Proyek per Template, Pemisahan Folder Aset R2, & Self-Service Template Switcher + Upsell
+
+- **Kurasi Proyek per Template (`visibleTemplates`):** Proyek tetap berada di 1 gudang bersama (`projects` + `sites/<id>/projects/...`), dengan pengaturan opsional **"Tampilkan di template"** (default tampil di semua template) yang dapat diatur di Workspace saat klien memiliki >1 template (atau untuk mereset filter proyek lama). Diterapkan konsisten pada halaman publik (`/`, `/projects`, `/projects/[slug]`, `/preview/[template]`, `/preview/leafthrough`) dan API publik (`/api/projects`, `/api/projects/[id]`, `/api/homepage`, `/api/templates/os-desktop/projects`, `/api/templates/infinite-canvas/projects`) sementara Workspace tetap menampilkan seluruh proyek beserta filter & badge template (drag-and-drop urutan dinonaktifkan saat filter aktif).
+- **Pemisahan Folder Aset R2 Rapi & Pengamanan Upload:** Aset bersama tetap di `sites/<id>/projects/...` dan `sites/<id>/profile/...`, sementara aset tampilan dipisah ke `sites/<id>/templates/<templateKey>/...` (`os-desktop/wallpapers`, `spatial-gallery/models`, `leafthrough/media`, `infinite-canvas/media`) dengan validasi `requireTemplateEditorAccess`, pemeriksaan auth/CSRF/folder/entitlement sebelum `req.formData()`, dukungan upload `.glb`/`.gltf` hingga 50 MB di folder `models`, serta tetap kompatibel dengan jalur legacy `sites/<id>/wallpapers/...` dan kategori `templateMedia` di statistik storage (`/api/admin/storage-stats`).
+- **Self-Service Template Switcher + Upsell (Opsi B):** Menambahkan `PATCH /api/admin/site-template` (rate limit 20/menit, CSRF + origin check, fail-closed `templateEntitlementsService.hasAccess` dan verifikasi `sites.status === 'active'`, `UPDATE` + verifikasi readback, `audit_logs`, dan revalidasi cache termasuk `/preview/*`), switcher dropdown template di Workspace (`useActiveTemplate`, `AdminDesktopShell`) dengan banner aktivasi **Pratinjau** / **Aktifkan di Website**, serta seksi template terkunci (ikon gembok + tautan **"Beli gaya ini"** ke WhatsApp / `/harga`).
+- **Hardening Keamanan & Stabilitas (Audit Adversarial):** Mencegah kebocoran proyek lintas template via `/api/projects/[id]` maupun `/projects/[slug]` dengan `scope=public`, memblokir parameter `scope` tidak sah dan `visibleTemplates` pada payload `POST`/`PATCH` tanpa entitlement valid, menolak folder upload `templates/` tanpa slug valid dan men-decode folder traversal sebelum validasi, memblokir tombol aksi switcher untuk template terkunci di `AdminMenuBar`, serta mengunci race condition aktivasi dan sinkronisasi lintas-tab.
+- **Kejelasan Lisensi Paket Bundel (`/harga` & `/syarat-ketentuan`):** Menegaskan pada FAQ `/harga` dan S&K §6 bahwa paket bundel 2–4 gaya template berlaku untuk 1 website/domain (1 pemilik) sebagai opsi ganti tampilan dan tidak dapat dipecah/dibagi ke website atau pihak lain.
+- **Mode Cuti Storefront via Telegram (`/cuti`):** Menambahkan `vacationModeService.ts` (`platform_settings` key `storefront_vacation_mode`), perintah Telegram admin (`/cuti`, `/cuti on [pesan]`, `/cuti off`, serta tombol inline 1-tap `vacation_on`/`vacation_off`) di `/api/telegram/webhook` dengan validasi fail-closed `TELEGRAM_ADMIN_CHAT_ID`, dan `VacationModeBanner` pada `/harga` & `/checkout`.
+
+## [1.6.12] - 2026-12-18
+
+### Perbaikan Bundel Harga → Checkout, Email Routing `reply_to`, & Penyelarasan Copy Legal/Garansi
+
+- **Perbaikan bug bundel 2–4 gaya (`/harga` → `/checkout`):** `HargaShowcaseClient` kini meneruskan seluruh pilihan gaya lewat `?templates=a,b,c,d`, dan `checkout/page.tsx` + `CheckoutForm.tsx` mempertahankan seluruh pilihan bundel tersebut sejak render awal sampai kalkulasi quote & total bayar.
+- **Integrasi `reply_to` email keluar Resend:** Email struk/kedaluwarsa/pembatalan otomatis (`orderService.ts`) kini menyertakan `reply_to: order@makeitbetter.my.id`, sedangkan email aktivasi & reset password (`passwordResetService.ts`) menyertakan `reply_to: support@makeitbetter.my.id` (bisa di-override lewat env).
+- **Penyelarasan copy garansi, R2/kartu, & halaman legal:** Menyelaraskan teks garansi 7 hari di beranda (`LandingSections.tsx`) dengan S&K §4, memperjelas subjudul Hero (`LandingPage.tsx`), mengganti seluruh alamat `m4keitbetter@gmail.com` di `/kebijakan-privasi` & `/syarat-ketentuan` menjadi `support@makeitbetter.my.id` (`DEFAULT_SUPPORT_EMAIL`), serta menambahkan kejelasan kendali akses admin & pencabutan akses deploy di S&K §5.
+
 ## [1.6.11] - 2026-12-18
 
 ### Perbaikan Tuntas Live Web Demo (`bug_visual.mp4`): Analytic 3D Ray-Sheet Picker, Dev Route Pinning, & Polling Kesiapan Instan

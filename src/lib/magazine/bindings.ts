@@ -23,6 +23,7 @@ export function buildMagazineProjectMap(
       year: project.year,
       coverUrl: project.cover ? resolveStorageUrl(project.cover) : undefined,
       description: project.description,
+      visibleTemplates: project.visibleTemplates,
     };
   }
   return map;

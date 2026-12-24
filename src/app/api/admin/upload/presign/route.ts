@@ -10,6 +10,7 @@ import {
 } from '@/lib/admin/siteRequestContext';
 import { getAdminSiteContext, ProjectQuotaError } from '@/lib/admin/projectSiteContext';
 import { enforceSiteStorageQuota } from '@/lib/product/siteStorageUsage';
+import { requireTemplateEditorAccess } from '@/lib/templates/previewAccess';
 
 
 /**
@@ -123,6 +124,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const templateDenied = await requireTemplateEditorAccess(siteId, 'os-desktop');
+    if (templateDenied) return templateDenied;
+
     if (siteId !== 'default-site') {
       const site = await getAdminSiteContext(siteId);
       if (site.status !== 'active') {
@@ -139,7 +143,7 @@ export async function POST(req: NextRequest) {
     const key =
       siteId === 'default-site'
         ? `assets/wallpapers/${Date.now()}-${base}.${ext}`
-        : `sites/${siteId}/wallpapers/${Date.now()}-${base}.${ext}`;
+        : `sites/${siteId}/templates/os-desktop/wallpapers/${Date.now()}-${base}.${ext}`;
 
     const presigned = await createR2PresignedPutUrl({
       key,

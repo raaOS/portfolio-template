@@ -51,6 +51,8 @@ export interface Project {
   gallery?: string[];
   galleryItems?: GalleryItem[];
   galleryGroups?: GalleryGroup[];
+  /** Kosong / undefined = tampil di semua template; isi ID template untuk kurasi khusus. */
+  visibleTemplates?: string[];
   initialCommentCount?: number;
   order: number;
   status: 'published' | 'draft';
@@ -131,11 +133,14 @@ export interface CreateProjectData {
     afterType?: 'image' | 'video';
   };
   galleryGroups?: GalleryGroup[];
+  /** Kosong / undefined = tampil di semua template; isi ID template untuk kurasi khusus. */
+  visibleTemplates?: string[];
   comments?: Comment[]; // Generated comments for viral package
 }
 
-export interface UpdateProjectData extends Partial<CreateProjectData> {
+export interface UpdateProjectData extends Omit<Partial<CreateProjectData>, 'comparison'> {
   id: string;
   slug?: string;
+  comparison?: CreateProjectData['comparison'] | null;
   comments?: Comment[];
 }

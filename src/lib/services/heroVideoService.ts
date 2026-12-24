@@ -37,6 +37,7 @@ export const HERO_VIDEO_SLOTS = [
   'infinite-canvas',
   'spatial-gallery',
   'leafthrough',
+  'depth-scroll',
 ] as const;
 export type HeroVideoSlot = (typeof HERO_VIDEO_SLOTS)[number];
 

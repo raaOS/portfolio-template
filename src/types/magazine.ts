@@ -174,6 +174,7 @@ export interface MagazineProjectBinding {
   year?: string | number;
   coverUrl?: string;
   description?: string;
+  visibleTemplates?: string[];
 }
 
 /** Data kontak minimal untuk render blok `contact` (dari D1). */

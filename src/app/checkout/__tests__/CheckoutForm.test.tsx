@@ -209,4 +209,65 @@ describe('CheckoutForm', () => {
       expect(pushMock).toHaveBeenCalledWith('/orders/ORD-123?token=tok');
     });
   });
+
+  it('mempertahankan pilihan bundel 4 gaya dari initialTemplateIds dan mengirim seluruhnya ke /api/billing/quote', async () => {
+    const requestedTemplates: string[][] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/api/billing/payment-info')) {
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            isActive: true,
+            basePrice: 199000,
+            bundleTiers: [
+              { minItems: 2, percent: 10 },
+              { minItems: 3, percent: 20 },
+              { minItems: 4, percent: 25 },
+            ],
+          }),
+        } as Response;
+      }
+      if (url.includes('/api/billing/quote')) {
+        const parsed = JSON.parse(String(init?.body || '{}')) as { templateIds?: string[] };
+        if (Array.isArray(parsed.templateIds)) requestedTemplates.push(parsed.templateIds);
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            items: [],
+            itemCount: 4,
+            subtotal: 796000,
+            bundlePercent: 25,
+            bundleDiscount: 199000,
+            couponCode: null,
+            couponDiscount: 0,
+            appliedDiscount: 199000,
+            appliedSource: 'bundle',
+            total: 597000,
+            couponMessage: null,
+          }),
+        } as Response;
+      }
+      return { ok: true, json: async () => ({ available: true, slug: 'ok' }) } as Response;
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <CheckoutForm
+        initialTemplateIds={['os-desktop', 'infinite-canvas', 'spatial-gallery', 'leafthrough']}
+      />
+    );
+
+    await waitFor(() => {
+      expect(requestedTemplates.some((ids) => ids.length === 4)).toBe(true);
+    });
+    expect(requestedTemplates[requestedTemplates.length - 1]).toEqual([
+      'os-desktop',
+      'infinite-canvas',
+      'spatial-gallery',
+      'leafthrough',
+    ]);
+  });
 });

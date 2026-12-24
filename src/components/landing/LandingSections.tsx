@@ -236,7 +236,8 @@ export default function LandingSections({
               <h3 className="hm-guarantee-title">Aktif 1×24 jam tanpa ribet</h3>
               <p className="hm-guarantee-body">
                 <strong>Tanpa wajib kartu kredit untuk mulai online.</strong> Setup sampai tayang
-                kami kerjakan, plus garansi 7 hari uang kembali jika tidak sesuai ekspektasi.
+                kami kerjakan, plus garansi 7 hari uang kembali bila situs tidak sesuai pesanan
+                atau terkendala teknis yang tak terselesaikan.
               </p>
             </div>
           </div>

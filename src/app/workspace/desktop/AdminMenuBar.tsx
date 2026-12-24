@@ -26,6 +26,7 @@ import { CloudUpload } from 'lucide-react';
 
 interface AdminMenuBarProps {
   onLogout: () => Promise<void>;
+  onBeforeNavigate?: () => Promise<boolean>;
   activeZoneLabel?: string | null;
   activeAppLabel?: string | null;
   templateLabel?: string | null;
@@ -144,6 +145,7 @@ function getOnlineServerSnapshot() {
 
 export default function AdminMenuBar({
   onLogout,
+  onBeforeNavigate,
   activeZoneLabel,
   activeAppLabel,
   templateLabel,
@@ -311,6 +313,7 @@ export default function AdminMenuBar({
           detail: 'Menghapus cache SWR di browser...',
         });
         await mutateSWR(() => true, undefined, { revalidate: false });
+        await mutateSWR('/api/admin/site-template');
         updateCacheStep('swr', {
           status: 'done',
           detail: 'SWR cache dikosongkan.',
@@ -494,7 +497,12 @@ export default function AdminMenuBar({
 
         <button
           type="button"
-          onClick={() => router.push('/')}
+          onClick={() => {
+            void (async () => {
+              if (onBeforeNavigate && !(await onBeforeNavigate())) return;
+              router.push('/');
+            })();
+          }}
           className="ws-icon-btn"
           title="Lihat Website"
           aria-label="Lihat Website"
@@ -516,7 +524,12 @@ export default function AdminMenuBar({
 
         <button
           type="button"
-          onClick={() => void onLogout()}
+          onClick={() => {
+            void (async () => {
+              if (onBeforeNavigate && !(await onBeforeNavigate())) return;
+              await onLogout();
+            })();
+          }}
           className="ws-icon-btn ws-icon-btn-danger"
           title="Keluar"
           aria-label="Keluar"

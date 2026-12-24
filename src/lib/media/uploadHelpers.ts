@@ -4,9 +4,12 @@
 // import baru — supaya module graph & cold-start Cloudflare Worker tidak
 // berubah. Semua fungsi di sini murni (tanpa I/O request/response).
 
+import { VALID_TEMPLATE_IDS, type TemplateId } from '@/lib/templates/projectVisibility';
+
 // FIXED (BUG-010): Valid filename characters
 export const VALID_FILENAME_REGEX = /^[a-zA-Z0-9_-]+$/;
 export const MAX_FILENAME_LENGTH = 100;
+const SAFE_UPLOAD_FOLDER_REGEX = /^[a-zA-Z0-9/_-]+$/;
 
 /**
  * Custom error thrown when wallpaper image fails server-side dimension
@@ -118,9 +121,22 @@ export function extractPngFromIcns(icnsBuffer: Buffer): Buffer | null {
   return largestBuffer;
 }
 
+/**
+ * Cek magic bytes PDF (`%PDF-`) dalam 1024 byte pertama sesuai spesifikasi
+ * ISO 32000-1 §7.5.2 (mengakomodasi PDF sah dengan BOM/header offset,
+ * tetap memblokir file palsu seperti HTML/JS/ZIP berekstensi `.pdf`).
+ */
+export function isPdfMagicBytes(buf: Buffer): boolean {
+  if (buf.length < 5) return false;
+  const headerSlice = buf.subarray(0, Math.min(buf.length, 1024));
+  return headerSlice.indexOf('%PDF-') !== -1;
+}
+
 /** Map content-type → ekstensi file kanonik. */
 export function extFromContentType(type: string): string | null {
   switch (type) {
+    case 'application/pdf':
+      return 'pdf';
     case 'image/jpeg':
       return 'jpg';
     case 'image/png':
@@ -171,20 +187,123 @@ export function extFromContentType(type: string): string | null {
   }
 }
 
+/**
+ * Validasi folder query param upload agar bebas path traversal, segmen kosong,
+ * karakter ilegal, dan direktori terlarang seperti `backups`.
+ */
+export function isSafeUploadFolder(folder: string): boolean {
+  if (!folder) return true;
+  if (folder.includes('..') || folder.includes('\\') || folder.includes('\0')) return false;
+  if (folder.startsWith('/') || folder.endsWith('/') || folder.includes('//')) return false;
+  if (!SAFE_UPLOAD_FOLDER_REGEX.test(folder)) return false;
+
+  const segments = folder.split('/');
+  return !segments.some((seg) => seg === '' || seg === '.' || seg === '..' || seg === 'backups');
+}
+
+/**
+ * Validasi folder bertipe `templates/...` atau `assets/templates/...`.
+ * Mengembalikan `{ isTemplateFolder, templateKey }` dengan `templateKey = null`
+ * bila folder adalah folder template tetapi key-nya tidak dikenal.
+ */
+export function parseTemplateFolder(folder: string | null): {
+  isTemplateFolder: boolean;
+  templateKey: TemplateId | null;
+} {
+  if (!folder) return { isTemplateFolder: false, templateKey: null };
+  const stripped = folder.startsWith('assets/') ? folder.slice('assets/'.length) : folder;
+  if (stripped !== 'templates' && !stripped.startsWith('templates/')) {
+    return { isTemplateFolder: false, templateKey: null };
+  }
+
+  const segments = stripped.split('/');
+  const candidate = segments[1] || '';
+  if (!candidate || !VALID_TEMPLATE_IDS.includes(candidate)) {
+    return { isTemplateFolder: true, templateKey: null };
+  }
+  return { isTemplateFolder: true, templateKey: candidate as TemplateId };
+}
+
+function matchesFolderPrefix(folder: string | null, prefixes: readonly string[]): boolean {
+  if (!folder) return false;
+  return prefixes.some((prefix) => folder === prefix || folder.startsWith(`${prefix}/`));
+}
+
+export function isWallpaperUploadFolder(folder: string | null): boolean {
+  return matchesFolderPrefix(folder, [
+    'wallpapers',
+    'assets/wallpapers',
+    'templates/os-desktop/wallpapers',
+    'assets/templates/os-desktop/wallpapers',
+  ]);
+}
+
+export function isModelUploadFolder(folder: string | null): boolean {
+  return matchesFolderPrefix(folder, [
+    'models',
+    'assets/models',
+    'templates/spatial-gallery/models',
+    'assets/templates/spatial-gallery/models',
+  ]);
+}
+
+/**
+ * Mengekstrak template yang memiliki folder upload tertentu untuk penegakan entitlement.
+ */
+export function extractTemplateKeyFromFolder(folder: string | null): TemplateId | null {
+  if (!folder) return null;
+  if (isWallpaperUploadFolder(folder)) return 'os-desktop';
+  if (isModelUploadFolder(folder)) return 'spatial-gallery';
+  const parsed = parseTemplateFolder(folder);
+  return parsed.isTemplateFolder ? parsed.templateKey : null;
+}
+
+/**
+ * Menormalkan target direktori sebelum di-scope ke `sites/<siteId>/...`.
+ */
+export function resolveUploadTargetDir(folderParam: string | null, hasCustomFilename: boolean): string {
+  if (folderParam === 'wallpapers' || folderParam?.startsWith('wallpapers/')) {
+    return `assets/${folderParam}`;
+  }
+  if (folderParam === 'models' || folderParam?.startsWith('models/')) {
+    return `assets/${folderParam}`;
+  }
+  if (folderParam === 'profile' || folderParam?.startsWith('profile/')) {
+    return `assets/${folderParam}`;
+  }
+  if (folderParam && folderParam.startsWith('templates/')) return `assets/${folderParam}`;
+  if (folderParam && folderParam.startsWith('assets/')) return folderParam;
+  if (!hasCustomFilename && folderParam === 'temp') return 'temp';
+  return hasCustomFilename ? 'assets/projects' : 'assets/media';
+}
+
 /** Scope direktori upload ke prefix site tenant (site-aware storage). */
 export function scopeUploadDirectory(siteId: string, targetDir: string) {
   if (siteId === 'default-site') return targetDir;
-  if (targetDir === 'assets/wallpapers') return `sites/${siteId}/wallpapers`;
-  if (targetDir === 'assets/models') return `sites/${siteId}/models`;
+  if (targetDir === 'assets/wallpapers' || targetDir.startsWith('assets/wallpapers/')) {
+    return `sites/${siteId}/templates/os-desktop/wallpapers${targetDir.slice('assets/wallpapers'.length)}`;
+  }
+  if (targetDir === 'assets/models' || targetDir.startsWith('assets/models/')) {
+    return `sites/${siteId}/templates/spatial-gallery/models${targetDir.slice('assets/models'.length)}`;
+  }
+  if (targetDir === 'assets/profile' || targetDir.startsWith('assets/profile/')) {
+    return `sites/${siteId}/profile${targetDir.slice('assets/profile'.length)}`;
+  }
+  if (targetDir.startsWith('assets/templates/')) {
+    return `sites/${siteId}/templates/${targetDir.slice('assets/templates/'.length)}`;
+  }
   if (targetDir.startsWith('assets/projects/comparisons')) {
     return `sites/${siteId}/projects/comparisons`;
   }
   if (targetDir.startsWith('assets/projects')) return `sites/${siteId}/projects/legacy`;
   if (targetDir.startsWith('assets/media')) return `sites/${siteId}/media`;
+  if (targetDir === 'temp' || targetDir.startsWith('temp/')) {
+    return `sites/${siteId}/${targetDir}`;
+  }
   // Fallback penting: folder `assets/...` lain (mis. `assets/my-folder`) tidak
   // boleh mendarat di prefix global `assets/` milik owner. Scope ke site.
   if (targetDir.startsWith('assets/')) {
     return `sites/${siteId}/${targetDir.slice('assets/'.length)}`;
   }
-  return targetDir;
+  return `sites/${siteId}/media`;
 }

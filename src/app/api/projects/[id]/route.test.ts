@@ -80,12 +80,17 @@ vi.mock('next/cache', () => ({
   revalidatePath: revalidatePathMock,
 }));
 
-const { isOwnerModeMock } = vi.hoisted(() => ({
+const { isOwnerModeMock, queryD1Mock } = vi.hoisted(() => ({
   isOwnerModeMock: vi.fn(),
+  queryD1Mock: vi.fn(),
 }));
 
 vi.mock('@/lib/ownerMode', () => ({
   isOwnerMode: isOwnerModeMock,
+}));
+
+vi.mock('@/lib/cloudflareD1', () => ({
+  queryD1: queryD1Mock,
 }));
 
 import { NextRequest } from 'next/server';
@@ -132,6 +137,7 @@ describe('GET /api/projects/[id]', () => {
     vi.resetAllMocks();
     isOwnerModeMock.mockReturnValue(false);
     resolveProjectSiteIdMock.mockReturnValue('default-site');
+    queryD1Mock.mockResolvedValue([{ active_template_key: 'os-desktop' }]);
     getProjectByIdSqlMock.mockResolvedValue(mockProject);
   });
 
@@ -184,6 +190,28 @@ describe('GET /api/projects/[id]', () => {
 
     expect(response.status).toBe(500);
     expect(body.error).toBe('Failed to load project');
+  });
+
+  it('menolak GET publik (404) bila proyek disembunyikan dari active_template_key, tapi tetap mengizinkan admin (200)', async () => {
+    getProjectByIdSqlMock.mockResolvedValue({
+      ...mockProject,
+      visibleTemplates: ['leafthrough'],
+    });
+    queryD1Mock.mockResolvedValue([{ active_template_key: 'os-desktop' }]);
+    validateAdminRequestMock.mockResolvedValue(false);
+
+    const publicRes = await GET(
+      new NextRequest('http://localhost/api/projects/proj-1'),
+      params('proj-1')
+    );
+    expect(publicRes.status).toBe(404);
+
+    validateAdminRequestMock.mockResolvedValue(true);
+    const adminRes = await GET(
+      new NextRequest('http://localhost/api/projects/proj-1'),
+      params('proj-1')
+    );
+    expect(adminRes.status).toBe(200);
   });
 });
 

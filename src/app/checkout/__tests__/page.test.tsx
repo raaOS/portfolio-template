@@ -37,5 +37,21 @@ describe('/checkout', () => {
     vi.stubEnv('STOREFRONT', 'true');
     const node = await CheckoutPage({ searchParams: Promise.resolve({}) });
     expect((node.props as { initialTemplateId?: string }).initialTemplateId).toBeUndefined();
+    expect((node.props as { initialTemplateIds?: string[] }).initialTemplateIds).toBeUndefined();
+  });
+
+  it('meneruskan bundel ?templates=a,b,c,d secara lengkap ke form', async () => {
+    vi.stubEnv('STOREFRONT', 'true');
+    const node = await CheckoutPage({
+      searchParams: Promise.resolve({
+        templates: 'os-desktop,infinite-canvas,spatial-gallery,leafthrough',
+      }),
+    });
+    expect((node.props as { initialTemplateIds?: string[] }).initialTemplateIds).toEqual([
+      'os-desktop',
+      'infinite-canvas',
+      'spatial-gallery',
+      'leafthrough',
+    ]);
   });
 });

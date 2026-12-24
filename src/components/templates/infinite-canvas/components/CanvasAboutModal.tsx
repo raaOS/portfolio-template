@@ -13,8 +13,10 @@ import type { ContactData } from '@/types/contact';
 import type { SiteProfileHeader } from '@/types/template';
 import { CardAttachment } from './CardAttachment';
 import { useModalA11y } from '../hooks/useModalA11y';
+import { resolveAboutPhotoGallery } from '@/constants/photoGallery';
+import { AboutPhotoGallery } from '@/components/shared/AboutPhotoGallery';
 
-type AboutTabKey = 'about' | 'skills' | 'experience' | 'philosophy';
+type AboutTabKey = 'about' | 'skills' | 'experience' | 'philosophy' | 'gallery';
 
 interface CanvasAboutModalProps {
   open: boolean;
@@ -126,9 +128,10 @@ export function CanvasAboutModal({
   const visibleSoftSkills = softSkillsRaw.filter((item) => !item.isDraft);
 
   const philosophy = about?.designPhilosophy;
-  const philosophySteps = philosophy?.workflowSteps
-    ? localizeWorkflowSteps(philosophy.workflowSteps, locale)
-    : [];
+  const philosophySteps =
+    philosophy?.enabled !== false && philosophy?.workflowSteps
+      ? localizeWorkflowSteps(philosophy.workflowSteps, locale)
+      : [];
 
   const highlightTags =
     activeHardSkills.length > 0
@@ -142,6 +145,13 @@ export function CanvasAboutModal({
     contact?.info?.phone,
   ].filter((item): item is string => Boolean(item && item.trim()));
 
+  const visibleExperiences = experiences.filter((exp) => exp.isActive !== false);
+  const resolvedGallery = resolveAboutPhotoGallery(about?.photoGallery);
+  const activeGalleryPhotos = resolvedGallery.photos.filter(
+    (p) => p.isActive !== false && Boolean(p.url?.trim())
+  );
+  const showGallery = resolvedGallery.enabled !== false && activeGalleryPhotos.length > 0;
+
   const tabs: Array<{ key: AboutTabKey; label: string }> = [
     ...(profileBio || contactItems.length > 0
       ? [{ key: 'about' as const, label: isEnglish ? 'About' : 'Tentang' }]
@@ -149,11 +159,14 @@ export function CanvasAboutModal({
     ...(activeHardSkills.length > 0 || visibleSoftSkills.length > 0
       ? [{ key: 'skills' as const, label: isEnglish ? 'Skills' : 'Keahlian' }]
       : []),
-    ...(experiences.length > 0
+    ...(visibleExperiences.length > 0
       ? [{ key: 'experience' as const, label: isEnglish ? 'Experience' : 'Pengalaman' }]
       : []),
     ...(mottoQuote || philosophySteps.length > 0
       ? [{ key: 'philosophy' as const, label: isEnglish ? 'Philosophy' : 'Filosofi' }]
+      : []),
+    ...(showGallery
+      ? [{ key: 'gallery' as const, label: isEnglish ? 'Gallery' : 'Galeri Foto' }]
       : []),
   ];
 
@@ -477,21 +490,32 @@ export function CanvasAboutModal({
 
                     {activeTab === 'experience' && (
                       <div className="divide-y divide-[#1c1a17]/20">
-                        {experiences.map((exp, index) => (
-                          <div key={exp.id || index} className="px-3.5 py-3">
-                            <p className="text-sm font-medium text-[#15130f]">
-                              {exp.position} · {exp.company}{' '}
-                              <span className="font-mono text-[11px] text-[#1c1a17]/65">
-                                ({exp.year})
-                              </span>
-                            </p>
-                            {exp.description && exp.description.length > 0 && (
-                              <p className="mt-1 text-xs leading-relaxed text-[#1c1a17]/80">
-                                {Array.isArray(exp.description)
-                                  ? exp.description.join(' ')
-                                  : exp.description}
-                              </p>
+                        {visibleExperiences.map((exp, index) => (
+                          <div key={exp.id || index} className="flex items-start gap-3 px-3.5 py-3">
+                            {exp.imageUrl?.trim() && (
+                              <img
+                                src={exp.imageUrl}
+                                alt={exp.company}
+                                className="mt-0.5 h-8 w-8 shrink-0 rounded-md border border-[#1c1a17]/15 bg-white object-cover"
+                              />
                             )}
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-medium text-[#15130f]">
+                                {exp.position} · {exp.company}{' '}
+                                {exp.year && (
+                                  <span className="font-mono text-[11px] text-[#1c1a17]/65">
+                                    ({exp.year})
+                                  </span>
+                                )}
+                              </p>
+                              {exp.description && exp.description.length > 0 && (
+                                <p className="mt-1 text-xs leading-relaxed text-[#1c1a17]/80">
+                                  {Array.isArray(exp.description)
+                                    ? exp.description.join(' ')
+                                    : exp.description}
+                                </p>
+                              )}
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -526,6 +550,16 @@ export function CanvasAboutModal({
                             ))}
                           </ol>
                         )}
+                      </div>
+                    )}
+
+                    {activeTab === 'gallery' && showGallery && (
+                      <div className="px-3.5 py-3">
+                        <AboutPhotoGallery
+                          photos={activeGalleryPhotos}
+                          theme="editorial"
+                          columns={2}
+                        />
                       </div>
                     )}
                   </div>

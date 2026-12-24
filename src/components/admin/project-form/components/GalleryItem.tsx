@@ -1,10 +1,10 @@
 'use client';
 /**
- * Gallery Item — Komponen single item gallery dengan preview dan hapus.
+ * Gallery Item — Kartu item galeri dengan preview, toggle tampil/sembunyi, dan hapus.
  * @module components/admin/project-form/components/GalleryItem
  */
 import React from 'react';
-import { X } from 'lucide-react';
+import { Eye, EyeOff, X } from 'lucide-react';
 import { GalleryItem as GalleryItemType } from '@/types/projects';
 
 interface GalleryItemProps {
@@ -15,61 +15,67 @@ interface GalleryItemProps {
 
 export default function GalleryItem({ item, onRemove, onToggleActive }: GalleryItemProps) {
   const isVideo = item.kind === 'video';
+  const isActive = item.isActive !== false;
 
   return (
     <div
-      className={`group relative overflow-hidden rounded border bg-slate-950 transition-colors ${
-        item.isActive === false ? 'border-slate-200 opacity-40 grayscale' : 'border-slate-800'
+      className={`overflow-hidden rounded-md border bg-white transition-colors ${
+        isActive ? 'border-zinc-200' : 'border-zinc-200 opacity-65'
       }`}
     >
-      <div
-        role="button"
-        tabIndex={0}
-        aria-pressed={item.isActive !== false}
-        aria-label={isVideo ? 'Aktifkan atau nonaktifkan video galeri' : 'Aktifkan atau nonaktifkan gambar galeri'}
-        className="relative flex aspect-square cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
-        onClick={onToggleActive}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            onToggleActive();
-          }
-        }}
-      >
+      {/* Bar kontrol di atas media — borderless, tanpa kotak menutupi gambar */}
+      <div className="flex items-center justify-between gap-1 px-2 py-1">
+        <button
+          type="button"
+          onClick={onToggleActive}
+          aria-pressed={isActive}
+          aria-label={isActive ? 'Sembunyikan media ini' : 'Tampilkan media ini'}
+          title={isActive ? 'Tampil — klik untuk sembunyikan' : 'Tersembunyi — klik untuk tampilkan'}
+          className={`inline-flex h-6 min-h-0 min-w-0 cursor-pointer items-center gap-1 border-0 bg-transparent px-0.5 text-[11px] font-bold leading-none transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E45FB] ${
+            isActive
+              ? 'text-emerald-700 hover:text-[#1E45FB]'
+              : 'text-[#64646E] hover:text-[#0D0D10]'
+          }`}
+        >
+          {isActive ? (
+            <Eye className="h-3 w-3" aria-hidden="true" />
+          ) : (
+            <EyeOff className="h-3 w-3" aria-hidden="true" />
+          )}
+          <span>{isActive ? 'Tampil' : 'Sembunyi'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label="Hapus media galeri"
+          title="Hapus Media"
+          className="flex h-6 w-6 min-h-0 min-w-0 cursor-pointer items-center justify-center border-0 bg-transparent text-[#0D0D10] transition-colors hover:text-red-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E45FB]"
+        >
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      </div>
+
+      <div className="relative aspect-square overflow-hidden bg-[#F8F8F6]">
         {isVideo ? (
-          <video src={item.src} className="h-full w-full object-cover" muted />
+          <video
+            src={item.src}
+            className={`h-full w-full object-cover ${isActive ? '' : 'grayscale'}`}
+            muted
+            playsInline
+          />
         ) : (
           <img
             src={item.src}
-            alt={item.alt || 'Gallery item'}
-            className="h-full w-full object-cover"
+            alt={item.alt || 'Media galeri showcase'}
+            className={`h-full w-full object-cover ${isActive ? '' : 'grayscale'}`}
           />
         )}
-
-        <div className="absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition-opacity group-hover:opacity-100">
-          <span className="rounded bg-black/60 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-white">
-            {item.isActive === false ? 'Hidden' : 'Visible'}
-          </span>
-        </div>
       </div>
 
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onRemove();
-        }}
-        className="absolute right-1 top-1 z-10 rounded bg-slate-900/80 p-1 text-slate-400 opacity-0 transition-opacity hover:text-white group-hover:opacity-100"
-        title="Remove Item"
-      >
-        <X size={12} />
-      </button>
-
       {item.alt && (
-        <div className="border-t border-slate-900 bg-slate-950 p-1.5">
-          <p className="truncate font-mono text-[8px] uppercase tracking-wide text-slate-400">
-            {item.alt}
-          </p>
+        <div className="border-t border-zinc-200 bg-white px-2 py-1">
+          <p className="truncate text-[11px] font-medium text-[#2E2E35]">{item.alt}</p>
         </div>
       )}
     </div>

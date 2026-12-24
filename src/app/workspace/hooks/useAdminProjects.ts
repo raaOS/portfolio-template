@@ -1,17 +1,16 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Project, CreateProjectData, UpdateProjectData } from '@/types/projects';
 import { useToast } from '@/contexts/ToastContext';
+import { useConfirm } from '@/components/admin/ConfirmDialog';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
 import { useRealtimeSync } from '@/lib/services/realtimeSync';
 import { getWritableCsrfToken } from '@/lib/security/client-csrf';
-import { Label } from '@/types/labels';
 import {
   ADMIN_DATA_GC_TIME,
   ADMIN_DATA_STALE_TIME,
-  ADMIN_PLACEHOLDER_DATA,
   ADMIN_QUERY_KEYS,
   fetchAdminCommentCounts,
   fetchAdminLabels,
@@ -19,9 +18,13 @@ import {
   fetchAdminProjectsFresh,
 } from '../lib/adminQueries';
 
+const SESSION_EXPIRED_MESSAGE =
+  'Sesi login berakhir. Silakan login ulang di tab baru lalu coba lagi.';
+
 export function useAdminProjects() {
   const queryClient = useQueryClient();
   const { showSuccess, showError } = useToast();
+  const { confirm } = useConfirm();
   const { csrfToken } = useAdminAuth();
 
   // Optimistic ordering override. Hanya berisi nilai saat user aktif drag-
@@ -32,6 +35,7 @@ export function useAdminProjects() {
   const [pendingOrder, setPendingOrder] = useState<Project[] | null>(null);
   const [selectedProjectIds, setSelectedProjectIds] = useState<Set<string>>(new Set());
   const [isBulkUpdating, setIsBulkUpdating] = useState(false);
+  const reorderSeqRef = useRef(0);
 
   const {
     data: projectsData,
@@ -42,17 +46,14 @@ export function useAdminProjects() {
     queryFn: fetchAdminProjects,
     staleTime: ADMIN_DATA_STALE_TIME,
     gcTime: ADMIN_DATA_GC_TIME,
-    placeholderData: ADMIN_PLACEHOLDER_DATA.projects,
   });
 
   // 1.5 Fetch Labels
-  const { data: labels } = useQuery({
+  const { data: labels = [] } = useQuery({
     queryKey: ADMIN_QUERY_KEYS.labels,
     queryFn: fetchAdminLabels,
     staleTime: ADMIN_DATA_STALE_TIME,
     gcTime: ADMIN_DATA_GC_TIME,
-    placeholderData: ADMIN_PLACEHOLDER_DATA.labels,
-    initialData: [] as Label[],
   });
 
   const projects = (projectsData?.data?.projects || []) as Project[];
@@ -104,6 +105,9 @@ export function useAdminProjects() {
         credentials: 'include',
         body: JSON.stringify(data),
       });
+      if (response.status === 401) {
+        throw new Error(SESSION_EXPIRED_MESSAGE);
+      }
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         throw new Error(`${errorData.error || response.statusText} (${response.status})`);
@@ -111,12 +115,16 @@ export function useAdminProjects() {
       return response.json();
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['projects'], refetchType: 'none' });
-      await refreshProjects(true);
-      await refreshCommentCounts();
-      showSuccess('Project berhasil dibuat');
+      try {
+        await queryClient.invalidateQueries({ queryKey: ['projects'], refetchType: 'none' });
+        await refreshProjects(true);
+        await refreshCommentCounts();
+      } catch (refreshErr) {
+        console.warn('[useAdminProjects] Refresh pasca-simpan gagal (non-fatal):', refreshErr);
+      }
+      showSuccess('Showcase berhasil dibuat');
     },
-    onError: (err: Error) => showError(err.message || 'Failed to create project'),
+    onError: (err: Error) => showError(err.message || 'Gagal membuat showcase'),
   });
 
   const updateMutation = useMutation({
@@ -131,6 +139,9 @@ export function useAdminProjects() {
         credentials: 'include',
         body: JSON.stringify(data),
       });
+      if (response.status === 401) {
+        throw new Error(SESSION_EXPIRED_MESSAGE);
+      }
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         throw new Error(`${errorData.error || response.statusText} (${response.status})`);
@@ -145,12 +156,16 @@ export function useAdminProjects() {
       return responseData;
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['projects'], refetchType: 'none' });
-      await refreshProjects(true);
-      await refreshCommentCounts();
-      showSuccess('Project berhasil diperbarui');
+      try {
+        await queryClient.invalidateQueries({ queryKey: ['projects'], refetchType: 'none' });
+        await refreshProjects(true);
+        await refreshCommentCounts();
+      } catch (refreshErr) {
+        console.warn('[useAdminProjects] Refresh pasca-update gagal (non-fatal):', refreshErr);
+      }
+      showSuccess('Showcase berhasil diperbarui');
     },
-    onError: (err: Error) => showError(err.message || 'Failed to update project'),
+    onError: (err: Error) => showError(err.message || 'Gagal memperbarui showcase'),
   });
 
   const deleteMutation = useMutation({
@@ -163,6 +178,9 @@ export function useAdminProjects() {
         },
         credentials: 'include',
       });
+      if (response.status === 401) {
+        throw new Error(SESSION_EXPIRED_MESSAGE);
+      }
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         throw new Error(`${errorData.error || response.statusText} (${response.status})`);
@@ -170,16 +188,21 @@ export function useAdminProjects() {
       return id;
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['projects'], refetchType: 'none' });
-      await refreshProjects(true);
-      await refreshCommentCounts();
-      showSuccess('Project dihapus');
+      try {
+        await queryClient.invalidateQueries({ queryKey: ['projects'], refetchType: 'none' });
+        await refreshProjects(true);
+        await refreshCommentCounts();
+      } catch (refreshErr) {
+        console.warn('[useAdminProjects] Refresh pasca-hapus gagal (non-fatal):', refreshErr);
+      }
+      showSuccess('Showcase berhasil dihapus');
     },
-    onError: (err: Error) => showError(err.message || 'Failed to delete project'),
+    onError: (err: Error) => showError(err.message || 'Gagal menghapus showcase'),
   });
 
   const handleReorder = useCallback(
     async (newItems: Project[]) => {
+      const seq = ++reorderSeqRef.current;
       // Optimistic UI: tampilkan urutan baru langsung sambil request bulk
       // reorder ke server berjalan.
       setPendingOrder(newItems);
@@ -194,13 +217,36 @@ export function useAdminProjects() {
           credentials: 'include',
           body: JSON.stringify({ action: 'reorder', ids: newItems.map((p) => p.id) }),
         });
+        if (res.status === 401) {
+          throw new Error(SESSION_EXPIRED_MESSAGE);
+        }
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
           throw new Error(data.error || 'Failed to reorder');
         }
+        if (seq === reorderSeqRef.current) {
+          queryClient.setQueryData(ADMIN_QUERY_KEYS.projects, (prev: unknown) => {
+            const current = prev as { data?: { projects?: Project[]; lastUpdated?: string } } | undefined;
+            if (!current?.data) return prev;
+            return {
+              ...current,
+              data: {
+                ...current.data,
+                projects: newItems.map((item, idx) => ({ ...item, order: idx + 1 })),
+                lastUpdated: new Date().toISOString(),
+              },
+            };
+          });
+          setPendingOrder(null);
+        }
       } catch (e: unknown) {
+        if (seq !== reorderSeqRef.current) return;
         const errorMsg = e instanceof Error ? e.message : 'Unknown error';
-        showError(`Gagal memperbarui urutan: ${errorMsg}`);
+        showError(
+          errorMsg === SESSION_EXPIRED_MESSAGE
+            ? errorMsg
+            : `Gagal memperbarui urutan: ${errorMsg}`
+        );
         // Rollback optimistic order ke data dari server.
         setPendingOrder(null);
         queryClient.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.projects });
@@ -209,16 +255,22 @@ export function useAdminProjects() {
     [csrfToken, queryClient, showError]
   );
 
-  const handleBulkUpdate = async (action: 'publish' | 'draft' | 'delete') => {
-    if (selectedProjectIds.size === 0) return;
-    // Hapus massal bersifat destruktif → wajib konfirmasi dulu.
-    // Publish/draft tidak perlu karena masih bisa dibalik.
+  const handleBulkUpdate = async (action: 'publish' | 'draft' | 'delete'): Promise<boolean> => {
+    const count = selectedProjectIds.size;
+    if (count === 0) return false;
+
     if (action === 'delete') {
-      const confirmed = window.confirm(
-        `Hapus ${selectedProjectIds.size} project terpilih?\n\nTindakan ini tidak bisa dibatalkan.`
-      );
-      if (!confirmed) return;
+      const confirmed = await confirm({
+        title: `Hapus ${count} showcase terpilih?`,
+        message:
+          'Showcase yang dipilih beserta media dan komentarnya akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.',
+        confirmText: `Hapus ${count} Showcase`,
+        cancelText: 'Batal',
+        tone: 'danger',
+      });
+      if (!confirmed) return false;
     }
+
     setIsBulkUpdating(true);
     try {
       const token = getWritableCsrfToken(csrfToken);
@@ -235,15 +287,37 @@ export function useAdminProjects() {
         }),
       });
 
-      if (!res.ok) throw new Error('Bulk update failed');
+      if (res.status === 401) {
+        showError(SESSION_EXPIRED_MESSAGE);
+        return false;
+      }
+      if (!res.ok) throw new Error('Aksi massal gagal diproses');
 
       setSelectedProjectIds(new Set());
-      showSuccess(`Bulk ${action} complete`);
-      await queryClient.invalidateQueries({ queryKey: ['projects'], refetchType: 'none' });
-      await refreshProjects(true);
-      await refreshCommentCounts();
+      const successMessage =
+        action === 'publish'
+          ? `${count} showcase dipublikasikan`
+          : action === 'draft'
+            ? `${count} showcase disimpan sebagai draf`
+            : `${count} showcase dihapus`;
+      showSuccess(successMessage);
+      try {
+        await queryClient.invalidateQueries({ queryKey: ['projects'], refetchType: 'none' });
+        await refreshProjects(true);
+        await refreshCommentCounts();
+      } catch {
+        // Non-fatal post-bulk refresh
+      }
+      return true;
     } catch {
-      showError(`Bulk ${action} failed`);
+      const errorMessage =
+        action === 'publish'
+          ? 'Gagal mempublikasikan showcase terpilih'
+          : action === 'draft'
+            ? 'Gagal menyimpan showcase terpilih sebagai draf'
+            : 'Gagal menghapus showcase terpilih';
+      showError(errorMessage);
+      return false;
     } finally {
       setIsBulkUpdating(false);
     }
@@ -260,11 +334,16 @@ export function useAdminProjects() {
   };
 
   const selectAllProjects = (allIds: string[]) => {
-    if (selectedProjectIds.size === allIds.length) {
+    const allSelected = allIds.length > 0 && allIds.every((id) => selectedProjectIds.has(id));
+    if (allSelected) {
       setSelectedProjectIds(new Set());
     } else {
       setSelectedProjectIds(new Set(allIds));
     }
+  };
+
+  const clearSelection = () => {
+    setSelectedProjectIds(new Set());
   };
 
   useRealtimeSync({
@@ -291,6 +370,7 @@ export function useAdminProjects() {
     selectedProjectIds,
     toggleProjectSelection,
     selectAllProjects,
+    clearSelection,
     labels,
     csrfToken,
     refreshProjects,

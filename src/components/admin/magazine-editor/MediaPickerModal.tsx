@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image as ImageIcon, Loader2, Search, Upload, X } from 'lucide-react';
 import { useStorageUpload } from '@/app/workspace/components/file-upload/hooks/useStorageUpload';
+import { useCompressionPreset } from '@/components/admin/CompressionPresetDialog';
+import { compressImageFile } from '@/lib/media/clientImageCompress';
 import { getWritableCsrfToken } from '@/lib/security/client-csrf';
 import { resolveStorageUrl } from '@/lib/urlResolver';
 import type { AboutData } from '@/types/about';
@@ -19,6 +21,7 @@ interface MediaPickerModalProps {
   csrfToken: string;
   projects: Project[];
   aboutData?: AboutData;
+  uploadFolder?: string;
   onSelect: (url: string, alt?: string) => void;
   onClose: () => void;
 }
@@ -36,6 +39,7 @@ export default function MediaPickerModal({
   csrfToken,
   projects,
   aboutData,
+  uploadFolder = 'media',
   onSelect,
   onClose,
 }: MediaPickerModalProps) {
@@ -45,9 +49,14 @@ export default function MediaPickerModal({
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const isOpenRef = useRef(open);
+  useEffect(() => {
+    isOpenRef.current = open;
+  }, [open]);
+  const { chooseCompressionPreset } = useCompressionPreset();
 
   const { upload } = useStorageUpload({
-    folder: 'media',
+    folder: uploadFolder,
     csrfToken: getWritableCsrfToken(csrfToken),
   });
 
@@ -161,19 +170,40 @@ export default function MediaPickerModal({
     event.target.value = '';
     if (!file) return;
 
+    if (file.size <= 0) {
+      setUploadError('Berkas kosong (0 byte) tidak dapat diunggah.');
+      return;
+    }
+
     if (!ALLOWED_IMAGE_MIME.has(file.type)) {
       setUploadError('Gunakan format JPEG, PNG, WebP, GIF, atau AVIF.');
       return;
     }
+
+    const MAX_IMAGE_BYTES = 30 * 1024 * 1024;
+    if (file.size > MAX_IMAGE_BYTES) {
+      setUploadError('Ukuran gambar melewati batas 30 MB.');
+      return;
+    }
+
+    const preset = await chooseCompressionPreset({
+      files: [file],
+      context: 'default',
+      title: 'Pilih Kompresi Gambar Majalah',
+    });
+    if (!preset || !isOpenRef.current) return;
 
     setUploading(true);
     setUploadProgress(0);
     setUploadError(null);
 
     try {
-      const result = await upload(file, {
+      const compressed = await compressImageFile(file, preset, 'default');
+      if (!isOpenRef.current) return;
+      const result = await upload(compressed.file, {
         onUploadProgress: (pct) => setUploadProgress(pct),
       });
+      if (!isOpenRef.current) return;
       if (!result?.success || !result.url) {
         setUploadError(result?.error || 'Gagal mengunggah gambar ke R2.');
         return;

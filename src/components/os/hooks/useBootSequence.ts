@@ -19,8 +19,14 @@ const DEFAULT_CONFIG: BootSequenceConfig = {
 
 const BOOT_SESSION_KEY = 'portfolio_os_booted';
 
+function isPreviewDemoPath(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.location.pathname.startsWith('/preview/');
+}
+
 function isBootedFastPath(): boolean {
   if (typeof window === 'undefined') return false;
+  if (isPreviewDemoPath()) return false;
 
   try {
     return (
@@ -43,6 +49,21 @@ function checkShouldSkipBoot(): boolean {
   if (typeof window === 'undefined') return false;
 
   try {
+    // 0. Automated audit environments (Lighthouse / Headless Chrome / Webdriver)
+    if (
+      typeof navigator !== 'undefined' &&
+      (navigator.webdriver || /lighthouse|headlesschrome/i.test(navigator.userAgent))
+    ) {
+      return true;
+    }
+
+    // Demo preview storefront (/preview/os-desktop) selalu datang dari host yang sama
+    // (halaman utama storefront) — jangan dianggap navigasi balik internal supaya
+    // animasi boot tidak ke-skip saat kartu demo diklik.
+    if (isPreviewDemoPath()) {
+      return false;
+    }
+
     // 1. Check DOM attribute (set by blocking head script in layout.tsx)
     const html = document.documentElement;
     if (html.getAttribute('data-os-booted') === 'true') {
@@ -82,14 +103,6 @@ function checkShouldSkipBoot(): boolean {
     if (referrerHost && referrerHost === currentHost) {
       // Mark as booted so refresh also skips
       sessionStorage.setItem(BOOT_SESSION_KEY, 'true');
-      return true;
-    }
-
-    // 4. Check automated audit environments (Lighthouse / Headless Chrome / Webdriver)
-    if (
-      typeof navigator !== 'undefined' &&
-      (navigator.webdriver || /lighthouse|headlesschrome/i.test(navigator.userAgent))
-    ) {
       return true;
     }
 

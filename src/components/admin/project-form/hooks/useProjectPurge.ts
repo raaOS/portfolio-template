@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CreateProjectData, Project } from '@/types/projects';
 import { extractStoragePath } from '@/lib/media';
+import { getWritableCsrfToken } from '@/lib/security/client-csrf';
 import { useConfirm } from '@/components/admin/ConfirmDialog';
 
 export function useProjectPurge(project?: Project, csrfToken?: string | null) {
@@ -8,19 +9,20 @@ export function useProjectPurge(project?: Project, csrfToken?: string | null) {
   const { confirm } = useConfirm();
 
   const trackNewUpload = (url: string) => {
-    setSessionUploads((prev) => [...prev, url]);
+    setSessionUploads((prev) => (prev.includes(url) ? prev : [...prev, url]));
   };
+
+  const isSessionUpload = (url: string) => sessionUploads.includes(url);
 
   const purgeUrl = async (url: string) => {
     try {
       const path = extractStoragePath(url);
       if (path && !url.startsWith('blob:')) {
+        const token = getWritableCsrfToken(csrfToken);
         const response = await fetch(`/api/admin/upload?path=${encodeURIComponent(path)}`, {
           method: 'DELETE',
           credentials: 'include',
-          headers: {
-            'x-csrf-token': csrfToken || '',
-          },
+          headers: token ? { 'x-csrf-token': token } : undefined,
         });
         if (!response.ok) {
           throw new Error(`Delete failed with status ${response.status}`);
@@ -31,7 +33,11 @@ export function useProjectPurge(project?: Project, csrfToken?: string | null) {
     }
   };
 
-  const getAllUrls = (data: Partial<CreateProjectData>) => {
+  const getAllUrls = (
+    data: Partial<Omit<CreateProjectData, 'comparison'>> & {
+      comparison?: CreateProjectData['comparison'] | null;
+    }
+  ) => {
     const urls = new Set<string>();
     if (data.cover) urls.add(data.cover);
     if (data.comparison?.beforeImage) urls.add(data.comparison.beforeImage);
@@ -41,21 +47,18 @@ export function useProjectPurge(project?: Project, csrfToken?: string | null) {
     return urls;
   };
 
-  const executeCleanup = async (submitData: Partial<CreateProjectData>) => {
+  const executeCleanup = async (
+    submitData: Partial<Omit<CreateProjectData, 'comparison'>> & {
+      comparison?: CreateProjectData['comparison'] | null;
+    }
+  ) => {
     const usedUrls = getAllUrls(submitData);
-    const originalUrls = project
-      ? getAllUrls(project as unknown as CreateProjectData)
-      : new Set<string>();
-
-    // 1. Ghost session uploads (uploaded in this session, but replaced/removed before submit)
+    // Hanya bersihkan file upload baru sesi ini yang batal dipakai.
+    // Media asli D1 yang dilepas wajib dibersihkan server (`updateProjectSql`) dengan cek `retainedKeys`.
     const ghostSessionUrls = sessionUploads.filter((url) => !usedUrls.has(url));
-    // 2. Removed original uploads (existed before, removed during edit)
-    const removedOriginalUrls = Array.from(originalUrls).filter((url) => !usedUrls.has(url));
 
-    const urlsToPurge = [...ghostSessionUrls, ...removedOriginalUrls];
-
-    if (urlsToPurge.length > 0) {
-      await Promise.allSettled(urlsToPurge.map(purgeUrl));
+    if (ghostSessionUrls.length > 0) {
+      await Promise.allSettled(ghostSessionUrls.map(purgeUrl));
     }
   };
 
@@ -77,5 +80,12 @@ export function useProjectPurge(project?: Project, csrfToken?: string | null) {
     return true;
   };
 
-  return { trackNewUpload, executeCleanup, handleCancelCleanup, purgeUrl };
+  return {
+    trackNewUpload,
+    isSessionUpload,
+    executeCleanup,
+    handleCancelCleanup,
+    purgeUrl,
+    hasSessionUploads: sessionUploads.length > 0,
+  };
 }

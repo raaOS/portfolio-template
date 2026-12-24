@@ -6,8 +6,8 @@ import { AdminHeader } from '../components/components/AdminHeader';
 import { FolderKanban } from 'lucide-react';
 
 export const metadata: Metadata = generateSEOMetadata({
-  title: 'Workspace - Projects Management',
-  description: 'Manage portfolio projects',
+  title: 'Workspace - Showcase',
+  description: 'Kelola daftar hasil kerja dan showcase portofolio',
   path: '/workspace/projects',
 });
 
@@ -15,13 +15,12 @@ export default function AdminProjectsPage() {
   return (
     <>
       <AdminHeader
-        title="Projects Management"
+        title="Showcase"
         titleIcon={<FolderKanban className="h-5 w-5" aria-hidden />}
-        titleAccent="bg-purple-50 text-purple-700"
+        titleAccent="bg-[#CDF22B] text-[#0D0D10]"
       />
-      <div className="flex-1 p-6">
-        {/* PERF: fallback null. Client pakai placeholderData dari React Query
-            sehingga UI langsung punya data, tanpa flash teks "Loading...". */}
+      <div className="flex-1">
+        {/* Data dimuat di client oleh React Query tanpa fallback seed demo. */}
         <Suspense fallback={null}>
           <AdminProjectsClient />
         </Suspense>

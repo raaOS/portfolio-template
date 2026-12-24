@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<!--
+			Use the same title in <title>, og:title and twitter:title,
+			and the same description (the article's excerpt) in all three description tags.
+		-->
+		<title>Flythrough Gallery Scroll Effect | Codrops</title>
+		<meta name="description" content="Scroll to fly through a gallery of photographs that move aside as the camera passes. Made with three.js and GSAP. Part of Codrops' Depth Scroll Effects." />
+		<meta name="keywords" content="3D gallery, fly through, image gallery, scroll animation, WebGPU, three.js, Observer, GSAP" />
+		<!--
+			Use the folder the demo will live in (/Demos/ or /Tutorials/), with absolute URLs.
+			For variations (index2.html, ...), point canonical and og:url to that page.
+		-->
+		<link rel="canonical" href="https://tympanus.net/Demos/DepthScrollEffects/index2.html" />
+		<meta name="theme-color" content="#000" />
+		<!-- Social preview: absolute URLs, image 1200x630 -->
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="Codrops" />
+		<meta property="og:title" content="Flythrough Gallery Scroll Effect | Codrops" />
+		<meta property="og:description" content="Scroll to fly through a gallery of photographs that move aside as the camera passes. Made with three.js and GSAP. Part of Codrops' Depth Scroll Effects." />
+		<meta property="og:url" content="https://tympanus.net/Demos/DepthScrollEffects/index2.html" />
+		<meta property="og:image" content="https://tympanus.net/Demos/DepthScrollEffects/og-image.jpg" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content="A white gallery room hung edge to edge with photographs, its doorway opening onto more rooms beyond." />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:site" content="@codrops" />
+		<meta name="twitter:title" content="Flythrough Gallery Scroll Effect | Codrops" />
+		<meta name="twitter:description" content="Scroll to fly through a gallery of photographs that move aside as the camera passes. Made with three.js and GSAP. Part of Codrops' Depth Scroll Effects." />
+		<meta name="twitter:image" content="https://tympanus.net/Demos/DepthScrollEffects/og-image.jpg" />
+		<meta name="twitter:image:alt" content="A white gallery room hung edge to edge with photographs, its doorway opening onto more rooms beyond." />
+		<link rel="icon" type="image/svg+xml" href="https://tympanus.net/favicon/favicon.svg" />
+		<link rel="shortcut icon" href="https://tympanus.net/favicon/favicon.ico" />
+		<link rel="preload" href="fonts/HostGrotesk-Latin.woff2" as="font" type="font/woff2" crossorigin />
+		<link rel="stylesheet" type="text/css" href="css/base.css" />
+		<link rel="stylesheet" type="text/css" href="css/flythrough/style.css" />
+		<link rel="stylesheet" type="text/css" href="css/panel.css" />
+		<script>document.documentElement.classList.add('js');</script>
+		<script type="application/ld+json">
+		{
+			"@context": "https://schema.org",
+			"@type": "WebPage",
+			"name": "Flythrough Gallery Scroll Effect",
+			"description": "Scroll to fly through a gallery of photographs that move aside as the camera passes. Made with three.js and GSAP. Part of Codrops' Depth Scroll Effects.",
+			"url": "https://tympanus.net/Demos/DepthScrollEffects/index2.html",
+			"author": {
+				"@type": "Organization",
+				"name": "Codrops",
+				"url": "https://tympanus.net/codrops/"
+			},
+			"isPartOf": {
+				"@type": "WebSite",
+				"name": "Codrops",
+				"url": "https://tympanus.net/codrops/"
+			},
+			"relatedLink": [
+				"https://github.com/codrops/DepthScrollEffects"
+			]
+		}
+		</script>
+		<!-- Added on the live server only, leave commented out in the repo -->
+		<!--script src="//tympanus.net/codrops/adpacks/analytics.js"></script-->
+	</head>
+	<body>
+		<div class="loader" aria-hidden="true">
+			<span class="loader__track"><span class="loader__fill"></span></span>
+		</div>
+
+		<!-- Codrops: the demo's title, links, the variations and tags. -->
+		<header class="frame">
+			<!-- The title, links and variations on one frosted panel (css/base.css) -->
+			<div class="frame__head">
+				<h1 class="frame__title">Depth Scroll Effects</h1>
+				<nav class="frame__links" aria-label="Demo links">
+					<a href="https://tympanus.net/codrops/hub/">All demos</a>
+					<a href="https://github.com/codrops/DepthScrollEffects">GitHub</a>
+				</nav>
+				<nav class="frame__demos" aria-label="Variations">
+					<span class="frame__demos-label">Variations</span>
+					<a class="frame__demo" href="index.html">01</a>
+					<span class="frame__demo frame__demo--current" aria-current="page">02</span>
+					<a class="frame__demo" href="index3.html">03</a>
+					<a class="frame__demo" href="index4.html">04</a>
+					<a class="frame__demo" href="index5.html">05</a>
+					<a class="frame__demo" href="index6.html">06</a>
+					<a class="frame__demo" href="index7.html">07</a>
+					<a class="frame__demo" href="index8.html">08</a>
+					<a class="frame__demo" href="index9.html">09</a>
+					<a class="frame__demo" href="index10.html">10</a>
+					<a class="frame__demo" href="index11.html">11</a>
+					<a class="frame__demo" href="index12.html">12</a>
+				</nav>
+			</div>
+			<nav class="frame__tags" aria-label="Tags">
+				<a href="https://tympanus.net/codrops/hub/tag/scroll/">#scroll</a>
+				<a href="https://tympanus.net/codrops/hub/tag/gsap/">#gsap</a>
+				<a href="https://tympanus.net/codrops/hub/tag/3d/">#3d</a>
+				<a href="https://tympanus.net/codrops/hub/tag/three-js/">#three.js</a>
+				<a href="https://tympanus.net/codrops/hub/tag/webgl/">#webgl</a>
+				<a href="https://tympanus.net/codrops/hub/tag/webgpu/">#webgpu</a>
+				<a href="https://tympanus.net/codrops/hub/tag/tsl/">#tsl</a>
+			</nav>
+		</header>
+
+		<canvas class="stage" aria-hidden="true"></canvas>
+
+		<main>
+			<h2 class="visually-hidden">Photographs</h2>
+			<!-- The photographs, for screen readers, and the pictures the stage is drawn from. Without WebGL,
+				they're the page. -->
+			<ul class="photos">
+				<li>
+					<img class="photo" src="img/35.webp" width="960" height="1200" alt="A face lit orange from above, blue light catching the hair" />
+				</li>
+				<li>
+					<img class="photo" src="img/20.webp" width="960" height="1200" alt="A blurred orange flower against dark green" />
+				</li>
+				<li>
+					<img class="photo" src="img/39.webp" width="960" height="1200" alt="A figure and a white deer on a grassy hill under a great white cloud" />
+				</li>
+				<li>
+					<img class="photo" src="img/33.webp" width="960" height="1200" alt="A red flower shape glowing against black" />
+				</li>
+				<li>
+					<img class="photo" src="img/22.webp" width="960" height="1200" alt="A small figure on a hill covered in red flowers under a blue sky" />
+				</li>
+				<li>
+					<img class="photo" src="img/19.webp" width="960" height="1200" alt="A tree and a white car on a hill under a blue sky" />
+				</li>
+				<li>
+					<img class="photo" src="img/16.webp" width="960" height="1200" alt="A face hidden by a bunch of pale flowers" />
+				</li>
+				<li>
+					<img class="photo" src="img/51.webp" width="960" height="1200" alt="A woman in white beside a white vase, blurred" />
+				</li>
+				<li>
+					<img class="photo" src="img/11.webp" width="960" height="1200" alt="A silhouette between city towers at night, a horned shape in the pink clouds above" />
+				</li>
+				<li>
+					<img class="photo" src="img/8.webp" width="960" height="1200" alt="A blurred profile in red and blue against a yellow ground" />
+				</li>
+				<li>
+					<img class="photo" src="img/56.webp" width="960" height="1200" alt="A face behind windswept dark hair, a fur collar below" />
+				</li>
+				<li>
+					<img class="photo" src="img/24.webp" width="960" height="1200" alt="A face with blond hair, the shadow of leaves across one eye" />
+				</li>
+				<li>
+					<img class="photo" src="img/40.webp" width="960" height="1200" alt="A blurred head in silhouette, an orange glow at the eyes, against blue" />
+				</li>
+				<li>
+					<img class="photo" src="img/2.webp" width="960" height="1200" alt="A dark garden at night, a pale path through the grass and a faint blue light between the trees" />
+				</li>
+				<li>
+					<img class="photo" src="img/52.webp" width="960" height="1200" alt="A face with closed eyes, a red star painted under one eye" />
+				</li>
+				<li>
+					<img class="photo" src="img/48.webp" width="960" height="1200" alt="Glassware glinting on a dark table beside a vase of small white flowers" />
+				</li>
+				<li>
+					<img class="photo" src="img/10.webp" width="960" height="1200" alt="A figure in a white bucket hat with a veil over the face, beside a white tent and a green mushroom" />
+				</li>
+				<li>
+					<img class="photo" src="img/29.webp" width="960" height="1200" alt="A palm tree and a white car on a small island, reflected in still water at dusk" />
+				</li>
+				<li>
+					<img class="photo" src="img/14.webp" width="960" height="1200" alt="A palm tree silhouetted against a glowing red sky at night" />
+				</li>
+				<li>
+					<img class="photo" src="img/32.webp" width="960" height="1200" alt="Red lips at the rim of a pink cocktail glass" />
+				</li>
+				<li>
+					<img class="photo" src="img/1.webp" width="960" height="1200" alt="A city at night in haze, streaks of orange light and a red neon sign reading “Save our souls”" />
+				</li>
+				<li>
+					<img class="photo" src="img/37.webp" width="960" height="1200" alt="A horse silhouetted on a ridge before a beam of blue light" />
+				</li>
+				<li>
+					<img class="photo" src="img/41.webp" width="960" height="1200" alt="A cloaked figure beneath a giant spider shape in a red haze" />
+				</li>
+				<li>
+					<img class="photo" src="img/55.webp" width="960" height="1200" alt="A glowing amber shape balanced on a stack of stones against orange-red" />
+				</li>
+				<li>
+					<img class="photo" src="img/4.webp" width="960" height="1200" alt="Pink flowers against a grey-blue sky" />
+				</li>
+				<li>
+					<img class="photo" src="img/54.webp" width="960" height="1200" alt="A face in fern-shaped shadow, a spray of sparks in front" />
+				</li>
+				<li>
+					<img class="photo" src="img/26.webp" width="960" height="1200" alt="A face peeking out between two large pale shapes" />
+				</li>
+				<li>
+					<img class="photo" src="img/3.webp" width="960" height="1200" alt="A blurred blue sky with a white swirl, framed by green leaves" />
+				</li>
+				<li>
+					<img class="photo" src="img/17.webp" width="960" height="1200" alt="A figure in black whose head is a burst of orange flame, in a field under a blue sky" />
+				</li>
+				<li>
+					<img class="photo" src="img/34.webp" width="960" height="1200" alt="A light hovering over a dark meadow before a line of pine trees at night" />
+				</li>
+				<li>
+					<img class="photo" src="img/53.webp" width="960" height="1200" alt="A dark disc rising over a dusky horizon, a red glow above it" />
+				</li>
+				<li>
+					<img class="photo" src="img/13.webp" width="960" height="1200" alt="A single tree under an orange cloud on a green hill" />
+				</li>
+				<li>
+					<img class="photo" src="img/18.webp" width="960" height="1200" alt="A blurred face in red against dark trees" />
+				</li>
+				<li>
+					<img class="photo" src="img/6.webp" width="960" height="1200" alt="Pale pink flowers bursting like smoke against a dark sky" />
+				</li>
+				<li>
+					<img class="photo" src="img/43.webp" width="960" height="1200" alt="A face in deep shadow, a white glare across one cheek, against dark green" />
+				</li>
+				<li>
+					<img class="photo" src="img/45.webp" width="960" height="1200" alt="A dark profile traced by a streak of orange light" />
+				</li>
+				<li>
+					<img class="photo" src="img/27.webp" width="960" height="1200" alt="A dark-haired person holding a white daisy to their face" />
+				</li>
+				<li>
+					<img class="photo" src="img/12.webp" width="960" height="1200" alt="Lit lamps standing in the sea at dusk" />
+				</li>
+				<li>
+					<img class="photo" src="img/46.webp" width="960" height="1200" alt="A woman with tousled blond hair, her hands blurred near her face" />
+				</li>
+				<li>
+					<img class="photo" src="img/9.webp" width="960" height="1200" alt="Halved citrus and twisting yellow peel" />
+				</li>
+			</ul>
+		</main>
+
+		<!--script src="https://tympanus.net/codrops/adpacks/cda_sponsor.js"></script-->
+		<script src="js/gsap.min.js"></script>
+		<script src="js/Observer.min.js"></script>
+		<script type="module" src="js/flythrough/script.js"></script>
+		<script type="module" src="js/flythrough/settings.js"></script>
+	</body>
+</html>

@@ -13,6 +13,7 @@ const {
   getAdminSiteContextMock,
   enforceQuotaMock,
   withSiteQuotaLockMock,
+  requireTemplateEditorAccessMock,
   SiteContextErrorMock,
   ProjectQuotaErrorMock,
 } = vi.hoisted(() => {
@@ -46,6 +47,7 @@ const {
     getAdminSiteContextMock: vi.fn(),
     enforceQuotaMock: vi.fn(),
     withSiteQuotaLockMock: vi.fn(),
+    requireTemplateEditorAccessMock: vi.fn(),
     SiteContextErrorMock: SiteContextError,
     ProjectQuotaErrorMock: ProjectQuotaError,
   };
@@ -83,6 +85,10 @@ vi.mock('@/lib/product/siteStorageUsage', () => ({
   withSiteQuotaLock: withSiteQuotaLockMock,
 }));
 
+vi.mock('@/lib/templates/previewAccess', () => ({
+  requireTemplateEditorAccess: requireTemplateEditorAccessMock,
+}));
+
 import { POST, DELETE } from './route';
 
 function buildRequestWithFormData(
@@ -114,6 +120,7 @@ describe('/api/upload', () => {
       quota: { storageMb: 5000, projectLimit: 5, mediaPerProject: 10 },
     });
     enforceQuotaMock.mockResolvedValue({});
+    requireTemplateEditorAccessMock.mockResolvedValue(null);
     withSiteQuotaLockMock.mockImplementation((_siteId: string, fn: () => Promise<unknown>) =>
       fn()
     );
@@ -176,7 +183,7 @@ describe('/api/upload', () => {
       expect(body.error).toContain('Invalid filename');
     });
 
-    it('returns 503 when R2 is not configured (deferred R2)', async () => {
+    it('returns 503 when R2 is not configured (deferred R2) tanpa membaca body formData (anti-OOM)', async () => {
       validateAdminMock.mockResolvedValue(true);
       isConfiguredMock.mockReturnValue(false);
 
@@ -190,6 +197,7 @@ describe('/api/upload', () => {
 
       expect(response.status).toBe(503);
       expect(body.error).toContain('Media belum diaktifkan');
+      expect(req.formData).not.toHaveBeenCalled();
     });
 
     it('rejects oversized images', async () => {
@@ -329,6 +337,56 @@ describe('/api/upload', () => {
       expect(uploadToR2Mock).not.toHaveBeenCalled();
     });
 
+    it('mengizinkan upload model 3D .glb untuk folder Spatial models dan menolak .glb di folder lain', async () => {
+      validateAdminMock.mockResolvedValue(true);
+      uploadToR2Mock.mockResolvedValue({
+        url: '/r2/sites/site-1/templates/spatial-gallery/models/statue.glb',
+      });
+
+      const okRes = await POST(
+        buildRequestWithFormData(
+          { name: 'statue.glb', type: 'application/octet-stream', data: new Uint8Array(64) },
+          new URLSearchParams({ folder: 'models' })
+        ) as never
+      );
+      const okBody = await okRes.json();
+      expect(okRes.status).toBe(200);
+      expect(okBody.storagePath).toMatch(/^sites\/site-1\/templates\/spatial-gallery\/models\//);
+
+      const otherRes = await POST(
+        buildRequestWithFormData(
+          { name: 'statue.glb', type: 'application/octet-stream', data: new Uint8Array(64) },
+          new URLSearchParams({ folder: 'assets/media' })
+        ) as never
+      );
+      expect(otherRes.status).toBe(400);
+    });
+
+    it('menutup bypass GIF/SVG wallpaper lewat alias dan sub-folder tanpa entitlement', async () => {
+      validateAdminMock.mockResolvedValue(true);
+
+      for (const aliasFolder of ['assets/wallpapers', 'templates/os-desktop/wallpapers']) {
+        const res = await POST(
+          buildRequestWithFormData(
+            { name: 'bad.svg', type: 'image/svg+xml', data: new Uint8Array(32) },
+            new URLSearchParams({ folder: aliasFolder })
+          ) as never
+        );
+        expect(res.status).toBe(415);
+      }
+
+      requireTemplateEditorAccessMock.mockResolvedValueOnce(
+        Response.json({ error: 'Template tidak termasuk dalam akses situs ini.' }, { status: 403 })
+      );
+      const subReq = buildRequestWithFormData(
+        { name: 'wall.png', type: 'image/png', data: new Uint8Array(32) },
+        new URLSearchParams({ folder: 'assets/wallpapers/custom' })
+      );
+      const subRes = await POST(subReq as never);
+      expect(subRes.status).toBe(403);
+      expect(subReq.formData).not.toHaveBeenCalled();
+    });
+
     it('rejects cross-site upload when validateSiteMutationRequest returns null', async () => {
       validateAdminMock.mockImplementation(async (_req: unknown, siteId?: string) =>
         siteId === 'other-site' ? null : { role: 'admin' }
@@ -343,6 +401,56 @@ describe('/api/upload', () => {
       const response = await POST(req as never);
       expect(response.status).toBe(401);
       expect(uploadToR2Mock).not.toHaveBeenCalled();
+    });
+
+    it('mengizinkan upload model 3D .glb untuk folder Spatial models dan menolak .glb di folder lain', async () => {
+      validateAdminMock.mockResolvedValue(true);
+      uploadToR2Mock.mockResolvedValue({
+        url: '/r2/sites/site-1/templates/spatial-gallery/models/statue.glb',
+      });
+
+      const okRes = await POST(
+        buildRequestWithFormData(
+          { name: 'statue.glb', type: 'application/octet-stream', data: new Uint8Array(64) },
+          new URLSearchParams({ folder: 'models' })
+        ) as never
+      );
+      const okBody = await okRes.json();
+      expect(okRes.status).toBe(200);
+      expect(okBody.storagePath).toMatch(/^sites\/site-1\/templates\/spatial-gallery\/models\//);
+
+      const otherRes = await POST(
+        buildRequestWithFormData(
+          { name: 'statue.glb', type: 'application/octet-stream', data: new Uint8Array(64) },
+          new URLSearchParams({ folder: 'assets/media' })
+        ) as never
+      );
+      expect(otherRes.status).toBe(400);
+    });
+
+    it('menutup bypass GIF/SVG wallpaper lewat alias dan sub-folder tanpa entitlement', async () => {
+      validateAdminMock.mockResolvedValue(true);
+
+      for (const aliasFolder of ['assets/wallpapers', 'templates/os-desktop/wallpapers']) {
+        const res = await POST(
+          buildRequestWithFormData(
+            { name: 'bad.svg', type: 'image/svg+xml', data: new Uint8Array(32) },
+            new URLSearchParams({ folder: aliasFolder })
+          ) as never
+        );
+        expect(res.status).toBe(415);
+      }
+
+      requireTemplateEditorAccessMock.mockResolvedValueOnce(
+        Response.json({ error: 'Template tidak termasuk dalam akses situs ini.' }, { status: 403 })
+      );
+      const subReq = buildRequestWithFormData(
+        { name: 'wall.png', type: 'image/png', data: new Uint8Array(32) },
+        new URLSearchParams({ folder: 'assets/wallpapers/custom' })
+      );
+      const subRes = await POST(subReq as never);
+      expect(subRes.status).toBe(403);
+      expect(subReq.formData).not.toHaveBeenCalled();
     });
 
     it('skips quota enforcement for default-site legacy layout', async () => {
@@ -362,6 +470,44 @@ describe('/api/upload', () => {
       expect(response.status).toBe(200);
       expect(enforceQuotaMock).not.toHaveBeenCalled();
       expect(withSiteQuotaLockMock).not.toHaveBeenCalled();
+    });
+
+    it('mengizinkan upload PDF valid (%PDF-) dengan ekstensi .pdf dan menolak file palsu berekstensi .pdf', async () => {
+      validateAdminMock.mockResolvedValue(true);
+      uploadToR2Mock.mockResolvedValue({
+        url: '/r2/sites/site-1/explorer/root/123-deck.pdf',
+      });
+
+      const validPdfBytes = new TextEncoder().encode('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF');
+      const okRes = await POST(
+        buildRequestWithFormData(
+          { name: 'Brand-Deck.pdf', type: 'application/pdf', data: validPdfBytes },
+          new URLSearchParams({ folder: 'assets/explorer/root' })
+        ) as never
+      );
+      const okBody = await okRes.json();
+      expect(okRes.status).toBe(200);
+      expect(okBody.contentType).toBe('application/pdf');
+      expect(okBody.finalFilename).toMatch(/\.pdf$/);
+
+      const fakePdfBytes = new TextEncoder().encode('<html><script>alert(1)</script></html>');
+      const badRes = await POST(
+        buildRequestWithFormData(
+          { name: 'evil.pdf', type: 'application/pdf', data: fakePdfBytes },
+          new URLSearchParams({ folder: 'assets/explorer/root' })
+        ) as never
+      );
+      expect(badRes.status).toBe(400);
+
+      // PDF sah dengan UTF-8 BOM (ISO 32000-1 memperbolehkan %PDF- di 1024 byte pertama)
+      const bomPdfBytes = new Uint8Array([0xef, 0xbb, 0xbf, ...validPdfBytes]);
+      const bomRes = await POST(
+        buildRequestWithFormData(
+          { name: 'Bom-Deck.pdf', type: 'application/pdf', data: bomPdfBytes },
+          new URLSearchParams({ folder: 'assets/explorer/root' })
+        ) as never
+      );
+      expect(bomRes.status).toBe(200);
     });
   });
 
@@ -440,6 +586,156 @@ describe('/api/upload', () => {
 
       expect(response.status).toBe(403);
       expect(uploadToR2Mock).not.toHaveBeenCalled();
+    });
+
+    it('mengizinkan upload model 3D .glb untuk folder Spatial models dan menolak .glb di folder lain', async () => {
+      validateAdminMock.mockResolvedValue(true);
+      uploadToR2Mock.mockResolvedValue({
+        url: '/r2/sites/site-1/templates/spatial-gallery/models/statue.glb',
+      });
+
+      const okRes = await POST(
+        buildRequestWithFormData(
+          { name: 'statue.glb', type: 'application/octet-stream', data: new Uint8Array(64) },
+          new URLSearchParams({ folder: 'models' })
+        ) as never
+      );
+      const okBody = await okRes.json();
+      expect(okRes.status).toBe(200);
+      expect(okBody.storagePath).toMatch(/^sites\/site-1\/templates\/spatial-gallery\/models\//);
+
+      const otherRes = await POST(
+        buildRequestWithFormData(
+          { name: 'statue.glb', type: 'application/octet-stream', data: new Uint8Array(64) },
+          new URLSearchParams({ folder: 'assets/media' })
+        ) as never
+      );
+      expect(otherRes.status).toBe(400);
+    });
+
+    it('menutup bypass GIF/SVG wallpaper lewat alias dan sub-folder tanpa entitlement', async () => {
+      validateAdminMock.mockResolvedValue(true);
+
+      for (const aliasFolder of ['assets/wallpapers', 'templates/os-desktop/wallpapers']) {
+        const res = await POST(
+          buildRequestWithFormData(
+            { name: 'bad.svg', type: 'image/svg+xml', data: new Uint8Array(32) },
+            new URLSearchParams({ folder: aliasFolder })
+          ) as never
+        );
+        expect(res.status).toBe(415);
+      }
+
+      requireTemplateEditorAccessMock.mockResolvedValueOnce(
+        Response.json({ error: 'Template tidak termasuk dalam akses situs ini.' }, { status: 403 })
+      );
+      const subReq = buildRequestWithFormData(
+        { name: 'wall.png', type: 'image/png', data: new Uint8Array(32) },
+        new URLSearchParams({ folder: 'assets/wallpapers/custom' })
+      );
+      const subRes = await POST(subReq as never);
+      expect(subRes.status).toBe(403);
+      expect(subReq.formData).not.toHaveBeenCalled();
+    });
+
+    it('memetakan aset template ke folder R2 rapi dan menolak upload ke template tanpa entitlement (403)', async () => {
+      validateAdminMock.mockResolvedValue(true);
+      uploadToR2Mock.mockResolvedValue({
+        url: '/r2/sites/site-1/templates/leafthrough/media/page.png',
+      });
+
+      const spAllowed = new URLSearchParams({ folder: 'assets/templates/leafthrough/media' });
+      const okReq = buildRequestWithFormData(
+        { name: 'page.png', type: 'image/png', data: new Uint8Array(100) },
+        spAllowed
+      );
+      const okRes = await POST(okReq as never);
+      const okBody = await okRes.json();
+      expect(okRes.status).toBe(200);
+      expect(okBody.storagePath).toMatch(/^sites\/site-1\/templates\/leafthrough\/media\//);
+
+      requireTemplateEditorAccessMock.mockResolvedValueOnce(
+        Response.json({ error: 'Template tidak termasuk dalam akses situs ini.' }, { status: 403 })
+      );
+      const deniedReq = buildRequestWithFormData(
+        { name: 'page.png', type: 'image/png', data: new Uint8Array(100) },
+        spAllowed
+      );
+      const deniedRes = await POST(deniedReq as never);
+      expect(deniedRes.status).toBe(403);
+    });
+
+    it('menolak folder template palsu (400) dan double-slash / backups (403)', async () => {
+      validateAdminMock.mockResolvedValue(true);
+
+      const badTemplate = await POST(
+        buildRequestWithFormData(
+          { name: 'a.png', type: 'image/png', data: new Uint8Array(10) },
+          new URLSearchParams({ folder: 'assets/templates/palsu/media' })
+        ) as never
+      );
+      expect(badTemplate.status).toBe(400);
+
+      for (const badFolder of ['assets/backups/db', 'assets//wallpapers', 'assets/%2e%2e/x']) {
+        const res = await POST(
+          buildRequestWithFormData(
+            { name: 'a.png', type: 'image/png', data: new Uint8Array(10) },
+            new URLSearchParams({ folder: badFolder })
+          ) as never
+        );
+        expect(res.status).toBe(403);
+      }
+      expect(uploadToR2Mock).not.toHaveBeenCalled();
+    });
+
+    it('mengizinkan upload model 3D .glb untuk folder Spatial models dan menolak .glb di folder lain', async () => {
+      validateAdminMock.mockResolvedValue(true);
+      uploadToR2Mock.mockResolvedValue({
+        url: '/r2/sites/site-1/templates/spatial-gallery/models/statue.glb',
+      });
+
+      const okRes = await POST(
+        buildRequestWithFormData(
+          { name: 'statue.glb', type: 'application/octet-stream', data: new Uint8Array(64) },
+          new URLSearchParams({ folder: 'models' })
+        ) as never
+      );
+      const okBody = await okRes.json();
+      expect(okRes.status).toBe(200);
+      expect(okBody.storagePath).toMatch(/^sites\/site-1\/templates\/spatial-gallery\/models\//);
+
+      const otherRes = await POST(
+        buildRequestWithFormData(
+          { name: 'statue.glb', type: 'application/octet-stream', data: new Uint8Array(64) },
+          new URLSearchParams({ folder: 'assets/media' })
+        ) as never
+      );
+      expect(otherRes.status).toBe(400);
+    });
+
+    it('menutup bypass GIF/SVG wallpaper lewat alias dan sub-folder tanpa entitlement', async () => {
+      validateAdminMock.mockResolvedValue(true);
+
+      for (const aliasFolder of ['assets/wallpapers', 'templates/os-desktop/wallpapers']) {
+        const res = await POST(
+          buildRequestWithFormData(
+            { name: 'bad.svg', type: 'image/svg+xml', data: new Uint8Array(32) },
+            new URLSearchParams({ folder: aliasFolder })
+          ) as never
+        );
+        expect(res.status).toBe(415);
+      }
+
+      requireTemplateEditorAccessMock.mockResolvedValueOnce(
+        Response.json({ error: 'Template tidak termasuk dalam akses situs ini.' }, { status: 403 })
+      );
+      const subReq = buildRequestWithFormData(
+        { name: 'wall.png', type: 'image/png', data: new Uint8Array(32) },
+        new URLSearchParams({ folder: 'assets/wallpapers/custom' })
+      );
+      const subRes = await POST(subReq as never);
+      expect(subRes.status).toBe(403);
+      expect(subReq.formData).not.toHaveBeenCalled();
     });
   });
 });

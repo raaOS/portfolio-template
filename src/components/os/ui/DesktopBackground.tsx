@@ -45,7 +45,8 @@ export default function DesktopBackground({
     return isValidUrl ? resolved : DEFAULT_WALLPAPER_URL;
   }, [activeEntry]);
 
-  const blurAmount = wallpaperConfig?.blur || 0;
+  const blurAmount =
+    activeEntry?.blur !== undefined ? activeEntry.blur : (wallpaperConfig?.blur ?? 0);
   const isVideo = useMemo(() => isVideoSource(activeWallpaper), [activeWallpaper]);
 
   const videoSrc = useMemo(() => {

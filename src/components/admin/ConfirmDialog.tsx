@@ -109,26 +109,41 @@ export function ConfirmDialogProvider({ children }: { children: React.ReactNode 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const confirmBtnRef = useRef<HTMLButtonElement | null>(null);
   const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
+  const pendingRef = useRef<PendingState | null>(null);
+
+  useEffect(() => {
+    pendingRef.current = pending;
+  }, [pending]);
 
   const confirm = useCallback((request: ConfirmRequest) => {
     return new Promise<boolean>((resolve) => {
-      setPending({
+      if (pendingRef.current) {
+        pendingRef.current.resolve(pendingRef.current.kind === 'prompt' ? null : false);
+      }
+      const next: PendingState = {
         kind: 'confirm',
         request,
         resolve: (v) => resolve(v as boolean),
-      });
+      };
+      pendingRef.current = next;
+      setPending(next);
     });
   }, []);
 
   const prompt = useCallback((request: PromptRequest) => {
     return new Promise<string | null>((resolve) => {
+      if (pendingRef.current) {
+        pendingRef.current.resolve(pendingRef.current.kind === 'prompt' ? null : false);
+      }
       setInputValue(request.defaultValue ?? '');
       setValidationError(null);
-      setPending({
+      const next: PendingState = {
         kind: 'prompt',
         request,
         resolve: (v) => resolve(v as string | null),
-      });
+      };
+      pendingRef.current = next;
+      setPending(next);
     });
   }, []);
 
@@ -156,20 +171,39 @@ export function ConfirmDialogProvider({ children }: { children: React.ReactNode 
   }, [pending]);
 
   const cancel = useCallback(() => {
-    if (!pending) return;
-    const fallback = pending.kind === 'prompt' ? null : false;
-    pending.resolve(fallback);
+    const active = pendingRef.current;
+    if (!active) return;
+    pendingRef.current = null;
+    const fallback = active.kind === 'prompt' ? null : false;
+    active.resolve(fallback);
     setPending(null);
-  }, [pending]);
+  }, []);
+
+  // Tangkap Escape di capture phase agar tidak bocor menutup modal di belakang (mis. ProjectWindowModal).
+  useEffect(() => {
+    if (!pending) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        cancel();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [pending, cancel]);
 
   const accept = useCallback(() => {
-    if (!pending) return;
-    if (pending.kind === 'confirm') {
-      pending.resolve(true);
+    const active = pendingRef.current;
+    if (!active) return;
+    if (active.kind === 'confirm') {
+      pendingRef.current = null;
+      active.resolve(true);
       setPending(null);
       return;
     }
-    const req = pending.request as PromptRequest;
+    const req = active.request as PromptRequest;
     const value = req.trim === false ? inputValue : inputValue.trim();
     if (req.required !== false && value.length === 0) {
       setValidationError('Tidak boleh kosong');
@@ -180,9 +214,10 @@ export function ConfirmDialogProvider({ children }: { children: React.ReactNode 
       setValidationError(customError);
       return;
     }
-    pending.resolve(value);
+    pendingRef.current = null;
+    active.resolve(value);
     setPending(null);
-  }, [pending, inputValue]);
+  }, [inputValue]);
 
   const onNativeClose = useCallback(() => {
     if (pending) cancel();

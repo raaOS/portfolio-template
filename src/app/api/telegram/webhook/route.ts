@@ -1,6 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { activateOrder, cancelOrder, escapeTelegramHtml, reopenOrder } from '@/lib/services/orderService';
+import { getVacationMode } from '@/lib/services/vacationModeService';
+import {
+  ADMIN_REPLY_KEYBOARD,
+  applyVacationModeAndRevalidate,
+  buildCouponManagePayload,
+  buildPaymentControlPayload,
+  buildPendingOrdersText,
+  buildPricingAndCouponsPayload,
+  buildRevenueSummaryText,
+  buildVacationDatePickerPayload,
+  buildVacationMenuPayload,
+  buildVacationMessageForDays,
+  buildWebsiteStatusText,
+  createCouponFromTelegramInput,
+  formatCustomVacationInput,
+  getAdminPendingAction,
+  handleWhatsappUpdateCommand,
+  setAdminPendingAction,
+  TG_BTN_PAYMENT,
+  TG_BTN_PENDING,
+  TG_BTN_PRICING,
+  TG_BTN_REVENUE,
+  TG_BTN_STATUS,
+  TG_BTN_VACATION,
+  toggleCouponActiveFromTelegram,
+  togglePaymentFromTelegram,
+} from '@/lib/telegram/adminCommands';
 import { enforceRequestRateLimit } from '@/lib/security/request';
 import { buildWhatsAppLink } from '@/utils/whatsappLink';
 
@@ -27,8 +54,72 @@ interface TelegramCallbackQuery {
   };
 }
 
+interface TelegramMessage {
+  message_id?: number;
+  text?: string;
+  chat?: { id?: number };
+}
+
 interface TelegramWebhookPayload {
   callback_query?: TelegramCallbackQuery;
+  message?: TelegramMessage;
+}
+
+async function tgSendMessage(
+  botToken: string,
+  chatId: number,
+  text: string,
+  replyMarkup?: unknown
+) {
+  await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: chatId,
+      text,
+      parse_mode: 'HTML',
+      disable_web_page_preview: true,
+      ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+    }),
+  });
+}
+
+async function tgEditMessage(
+  botToken: string,
+  chatId: number,
+  messageId: number,
+  text: string,
+  replyMarkup?: unknown
+) {
+  await fetch(`https://api.telegram.org/bot${botToken}/editMessageText`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: chatId,
+      message_id: messageId,
+      text,
+      parse_mode: 'HTML',
+      disable_web_page_preview: true,
+      ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+    }),
+  });
+}
+
+async function tgAnswerCallback(
+  botToken: string,
+  callbackQueryId: string,
+  text: string,
+  showAlert = false
+) {
+  await fetch(`https://api.telegram.org/bot${botToken}/answerCallbackQuery`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      callback_query_id: callbackQueryId,
+      text,
+      show_alert: showAlert,
+    }),
+  });
 }
 
 export async function POST(request: NextRequest) {
@@ -207,6 +298,203 @@ export async function POST(request: NextRequest) {
         }
       }
 
+      // Handle Mode Cuti inline buttons (menu, pilih tanggal, custom prompt, on/off)
+      if (callbackData.startsWith('vacation_') && botToken) {
+        if (callbackData === 'vacation_status' || callbackData === 'vacation_cancel_input') {
+          if (callbackData === 'vacation_cancel_input') {
+            await setAdminPendingAction(null);
+          }
+          const current = await getVacationMode();
+          const menu = buildVacationMenuPayload(current);
+          if (callbackQuery.id) {
+            await tgAnswerCallback(
+              botToken,
+              callbackQuery.id,
+              callbackData === 'vacation_cancel_input' ? 'Input dibatalkan.' : 'Status diperbarui.'
+            );
+          }
+          if (chatId && messageId) {
+            await tgEditMessage(botToken, chatId, messageId, menu.text, menu.reply_markup);
+          }
+          return NextResponse.json({ ok: true });
+        }
+
+        if (callbackData === 'vacation_pick_date') {
+          const picker = buildVacationDatePickerPayload();
+          if (callbackQuery.id) {
+            await tgAnswerCallback(botToken, callbackQuery.id, 'Pilih jadwal kembali aktif.');
+          }
+          if (chatId && messageId) {
+            await tgEditMessage(botToken, chatId, messageId, picker.text, picker.reply_markup);
+          }
+          return NextResponse.json({ ok: true });
+        }
+
+        if (callbackData === 'vacation_custom_prompt') {
+          await setAdminPendingAction('awaiting_vacation_message');
+          if (callbackQuery.id) {
+            await tgAnswerCallback(botToken, callbackQuery.id, 'Silakan ketik tanggal atau pesan cuti.');
+          }
+          if (chatId && messageId) {
+            await tgEditMessage(
+              botToken,
+              chatId,
+              messageId,
+              '✍️ <b>Ketik Tanggal Kembali / Pesan Mode Cuti</b>\n\n' +
+                'Balas pesan ini dengan tanggal kembali (contoh: <code>26 Des 2026</code>) atau pesan lengkap (contoh: <code>Libur s/d 25 Des, aktivasi dimulai 26 Des</code>).\n\n' +
+                '<i>Pesan berikutnya yang kamu kirim akan langsung dipublish ke /harga &amp; /checkout (berlaku 10 menit).</i>',
+              {
+                inline_keyboard: [[{ text: '❌ Batal', callback_data: 'vacation_cancel_input' }]],
+              }
+            );
+          }
+          return NextResponse.json({ ok: true });
+        }
+
+        const daysMatch = /^vacation_on_days_(\d+)$/.exec(callbackData);
+        if (
+          daysMatch ||
+          callbackData === 'vacation_on_default' ||
+          callbackData === 'vacation_on' ||
+          callbackData === 'vacation_off'
+        ) {
+          await setAdminPendingAction(null);
+          const nextEnabled = callbackData !== 'vacation_off';
+          const customMessage = daysMatch
+            ? buildVacationMessageForDays(Number(daysMatch[1]))
+            : undefined;
+          const result = await applyVacationModeAndRevalidate(nextEnabled, customMessage);
+
+          if (callbackQuery.id) {
+            await tgAnswerCallback(
+              botToken,
+              callbackQuery.id,
+              result.success
+                ? nextEnabled
+                  ? 'Mode Cuti dipublish ke website!'
+                  : 'Mode Cuti dimatikan.'
+                : result.error || 'Gagal mengubah Mode Cuti.',
+              true
+            );
+          }
+
+          if (chatId && messageId && result.success && result.config) {
+            const menu = buildVacationMenuPayload(result.config);
+            await tgEditMessage(botToken, chatId, messageId, menu.text, menu.reply_markup);
+          }
+          return NextResponse.json({ ok: true });
+        }
+      }
+
+      // Handle Kupon inline buttons (buat kupon baru, kelola, aktif/nonaktif)
+      if (callbackData.startsWith('coupon_') && botToken) {
+        if (callbackData === 'coupon_back_pricing' || callbackData === 'coupon_cancel_input') {
+          if (callbackData === 'coupon_cancel_input') {
+            await setAdminPendingAction(null);
+          }
+          const pricing = await buildPricingAndCouponsPayload();
+          if (callbackQuery.id) {
+            await tgAnswerCallback(
+              botToken,
+              callbackQuery.id,
+              callbackData === 'coupon_cancel_input' ? 'Pembuatan kupon dibatalkan.' : 'Kembali.'
+            );
+          }
+          if (chatId && messageId) {
+            await tgEditMessage(botToken, chatId, messageId, pricing.text, pricing.reply_markup);
+          }
+          return NextResponse.json({ ok: true });
+        }
+
+        if (callbackData === 'coupon_list') {
+          await setAdminPendingAction(null);
+          const manage = await buildCouponManagePayload();
+          if (callbackQuery.id) {
+            await tgAnswerCallback(botToken, callbackQuery.id, 'Daftar kupon dimuat.');
+          }
+          if (chatId && messageId) {
+            await tgEditMessage(botToken, chatId, messageId, manage.text, manage.reply_markup);
+          }
+          return NextResponse.json({ ok: true });
+        }
+
+        if (callbackData === 'coupon_create_prompt') {
+          await setAdminPendingAction('awaiting_coupon_input');
+          if (callbackQuery.id) {
+            await tgAnswerCallback(botToken, callbackQuery.id, 'Silakan ketik format kupon baru.');
+          }
+          if (chatId && messageId) {
+            await tgEditMessage(
+              botToken,
+              chatId,
+              messageId,
+              '➕ <b>Buat Kupon Baru</b>\n\n' +
+                'Balas pesan ini dengan 1 baris format: <code>KODE DISKON [KUOTA]</code>\n\n' +
+                'Contoh:\n' +
+                '• <code>LAUNCH20 20%</code> (diskon 20%, tanpa batas kuota)\n' +
+                '• <code>FLASH30 30% 10</code> (diskon 30%, maks 10× pakai)\n' +
+                '• <code>HEMAT50K 50000 5</code> (potongan Rp50.000, maks 5×)\n\n' +
+                '<i>Berlaku 10 menit — kupon yang dibuat langsung aktif di /checkout.</i>',
+              {
+                inline_keyboard: [[{ text: '❌ Batal', callback_data: 'coupon_cancel_input' }]],
+              }
+            );
+          }
+          return NextResponse.json({ ok: true });
+        }
+
+        if (callbackData.startsWith('coupon_toggle_')) {
+          const couponId = callbackData.replace('coupon_toggle_', '');
+          const result = await toggleCouponActiveFromTelegram(couponId);
+          if (callbackQuery.id) {
+            await tgAnswerCallback(
+              botToken,
+              callbackQuery.id,
+              result.success ? result.label || 'Status kupon diperbarui.' : result.error || 'Gagal memperbarui kupon.',
+              true
+            );
+          }
+          if (chatId && messageId && result.success && result.payload) {
+            await tgEditMessage(
+              botToken,
+              chatId,
+              messageId,
+              result.payload.text,
+              result.payload.reply_markup
+            );
+          }
+          return NextResponse.json({ ok: true });
+        }
+      }
+
+      // Handle Jeda / Aktifkan Pembayaran inline buttons
+      if ((callbackData === 'payment_pause' || callbackData === 'payment_resume') && botToken) {
+        const nextActive = callbackData === 'payment_resume';
+        const result = await togglePaymentFromTelegram(nextActive);
+        if (callbackQuery.id) {
+          await tgAnswerCallback(
+            botToken,
+            callbackQuery.id,
+            result.success
+              ? nextActive
+                ? 'Pembayaran diaktifkan kembali.'
+                : 'Pembayaran dijeda sementara.'
+              : result.error || 'Gagal mengubah status pembayaran.',
+            true
+          );
+        }
+        if (chatId && messageId && result.success && result.payload) {
+          await tgEditMessage(
+            botToken,
+            chatId,
+            messageId,
+            result.payload.text,
+            result.payload.reply_markup
+          );
+        }
+        return NextResponse.json({ ok: true });
+      }
+
       // Handle Reopen Order Button (pembatalan otomatis 7 hari / aktivasi gagal)
       if (callbackData.startsWith('reopen_')) {
         const orderId = callbackData.replace('reopen_', '');
@@ -240,6 +528,189 @@ export async function POST(request: NextRequest) {
               parse_mode: 'HTML',
             }),
           });
+        }
+      }
+    }
+
+    // Handle Admin Text Commands (mis. /cuti, /cuti on <pesan>, /cuti off)
+    if (payload.message?.text) {
+      const chatId = payload.message.chat?.id;
+      const botToken = process.env.TELEGRAM_BOT_TOKEN;
+      const adminChatId = process.env.TELEGRAM_ADMIN_CHAT_ID?.trim();
+
+      if (!adminChatId) {
+        console.error('[TelegramWebhook] TELEGRAM_ADMIN_CHAT_ID is not configured. Rejecting message.');
+        return NextResponse.json({ error: 'Admin chat not configured' }, { status: 403 });
+      }
+      if (!chatId || String(chatId) !== adminChatId) {
+        console.warn('[TelegramWebhook] Message from unknown chat ignored:', chatId);
+        return NextResponse.json({ ok: true });
+      }
+
+      const trimmed = payload.message.text.trim();
+      if (!botToken || !chatId) {
+        return NextResponse.json({ ok: true });
+      }
+
+      const isMenuCommand = /^\/(start|menu)(?:@[A-Za-z0-9_]+)?$/i.test(trimmed);
+      if (isMenuCommand) {
+        await setAdminPendingAction(null);
+        await tgSendMessage(
+          botToken,
+          chatId,
+          '🎛️ <b>Panel Kontrol Owner — Make it Better Studio</b>\n\nPilih menu di bawah untuk memantau order, omzet, harga/kupon, status website, Mode Cuti, atau jeda pembayaran:',
+          ADMIN_REPLY_KEYBOARD
+        );
+        return NextResponse.json({ ok: true });
+      }
+
+      // Tombol Reply Keyboard
+      if (trimmed === TG_BTN_PENDING) {
+        await setAdminPendingAction(null);
+        const text = await buildPendingOrdersText();
+        await tgSendMessage(botToken, chatId, text, ADMIN_REPLY_KEYBOARD);
+        return NextResponse.json({ ok: true });
+      }
+
+      if (trimmed === TG_BTN_REVENUE) {
+        await setAdminPendingAction(null);
+        const text = await buildRevenueSummaryText();
+        await tgSendMessage(botToken, chatId, text, ADMIN_REPLY_KEYBOARD);
+        return NextResponse.json({ ok: true });
+      }
+
+      if (trimmed === TG_BTN_PRICING) {
+        await setAdminPendingAction(null);
+        const pricing = await buildPricingAndCouponsPayload();
+        await tgSendMessage(botToken, chatId, pricing.text, pricing.reply_markup);
+        return NextResponse.json({ ok: true });
+      }
+
+      if (trimmed === TG_BTN_STATUS) {
+        await setAdminPendingAction(null);
+        const text = await buildWebsiteStatusText();
+        await tgSendMessage(botToken, chatId, text, ADMIN_REPLY_KEYBOARD);
+        return NextResponse.json({ ok: true });
+      }
+
+      if (trimmed === TG_BTN_VACATION) {
+        await setAdminPendingAction(null);
+        const current = await getVacationMode();
+        const menu = buildVacationMenuPayload(current);
+        await tgSendMessage(botToken, chatId, menu.text, menu.reply_markup);
+        return NextResponse.json({ ok: true });
+      }
+
+      if (trimmed === TG_BTN_PAYMENT) {
+        await setAdminPendingAction(null);
+        const payPayload = await buildPaymentControlPayload();
+        await tgSendMessage(botToken, chatId, payPayload.text, payPayload.reply_markup);
+        return NextResponse.json({ ok: true });
+      }
+
+      // Perintah teks /kupon <KODE> <DISKON[%]> [KUOTA]
+      const kuponMatch = /^\/kupon(?:@[A-Za-z0-9_]+)?(?:\s+([\s\S]*))?$/i.exec(trimmed);
+      if (kuponMatch) {
+        await setAdminPendingAction(null);
+        const arg = (kuponMatch[1] ?? '').trim();
+        if (!arg) {
+          const manage = await buildCouponManagePayload();
+          await tgSendMessage(botToken, chatId, manage.text, manage.reply_markup);
+        } else {
+          const created = await createCouponFromTelegramInput(arg);
+          await tgSendMessage(botToken, chatId, created.text, created.reply_markup);
+        }
+        return NextResponse.json({ ok: true });
+      }
+
+      // Perintah teks /wa <nomor>
+      const waMatch = /^\/wa(?:@[A-Za-z0-9_]+)?(?:\s+([\s\S]*))?$/i.exec(trimmed);
+      if (waMatch) {
+        await setAdminPendingAction(null);
+        const replyText = await handleWhatsappUpdateCommand((waMatch[1] ?? '').trim());
+        await tgSendMessage(botToken, chatId, replyText, ADMIN_REPLY_KEYBOARD);
+        return NextResponse.json({ ok: true });
+      }
+
+      // Perintah teks /cuti [on <pesan> | off | status]
+      const cutiMatch = /^\/cuti(?:@[A-Za-z0-9_]+)?(?:\s+([\s\S]*))?$/i.exec(trimmed);
+      if (cutiMatch) {
+        await setAdminPendingAction(null);
+        const argRaw = (cutiMatch[1] ?? '').trim();
+        const lowerArg = argRaw.toLowerCase();
+
+        if (!argRaw || lowerArg === 'status') {
+          const current = await getVacationMode();
+          const menu = buildVacationMenuPayload(current);
+          await tgSendMessage(botToken, chatId, menu.text, menu.reply_markup);
+        } else if (lowerArg === 'on' || lowerArg.startsWith('on ')) {
+          const customMessage = argRaw.slice(2).trim();
+          const formatted = customMessage ? formatCustomVacationInput(customMessage) : undefined;
+          const result = await applyVacationModeAndRevalidate(true, formatted);
+          if (result.success && result.config) {
+            const menu = buildVacationMenuPayload(result.config);
+            await tgSendMessage(botToken, chatId, menu.text, menu.reply_markup);
+          } else {
+            await tgSendMessage(
+              botToken,
+              chatId,
+              `❌ Gagal mengaktifkan Mode Cuti: ${escapeTelegramHtml(result.error || 'Kesalahan server')}`
+            );
+          }
+        } else if (lowerArg === 'off') {
+          const result = await applyVacationModeAndRevalidate(false, '');
+          if (result.success && result.config) {
+            const menu = buildVacationMenuPayload(result.config);
+            await tgSendMessage(botToken, chatId, menu.text, menu.reply_markup);
+          } else {
+            await tgSendMessage(
+              botToken,
+              chatId,
+              `❌ Gagal mematikan Mode Cuti: ${escapeTelegramHtml(result.error || 'Kesalahan server')}`
+            );
+          }
+        } else {
+          await tgSendMessage(
+            botToken,
+            chatId,
+            'ℹ️ Format perintah Mode Cuti:\n' +
+              '• <code>/cuti</code> — buka menu & cek status\n' +
+              '• <code>/cuti on</code> — aktifkan pesan default\n' +
+              '• <code>/cuti on 26 Des 2026</code> — aktifkan dengan tanggal kembali\n' +
+              '• <code>/cuti off</code> — matikan Mode Cuti'
+          );
+        }
+        return NextResponse.json({ ok: true });
+      }
+
+      // Tangkap balasan teks bebas jika sedang menunggu input tanggal/pesan Mode Cuti atau Kupon
+      if (!trimmed.startsWith('/')) {
+        const pendingAction = await getAdminPendingAction();
+        if (pendingAction === 'awaiting_vacation_message') {
+          await setAdminPendingAction(null);
+          const formatted = formatCustomVacationInput(trimmed);
+          const result = await applyVacationModeAndRevalidate(true, formatted || undefined);
+          if (result.success && result.config) {
+            const menu = buildVacationMenuPayload(result.config);
+            await tgSendMessage(
+              botToken,
+              chatId,
+              `✅ <b>Mode Cuti dipublish!</b>\n\n${menu.text}`,
+              menu.reply_markup
+            );
+          } else {
+            await tgSendMessage(
+              botToken,
+              chatId,
+              `❌ Gagal mempublish Mode Cuti: ${escapeTelegramHtml(result.error || 'Kesalahan server')}`
+            );
+          }
+        } else if (pendingAction === 'awaiting_coupon_input') {
+          const created = await createCouponFromTelegramInput(trimmed);
+          if (created.success) {
+            await setAdminPendingAction(null);
+          }
+          await tgSendMessage(botToken, chatId, created.text, created.reply_markup);
         }
       }
     }

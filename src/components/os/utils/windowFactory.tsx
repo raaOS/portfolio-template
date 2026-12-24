@@ -62,12 +62,15 @@ export const createInitialWindows = ({
     isAdmin
   );
 
+  const aboutPref = aboutData?.windowPreferences?.about;
+  const aboutOpenByDefault = aboutPref?.isOpenByDefault ?? true;
+
   return [
     {
       id: 'about',
       title: 'Finder: About Me',
-      isOpen: isMobile ? false : true,
-      zIndex: 10,
+      isOpen: isMobile ? false : aboutOpenByDefault,
+      zIndex: aboutPref?.zIndex ?? 10,
       noPadding: true,
       initialPosition: { x: aboutPos.x, y: aboutPos.y },
       width: aboutPos.width,

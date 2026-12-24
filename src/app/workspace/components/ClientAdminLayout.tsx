@@ -6,6 +6,8 @@ import { usePathname } from 'next/navigation';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
 import { warmAdminCrudQueries } from '../lib/adminQueries';
 import { ConfirmDialogProvider } from '@/components/admin/ConfirmDialog';
+import { CompressionPresetProvider } from '@/components/admin/CompressionPresetDialog';
+import { WorkspaceNavigationGuardProvider } from '@/components/admin/WorkspaceNavigationGuard';
 import { useAdminDesktop } from '../desktop/useAdminDesktop';
 import AdminDesktopShell from '../desktop/AdminDesktopShell';
 import { APP_ROUTE_MAP } from '../desktop/registry';
@@ -86,17 +88,21 @@ export default function ClientAdminLayout({ children }: ClientAdminLayoutProps) 
   // Workspace Shell (Swiss Editorial + Collapsible Sidebar)
   return (
     <ConfirmDialogProvider>
-      <BackgroundUploadProvider>
-        <AdminDesktopShell
-          zones={zones}
-          activeAppId={activeAppId}
-          activeZone={activeZone}
-          activeApp={activeApp}
-          isTemplateLoaded={isTemplateLoaded}
-          onSelectApp={selectApp}
-          onLogout={handleLogout}
-        />
-      </BackgroundUploadProvider>
+      <CompressionPresetProvider>
+        <WorkspaceNavigationGuardProvider>
+          <BackgroundUploadProvider>
+            <AdminDesktopShell
+              zones={zones}
+              activeAppId={activeAppId}
+              activeZone={activeZone}
+              activeApp={activeApp}
+              isTemplateLoaded={isTemplateLoaded}
+              onSelectApp={selectApp}
+              onLogout={handleLogout}
+            />
+          </BackgroundUploadProvider>
+        </WorkspaceNavigationGuardProvider>
+      </CompressionPresetProvider>
     </ConfirmDialogProvider>
   );
 }

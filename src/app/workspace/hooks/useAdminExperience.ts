@@ -1,36 +1,29 @@
 'use client';
 
-import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExperienceData, WorkExperience } from '@/types/experience';
-import { useToast } from '@/contexts/ToastContext';
 import { getWritableCsrfToken } from '@/lib/security/client-csrf';
+import {
+  extractApiErrorMessage,
+  formatSaveError,
+  type SaveResult,
+} from '@/lib/admin/saveFeedback';
 import {
   ADMIN_DATA_GC_TIME,
   ADMIN_DATA_STALE_TIME,
-  ADMIN_PLACEHOLDER_DATA,
   ADMIN_QUERY_KEYS,
   fetchAdminExperience,
 } from '../lib/adminQueries';
 
 export function useAdminExperience(csrfToken: string | null) {
   const queryClient = useQueryClient();
-  const { showSuccess, showError } = useToast();
 
   const experienceQuery = useQuery({
     queryKey: ADMIN_QUERY_KEYS.experience,
     queryFn: fetchAdminExperience,
     staleTime: ADMIN_DATA_STALE_TIME,
     gcTime: ADMIN_DATA_GC_TIME,
-    placeholderData: ADMIN_PLACEHOLDER_DATA.experience,
   });
-
-  useEffect(() => {
-    if (experienceQuery.error) {
-      console.error('Error loading experience data:', experienceQuery.error);
-      showError('Failed to load experience data.');
-    }
-  }, [experienceQuery.error, showError]);
 
   const refreshData = async () => {
     const data = await queryClient.fetchQuery({
@@ -43,7 +36,9 @@ export function useAdminExperience(csrfToken: string | null) {
     return data;
   };
 
-  const updateExperience = async (updateData: Partial<ExperienceData>) => {
+  const updateExperience = async (
+    updateData: Partial<ExperienceData>
+  ): Promise<SaveResult> => {
     try {
       const token = getWritableCsrfToken(csrfToken);
       const response = await fetch('/api/experience', {
@@ -63,37 +58,36 @@ export function useAdminExperience(csrfToken: string | null) {
         } else {
           await refreshData();
         }
-        showSuccess('Experience updated successfully.');
-        return true;
+        return { ok: true, status: response.status };
       }
 
-      const errorData = await response.json().catch(() => ({}));
-      showError(
-        `Failed to update experience: ${errorData.error || response.statusText} (${response.status})`
-      );
-      return false;
+      return {
+        ok: false,
+        status: response.status,
+        error: await extractApiErrorMessage(response),
+      };
     } catch (error) {
-      showError(
-        `Failed to update experience: ${error instanceof Error ? error.message : 'Network error'}`
-      );
-      return false;
+      return { ok: false, error: formatSaveError(error) };
     }
   };
 
-  const handleUpdateStats = async (stats: ExperienceData['statistics']) => {
-    return await updateExperience({ statistics: stats });
+  const handleUpdateWorkHistory = async (
+    workHistory: WorkExperience[]
+  ): Promise<SaveResult> => {
+    return updateExperience({ workExperience: workHistory });
   };
 
-  const handleUpdateWorkHistory = async (workHistory: WorkExperience[]) => {
-    return await updateExperience({ workExperience: workHistory });
+  const getLatestWorkHistory = () => {
+    const cached = queryClient.getQueryData<ExperienceData>(ADMIN_QUERY_KEYS.experience);
+    return cached?.workExperience ?? experienceQuery.data?.workExperience ?? [];
   };
 
   return {
     experienceData: experienceQuery.data ?? null,
     loading: experienceQuery.isLoading,
-    error: experienceQuery.error ? 'Failed to load experience data' : null,
-    handleUpdateStats,
+    error: experienceQuery.error ? 'Gagal memuat data pengalaman kerja.' : null,
     handleUpdateWorkHistory,
+    getLatestWorkHistory,
     refreshData,
   };
 }

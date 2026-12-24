@@ -22,6 +22,7 @@ describe('sitemap (T-112)', () => {
     expect(urls.some((u) => u.endsWith('/preview/infinite-canvas'))).toBe(true);
     expect(urls.some((u) => u.endsWith('/preview/spatial-gallery'))).toBe(true);
     expect(urls.some((u) => u.endsWith('/preview/leafthrough'))).toBe(true);
+    expect(urls.some((u) => u.endsWith('/preview/depth-scroll'))).toBe(true);
     expect(urls.some((u) => u.endsWith('/projects/karya-satu'))).toBe(true);
     expect(urls.some((u) => u.endsWith('/projects/karya-draft'))).toBe(false);
   });

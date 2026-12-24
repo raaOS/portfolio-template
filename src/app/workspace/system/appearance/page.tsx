@@ -20,7 +20,7 @@ function AppearanceClientContent() {
     loading,
     error,
     isPlaceholderData: systemIsPlaceholder,
-    handleUpdateSystem,
+    saveSystem,
   } = useAdminSystem(csrfToken);
 
   const { projects } = useAdminContent(csrfToken);
@@ -111,7 +111,7 @@ function AppearanceClientContent() {
               </div>
               <WallpaperManager
                 data={systemData.wallpaperConfig}
-                onUpdate={(data) => handleUpdateSystem({ wallpaperConfig: data })}
+                onUpdate={(data) => saveSystem({ wallpaperConfig: data })}
                 isLoading={systemIsPlaceholder}
               />
             </div>
@@ -128,7 +128,12 @@ function AppearanceClientContent() {
               <DesktopProjectsForm
                 projects={projects}
                 data={systemData.desktopPreferences}
-                onUpdate={(data) => handleUpdateSystem({ desktopPreferences: data })}
+                windowPreferences={systemData.windowPreferences}
+                wallpaperConfig={systemData.wallpaperConfig}
+                dockConfig={systemData.dockConfig}
+                csrfToken={csrfToken}
+                onSaveAbout={(updates) => saveSystem(updates)}
+                onUpdate={(data) => saveSystem({ desktopPreferences: data })}
               />
             </div>
           ) : (
@@ -144,7 +149,7 @@ function AppearanceClientContent() {
               <Suspense fallback={<AdminLoading size="default" />}>
                 <SpatialModelManager
                   data={systemData.spatialGalleryConfig}
-                  onUpdate={(cfg) => handleUpdateSystem({ spatialGalleryConfig: cfg })}
+                  onUpdate={(cfg) => saveSystem({ spatialGalleryConfig: cfg })}
                   csrfToken={csrfToken}
                   isLoading={systemIsPlaceholder}
                 />

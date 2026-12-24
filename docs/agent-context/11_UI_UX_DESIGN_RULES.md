@@ -35,6 +35,13 @@ Arah visual yang disukai dan harus ditiru:
   - Aksen sorotan — Acid Lime (3%): `#CDF22B` (badge sorotan, pil aktif, tombol CTA di atas blok hitam `#0D0D10`).
   - **Kontras wajib:** teks di atas `#CDF22B` wajib `#0D0D10` (dilarang teks putih di atas lime, dilarang teks lime di atas putih); teks di atas `#1E45FB` wajib `#FFFFFF`.
   - **Struktur (FLAT — TANPA SHADOW):** latar putih lega + border tegas `1.5px solid #0D0D10`. **DILARANG** memasang *hard offset shadow* (`box-shadow: 2px–4px 0`) atau shadow tebal di belakang komponen (keputusan owner 2026-12-16).
+- **Standar Ruang Kerja CRUD Workspace (TERKUNCI 2026-12-19 — Editorial Minimalist):**
+  - **Typographic-First / Zero Chrome:** kontrol sekunder (filter, tab, switch status, tag, chip alat, tombol Edit/Hapus/Pilih Semua/Grid-List) **tanpa border dan tanpa background kotak warna**. Kotak warna solid hanya dipakai untuk 1–2 CTA utama (`#1E45FB`) dan kolom input ketik.
+  - **Interaksi warna saja (tanpa garis bawah & tanpa kotak hover):** warna default hitam (`#0D0D10`); saat hover/aktif cukup ubah warna teks/ikon + bobot huruf sesuai fungsi (`#1E45FB` biru untuk aktif/edit/pilih/unggah, hijau untuk tayang/aktif, merah `#DC2626` untuk hapus/batal). **Dilarang** garis bawah `border-b-2` pada tombol aktif.
+  - **Input tanpa double border:** kolom input/textarea memakai **1 garis border** (`border-zinc-300`) yang berubah warna ke `focus:border-[#1E45FB] focus:outline-none` saat aktif — jangan menumpuk `focus-visible:outline-offset-2` di atas border.
+  - **Checkbox & Switch kustom (anti native kotak browser & anti double-icon):** gunakan `<button type="button" role="checkbox" aria-checked={...}>` dengan ikon tunggal (`Circle` / `CheckCircle2`, tanpa border/background kotak) dan `<button type="button" role="switch" aria-checked={...}>` untuk toggle pill. Jangan gunakan `<input type="checkbox" className="sr-only">` yang rawan muncul ganda.
+  - **Presisi tinggi tombol:** seluruh tombol kompak di dalam Workspace & modalnya wajib memakai reset `min-height: 0; min-width: 0;` (`.ws-shell` / `.ws-modal-root` di `admin-desktop.css`) agar tidak dipaksa `44px` oleh `globals.css`.
+  - **Konten bersih tanpa overlay menutupi karya:** kontrol kartu diletakkan di bar atas/bawah sendiri agar foto/media tampil utuh 100%.
 
 Yang **dilarang** muncul di UI baru:
 

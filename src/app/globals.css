@@ -132,6 +132,14 @@ body {
   white-space: normal;
 }
 
+/* Garis progres scroll storefront: disembunyikan lewat CSS (bukan conditional
+   render di React) agar markup SSR dan klien identik saat prefers-reduced-motion. */
+@media (prefers-reduced-motion: reduce) {
+  .sf-scroll-progress {
+    display: none !important;
+  }
+}
+
 /* Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
   *,

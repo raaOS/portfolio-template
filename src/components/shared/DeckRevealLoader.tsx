@@ -21,6 +21,7 @@ const STAGGER_FACTOR = 0.28;
 const IMG_PRELOAD_TIMEOUT_MS = 1800;
 const PATCH_EXPAND_MS = 1000;
 const DEFAULT_ACCENT_COLOR = '#1500E1';
+const DEFAULT_BACKGROUND_COLOR = '#ffffff';
 
 // Easing cubic-bezier(.16, 1, .3, 1) — disolve pakai Newton-Raphson.
 const EB_X1 = 0.16;
@@ -96,8 +97,10 @@ export type DeckRevealLoaderProps = {
   images: string[];
   /** Total durasi animasi dalam ms (default 2800). */
   durationMs?: number;
-  /** Warna placeholder/counter (default #1500E1). */
+  /** Warna aksen placeholder & counter (default #1500E1). */
   accentColor?: string;
+  /** Warna latar layar loader (default #ffffff). */
+  backgroundColor?: string;
   /** Tampilkan counter [0]→[100] (default true). */
   showCounter?: boolean;
   onDone?: () => void;
@@ -107,6 +110,7 @@ export default function DeckRevealLoader({
   images,
   durationMs = DEFAULT_TOTAL_MS,
   accentColor = DEFAULT_ACCENT_COLOR,
+  backgroundColor = DEFAULT_BACKGROUND_COLOR,
   showCounter = true,
   onDone,
 }: DeckRevealLoaderProps) {
@@ -264,9 +268,9 @@ export default function DeckRevealLoader({
 
     rafRef.current = requestAnimationFrame(tick);
 
-    // Failsafe: apapun yang terjadi, pasti selesai.
+    // Failsafe: apapun yang terjadi, pasti selesai setelah animasi expand 1000ms.
     timersRef.current.push(
-      setTimeout(finish, durationMs + EXIT_RESERVE_MS),
+      setTimeout(finish, durationMs + PATCH_EXPAND_MS + EXIT_RESERVE_MS),
     );
 
     return () => {
@@ -291,7 +295,7 @@ export default function DeckRevealLoader({
         zIndex: 2147483646,
         display: 'grid',
         placeContent: 'center',
-        background: phase === 'expanding' ? 'transparent' : '#ffffff',
+        background: phase === 'expanding' ? 'transparent' : backgroundColor,
         pointerEvents: 'auto',
       }}
     >
@@ -377,7 +381,7 @@ export default function DeckRevealLoader({
           width: 0,
           height: 0,
           background: 'transparent',
-          boxShadow: '0 0 0 200vmax #ffffff',
+          boxShadow: `0 0 0 200vmax ${backgroundColor}`,
           contain: 'paint',
           opacity: phase === 'stack' ? 0 : 1,
           transform: 'translateZ(0) scale(1)',

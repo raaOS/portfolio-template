@@ -3,6 +3,9 @@ import { Suspense } from 'react';
 import IndexClientWithAutoUpdate from '@/components/home/IndexClientWithAutoUpdate';
 import { allProjectsAsync } from '@/lib/projects';
 import { allLabelsAsync } from '@/lib/labels';
+import { SITE_ID } from '@/crud/shared/config';
+import { queryD1 } from '@/lib/cloudflareD1';
+import { filterProjectsForTemplate } from '@/lib/templates/projectVisibility';
 import SystemNavFrame from '@/components/layout/SystemNavFrame';
 import QueryProvider from '@/components/layout/QueryProvider';
 import ProjectsFinderHeader from './_components/ProjectsFinderHeader';
@@ -21,8 +24,22 @@ export const metadata: Metadata = {
 };
 
 export default async function ProjectsPage() {
-  const projects = await allProjectsAsync();
-  const labels = await allLabelsAsync();
+  let activeTemplateKey = 'os-desktop';
+  try {
+    const rows = await queryD1<{ active_template_key: string | null }>(
+      'SELECT active_template_key FROM sites WHERE id = ? LIMIT 1',
+      [SITE_ID]
+    );
+    activeTemplateKey = rows[0]?.active_template_key || 'os-desktop';
+  } catch (error) {
+    console.warn('[projects] Gagal membaca template aktif (fallback os-desktop):', error);
+  }
+
+  const [allProjects, labels] = await Promise.all([
+    allProjectsAsync(SITE_ID),
+    allLabelsAsync(SITE_ID),
+  ]);
+  const projects = filterProjectsForTemplate(allProjects, activeTemplateKey);
 
   // allProjectsAsync() already filters drafts
 

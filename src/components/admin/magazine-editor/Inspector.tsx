@@ -18,6 +18,7 @@ import {
   type BlockAlignMode,
 } from '@/lib/magazine/editorOps';
 import { resolveStorageUrl } from '@/lib/urlResolver';
+import { isProjectVisibleInTemplate } from '@/lib/templates/projectVisibility';
 import {
   MAGAZINE_MAX_TEXT_LENGTH,
   type MagazineBlock,
@@ -939,11 +940,19 @@ export default function Inspector({
               Binding Karya (CRUD Projects)
             </span>
             {boundProject ? (
-              <div className="rounded-md border border-[#1E45FB]/25 bg-[#1E45FB]/[0.06] p-2">
-                <p className="font-semibold text-[#0D0D10]">{boundProject.title}</p>
-                <p className="text-[11px] text-[#6e6e73]">
-                  {[boundProject.client, boundProject.year].filter(Boolean).join(' · ')}
-                </p>
+              <div className="space-y-1.5">
+                <div className="rounded-md border border-[#1E45FB]/25 bg-[#1E45FB]/[0.06] p-2">
+                  <p className="font-semibold text-[#0D0D10]">{boundProject.title}</p>
+                  <p className="text-[11px] text-[#6e6e73]">
+                    {[boundProject.client, boundProject.year].filter(Boolean).join(' · ')}
+                  </p>
+                </div>
+                {!isProjectVisibleInTemplate(boundProject, 'leafthrough') && (
+                  <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-[11px] text-amber-900">
+                    Karya ini sedang disembunyikan dari template Majalah (LeafThrough). Aktifkan di
+                    tab <strong>Konten → Karya</strong> agar tampil saat majalah dibuka publik.
+                  </p>
+                )}
               </div>
             ) : (
               <p className="rounded-lg bg-amber-50 p-2 text-[11px] text-amber-800">
@@ -971,6 +980,7 @@ export default function Inspector({
               ) : (
                 filteredProjects.map((proj) => {
                   const active = block.content.projectId === proj.id;
+                  const hiddenInLeafThrough = !isProjectVisibleInTemplate(proj, 'leafthrough');
                   return (
                     <button
                       key={proj.id}
@@ -991,7 +1001,10 @@ export default function Inspector({
                           : 'text-[#424245] hover:bg-black/[0.04]'
                       }`}
                     >
-                      <span className="flex-1 truncate font-medium">{proj.title}</span>
+                      <span className="flex-1 truncate font-medium">
+                        {proj.title}
+                        {hiddenInLeafThrough ? ' (tersembunyi di Majalah)' : ''}
+                      </span>
                       <span
                         className={`shrink-0 text-[10px] ${
                           active ? 'text-white/80' : 'text-[#a1a1aa]'
@@ -1393,6 +1406,7 @@ export default function Inspector({
         csrfToken={csrfToken}
         projects={projects}
         aboutData={aboutData}
+        uploadFolder="assets/templates/leafthrough/media"
         onClose={() => setMediaTarget(null)}
         onSelect={(url, alt) => {
           if (mediaTarget === 'page-bg') {

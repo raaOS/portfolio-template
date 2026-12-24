@@ -11,7 +11,6 @@ import { getWritableCsrfToken } from '@/lib/security/client-csrf';
 import {
   ADMIN_DATA_GC_TIME,
   ADMIN_DATA_STALE_TIME,
-  ADMIN_PLACEHOLDER_DATA,
   ADMIN_QUERY_KEYS,
   fetchAdminContact,
 } from '../../lib/adminQueries';
@@ -28,7 +27,6 @@ export default function AdminContactClient({ hideHeader = false }: { hideHeader?
     queryFn: fetchAdminContact,
     staleTime: ADMIN_DATA_STALE_TIME,
     gcTime: ADMIN_DATA_GC_TIME,
-    placeholderData: ADMIN_PLACEHOLDER_DATA.contact,
   });
 
   const contactData = contactQuery.data ?? null;

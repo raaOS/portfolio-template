@@ -87,4 +87,22 @@ export const TEMPLATES_DATA: TemplateItem[] = [
     screenshot: '/landing/leafthrough.webp',
     orderable: true,
   },
+  {
+    id: 'depth-scroll',
+    name: 'Depth Scroll',
+    subtitle: 'Depth Scroll Effects · 12 Variasi',
+    badge: 'Baru · 12 Variasi',
+    audience: 'Creative developer, fotografer, galeri digital, & eksperimen visual 3D',
+    description:
+      'Dua belas pengalaman scroll 3D mendalam: koridor foto, flythrough galeri, field, tunnel, spiral, drain, pleats, riffle, enfilade, easels, hills, dan turns. Dibangun dengan three.js WebGPU, GSAP, dan Lenis.',
+    features: [
+      '12 variasi efek scroll dalam satu situs',
+      'Koridor foto, galeri putih, tunnel, spiral, & banyak lagi',
+      'three.js WebGPU/WebGL, GSAP, Lenis, dan Observer',
+      'Navigasi antarvariasi langsung dari header demo',
+    ],
+    previewUrl: '/preview/depth-scroll',
+    screenshot: '/landing/depth-scroll.webp',
+    orderable: false,
+  },
 ];

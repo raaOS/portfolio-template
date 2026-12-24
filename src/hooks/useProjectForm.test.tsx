@@ -81,4 +81,50 @@ describe('useProjectForm', () => {
       '/r2/assets/projects/legacy-b.mp4',
     ]);
   });
+
+  it('defaults new showcase to empty software, zero initial comments, and tracks dirty state', () => {
+    const { result } = renderHook(() => useProjectForm());
+
+    expect(result.current.formData.software).toEqual([]);
+    expect(result.current.formData.initialCommentCount).toBe(0);
+    expect(result.current.formData.status).toBe('published');
+    expect(result.current.isDirty).toBe(false);
+
+    act(() => {
+      result.current.updateField('title', 'Showcase Baru');
+    });
+    expect(result.current.isDirty).toBe(true);
+
+    act(() => {
+      result.current.updateField('title', '');
+    });
+    expect(result.current.isDirty).toBe(false);
+  });
+
+  it('validates required fields in Bahasa Indonesia and supports draft submit override', () => {
+    const { result } = renderHook(() => useProjectForm());
+
+    let submitData: ReturnType<typeof result.current.getSubmitData> = null;
+    act(() => {
+      submitData = result.current.getSubmitData('draft');
+    });
+    expect(submitData).toBeNull();
+    expect(result.current.errors.title).toBe('Judul showcase wajib diisi');
+    expect(result.current.errors.client).toBe('Nama klien wajib diisi');
+
+    act(() => {
+      result.current.updateField('title', 'Brand Refresh');
+      result.current.updateField('client', 'Studio Kita');
+      result.current.updateField('description', 'Pembaruan identitas visual dan panduan desain.');
+      result.current.updateField('cover', '/r2/assets/projects/brand.jpg');
+    });
+
+    act(() => {
+      submitData = result.current.getSubmitData('draft');
+    });
+    if (!submitData) throw new Error('Expected valid submit payload');
+    const payload = submitData as NonNullable<ReturnType<typeof result.current.getSubmitData>>;
+    expect(payload.status).toBe('draft');
+    expect(payload.initialCommentCount).toBe(0);
+  });
 });

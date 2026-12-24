@@ -14,7 +14,6 @@ import {
   DesignPhilosophy,
   DesktopPreferences,
   WallpaperConfig,
-  DockPreferences,
   WindowPreferences,
 } from '@/types/about';
 import aboutDataFallback from '@/data/about.json';
@@ -22,7 +21,10 @@ import { deleteStorageAssets } from '@/lib/services/storageCleanup';
 
 const service = new ContentService<AboutData>(
   'about.json',
-  aboutDataFallback as unknown as AboutData
+  aboutDataFallback as unknown as AboutData,
+  undefined,
+  false,
+  ['dockConfig', 'desktopPreferences.iconPositions']
 );
 
 function mergeDesktopPreferences(
@@ -36,10 +38,12 @@ function mergeDesktopPreferences(
   return {
     ...(current || {}),
     ...(updates || {}),
-    iconPositions: {
-      ...(current?.iconPositions || {}),
-      ...(updates?.iconPositions || {}),
-    },
+    // Map posisi ikon adalah snapshot penuh dari client: kirim map baru
+    // harus menggantikan map lama (termasuk penghapusan key), bukan digabung.
+    iconPositions:
+      updates?.iconPositions !== undefined
+        ? updates.iconPositions
+        : current?.iconPositions || {},
   } as DesktopPreferences;
 }
 
@@ -103,6 +107,18 @@ function extractAboutAssets(data: AboutData): string[] {
     assets.add(data.spatialGalleryConfig.centerModelUrl);
   }
 
+  if (data.photoGallery?.photos) {
+    data.photoGallery.photos.forEach((photo) => {
+      if (photo.url) assets.add(photo.url);
+    });
+  }
+
+  if (data.dockConfig) {
+    Object.values(data.dockConfig).forEach((item) => {
+      if (item?.iconUrl) assets.add(item.iconUrl);
+    });
+  }
+
   return [...assets];
 }
 
@@ -148,6 +164,8 @@ export const aboutService = {
           ...(current.designPhilosophy || {}),
           ...(updates.designPhilosophy || {}),
         } as DesignPhilosophy,
+        photoGallery:
+          updates.photoGallery !== undefined ? updates.photoGallery : current.photoGallery,
 
         // OS Configuration
         desktopPreferences: mergeDesktopPreferences(
@@ -158,7 +176,8 @@ export const aboutService = {
           ...current.wallpaperConfig,
           ...(updates.wallpaperConfig || {}),
         } as WallpaperConfig,
-        dockConfig: { ...current.dockConfig, ...(updates.dockConfig || {}) } as DockPreferences,
+        dockConfig:
+          updates.dockConfig !== undefined ? updates.dockConfig : current.dockConfig,
 
         windowPreferences: mergeWindowPreferences(
           current.windowPreferences,

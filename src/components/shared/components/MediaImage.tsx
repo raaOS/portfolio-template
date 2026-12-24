@@ -35,6 +35,13 @@ export default function MediaImage({
   const shouldLoadEagerly = priority || eager || lazy === false;
   const [isLoading, setIsLoading] = useState(!priority);
   const [hasError, setHasError] = useState(false);
+  const [prevSrc, setPrevSrc] = useState(src);
+
+  if (prevSrc !== src) {
+    setPrevSrc(src);
+    setIsLoading(true);
+    setHasError(false);
+  }
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-neutral-200 dark:bg-neutral-900">

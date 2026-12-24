@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Project,
   CreateProjectData,
@@ -10,12 +10,10 @@ import { isVideoLink, detectImageDimensions } from '@/lib/media';
 import { Comment } from '@/lib/magic';
 
 /**
- * Project Form Hook — Form state management untuk create/edit project.
+ * Project Form Hook — Form state management untuk create/edit Showcase.
  *
  * Menangani validasi, gallery CRUD (flat + grouped), auto-detect dimensi gambar,
- * dan transformasi data ke format submit (create/update).
- *
- * Mendukung field case study (commercial & visual art) dan magic comments.
+ * deteksi perubahan belum disimpan (isDirty), dan transformasi data ke format submit.
  *
  * @module useProjectForm
  */
@@ -31,7 +29,9 @@ export interface ProjectFormData {
   gallery: string;
   galleryItems: GalleryItem[];
   galleryGroups: GalleryGroup[];
+  visibleTemplates: string[];
   tags: string;
+  status: 'published' | 'draft';
   autoplay: boolean;
   muted: boolean;
   loop: boolean;
@@ -70,10 +70,6 @@ export interface ProjectFormData {
   comments?: Comment[];
 }
 
-/**
- * Factory function to create initial form data from a project.
- * Eliminates the previous duplication between useState init and useEffect sync.
- */
 function createInitialFormData(project?: Project): ProjectFormData {
   const galleryItems: GalleryItem[] =
     project?.galleryItems && project.galleryItems.length > 0
@@ -101,7 +97,9 @@ function createInitialFormData(project?: Project): ProjectFormData {
     gallery: project?.gallery?.join(', ') || '',
     galleryItems,
     galleryGroups: project?.galleryGroups || [],
+    visibleTemplates: project?.visibleTemplates || [],
     tags: project?.tags?.join(', ') || '',
+    status: project?.status || 'published',
     autoplay: project?.autoplay ?? true,
     muted: project?.muted ?? true,
     loop: project?.loop ?? true,
@@ -111,13 +109,13 @@ function createInitialFormData(project?: Project): ProjectFormData {
     likes: project?.likes ?? 0,
     shares: project?.shares ?? 0,
     allowComments: project?.allowComments ?? true,
-    initialCommentCount: project?.id ? 0 : 2,
+    initialCommentCount: 0,
 
     // Case Study Fields
     role: project?.role || '',
     timeline: project?.timeline || '',
     team: project?.team || '',
-    software: project?.software && project.software.length > 0 ? project.software : ['photoshop'],
+    software: project?.software ?? [],
     type: project?.type || 'commercial',
 
     narrative: {
@@ -139,10 +137,44 @@ function createInitialFormData(project?: Project): ProjectFormData {
   };
 }
 
+function serializeDirtySnapshot(data: ProjectFormData): string {
+  return JSON.stringify({
+    title: data.title,
+    client: data.client,
+    year: data.year,
+    description: data.description,
+    cover: data.cover,
+    galleryItems: data.galleryItems,
+    galleryGroups: data.galleryGroups,
+    visibleTemplates: data.visibleTemplates,
+    tags: data.tags,
+    status: data.status,
+    allowComments: data.allowComments,
+    role: data.role,
+    timeline: data.timeline,
+    team: data.team,
+    software: data.software,
+    type: data.type,
+    narrative: data.narrative,
+    comparison: data.comparison,
+  });
+}
+
 export const useProjectForm = (project?: Project) => {
   const [formData, setFormData] = useState<ProjectFormData>(() => createInitialFormData(project));
+  const [initialSnapshot, setInitialSnapshot] = useState<string>(() =>
+    serializeDirtySnapshot(createInitialFormData(project))
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isDetectingDimensions, setIsDetectingDimensions] = useState(false);
+  const dimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dimSeqRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      if (dimTimerRef.current) clearTimeout(dimTimerRef.current);
+    };
+  }, []);
 
   // Re-sync form data when the project prop changes (Sync during render for better purity)
   const [prevProjectMeta, setPrevProjectMeta] = useState({
@@ -152,33 +184,45 @@ export const useProjectForm = (project?: Project) => {
   if (project?.id !== prevProjectMeta.id || project?.updatedAt !== prevProjectMeta.updatedAt) {
     setPrevProjectMeta({ id: project?.id, updatedAt: project?.updatedAt });
     if (project) {
-      setFormData(createInitialFormData(project));
+      const nextInitial = createInitialFormData(project);
+      setFormData(nextInitial);
+      setInitialSnapshot(serializeDirtySnapshot(nextInitial));
     }
   }
 
+  const isDirty = useMemo(
+    () => serializeDirtySnapshot(formData) !== initialSnapshot,
+    [formData, initialSnapshot]
+  );
+
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
+    const maxYear = new Date().getFullYear() + 1;
 
-    if (!formData.title.trim()) newErrors.title = 'Title is required';
-    else if (formData.title.length < 2) newErrors.title = 'Title must be at least 2 characters';
+    if (!formData.title.trim()) newErrors.title = 'Judul showcase wajib diisi';
+    else if (formData.title.trim().length < 2) newErrors.title = 'Judul minimal 2 karakter';
 
-    if (!formData.client.trim()) newErrors.client = 'Client is required';
+    if (!formData.client.trim()) newErrors.client = 'Nama klien wajib diisi';
 
-    if (!formData.year || formData.year < 2000 || formData.year > new Date().getFullYear() + 1) {
-      newErrors.year = 'Year must be between 2000 and ' + (new Date().getFullYear() + 1);
+    if (!formData.year || formData.year < 2000 || formData.year > maxYear) {
+      newErrors.year = `Tahun harus antara 2000 dan ${maxYear}`;
     }
 
-    if (!formData.description.trim()) newErrors.description = 'Description is required';
-    else if (formData.description.length < 5)
-      newErrors.description = 'Description must be at least 5 characters';
+    if (!formData.description.trim()) newErrors.description = 'Deskripsi singkat wajib diisi';
+    else if (formData.description.trim().length < 5)
+      newErrors.description = 'Deskripsi minimal 5 karakter';
 
-    if (!formData.cover.trim()) newErrors.cover = 'Cover image/video URL is required';
-    else if (
-      !formData.cover.startsWith('http') &&
-      !formData.cover.startsWith('/') &&
-      !formData.cover.startsWith('blob:')
-    )
-      newErrors.cover = 'Please enter a valid URL';
+    const cleanCover = formData.cover.trim();
+    if (!cleanCover) {
+      newErrors.cover = 'Media cover wajib diunggah atau diisi tautannya';
+    } else if (!/^(\/(?!\/)|https?:\/\/|blob:)/i.test(cleanCover)) {
+      newErrors.cover = 'Masukkan tautan media yang valid (diawali https://, http://, atau /)';
+    }
+
+    const emptyGroup = formData.galleryGroups.find((g) => !g.name.trim());
+    if (emptyGroup) {
+      newErrors.galleryGroups = 'Nama grup galeri tidak boleh kosong';
+    }
 
     return newErrors;
   };
@@ -209,23 +253,33 @@ export const useProjectForm = (project?: Project) => {
     }
 
     if (field === 'cover' && typeof value === 'string') {
-      handleDetectDimensions(value);
+      if (dimTimerRef.current) clearTimeout(dimTimerRef.current);
+      dimTimerRef.current = setTimeout(() => {
+        void handleDetectDimensions(value.trim());
+      }, 350);
     }
   };
 
   const handleDetectDimensions = async (url: string) => {
+    const seq = ++dimSeqRef.current;
+    if (!url || !/^(\/(?!\/)|https?:\/\/|blob:)/i.test(url)) return;
     try {
       setIsDetectingDimensions(true);
       const dims = await detectImageDimensions(url);
+      if (seq !== dimSeqRef.current) return;
       setFormData((prev) => ({
         ...prev,
         coverWidth: dims.width,
         coverHeight: dims.height,
       }));
     } catch (error) {
-      console.error('Error detecting media dimensions:', error);
+      if (seq === dimSeqRef.current) {
+        console.error('Error detecting media dimensions:', error);
+      }
     } finally {
-      setIsDetectingDimensions(false);
+      if (seq === dimSeqRef.current) {
+        setIsDetectingDimensions(false);
+      }
     }
   };
 
@@ -265,7 +319,7 @@ export const useProjectForm = (project?: Project) => {
 
   const addGalleryGroup = (name: string) => {
     const newGroup: GalleryGroup = {
-      id: Math.random().toString(36).substr(2, 9),
+      id: Math.random().toString(36).slice(2, 11),
       name,
       items: [],
     };
@@ -337,30 +391,60 @@ export const useProjectForm = (project?: Project) => {
     }));
   };
 
-  const getSubmitData = (): CreateProjectData | UpdateProjectData | null => {
+  const getSubmitData = (
+    overrideStatus?: 'published' | 'draft'
+  ): CreateProjectData | UpdateProjectData | null => {
     const validationErrors = validateForm();
     setErrors(validationErrors);
 
     if (Object.keys(validationErrors).length > 0) return null;
 
-    return {
+    const cleanComparison = {
+      ...formData.comparison,
+      beforeImage: formData.comparison.beforeImage.trim(),
+      afterImage: formData.comparison.afterImage.trim(),
+    };
+
+    const basePayload = {
       ...formData,
+      cover: formData.cover.trim(),
+      status: overrideStatus ?? formData.status,
+      initialCommentCount: 0,
       tags: formData.tags
         .split(',')
         .map((tag) => tag.trim())
         .filter((tag) => tag),
       gallery: formData.galleryItems.map((item) => item.src),
       galleryItems: formData.galleryItems,
-      galleryGroups: formData.galleryGroups,
+      galleryGroups: formData.galleryGroups.map((g) => ({ ...g, name: g.name.trim() })),
+      visibleTemplates: formData.visibleTemplates,
       narrative: formData.narrative,
-      comparison: formData.comparison.beforeImage ? formData.comparison : undefined,
-      ...(project && { id: project.id }),
     };
+
+    if (project) {
+      const updatePayload: UpdateProjectData = {
+        ...basePayload,
+        id: project.id,
+        comparison: cleanComparison.beforeImage
+          ? cleanComparison
+          : project.comparison
+            ? null
+            : undefined,
+      };
+      return updatePayload;
+    }
+
+    const createPayload: CreateProjectData = {
+      ...basePayload,
+      comparison: cleanComparison.beforeImage ? cleanComparison : undefined,
+    };
+    return createPayload;
   };
 
   return {
     formData,
     errors,
+    isDirty,
     isDetectingDimensions,
     updateField,
     addGalleryItem,
@@ -374,7 +458,7 @@ export const useProjectForm = (project?: Project) => {
     updateGroupName,
     getSubmitData,
     setFieldError: (field: string, msg: string | null) => {
-      setErrors(prev => {
+      setErrors((prev) => {
         const newErrs = { ...prev };
         if (msg) {
           newErrs[field] = msg;
@@ -383,6 +467,6 @@ export const useProjectForm = (project?: Project) => {
         }
         return newErrs;
       });
-    }
+    },
   };
 };

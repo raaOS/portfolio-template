@@ -7,6 +7,7 @@
  * @module experienceService
  */
 import { ContentService } from './contentService';
+import { deleteStorageAssets } from '@/lib/services/storageCleanup';
 import { ExperienceData, WorkExperience } from '@/types/experience';
 
 import experienceFixed from '@/data/experience.json';
@@ -75,9 +76,25 @@ export const experienceService = {
       lastUpdated: new Date().toISOString(),
     };
 
+    const oldLogos = (current.workExperience || [])
+      .map((work) => work.imageUrl)
+      .filter((url): url is string => Boolean(url));
+    const nextLogos = new Set(
+      (mergedData.workExperience || [])
+        .map((work) => work.imageUrl)
+        .filter((url): url is string => Boolean(url))
+    );
+    const orphanedLogos = oldLogos.filter((url) => !nextLogos.has(url));
+
     const success = await service.saveData(mergedData, 'Update experience content', siteId);
     if (!success) {
       throw new Error('Failed to save experience data');
+    }
+
+    if (orphanedLogos.length > 0) {
+      deleteStorageAssets(orphanedLogos, 'ExperienceService', siteId).catch((e) =>
+        console.warn('[ExperienceService] Failed to clean up orphaned logos:', e)
+      );
     }
     return mergedData;
   },

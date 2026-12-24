@@ -106,7 +106,7 @@ describe('templateScope registry (audit konten CRUD 2026-11-15)', () => {
     vi.stubEnv('NEXT_PUBLIC_OWNER_MODE', 'true');
     const zones = await loadZones();
 
-    const macOnly = ['archive', 'labels', 'explorer', 'eventPages', 'dock', 'widgets', 'feedback'];
+    const macOnly = ['explorer', 'desktopIcons', 'dock', 'widgets', 'feedback'];
     for (const appId of macOnly) {
       const app = findApp(zones, appId);
       expect(app, appId).toBeDefined();
@@ -142,6 +142,8 @@ describe('templateScope registry (audit konten CRUD 2026-11-15)', () => {
       'profile',
       'experience',
       'skills',
+      'workflow',
+      'archive',
       'notifications',
       'contacts',
       'loader',

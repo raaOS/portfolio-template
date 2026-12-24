@@ -1,141 +1,114 @@
 /**
- * Project Step Actions - Tombol navigasi form proyek.
+ * Project Step Actions — Tombol aksi simpan & batal pada footer editor Showcase.
  * @module components/admin/project-form/components/ProjectStepActions
  */
 import { Project } from '@/types/projects';
-import { Loader2, Check } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { Check, Loader2 } from 'lucide-react';
 
 interface ProjectStepActionsProps {
   isUploading: boolean;
   isSuccess?: boolean;
+  hasUnsavedChanges?: boolean;
   project?: Project;
+  status: 'published' | 'draft';
   uploadProgress?: number | null;
   onCancel: () => void;
-  onSubmit: () => void;
+  onSubmit: (overrideStatus?: 'published' | 'draft') => void;
 }
 
 export default function ProjectStepActions({
   isUploading,
   isSuccess = false,
+  hasUnsavedChanges = false,
   project,
+  status,
   uploadProgress,
   onCancel,
   onSubmit,
 }: ProjectStepActionsProps) {
-  const secondaryBtnClass =
-    'rounded border border-slate-200 bg-white px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 shadow-sm transition hover:border-slate-800 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400 dark:hover:border-slate-600 dark:hover:text-slate-200';
+  const isBusy = isUploading || isSuccess;
 
-  const getPrimaryBtnClass = () => {
-    const base =
-      'rounded px-4 py-1.5 text-xs font-bold uppercase tracking-wider shadow-sm transition duration-300 flex items-center justify-center gap-1.5 min-w-[100px] relative overflow-hidden select-none';
-    if (isSuccess) {
-      return `${base} bg-emerald-600 text-white`;
-    }
-    if (isUploading) {
-      return `${base} bg-slate-700 text-slate-200 cursor-not-allowed`;
-    }
-    return `${base} bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200`;
-  };
+  const primaryLabel = project
+    ? 'Simpan Perubahan'
+    : status === 'draft'
+      ? 'Simpan Draf'
+      : 'Simpan & Publikasikan';
 
   return (
-    <div className="flex w-full items-center justify-between px-1">
-      <motion.button
-        type="button"
-        className={secondaryBtnClass}
-        onClick={onCancel}
-        disabled={isUploading || isSuccess}
-        whileHover={!(isUploading || isSuccess) ? { scale: 1.02 } : {}}
-        whileTap={!(isUploading || isSuccess) ? { scale: 0.98 } : {}}
-      >
-        Batal
-      </motion.button>
-
+    <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-3">
-        <AnimatePresence>
-          {uploadProgress !== null && uploadProgress !== undefined && (
-            <motion.div
-              initial={{ opacity: 0, x: 10 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 10 }}
-              className="flex w-24 flex-col gap-1"
-              aria-label={`Upload progress ${uploadProgress}%`}
-            >
-              <div className="flex items-center justify-between font-mono text-[8px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                <span>Mengunggah</span>
-                <span>{uploadProgress}%</span>
-              </div>
-              <div className="h-0.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                <div
-                  className="h-full rounded-full bg-slate-800 transition-[width] duration-200 dark:bg-slate-300"
-                  style={{ width: `${uploadProgress}%` }}
-                />
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <motion.button
-          layout
+        <button
           type="button"
-          className={getPrimaryBtnClass()}
-          onClick={onSubmit}
-          disabled={isUploading || isSuccess}
-          whileHover={!(isUploading || isSuccess) ? { scale: 1.02 } : {}}
-          whileTap={!(isUploading || isSuccess) ? { scale: 0.98 } : {}}
+          onClick={onCancel}
+          disabled={isBusy}
+          className="inline-flex h-9 min-h-0 min-w-0 cursor-pointer items-center justify-center border-0 bg-transparent px-2 text-xs font-semibold text-[#0D0D10] transition-colors hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB]"
         >
-          {/* Subtle success pulse background burst */}
-          {isSuccess && (
-            <motion.span
-              initial={{ scale: 0.8, opacity: 0.5 }}
-              animate={{ scale: 2.2, opacity: 0 }}
-              transition={{ duration: 0.6, ease: 'easeOut' }}
-              className="pointer-events-none absolute inset-0 rounded bg-emerald-400"
-            />
-          )}
+          Batal
+        </button>
 
-          <AnimatePresence mode="wait">
-            {isSuccess ? (
-              <motion.span
-                key="success"
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.8 }}
-                className="flex items-center gap-1.5"
-              >
-                <motion.div
-                  initial={{ scale: 0, rotate: -45 }}
-                  animate={{ scale: 1, rotate: 0 }}
-                  transition={{ type: 'spring', stiffness: 300, damping: 15 }}
-                >
-                  <Check className="h-3.5 w-3.5 stroke-[3]" />
-                </motion.div>
-                <span>Tersimpan</span>
-              </motion.span>
-            ) : isUploading ? (
-              <motion.span
-                key="uploading"
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.8 }}
-                className="flex items-center gap-1.5"
-              >
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>Menyimpan...</span>
-              </motion.span>
-            ) : (
-              <motion.span
-                key="idle"
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.8 }}
-                className="flex items-center justify-center"
-              >
-                {project ? 'Simpan' : 'Buat'}
-              </motion.span>
-            )}
-          </AnimatePresence>
-        </motion.button>
+        {hasUnsavedChanges && !isSuccess && (
+          <span className="hidden text-xs font-medium text-[#64646E] sm:inline">
+            Perubahan belum disimpan
+          </span>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        {uploadProgress !== null && uploadProgress !== undefined && (
+          <div
+            className="flex w-28 flex-col gap-1"
+            aria-label={`Progres unggah ${uploadProgress}%`}
+          >
+            <div className="flex items-center justify-between font-mono text-[11px] font-semibold text-[#2E2E35]">
+              <span>Mengunggah</span>
+              <span>{uploadProgress}%</span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200">
+              <div
+                className="h-full origin-left rounded-full bg-[#1E45FB] transition-transform duration-200"
+                style={{ transform: `scaleX(${Math.max(0.02, uploadProgress / 100)})` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {!project && (
+          <button
+            type="button"
+            onClick={() => onSubmit('draft')}
+            disabled={isBusy}
+            className="inline-flex h-9 min-h-0 min-w-0 cursor-pointer items-center justify-center border-0 bg-transparent px-2 text-xs font-semibold text-[#0D0D10] transition-colors hover:text-[#1E45FB] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB]"
+          >
+            Simpan sebagai Draf
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => onSubmit(project ? undefined : status)}
+          disabled={isBusy}
+          className={`inline-flex h-9 min-h-0 min-w-[132px] cursor-pointer items-center justify-center gap-1.5 rounded-md px-4 text-xs font-semibold transition-colors disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D0D10] ${
+            isSuccess
+              ? 'bg-emerald-600 text-white'
+              : isUploading
+                ? 'bg-[#0D0D10] text-white opacity-85'
+                : 'bg-[#1E45FB] text-white hover:bg-[#1637D8]'
+          }`}
+        >
+          {isSuccess ? (
+            <>
+              <Check className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
+              <span>Tersimpan</span>
+            </>
+          ) : isUploading ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              <span>Menyimpan...</span>
+            </>
+          ) : (
+            <span>{primaryLabel}</span>
+          )}
+        </button>
       </div>
     </div>
   );

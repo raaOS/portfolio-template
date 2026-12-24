@@ -18,6 +18,8 @@ import { resolveProjectMediaUrls } from '@/lib/urlResolver';
 import { validateAdminRequest } from '@/lib/auth';
 import { revalidateSiteProjectPaths } from '@/lib/admin/siteRequestContext';
 import { buildCommentPath } from '@/lib/projectEngagement';
+import { queryD1 } from '@/lib/cloudflareD1';
+import { filterProjectsForTemplate } from '@/lib/templates/projectVisibility';
 
 const submittedCommentsSchema = commentSchema.array().max(1000, 'Too many comments');
 
@@ -40,8 +42,24 @@ export async function GET(request: NextRequest) {
       : 'published';
     const { projects, lastUpdated } = await projectSqlService.getProjectsSql(siteId, status);
 
+    let visibleProjects = projects;
+    const isPublicScope = !isAuthenticated || searchParams.get('scope') === 'public';
+    if (isPublicScope) {
+      let activeTemplateKey = 'os-desktop';
+      try {
+        const rows = await queryD1<{ active_template_key: string | null }>(
+          'SELECT active_template_key FROM sites WHERE id = ? LIMIT 1',
+          [siteId]
+        );
+        activeTemplateKey = rows[0]?.active_template_key || 'os-desktop';
+      } catch (error) {
+        console.warn('[API /projects GET] Gagal membaca template aktif (fallback os-desktop):', error);
+      }
+      visibleProjects = filterProjectsForTemplate(projects, activeTemplateKey);
+    }
+
     // Normalize local/R2 media paths before returning data.
-    const fixedProjects = resolveProjectMediaUrls(projects);
+    const fixedProjects = resolveProjectMediaUrls(visibleProjects);
 
     return success({ projects: fixedProjects, lastUpdated });
   } catch (error) {

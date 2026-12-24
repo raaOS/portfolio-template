@@ -223,6 +223,32 @@ describe('PUT /api/admin/upload/direct', () => {
     expect(verifyR2UploadTokenMock).not.toHaveBeenCalled();
     expect(uploadToR2Mock).not.toHaveBeenCalled();
   });
+
+  it('menerima key wallpaper struktur baru sites/<id>/templates/os-desktop/wallpapers/ dan menolak folder terlarang', async () => {
+    verifyR2UploadTokenMock.mockResolvedValue({
+      key: 'sites/site-1/templates/os-desktop/wallpapers/hero.mp4',
+      contentType: 'video/mp4',
+      cacheControl: 'public, max-age=31536000, immutable',
+      maxSize: 1024,
+      siteId: 'site-1',
+    });
+
+    const okRes = await PUT(buildRequest({ body: 'hello' }));
+    expect(okRes.status).toBe(200);
+    expect(uploadToR2Mock).toHaveBeenCalledWith(
+      expect.objectContaining({ key: 'sites/site-1/templates/os-desktop/wallpapers/hero.mp4' })
+    );
+
+    verifyR2UploadTokenMock.mockResolvedValue({
+      key: 'sites/site-1/templates/leafthrough/wallpapers/evil.mp4',
+      contentType: 'video/mp4',
+      cacheControl: 'public, max-age=31536000, immutable',
+      maxSize: 1024,
+      siteId: 'site-1',
+    });
+    const badRes = await PUT(buildRequest({ body: 'hello' }));
+    expect(badRes.status).toBe(400);
+  });
 });
 
 async function body_error(response: Response) {

@@ -1,5 +1,5 @@
-import { AnimatePresence, motion } from 'motion/react';
-import { Loader2, MessageSquare, Trash2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ChevronDown, Loader2, MessageSquare, Trash2, X } from 'lucide-react';
 import type { GalleryItem } from '@/types/projects';
 import type { ProjectFormData } from '@/hooks/useProjectForm';
 import type { Comment } from '@/lib/magic';
@@ -7,16 +7,9 @@ import { isVideoLink } from '@/lib/media';
 import AdminFileUpload from '@/app/workspace/components/AdminFileUpload';
 import Media from '@/components/shared/Media';
 import { Compare } from '@/components/ui/compare';
-import {
-  ProjectComments,
-  ProjectInteractionBar,
-} from '@/components/projects/project-detail/components';
-import { MEDIA_FORMAT_OPTIONS, PROJECT_TYPE_OPTIONS } from '../projectFormConstants';
-import type {
-  ProjectFormUpdateField,
-  ProjectMediaFormat,
-  SetComments,
-} from '../types';
+import { ProjectComments } from '@/components/projects/project-detail/components';
+import { MEDIA_FORMAT_OPTIONS } from '../projectFormConstants';
+import type { ProjectFormUpdateField, ProjectMediaFormat, SetComments } from '../types';
 import MediaStageUrlInput from './MediaStageUrlInput';
 
 interface ProjectMediaStageProps {
@@ -30,20 +23,16 @@ interface ProjectMediaStageProps {
   comments: Comment[];
   setComments: SetComments;
   totalCommentCount: number;
-  isProjectLiked: boolean;
-  setIsProjectLiked: (isLiked: boolean) => void;
   activeProjectSlug: string;
+  isExistingProject: boolean;
   pendingCoverFile: File | null;
-  metrics: {
-    likes: number;
-    shares: number;
-  };
   updateField: ProjectFormUpdateField;
   onDeleteMedia: (field: 'cover' | 'before' | 'after') => void | Promise<void>;
   onCoverFileSelect: (file: File) => void;
   onCoverDeferredUpload: (urls: string[]) => void;
   onCoverUrlChange: (value: string) => void;
   onNewUpload: (url: string) => void;
+  onBeforeUploadingChange?: (isUploading: boolean) => void;
 }
 
 function MediaPreview({
@@ -60,6 +49,7 @@ function MediaPreview({
   if (kind === 'video') {
     return (
       <Media
+        key={src}
         kind="video"
         src={src}
         alt={alt}
@@ -82,6 +72,7 @@ function MediaPreview({
 
   return (
     <Media
+      key={src}
       kind="image"
       src={src}
       alt={alt}
@@ -105,18 +96,34 @@ export default function ProjectMediaStage({
   comments,
   setComments,
   totalCommentCount,
-  isProjectLiked,
-  setIsProjectLiked,
   activeProjectSlug,
+  isExistingProject,
   pendingCoverFile,
-  metrics,
   updateField,
   onDeleteMedia,
   onCoverFileSelect,
   onCoverDeferredUpload,
   onCoverUrlChange,
   onNewUpload,
+  onBeforeUploadingChange,
 }: ProjectMediaStageProps) {
+  const [showManualUrl, setShowManualUrl] = useState(false);
+
+  // Tangkap Escape saat drawer komentar terbuka agar tidak menutup seluruh modal Showcase.
+  useEffect(() => {
+    if (!isCommentsOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        setIsCommentsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [isCommentsOpen, setIsCommentsOpen]);
+
   const coverKind: GalleryItem['kind'] =
     pendingCoverFile && formData.cover.startsWith('blob:')
       ? pendingCoverFile.type.startsWith('video/')
@@ -144,404 +151,350 @@ export default function ProjectMediaStage({
     });
   };
 
-  const renderCoverUploadButton = (label: string, compact = false) => (
-    <div
-      className={`flex flex-col items-center gap-2 ${compact ? 'cover-overlay-upload' : 'scale-110'}`}
-    >
-      <AdminFileUpload
-        variant="button"
-        onUpload={onCoverDeferredUpload}
-        onFileSelect={onCoverFileSelect}
-        autoUpload={false}
-        multiple={false}
-        accept="image/*,video/*"
-        maxSize={500}
-        enableCrop={true}
-        enableVideoTrim={true}
-      />
-      {!compact && (
-        <span className="font-mono text-[10px] font-bold uppercase tracking-[0.24em] text-slate-500 dark:text-slate-300">
-          {label}
-        </span>
-      )}
-    </div>
+  const renderCoverUploader = (buttonLabel?: string) => (
+    <AdminFileUpload
+      variant="button"
+      buttonLabel={buttonLabel}
+      onUpload={onCoverDeferredUpload}
+      onFileSelect={onCoverFileSelect}
+      autoUpload={false}
+      multiple={false}
+      accept="image/*,video/*"
+      maxSize={500}
+      enableCrop={true}
+      enableVideoTrim={true}
+    />
   );
 
-  const renderBeforeUploadButton = (label: string, compact = false) => (
-    <div
-      className={`flex flex-col items-center gap-2 ${compact ? 'cover-overlay-upload' : 'scale-110'}`}
-    >
-      <AdminFileUpload
-        variant="button"
-        onUpload={(urls) => {
-          if (urls.length > 0) {
-            updateField('comparison', {
-              ...formData.comparison,
-              beforeImage: urls[0],
-              beforeType: isVideoLink(urls[0]) ? 'video' : 'image',
-            });
-            onNewUpload(urls[0]);
-          }
-        }}
-        autoUpload={true}
-        multiple={false}
-        accept="image/*,video/*"
-        maxSize={500}
-        folder="comparisons"
-        customFilename={formData.slug ? `${formData.slug}-before` : undefined}
-      />
-      {!compact && (
-        <span className="font-mono text-[10px] font-bold uppercase tracking-[0.24em] text-slate-500 dark:text-slate-300">
-          {label}
-        </span>
-      )}
-    </div>
+  const renderBeforeUploader = (buttonLabel?: string) => (
+    <AdminFileUpload
+      variant="button"
+      buttonLabel={buttonLabel}
+      onUpload={(urls) => {
+        if (urls.length > 0) {
+          updateField('comparison', {
+            ...formData.comparison,
+            beforeImage: urls[0],
+            beforeType: isVideoLink(urls[0]) ? 'video' : 'image',
+          });
+          onNewUpload(urls[0]);
+        }
+      }}
+      autoUpload={true}
+      multiple={false}
+      accept="image/*,video/*"
+      maxSize={500}
+      folder="comparisons"
+      customFilename={formData.slug ? `${formData.slug}-before` : undefined}
+      onUploadStart={() => onBeforeUploadingChange?.(true)}
+      onUploadEnd={() => onBeforeUploadingChange?.(false)}
+    />
   );
 
   return (
-    <div className="group relative flex min-h-[350px] flex-col overflow-hidden rounded-xl border border-slate-100 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-900/10 lg:col-span-6">
-      <div className="dark:border-slate-850 scrollbar-none mb-4 flex w-full items-center gap-3 overflow-x-auto border-b border-slate-100 pb-4">
-        <div className="flex flex-shrink-0 items-center gap-2.5">
-          <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-slate-400">
-            Tipe
-          </span>
-          {PROJECT_TYPE_OPTIONS.map((option) => {
-            const isSelected = formData.type === option.value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => updateField('type', option.value)}
-                className="group flex items-center gap-1.5 whitespace-nowrap text-[10px] font-bold uppercase tracking-wider text-slate-500 transition-colors hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"
-                aria-pressed={isSelected}
-              >
-                <span
-                  className={`flex h-3.5 w-3.5 items-center justify-center rounded-full border transition-colors ${
-                    isSelected
-                      ? 'border-emerald-500 bg-emerald-500'
-                      : 'border-slate-300 bg-white group-hover:border-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:group-hover:border-slate-400'
-                  }`}
-                  aria-hidden="true"
-                >
-                  {isSelected && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
-                </span>
-                <span>{option.label}</span>
-              </button>
-            );
-          })}
-        </div>
+    <div className="relative flex flex-col gap-4 rounded-lg border border-zinc-200 bg-[#F8F8F6] p-4 lg:col-span-5">
+      {/* Header Format Media — borderless text switch, tanpa kotak & tanpa overlap */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-bold text-[#0D0D10]">Media Utama</span>
 
-        <span className="h-5 w-px flex-shrink-0 bg-slate-200 dark:bg-slate-800" aria-hidden="true" />
-
-        <div className="flex flex-shrink-0 items-center gap-2.5">
-          <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-slate-400">
-            Format
-          </span>
+        <div
+          role="group"
+          aria-label="Format tampilan media utama"
+          className="inline-flex items-center gap-3"
+        >
           {MEDIA_FORMAT_OPTIONS.map((option) => {
             const isSelected = mediaFormat === option.id;
             return (
               <button
                 key={option.id}
                 type="button"
-                onClick={() => setMediaFormat(option.id)}
-                className="group flex items-center gap-1.5 whitespace-nowrap text-[10px] font-bold uppercase tracking-wider text-slate-500 transition-colors hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"
                 aria-pressed={isSelected}
+                onClick={() => {
+                  setMediaFormat(option.id);
+                  if (option.id === 'single' && formData.comparison.beforeImage) {
+                    updateField('comparison', {
+                      ...formData.comparison,
+                      beforeImage: '',
+                    });
+                  }
+                }}
+                className={`inline-flex h-7 min-h-0 min-w-0 cursor-pointer items-center border-0 bg-transparent px-0.5 text-xs leading-none transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB] ${
+                  isSelected
+                    ? 'font-bold text-[#1E45FB]'
+                    : 'font-medium text-[#0D0D10] hover:text-[#1E45FB]'
+                }`}
               >
-                <span
-                  className={`flex h-3.5 w-3.5 items-center justify-center rounded-full border transition-colors ${
-                    isSelected
-                      ? 'border-emerald-500 bg-emerald-500'
-                      : 'border-slate-300 bg-white group-hover:border-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:group-hover:border-slate-400'
-                  }`}
-                  aria-hidden="true"
-                >
-                  {isSelected && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
-                </span>
-                <span>{option.label}</span>
+                {option.label}
               </button>
             );
           })}
         </div>
       </div>
 
-      <div className="relative mx-auto w-full max-w-[460px] sm:flex sm:max-w-[520px] sm:flex-row sm:items-center sm:justify-start">
-        <div className="flex w-full max-w-[440px] flex-shrink-0 flex-col">
-          <div
-            className={`relative aspect-[4/5] w-full overflow-hidden rounded-2xl border-2 bg-zinc-100 transition-colors duration-200 dark:bg-zinc-950 ${errors.cover ? 'border-rose-500' : 'border-zinc-200 dark:border-zinc-800'}`}
-          >
-            {mediaFormat === 'comparison' ? (
-              <>
-                {comparisonReady ? (
-                  <Compare
-                    firstImage={beforeSrc}
-                    secondImage={afterSrc}
-                    firstMediaType={beforeKind}
-                    secondMediaType={afterKind}
-                    className="h-full w-full rounded-[22px]"
-                    firstImageClassName="rounded-[22px] object-cover object-center"
-                    secondImageClassname="rounded-[22px] object-cover object-center"
-                    slideMode="hover"
-                    firstSlideLabel=""
-                    secondSlideLabel=""
-                  />
-                ) : (
-                  <div className="grid h-full grid-cols-2">
-                    <div className="relative h-full overflow-hidden border-r border-white/60 bg-slate-100 dark:border-slate-800 dark:bg-slate-950">
-                      {beforeSrc ? (
-                        <MediaPreview src={beforeSrc} kind={beforeKind} alt="Before media" />
-                      ) : (
-                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-slate-500">
-                          {renderBeforeUploadButton('Upload Before')}
-                        </div>
-                      )}
-                    </div>
-                    <div className="relative h-full overflow-hidden bg-slate-100 dark:bg-slate-950">
-                      {afterSrc ? (
-                        <MediaPreview src={afterSrc} kind={afterKind} alt="After media" />
-                      ) : (
-                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-slate-500">
-                          {renderCoverUploadButton('Upload Cover')}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {!isCommentsOpen && (
-                  <div className="absolute left-3 top-3 z-40 flex items-center gap-1.5 drop-shadow-[0_1px_2.5px_rgba(0,0,0,0.85)]">
-                    <span className="px-1.5 font-mono text-[8px] font-bold uppercase tracking-[0.2em] text-white/85">
-                      Before
-                    </span>
-                    {beforeSrc && (
-                      <>
-                        <span className="h-3.5 w-px bg-white/35" aria-hidden="true" />
-                        {renderBeforeUploadButton('', true)}
-                        <span className="h-3.5 w-px bg-white/35" aria-hidden="true" />
-                        <button
-                          type="button"
-                          onClick={() => void onDeleteMedia('before')}
-                          className="flex h-6 w-6 items-center justify-center rounded-md text-white/75 transition-colors hover:text-red-400"
-                          title="Hapus Before"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      </>
-                    )}
-                  </div>
-                )}
-
-                {!isCommentsOpen && (
-                  <div className="absolute right-3 top-3 z-40 flex items-center gap-1.5 drop-shadow-[0_1px_2.5px_rgba(0,0,0,0.85)]">
-                    <span className="px-1.5 font-mono text-[8px] font-bold uppercase tracking-[0.2em] text-white/85">
-                      {afterOverrideSrc ? 'After Override' : 'Cover / After'}
-                    </span>
-                    {afterOverrideSrc ? (
-                      <>
-                        <span className="h-3.5 w-px bg-white/35" aria-hidden="true" />
-                        <button
-                          type="button"
-                          onClick={() => void onDeleteMedia('after')}
-                          className="flex h-6 w-6 items-center justify-center rounded-md text-white/75 transition-colors hover:text-red-400"
-                          title="Pakai Cover Media"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </>
+      {/* Preview Box Bersih */}
+      <div className="mx-auto w-full max-w-[380px]">
+        <div
+          className={`relative aspect-[4/5] w-full overflow-hidden rounded-lg border bg-white transition-colors ${
+            errors.cover ? 'border-red-600' : 'border-zinc-300'
+          }`}
+        >
+          {mediaFormat === 'comparison' ? (
+            <>
+              {comparisonReady ? (
+                <Compare
+                  firstImage={beforeSrc}
+                  secondImage={afterSrc}
+                  firstMediaType={beforeKind}
+                  secondMediaType={afterKind}
+                  className="h-full w-full rounded-none"
+                  firstImageClassName="object-cover object-center"
+                  secondImageClassname="object-cover object-center"
+                  slideMode="hover"
+                  firstSlideLabel=""
+                  secondSlideLabel=""
+                />
+              ) : (
+                <div className="grid h-full grid-cols-2 divide-x divide-zinc-200">
+                  <div className="relative h-full overflow-hidden bg-[#F8F8F6]">
+                    {beforeSrc ? (
+                      <MediaPreview src={beforeSrc} kind={beforeKind} alt="Media sebelum" />
                     ) : (
-                      <>
-                        {hasCover && (
-                          <>
-                            <span className="h-3.5 w-px bg-white/35" aria-hidden="true" />
-                            {renderCoverUploadButton('', true)}
-                            <span className="h-3.5 w-px bg-white/35" aria-hidden="true" />
-                            <button
-                              type="button"
-                              onClick={() => void onDeleteMedia('cover')}
-                              className="flex h-6 w-6 items-center justify-center rounded-md text-white/75 transition-colors hover:text-red-400"
-                              title="Hapus Cover"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </button>
-                          </>
-                        )}
-                      </>
+                      <div className="flex h-full flex-col items-center justify-center gap-2 p-3 text-center">
+                        {renderBeforeUploader('Unggah Before')}
+                      </div>
                     )}
                   </div>
-                )}
-
-                {!isCommentsOpen && (
-                  <div className="absolute bottom-3 left-3 right-3 z-20 grid gap-2 md:grid-cols-2">
-                    <MediaStageUrlInput
-                      value={beforeSrc}
-                      placeholder="Before media URL..."
-                      onValueChange={handleBeforeUrlChange}
-                      label="Before URL"
-                    />
-                    <MediaStageUrlInput
-                      value={afterOverrideSrc || formData.cover}
-                      placeholder={afterOverrideSrc ? 'After override URL...' : 'Cover media URL...'}
-                      onValueChange={
-                        afterOverrideSrc
-                          ? (value) =>
-                              updateField('comparison', {
-                                ...formData.comparison,
-                                afterImage: value,
-                                afterType: isVideoLink(value) ? 'video' : 'image',
-                              })
-                          : onCoverUrlChange
-                      }
-                      label={afterOverrideSrc ? 'After URL' : 'Cover URL'}
-                    />
+                  <div className="relative h-full overflow-hidden bg-[#F8F8F6]">
+                    {afterSrc ? (
+                      <MediaPreview src={afterSrc} kind={afterKind} alt="Media sesudah" />
+                    ) : (
+                      <div className="flex h-full flex-col items-center justify-center gap-2 p-3 text-center">
+                        {renderCoverUploader('Unggah Cover')}
+                      </div>
+                    )}
                   </div>
-                )}
-              </>
-            ) : (
-              <>
-                {hasCover ? (
-                  <MediaPreview
-                    src={formData.cover}
-                    kind={coverKind}
-                    alt={formData.title || 'Cover media'}
-                  />
-                ) : (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 text-slate-500">
-                    {renderCoverUploadButton('Upload Cover')}
-                  </div>
-                )}
+                </div>
+              )}
 
-                {hasCover && !isCommentsOpen && (
-                  <div className="absolute right-3 top-3 z-40 flex items-center gap-1.5 drop-shadow-[0_1px_2.5px_rgba(0,0,0,0.85)]">
-                    {renderCoverUploadButton('', true)}
-                    <span className="h-3.5 w-px bg-white/35" aria-hidden="true" />
-                    <button
-                      type="button"
-                      onClick={() => void onDeleteMedia('cover')}
-                      className="flex h-6 w-6 items-center justify-center rounded-md text-white/75 transition-colors hover:text-red-400"
-                      title="Hapus Cover"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  </div>
-                )}
+              <span className="pointer-events-none absolute left-2 top-2 z-20 rounded bg-white/90 px-2 py-0.5 text-[11px] font-bold text-[#0D0D10]">
+                Before
+              </span>
+              <span className="pointer-events-none absolute right-2 top-2 z-20 rounded bg-white/90 px-2 py-0.5 text-[11px] font-bold text-[#0D0D10]">
+                {afterOverrideSrc ? 'After Khusus' : 'Cover / After'}
+              </span>
+            </>
+          ) : (
+            <>
+              {hasCover ? (
+                <MediaPreview
+                  src={formData.cover}
+                  kind={coverKind}
+                  alt={formData.title || 'Preview media cover'}
+                />
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
+                  {renderCoverUploader('Unggah Media Cover')}
+                  <p className="text-xs text-[#64646E]">Gambar atau video (maks. 500 MB)</p>
+                </div>
+              )}
 
-                {!isCommentsOpen && (
-                  <div className="absolute bottom-3 left-3 right-3 z-20">
-                    <MediaStageUrlInput
-                      value={formData.cover}
-                      placeholder="Cover media URL..."
-                      onValueChange={onCoverUrlChange}
-                      label="Cover URL"
-                    />
-                  </div>
-                )}
-              </>
-            )}
-
-            {mediaFormat === 'single' && (hasCover || isDetectingDimensions) && !isCommentsOpen && (
-              <div className="absolute left-3 top-3 z-20 flex items-center gap-2 font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-white drop-shadow-[0_1px_2.5px_rgba(0,0,0,0.85)]">
-                {isDetectingDimensions ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <>
-                    <span>{formData.coverWidth || '-'}w</span>
-                    <span className="text-white/35">/</span>
-                    <span>{formData.coverHeight || '-'}h</span>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-
-          {errors.cover && (
-            <p className="mt-2 text-center text-[10px] font-medium text-red-500">
-              {errors.cover}
-            </p>
+              {(hasCover || isDetectingDimensions) && (
+                <div className="absolute left-2 top-2 z-20 flex items-center gap-1.5 rounded bg-white/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#0D0D10]">
+                  {isDetectingDimensions ? (
+                    <>
+                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                      <span>Mendeteksi...</span>
+                    </>
+                  ) : (
+                    <span>
+                      {formData.coverWidth || '-'} × {formData.coverHeight || '-'} px
+                    </span>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </div>
 
-        {formData.cover && !isCommentsOpen && (
-          <div className="pointer-events-none absolute inset-y-0 right-2 z-30 flex items-center sm:relative sm:inset-y-auto sm:right-auto sm:flex sm:w-[80px] sm:flex-shrink-0 sm:justify-center">
-            <div className="pointer-events-auto">
-              <ProjectInteractionBar
-                isProjectLiked={isProjectLiked}
-                metrics={metrics}
-                comments={comments}
-                translations={null}
-                translateLoading={false}
-                likePending={false}
-                onLike={() => setIsProjectLiked(!isProjectLiked)}
-                onShare={() => {
-                  updateField('shares', (formData.shares || 0) + 1);
-                }}
-                onTranslate={() => {}}
-                onScrollToComments={() => setIsCommentsOpen(true)}
-                orientation="vertical"
-                projectSlug={activeProjectSlug}
-              />
+        {errors.cover && (
+          <p className="mt-2 text-xs font-semibold text-red-700">{errors.cover}</p>
+        )}
+
+        {/* Kontrol Media di Bawah Preview — borderless, default hitam, hover sesuai warna */}
+        {mediaFormat === 'single' ? (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            {renderCoverUploader(hasCover ? 'Ganti media cover' : 'Pilih dari perangkat')}
+
+            {hasCover && (
+              <button
+                type="button"
+                onClick={() => void onDeleteMedia('cover')}
+                className="inline-flex h-8 min-h-0 min-w-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent px-1 text-xs font-semibold text-[#0D0D10] transition-colors hover:text-red-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB]"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Hapus Cover</span>
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-1.5">
+              {renderBeforeUploader('Before')}
+              {beforeSrc && (
+                <button
+                  type="button"
+                  onClick={() => void onDeleteMedia('before')}
+                  aria-label="Hapus media Before"
+                  title="Hapus Before"
+                  className="flex h-7 w-7 min-h-0 min-w-0 cursor-pointer items-center justify-center border-0 bg-transparent text-[#0D0D10] transition-colors hover:text-red-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
             </div>
+
+            <div className="flex items-center gap-1.5">
+              {!afterOverrideSrc ? (
+                renderCoverUploader('Cover / After')
+              ) : (
+                <span className="text-xs font-semibold text-[#0D0D10]">After Khusus</span>
+              )}
+              {(afterOverrideSrc || hasCover) && (
+                <button
+                  type="button"
+                  onClick={() => void onDeleteMedia(afterOverrideSrc ? 'after' : 'cover')}
+                  aria-label={afterOverrideSrc ? 'Pakai cover sebagai After' : 'Hapus Cover'}
+                  title={afterOverrideSrc ? 'Pakai Cover' : 'Hapus Cover'}
+                  className="flex h-7 w-7 min-h-0 min-w-0 cursor-pointer items-center justify-center border-0 bg-transparent text-[#0D0D10] transition-colors hover:text-red-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB]"
+                >
+                  {afterOverrideSrc ? (
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Disclosure: Pakai Tautan URL Manual */}
+        <div className="mt-3 border-t border-zinc-200 pt-3">
+          <button
+            type="button"
+            aria-expanded={showManualUrl}
+            onClick={() => setShowManualUrl((prev) => !prev)}
+            className="flex w-full min-h-0 min-w-0 cursor-pointer items-center justify-between border-0 bg-transparent py-1 text-left text-xs font-semibold text-[#0D0D10] transition-colors hover:text-[#1E45FB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB]"
+          >
+            <span>Pakai tautan URL manual</span>
+            <ChevronDown
+              className={`h-4 w-4 transition-transform ${showManualUrl ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            />
+          </button>
+
+          {showManualUrl && (
+            <div className="mt-2.5 space-y-2.5">
+              {mediaFormat === 'comparison' ? (
+                <>
+                  <MediaStageUrlInput
+                    value={beforeSrc}
+                    placeholder="https://... atau /r2/..."
+                    onValueChange={handleBeforeUrlChange}
+                    label="Tautan Media Before"
+                  />
+                  <MediaStageUrlInput
+                    value={afterOverrideSrc || formData.cover}
+                    placeholder="https://... atau /r2/..."
+                    onValueChange={
+                      afterOverrideSrc
+                        ? (value) =>
+                            updateField('comparison', {
+                              ...formData.comparison,
+                              afterImage: value,
+                              afterType: isVideoLink(value) ? 'video' : 'image',
+                            })
+                        : onCoverUrlChange
+                    }
+                    label={afterOverrideSrc ? 'Tautan After Khusus' : 'Tautan Cover / After'}
+                  />
+                </>
+              ) : (
+                <MediaStageUrlInput
+                  value={formData.cover}
+                  placeholder="https://... atau /r2/..."
+                  onValueChange={onCoverUrlChange}
+                  label="Tautan Media Cover"
+                />
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Tombol Kelola Komentar Pengunjung — borderless */}
+        {(isExistingProject || totalCommentCount > 0) && (
+          <div className="mt-3 border-t border-zinc-200 pt-3">
+            <button
+              type="button"
+              onClick={() => setIsCommentsOpen(true)}
+              className="inline-flex h-8 w-full min-h-0 min-w-0 cursor-pointer items-center justify-between border-0 bg-transparent px-0.5 text-xs font-semibold text-[#0D0D10] transition-colors hover:text-[#1E45FB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB]"
+            >
+              <span className="inline-flex items-center gap-2">
+                <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Kelola Komentar Pengunjung</span>
+              </span>
+              <span className="font-mono text-xs font-bold">{totalCommentCount}</span>
+            </button>
           </div>
         )}
       </div>
 
-      <AnimatePresence>
-        {isCommentsOpen && (
-          <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-            className="absolute inset-0 z-30 flex flex-col rounded-xl bg-white/95 p-4 backdrop-blur-xl dark:bg-slate-950/95"
-          >
-            <div className="dark:border-slate-850 flex flex-shrink-0 items-center justify-between border-b border-slate-100 pb-2">
-              <div className="flex items-center gap-2">
-                <MessageSquare size={14} className="text-indigo-500" />
-                <span className="text-slate-750 text-xs font-semibold dark:text-slate-200">
-                  Ulasan ({totalCommentCount})
-                </span>
+      {/* Drawer Moderasi Komentar */}
+      {isCommentsOpen && (
+        <div
+          role="region"
+          aria-label="Daftar komentar pengunjung"
+          className="absolute inset-0 z-30 flex flex-col rounded-lg border border-zinc-300 bg-white p-4"
+        >
+          <div className="flex flex-shrink-0 items-center justify-between border-b border-zinc-200 pb-3">
+            <div className="flex items-center gap-2">
+              <MessageSquare className="h-4 w-4 text-[#1E45FB]" aria-hidden="true" />
+              <h3 className="text-xs font-bold text-[#0D0D10]">
+                Komentar Pengunjung ({totalCommentCount})
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsCommentsOpen(false)}
+              aria-label="Tutup panel komentar"
+              className="flex h-8 w-8 min-h-0 min-w-0 cursor-pointer items-center justify-center border-0 bg-transparent text-[#0D0D10] transition-colors hover:text-red-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="flex-1 select-text overflow-y-auto pr-1 pt-3">
+            {activeProjectSlug ? (
+              <ProjectComments
+                slug={activeProjectSlug}
+                comments={comments}
+                setComments={setComments}
+                allowComments={formData.allowComments}
+                withDivider={false}
+                isVisible={true}
+                animated={false}
+                isAdmin={true}
+              />
+            ) : (
+              <div className="flex flex-col items-center justify-center py-12 text-center text-[#64646E]">
+                <p className="text-xs leading-relaxed">
+                  Simpan showcase terlebih dahulu untuk melihat dan mengelola komentar pengunjung.
+                </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsCommentsOpen(false)}
-                className="text-slate-450 dark:hover:bg-slate-850 dark:hover:text-slate-250 flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-slate-100 hover:text-slate-700"
-              >
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M18 6 6 18" />
-                  <path d="m6 6 12 12" />
-                </svg>
-              </button>
-            </div>
-            <div className="flex-1 select-text overflow-y-auto pr-1 pt-2">
-              {activeProjectSlug ? (
-                <ProjectComments
-                  slug={activeProjectSlug}
-                  comments={comments}
-                  setComments={setComments}
-                  allowComments={formData.allowComments}
-                  withDivider={false}
-                  isVisible={true}
-                  animated={false}
-                  isAdmin={true}
-                />
-              ) : (
-                <div className="flex flex-col items-center justify-center py-12 text-center text-slate-400">
-                  <p className="font-mono text-[10px] leading-relaxed">
-                    Isi Judul Proyek terlebih dahulu untuk menguji modul komentar.
-                  </p>
-                </div>
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import React from 'react';
 import { CloudUpload, CheckCircle2, XCircle, Loader2, X as XIcon } from 'lucide-react';
 import PopoutShell from './PopoutShell';
 import type { BackgroundUploadTask } from '@/contexts/BackgroundUploadContext';
+import { getCompressionPresetLabel } from '@/lib/media/compressionPresets';
 
 interface UploadsPopoutProps {
   isOpen: boolean;
@@ -128,7 +129,7 @@ function UploadTaskRow({ task, onRemove }: UploadTaskRowProps) {
               <button
                 type="button"
                 onClick={() => onRemove(task.id)}
-                className="flex-shrink-0 rounded p-0.5 text-zinc-400 opacity-0 transition-opacity hover:bg-black/5 hover:text-zinc-700 group-hover:opacity-100"
+                className="flex-shrink-0 rounded p-0.5 text-zinc-400 opacity-0 transition-opacity hover:bg-black/5 hover:text-zinc-700 focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100"
                 title="Dismiss"
                 aria-label={`Dismiss ${task.filename}`}
               >
@@ -139,12 +140,18 @@ function UploadTaskRow({ task, onRemove }: UploadTaskRowProps) {
           <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-zinc-500">
             <span>{UPLOAD_STATUS_LABEL[task.status]}</span>
             {isActive && <span className="font-mono">{pct}%</span>}
-            {task.profile && <span className="rounded bg-black/5 px-1 py-px">{task.profile}</span>}
+            {task.compressionPreset ? (
+              <span className="rounded border border-[#0D0D10]/20 bg-[#F8F8F6] px-1.5 py-px font-medium text-[#0D0D10]">
+                {getCompressionPresetLabel(task.compressionPreset)}
+              </span>
+            ) : (
+              task.profile && <span className="rounded bg-black/5 px-1 py-px">{task.profile}</span>
+            )}
           </div>
           {isActive && (
-            <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-black/5">
+            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-black/5">
               <div
-                className="h-full bg-blue-500 transition-[width] duration-200 ease-out"
+                className="h-full bg-[#1E45FB] transition-[width] duration-200 ease-out"
                 style={{ width: `${pct}%` }}
               />
             </div>

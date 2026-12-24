@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { User, FileText, Lightbulb, Brain, type LucideIcon } from 'lucide-react';
+import { User, FileText, Lightbulb, Brain, Camera, type LucideIcon } from 'lucide-react';
 import type { AboutData } from '@/types/about';
 import type { ExperienceData } from '@/types/experience';
 import type { HardSkillsData } from '@/types/hardSkill';
+import { resolveAboutPhotoGallery } from '@/constants/photoGallery';
+import { AboutPhotoGallery } from '@/components/shared/AboutPhotoGallery';
 import '../styles/os-scrollbar.css';
 import '../styles/about-responsive.css';
 
@@ -19,12 +21,14 @@ interface AboutContentProps {
   hardSkillsData?: HardSkillsData | null;
 }
 
+type AboutTabId = 'about' | 'cv' | 'philosophy' | 'interests' | 'gallery';
+
 interface MenuButtonProps {
-  id: 'about' | 'cv' | 'philosophy' | 'interests';
+  id: AboutTabId;
   label: string;
   icon: LucideIcon;
-  activeTab: 'about' | 'cv' | 'philosophy' | 'interests';
-  setActiveTab: (id: 'about' | 'cv' | 'philosophy' | 'interests') => void;
+  activeTab: AboutTabId;
+  setActiveTab: (id: AboutTabId) => void;
 }
 
 const AUTO_COLLAPSE_BREAKPOINT = 700;
@@ -64,10 +68,21 @@ export default function AboutContent({
 }: AboutContentProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const lastCompactLayoutRef = useRef<boolean | null>(null);
-  const [activeTab, setActiveTab] = useState<'about' | 'cv' | 'philosophy' | 'interests'>('about');
+  const [activeTab, setActiveTab] = useState<AboutTabId>('about');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
-  const handleTabSelect = (tabId: 'about' | 'cv' | 'philosophy' | 'interests') => {
+  const showPhilosophy = aboutData?.designPhilosophy?.enabled !== false;
+  const resolvedGallery = resolveAboutPhotoGallery(aboutData?.photoGallery);
+  const activeGalleryPhotos = resolvedGallery.photos.filter(
+    (p) => p.isActive !== false && Boolean(p.url?.trim())
+  );
+  const showGallery = resolvedGallery.enabled !== false && activeGalleryPhotos.length > 0;
+  const effectiveActiveTab: AboutTabId =
+    (!showPhilosophy && activeTab === 'philosophy') || (!showGallery && activeTab === 'gallery')
+      ? 'about'
+      : activeTab;
+
+  const handleTabSelect = (tabId: AboutTabId) => {
     setActiveTab(tabId);
     if (lastCompactLayoutRef.current) {
       setSidebarCollapsed(true);
@@ -133,7 +148,7 @@ export default function AboutContent({
           id="about"
           label="About me"
           icon={User}
-          activeTab={activeTab}
+          activeTab={effectiveActiveTab}
           setActiveTab={handleTabSelect}
           collapsed={sidebarCollapsed}
         />
@@ -141,26 +156,38 @@ export default function AboutContent({
           id="cv"
           label="CV"
           icon={FileText}
-          activeTab={activeTab}
+          activeTab={effectiveActiveTab}
           setActiveTab={handleTabSelect}
           collapsed={sidebarCollapsed}
         />
-        <MenuButton
-          id="philosophy"
-          label="Design Thinking"
-          icon={Lightbulb}
-          activeTab={activeTab}
-          setActiveTab={handleTabSelect}
-          collapsed={sidebarCollapsed}
-        />
+        {showPhilosophy && (
+          <MenuButton
+            id="philosophy"
+            label="Design Thinking"
+            icon={Lightbulb}
+            activeTab={effectiveActiveTab}
+            setActiveTab={handleTabSelect}
+            collapsed={sidebarCollapsed}
+          />
+        )}
         <MenuButton
           id="interests"
           label="Skillset"
           icon={Brain}
-          activeTab={activeTab}
+          activeTab={effectiveActiveTab}
           setActiveTab={handleTabSelect}
           collapsed={sidebarCollapsed}
         />
+        {showGallery && (
+          <MenuButton
+            id="gallery"
+            label="Galeri Foto"
+            icon={Camera}
+            activeTab={effectiveActiveTab}
+            setActiveTab={handleTabSelect}
+            collapsed={sidebarCollapsed}
+          />
+        )}
 
         <div className="mt-auto overflow-hidden pt-4">
           <Link
@@ -200,11 +227,22 @@ export default function AboutContent({
           className="about-content-area os-scrollbar min-w-0 flex-1 overflow-y-auto overscroll-contain p-8 pb-12"
           style={{ touchAction: 'pan-y' }}
         >
-          {activeTab === 'about' && <AboutTab aboutData={aboutData} />}
-          {activeTab === 'cv' && <CVTab experienceData={experienceData} />}
-          {activeTab === 'philosophy' && <PhilosophyTab aboutData={aboutData} />}
-          {activeTab === 'interests' && (
+          {effectiveActiveTab === 'about' && <AboutTab aboutData={aboutData} />}
+          {effectiveActiveTab === 'cv' && <CVTab experienceData={experienceData} />}
+          {effectiveActiveTab === 'philosophy' && showPhilosophy && (
+            <PhilosophyTab aboutData={aboutData} />
+          )}
+          {effectiveActiveTab === 'interests' && (
             <InterestsTab aboutData={aboutData} hardSkillsData={hardSkillsData} />
+          )}
+          {effectiveActiveTab === 'gallery' && showGallery && (
+            <AboutPhotoGallery
+              photos={activeGalleryPhotos}
+              heading={resolvedGallery.heading}
+              subheading={resolvedGallery.subheading}
+              theme="light"
+              columns={2}
+            />
           )}
         </div>
       </div>

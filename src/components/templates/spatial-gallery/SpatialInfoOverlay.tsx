@@ -32,6 +32,8 @@ import FullPageChat from '@/components/chat/FullPageChat';
 import { localizeText } from '@/lib/i18n/contentLocalization';
 import type { PortfolioTemplateData } from '@/types/template';
 import type { SoftSkillItem } from '@/types/about';
+import { resolveAboutPhotoGallery } from '@/constants/photoGallery';
+import { AboutPhotoGallery } from '@/components/shared/AboutPhotoGallery';
 
 export type SpatialInfoPanelType = 'about' | 'contact' | 'testimonials' | 'skills' | 'cv';
 
@@ -300,6 +302,25 @@ export function SpatialInfoOverlay({ data }: SpatialInfoOverlayProps) {
                         </p>
                       </div>
                     )}
+
+                    {(() => {
+                      const resolvedGallery = resolveAboutPhotoGallery(about?.photoGallery);
+                      const activePhotos = resolvedGallery.photos.filter(
+                        (p) => p.isActive !== false && Boolean(p.url?.trim())
+                      );
+                      if (resolvedGallery.enabled === false || activePhotos.length === 0) return null;
+                      return (
+                        <div className="border-t border-white/10 pt-4">
+                          <AboutPhotoGallery
+                            photos={activePhotos}
+                            heading={locale === 'en' ? 'Photo Gallery' : resolvedGallery.heading}
+                            subheading={resolvedGallery.subheading}
+                            theme="dark"
+                            columns={2}
+                          />
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
 
@@ -534,27 +555,42 @@ export function SpatialInfoOverlay({ data }: SpatialInfoOverlayProps) {
                 {/* ── CV ── */}
                 {activePanel === 'cv' && (
                   <div className="space-y-3">
-                    {experiences.length > 0 ? (
-                      experiences.map((exp, idx) => (
-                        <div
-                          key={exp.id || idx}
-                          className="relative space-y-1 border-l-2 border-white/15 pl-4"
-                        >
-                          <span className="absolute -left-[5px] top-1 h-2 w-2 rounded-full bg-white ring-4 ring-neutral-950" />
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold">{exp.position}</span>
-                            <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-white/60">
-                              {exp.year}
-                            </span>
+                    {experiences.filter((exp) => exp.isActive !== false).length > 0 ? (
+                      experiences
+                        .filter((exp) => exp.isActive !== false)
+                        .map((exp, idx) => (
+                          <div
+                            key={exp.id || idx}
+                            className="relative space-y-1 border-l-2 border-white/15 pl-4"
+                          >
+                            <span className="absolute -left-[5px] top-1 h-2 w-2 rounded-full bg-white ring-4 ring-neutral-950" />
+                            <div className="flex items-start gap-2.5">
+                              {exp.imageUrl?.trim() && (
+                                <img
+                                  src={exp.imageUrl}
+                                  alt={exp.company}
+                                  className="mt-0.5 h-7 w-7 shrink-0 rounded-md border border-white/15 bg-white/10 object-cover"
+                                />
+                              )}
+                              <div className="min-w-0 flex-1 space-y-1">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-bold">{exp.position}</span>
+                                  {exp.year && (
+                                    <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-white/60">
+                                      {exp.year}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs font-medium text-white/60">{exp.company}</p>
+                                {exp.description && exp.description.length > 0 && (
+                                  <p className="text-xs leading-relaxed text-neutral-400">
+                                    {Array.isArray(exp.description) ? exp.description.join(' ') : exp.description}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
                           </div>
-                          <p className="text-xs font-medium text-white/60">{exp.company}</p>
-                          {exp.description && exp.description.length > 0 && (
-                            <p className="text-xs leading-relaxed text-neutral-400">
-                              {Array.isArray(exp.description) ? exp.description.join(' ') : exp.description}
-                            </p>
-                          )}
-                        </div>
-                      ))
+                        ))
                     ) : (
                       <div className="flex items-center gap-2 text-white/30">
                         <Briefcase className="h-4 w-4" />

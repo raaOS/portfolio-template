@@ -13,8 +13,8 @@
 | Setiap template dijual **terpisah** Rp199.000 (harga default = panel Harga Jual) | Satu pembelian = satu baris `orders` di D1 owner |
 | Klien hanya memiliki template yang **sudah dibayar** | Satu baris `site_template_entitlements` per template di D1 klien |
 | Pindah ke template yang **sudah dibeli = gratis** | Tidak ada order baru; cukup update `sites.active_template_key` |
-| Klien **tidak boleh** mengganti template sendiri | Tidak ada tombol/API di panel admin klien; aktivasi hanya dari portal lokal owner |
-| Aktivasi lewat **portal lokal** (`PENGELOLA_KLIEN.bat`) | Portal punya kredensial D1 klien + akses D1 owner untuk mencatat order |
+| Klien **hanya boleh mengganti ke template yang sudah dibeli** | Keputusan owner 2026-12-18: self-service switcher di `/workspace` (`PATCH /api/admin/site-template`) dicek **fail-closed** ke `site_template_entitlements` & `sites.status === 'active'`; template belum dibeli tampil terkunci dengan upsell |
+| Pembelian/grant template baru lewat **portal lokal** (`PENGELOLA_KLIEN.bat`) | Portal punya kredensial D1 klien + akses D1 owner untuk mencatat order dan menulis entitlement |
 | Membeli template B **tidak** mengulang onboarding | Tidak ada provisioning/deploy baru; ketiga template sudah ikut ter-build |
 | Template yang tampil = `sites.active_template_key` | Situs berganti ≤60 detik (ISR), admin menyesuaikan setelah refresh |
 
@@ -39,14 +39,13 @@ entitlement, bukan `active_template_key` klien. Panel admin owner juga tidak mem
 D1 klien sehingga tidak bisa membaca kepemilikan template. Karena itu pembelian wajib dicatat
 oleh portal (satu-satunya proses yang memegang dua set kredensial sekaligus).
 
-**Bukti invarian "klien tidak bisa ganti sendiri" (diperiksa 2026-11-18, `src/`):**
+**Bukti invarian "klien hanya bisa ganti ke template berhak" (diperbarui 2026-12-18, `src/`):**
 
-- Tidak ada satu pun route di `src/app/api/` yang menulis `sites.active_template_key`. Yang ada
-  hanya pembacaan: `src/app/api/admin/site-template/route.ts` (dipakai filter menu admin).
-- Penulis entitlement di dalam app semuanya digerbangi `requireOwnerMode()`
+- `PATCH /api/admin/site-template` hanya mengubah `sites.active_template_key` jika `templateEntitlementsService.hasAccess(siteId, templateKey)` **fail-closed** mengembalikan `true` (`403` jika belum dibeli, `503` jika lookup D1 gagal) dan `sites.status === 'active'`.
+- Penulis entitlement (`site_template_entitlements`) di dalam app semuanya digerbangi `requireOwnerMode()`
   (`src/app/api/admin/sites/[siteId]/entitlements/route.ts`,
   `src/app/api/admin/sites/route.ts`) → di deployment klien `OWNER_MODE=false` (dipaksa
-  `deployClient`) sehingga route dibalas **404** sebelum auth.
+  `deployClient`) sehingga route dibalas **404** sebelum auth. Klien tidak pernah bisa menambah entitlement sendiri.
 - `src/crud/shared/db/seed.ts` hanya memberi `os-desktop` (price 0, `granted_by='system'`) pada
   jalur `/setup` lama yang sudah mati di deployment hasil portal.
 
@@ -170,8 +169,8 @@ di kartu template ("butuh build ≥ v…").
 
 ## 9. Yang DILARANG (agar tidak salah kaprah)
 
-1. **Jangan** menambahkan pemilih template di panel admin klien. Klien bisa mengganti sendiri = pendapatan hilang.
-2. **Jangan** mengaktifkan template tanpa entitlement (kecuali `--force` darurat yang dicatat).
+1. **Jangan** mengizinkan `PATCH /api/admin/site-template` atau UI klien mengaktifkan template tanpa verifikasi fail-closed terhadap `site_template_entitlements` (atau memberi route klien untuk menulis `site_template_entitlements`).
+2. **Jangan** mengaktifkan template tanpa entitlement (kecuali `--force` darurat yang dicatat di portal owner).
 3. **Jangan** membuat order pembelian template dari sisi klien/Worker klien — panel owner tidak bisa membacanya.
 4. **Jangan** menghapus order yang dibuat saat kepemilikan sudah tercatat (`PARTIAL_OWNERSHIP_WRITTEN`) — itu bukti pendapatan.
 5. **Jangan** memberi entitlement “semua template” saat onboarding/re-provision. Hanya template yang dibayar.

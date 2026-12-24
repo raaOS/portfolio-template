@@ -138,6 +138,8 @@ describe('MagazineShowcase — demo live dimuat saat diketuk', () => {
     });
     expect(container.querySelector('iframe')).toBeNull();
     expect(document.head.querySelector('link[rel="prefetch"]')).toBeNull();
+    // Pil petunjuk "geser · ketuk lembaran…" sudah dihapus dari hero.
+    expect(container.textContent).not.toContain('ketuk lembaran untuk mencoba web live');
   });
 
   it('ketukan lembaran langsung memasang iframe demo template itu tanpa link prefetch ganda', () => {

@@ -52,7 +52,7 @@ export default function IndexClientWithAutoUpdate({
   // karena cross-origin (CORS) atau production deployment down → menampilkan
   // "TypeError: Failed to fetch" di dev.
   const fetchProjects = useCallback(async (): Promise<ProjectsResponse> => {
-    const params = new URLSearchParams({ status: 'published' });
+    const params = new URLSearchParams({ status: 'published', scope: 'public' });
     if (siteId) {
       params.set('siteId', siteId);
     }
