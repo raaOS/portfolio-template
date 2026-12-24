@@ -12,6 +12,8 @@
 > DILARANG: abstraksi yang tidak diminta, dependency baru tanpa perlu, boilerplate, overthinking. Bug fix = akar masalah (cek semua caller). TIDAK boleh dimalas: memahami masalah (baca & trace dulu), validasi input, keamanan, aksesibilitas, anti-halusinasi — setiap klaim hasil wajib angka/file terverifikasi. Perubahan logika yang sudah ada → laporkan dulu ke owner, minta izin, baru eksekusi.
 > (Sumber ruleset: DietrichGebert/ponytail — sama dengan `~/.cursor/rules/ponytail.mdc`.)
 
+> **SOUL.md (WAJIB DIBACA):** Sebelum menganalisis, menjawab ide, atau menulis kode, baca [SOUL.md](SOUL.md) — kontrak gaya berpikir & menjawab: jujur kritis (bukan ya-man), sebut risiko + solusi + trade-off, pertimbangkan semua device/aksesibilitas, verifikasi klaim, dan ambil keputusan teknis tegas saat diserahkan owner. Diminta eksplisit oleh owner (2026-12-24).
+
 
 Sistem dokumentasi pelacakan pekerjaan (Tracker) telah diaktifkan untuk menghemat penggunaan token (*context window*) AI di repositori ini.
 
