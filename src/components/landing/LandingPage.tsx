@@ -1,10 +1,18 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Grid, Menu, X } from 'lucide-react';
+import {
+  Gauge,
+  Grid,
+  HelpCircle,
+  LayoutGrid,
+  Menu,
+  ShieldCheck,
+  ShoppingBag,
+  X,
+} from 'lucide-react';
 import { archivoBlack } from '@/app/fonts';
-import { StorefrontScrollProgress } from '@/components/storefront/StorefrontMotion';
 import { BASE_PRICE } from '@/constants/pricing';
 import { DEFAULT_BUNDLE_TIERS, type BundleTier } from '@/lib/services/checkoutPricing';
 import type { HeroStyle } from '@/lib/services/heroStyleService';
@@ -15,21 +23,80 @@ import LandingSections from './LandingSections';
 import './landing.css';
 
 /**
- * Homepage storefront.
+ * Homepage storefront single-page.
  *
- * Section 1 (Hero): panggung koridor majalah WebGL (MagazineShowcase) atau
- * galeri Spiral Museum Ramp (SpiralHero) — pilihan owner di panel Video
- * Hero; klik kartu membuka demo live.
+ * Hero WebGL (Spiral Museum Ramp / Stack koridor majalah) memenuhi satu
+ * layar dan menjadi satu-satunya panggung gulir. Empat section marketing
+ * dirender di DOM (tetap ada untuk SEO) dan dibuka sebagai panel overlay
+ * lewat pil navigasi bawah (ikon + label di desktop; ikon + bubble label
+ * saat ditekan di HP) + tombol CTA "Pesan".
  *
- * Section 2–6 (`LandingSections`): 4 kartu jaminan konkret, pemilih 4 gaya
- * portofolio, arsitektur kecepatan & keamanan Cloudflare, pratinjau
- * Workspace mandiri + perbandingan jujur, serta mini FAQ + CTA penutup.
+ * Deep-link `/ ?panel=jaminan|performa|workspace|faq`; tombol Back menutup
+ * panel lewat `popstate`.
  */
 const PUBLIC_LINKS = [
   { href: '/fitur', label: 'Fitur' },
   { href: '/harga', label: 'Harga' },
   { href: '/cara-pesan', label: 'Cara Pesan' },
 ] as const;
+
+type PanelId = 'jaminan' | 'performa' | 'workspace' | 'faq';
+
+const PANEL_ITEMS: ReadonlyArray<{
+  id: PanelId;
+  label: string;
+  tip: string;
+  headingId: string;
+  icon: typeof ShieldCheck;
+}> = [
+  {
+    id: 'jaminan',
+    label: 'Jaminan',
+    tip: 'Jaminan',
+    headingId: 'hm-guarantees-heading',
+    icon: ShieldCheck,
+  },
+  {
+    id: 'performa',
+    label: 'Performa',
+    tip: 'Performa',
+    headingId: 'hm-performance-heading',
+    icon: Gauge,
+  },
+  {
+    id: 'workspace',
+    label: 'Workspace',
+    tip: 'Workspace',
+    headingId: 'hm-workspace-heading',
+    icon: LayoutGrid,
+  },
+  {
+    id: 'faq',
+    label: 'FAQ',
+    tip: 'FAQ & Pesan',
+    headingId: 'hm-faq-heading',
+    icon: HelpCircle,
+  },
+];
+
+const PANEL_IDS = PANEL_ITEMS.map((item) => item.id);
+
+function panelFromLocation(): PanelId | null {
+  if (typeof window === 'undefined') return null;
+  const value = new URLSearchParams(window.location.search).get('panel');
+  return PANEL_IDS.includes(value as PanelId) ? (value as PanelId) : null;
+}
+
+function panelUrl(id: PanelId | null): string {
+  if (typeof window === 'undefined') return '/';
+  const url = new URL(window.location.href);
+  if (id) url.searchParams.set('panel', id);
+  else url.searchParams.delete('panel');
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export default function LandingPage({
   heroVideos,
@@ -47,20 +114,131 @@ export default function LandingPage({
 }) {
   const [bgPattern, setBgPattern] = useState<'grid' | 'dots'>('dots');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [panel, setPanel] = useState<PanelId | null>(null);
   const burgerRef = useRef<HTMLButtonElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const pillRefs = useRef<Partial<Record<PanelId, HTMLButtonElement | null>>>({});
+  const lastTriggerRef = useRef<HTMLElement | null>(null);
+  const pushedPanelRef = useRef(false);
+  const prevPanelRef = useRef<PanelId | null>(null);
   const [tabIndex, setTabIndex] = useState<number | null>(null);
 
+  // Kunci gulir window selama homepage single-page hidup + baca deep-link
+  // `?panel=` setelah mount (hindari hydration mismatch) + sinkron popstate.
   useEffect(() => {
-    if (!menuOpen) return;
+    document.body.classList.add('sp-home-locked');
+    const initial = panelFromLocation();
+    if (initial) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setPanel(initial);
+    }
+    const onPopState = () => {
+      pushedPanelRef.current = false;
+      setPanel(panelFromLocation());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      document.body.classList.remove('sp-home-locked');
+    };
+  }, []);
+
+  useEffect(() => {
+    document.body.classList.toggle('sp-panel-active', panel !== null);
+    return () => {
+      document.body.classList.remove('sp-panel-active');
+    };
+  }, [panel]);
+
+  // Fokus masuk ke panel saat dibuka, kembali ke pemicu pil saat ditutup.
+  useEffect(() => {
+    if (panel) {
+      closeBtnRef.current?.focus({ preventScroll: true });
+    } else if (prevPanelRef.current) {
+      const trigger = lastTriggerRef.current ?? pillRefs.current[prevPanelRef.current];
+      trigger?.focus?.({ preventScroll: true });
+    }
+    prevPanelRef.current = panel;
+  }, [panel]);
+
+  const closePanel = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      if (pushedPanelRef.current) {
+        pushedPanelRef.current = false;
+        window.history.back();
+      } else {
+        window.history.replaceState(window.history.state, '', panelUrl(null));
+      }
+    }
+    setPanel(null);
+  }, []);
+
+  const openPanel = (id: PanelId) => {
+    if (panel === id) return;
+    const activeEl = document.activeElement;
+    lastTriggerRef.current =
+      activeEl instanceof HTMLElement && activeEl !== document.body ? activeEl : null;
+    setMenuOpen(false);
+    if (typeof window !== 'undefined') {
+      if (panel === null) {
+        window.history.pushState(
+          { ...(window.history.state || {}), spPanel: id },
+          '',
+          panelUrl(id)
+        );
+        pushedPanelRef.current = true;
+      } else {
+        window.history.replaceState(
+          { ...(window.history.state || {}), spPanel: id },
+          '',
+          panelUrl(id)
+        );
+      }
+    }
+    setPanel(id);
+  };
+
+  useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key !== 'Escape') return;
+      if (panel) {
+        event.preventDefault();
+        closePanel();
+        return;
+      }
+      if (menuOpen) {
         setMenuOpen(false);
         burgerRef.current?.focus();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [menuOpen]);
+  }, [menuOpen, panel, closePanel]);
+
+  // Jepit fokus Tab di dalam panel (aria-modal) agar tidak bocor ke belakang.
+  const onPanelKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Tab') return;
+    const root = panelRef.current;
+    if (!root) return;
+    const focusables = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+    if (focusables.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey) {
+      if (active === first || active === root || !root.contains(active)) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else if (active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
 
   const priceLabel = `Rp ${basePrice.toLocaleString('id-ID')}`;
 
@@ -79,12 +257,18 @@ export default function LandingPage({
       tpl.orderable === false ? undefined : `${priceLabel} · sekali bayar`,
   }));
 
-  return (
-    <main id="main-content" className={`wave-landing-page ${archivoBlack.variable}`}>
-      <StorefrontScrollProgress />
+  const activePanelMeta = panel
+    ? PANEL_ITEMS.find((item) => item.id === panel) ?? null
+    : null;
+  const backgroundInert = panel !== null;
 
-      {/* Fixed Top Navbar — selalu solid putih agar kontras di semua section (termasuk blok gelap) */}
-      <header className="wave-nav-floating">
+  return (
+    <main
+      id="main-content"
+      className={`wave-landing-page sp-single-page ${archivoBlack.variable}`}
+    >
+      {/* Fixed Top Navbar — halaman terpisah (Fitur/Harga/Cara Pesan) + toggle pola */}
+      <header className="wave-nav-floating" inert={backgroundInert}>
         <Link href="/" className="wave-brand">
           <span className="wave-brand-dot" aria-hidden="true" />
           <span className="wave-brand-title">Make it Better Studio</span>
@@ -154,7 +338,7 @@ export default function LandingPage({
       </header>
 
       {/* Sheet menu HP */}
-      {menuOpen && (
+      {menuOpen && !panel && (
         <nav id="wave-nav-sheet" className="wave-nav-sheet" aria-label="Menu storefront">
           {PUBLIC_LINKS.map((item) => (
             <Link
@@ -170,9 +354,12 @@ export default function LandingPage({
       )}
 
       {/* ================================================================
-          SECTION 1 — HERO EBT + PANGGUNG KORIDOR 3D INTERAKTIF
+          SECTION 1 — HERO PANGKUNG KORIDOR 3D / SPIRAL MUSEUM RAMP
          ================================================================ */}
-      <section className={`wave-hero-viewport pattern-${bgPattern}`}>
+      <section
+        className={`wave-hero-viewport pattern-${bgPattern}`}
+        inert={backgroundInert}
+      >
         {/* Hero copy block dihapus (v1.6.25); heading tetap tersedia untuk
             pembaca layar & mesin pencari tanpa tampil visual. */}
         <h1 className="sr-only">
@@ -181,17 +368,101 @@ export default function LandingPage({
 
         <div className="mag-stage">
           {heroStyle === 'spiral' ? (
-            <SpiralHero images={heroImages} />
+            <SpiralHero images={heroImages} paused={backgroundInert} />
           ) : (
-            <MagazineShowcase images={heroImages} />
+            <MagazineShowcase images={heroImages} paused={backgroundInert} />
           )}
         </div>
       </section>
 
       {/* ================================================================
-          SECTIONS 2–5 — JAMINAN, ARSITEKTUR CLOUDFLARE, WORKSPACE, FAQ
+          PIL NAVIGASI BAWAH — 4 ikon section + CTA "Pesan" terpisah
          ================================================================ */}
-      <LandingSections basePrice={basePrice} bundleTiers={bundleTiers} />
+      <nav
+        className="sp-pill"
+        aria-label="Bagian homepage"
+        inert={backgroundInert}
+      >
+        <div className="sp-pill-track">
+          {PANEL_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                ref={(el) => {
+                  pillRefs.current[item.id] = el;
+                }}
+                className={`sp-pill-btn${panel === item.id ? ' is-active' : ''}`}
+                aria-label={`Buka bagian ${item.label}`}
+                aria-haspopup="dialog"
+                aria-controls="sp-panel"
+                aria-expanded={panel === item.id}
+                data-tip={item.tip}
+                onClick={() => openPanel(item.id)}
+              >
+                <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
+                <span className="sp-pill-label">{item.label}</span>
+              </button>
+            );
+          })}
+          <span className="sp-pill-divider" aria-hidden="true" />
+          <Link
+            href="/checkout"
+            className="sp-pill-cta"
+            aria-label="Pesan sekarang"
+            data-tip="Pesan"
+          >
+            <ShoppingBag size={18} strokeWidth={1.9} aria-hidden="true" />
+            <span className="sp-pill-label">Pesan</span>
+          </Link>
+        </div>
+      </nav>
+
+      {/* ================================================================
+          SECTION 2–5 — PANEL OVERLAY (tetap dirender di DOM untuk SEO;
+          hidden saat tertutup, hanya section aktif yang tampil saat dibuka)
+         ================================================================ */}
+      <div className="sp-sheet" hidden={!panel}>
+        <div
+          className="sp-sheet-backdrop"
+          aria-hidden="true"
+          onClick={closePanel}
+        />
+        <div
+          ref={panelRef}
+          id="sp-panel"
+          className="sp-panel"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={activePanelMeta?.headingId}
+          tabIndex={-1}
+          onKeyDown={onPanelKeyDown}
+        >
+          <div className="sp-panel-head">
+            <span className="sp-panel-title">
+              {activePanelMeta?.label ?? 'Bagian'}
+            </span>
+            <button
+              ref={closeBtnRef}
+              type="button"
+              className="sp-panel-close"
+              aria-label="Tutup panel"
+              onClick={closePanel}
+            >
+              <X size={20} strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="sp-panel-body">
+            <LandingSections
+              panelMode
+              activePanel={panel}
+              basePrice={basePrice}
+              bundleTiers={bundleTiers}
+            />
+          </div>
+        </div>
+      </div>
     </main>
   );
 }

@@ -134,7 +134,8 @@ export function createSpiralCorridorScene(
 
   // Renderer dulu: bila WebGL gagal, error dilempar sebelum resource lain dibuat.
   const renderer = new THREE.WebGLRenderer({
-    antialias: true,
+    // HP: matikan MSAA + batasi DPR agar GPU/WebView tidak kewalahan.
+    antialias: typeof window === 'undefined' || window.innerWidth > 820,
     alpha: false,
     powerPreference: 'high-performance',
   });
@@ -148,7 +149,15 @@ export function createSpiralCorridorScene(
   host.appendChild(canvas);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.setClearColor(0x000000, 1);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const initialMobileDpr =
+    typeof window !== 'undefined' &&
+    (window.innerWidth <= 820 || window.innerHeight <= 480);
+  renderer.setPixelRatio(
+    Math.min(
+      typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1,
+      initialMobileDpr ? 1.4 : 2
+    )
+  );
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, 1, 1, 10000);
@@ -337,7 +346,15 @@ export function createSpiralCorridorScene(
   const resize = () => {
     const vw = Math.max(1, host.clientWidth);
     const vh = Math.max(1, host.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const mobileDpr =
+      typeof window !== 'undefined' &&
+      (window.innerWidth <= 820 || window.innerHeight <= 480);
+    renderer.setPixelRatio(
+      Math.min(
+        typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1,
+        mobileDpr ? 1.4 : 2
+      )
+    );
     renderer.setSize(vw, vh, false);
     const height = (S.height / 100) * vh;
     const width = height * S.ratio;
@@ -607,8 +624,102 @@ export function createSpiralCorridorScene(
   let introStart: number | null = startedAt;
   let sweepStart: number | null = startedAt;
   let progress = INTRO_FROM;
+  // Gulir/touch menggerakkan lorong (pengganti `travel` infinite demo asli).
+  let travel = 0;
+  let travelTarget = 0;
+  let travelVel = 0;
+  const nudgeTravel = (deltaPx: number) => {
+    if (!isFinite(deltaPx)) return;
+    travelTarget += deltaPx / 260;
+    needsRender = true;
+  };
+  const stepTravel = (dt: number): boolean => {
+    if (dt <= 0) {
+      return Math.abs(travel - travelTarget) > 0.0001 || Math.abs(travelVel) > 0.0001;
+    }
+    const omega = 7.5;
+    const decay = Math.exp(-omega * dt);
+    const offset = travel - travelTarget;
+    const v = travelVel;
+    if (Math.abs(offset) < 0.0001 && Math.abs(v) < 0.0001) {
+      travel = travelTarget;
+      travelVel = 0;
+      return false;
+    }
+    const pull = v + omega * offset;
+    const nextOffset = (offset + pull * dt) * decay;
+    const nextV = (v - omega * pull * dt) * decay;
+    if (Math.abs(nextOffset) < 0.0001 && Math.abs(nextV) < 0.0001) {
+      travel = travelTarget;
+      travelVel = 0;
+      return false;
+    }
+    travel = travelTarget + nextOffset;
+    travelVel = nextV;
+    return true;
+  };
+
+  const onWheel = (event: WheelEvent) => {
+    if (options.isPaused?.() === true) return;
+    const unit =
+      event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? layout.vh : 1;
+    event.preventDefault();
+    nudgeTravel(event.deltaY * unit);
+  };
+  let touchId = -1;
+  let lastTouchY = 0;
+  const onTouchStart = (event: TouchEvent) => {
+    if (options.isPaused?.() === true || touchId !== -1) return;
+    const t = event.changedTouches[0];
+    if (!t) return;
+    touchId = t.identifier;
+    lastTouchY = t.clientY;
+  };
+  const onTouchMove = (event: TouchEvent) => {
+    if (touchId === -1 || options.isPaused?.() === true) return;
+    let found: Touch | null = null;
+    for (let i = 0; i < event.changedTouches.length; i++) {
+      const t = event.changedTouches[i];
+      if (t.identifier === touchId) {
+        found = t;
+        break;
+      }
+    }
+    if (!found) return;
+    event.preventDefault();
+    const dy = (lastTouchY - found.clientY) / 200;
+    lastTouchY = found.clientY;
+    if (!isFinite(dy)) return;
+    travelTarget += dy;
+    needsRender = true;
+  };
+  const endTouch = (event: TouchEvent) => {
+    for (let i = 0; i < event.changedTouches.length; i++) {
+      if (event.changedTouches[i].identifier === touchId) {
+        touchId = -1;
+        break;
+      }
+    }
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (options.isPaused?.() === true) return;
+    const target = event.target as HTMLElement | null;
+    const tag = target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) return;
+    let delta = 0;
+    if (event.key === 'ArrowDown' || event.key === 'PageDown') delta = 1;
+    else if (event.key === 'ArrowUp' || event.key === 'PageUp') delta = -1;
+    else return;
+    const active = document.activeElement;
+    if (active && active !== document.body && !pointerEl.contains(active)) return;
+    event.preventDefault();
+    travelTarget += delta;
+    needsRender = true;
+  };
 
   const onPointerMove = (event: PointerEvent) => {
+    // Jari sentuh menggerakkan lorong (touchmove), bukan menekuk kamera.
+    if (event.pointerType === 'touch') return;
     const rect = pointerEl.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
     const nx = clamp(
@@ -637,6 +748,12 @@ export function createSpiralCorridorScene(
   pointerEl.addEventListener('pointermove', onPointerMove);
   pointerEl.addEventListener('pointerleave', onPointerLeave);
   pointerEl.addEventListener('pointercancel', onPointerLeave);
+  pointerEl.addEventListener('wheel', onWheel, { passive: false });
+  pointerEl.addEventListener('touchstart', onTouchStart, { passive: true });
+  pointerEl.addEventListener('touchmove', onTouchMove, { passive: false });
+  pointerEl.addEventListener('touchend', endTouch);
+  pointerEl.addEventListener('touchcancel', endTouch);
+  window.addEventListener('keydown', onKeyDown);
 
   const stepPointer = (dt: number): boolean => {
     if (dt <= 0) return pointerMoving;
@@ -697,7 +814,7 @@ export function createSpiralCorridorScene(
     const climb = S.climb - pointerValue.y * S.lift;
     const rise = ((climb / 100) * height) / (far * step);
     updateRoom(curve, rise);
-    placePictures(curve, rise, progress);
+    placePictures(curve, rise, progress + travel);
     const turn = (curve * (S.perspective + far * step * 0.35)) / 2;
     aimCamera(
       vw,
@@ -759,6 +876,8 @@ export function createSpiralCorridorScene(
       if (!moving) pointerMoving = false;
     }
 
+    if (stepTravel(dt)) active = true;
+
     if (!active) return;
     needsRender = false;
     renderFrame();
@@ -782,6 +901,12 @@ export function createSpiralCorridorScene(
       pointerEl.removeEventListener('pointermove', onPointerMove);
       pointerEl.removeEventListener('pointerleave', onPointerLeave);
       pointerEl.removeEventListener('pointercancel', onPointerLeave);
+      pointerEl.removeEventListener('wheel', onWheel);
+      pointerEl.removeEventListener('touchstart', onTouchStart);
+      pointerEl.removeEventListener('touchmove', onTouchMove);
+      pointerEl.removeEventListener('touchend', endTouch);
+      pointerEl.removeEventListener('touchcancel', endTouch);
+      window.removeEventListener('keydown', onKeyDown);
       canvas.removeEventListener('webglcontextlost', onContextLost);
       for (const surf of roomSurfaces) surf.geometry.dispose();
       roomMaterial.dispose();

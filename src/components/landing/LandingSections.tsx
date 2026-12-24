@@ -33,6 +33,10 @@ import './landing-sections.css';
 interface LandingSectionsProps {
   basePrice?: number;
   bundleTiers?: BundleTier[];
+  /** true = dirender di dalam panel sheet single-page (tanpa animasi scroll window). */
+  panelMode?: boolean;
+  /** Panel aktif single-page: hanya section dengan `data-panel` ini yang tampil. */
+  activePanel?: 'jaminan' | 'performa' | 'workspace' | 'faq' | null;
 }
 
 type PipelineStepId = 'upload' | 'compress' | 'isolate' | 'edge';
@@ -139,6 +143,8 @@ function formatIdr(amount: number): string {
 export default function LandingSections({
   basePrice = BASE_PRICE,
   bundleTiers = DEFAULT_BUNDLE_TIERS,
+  panelMode = false,
+  activePanel = null,
 }: LandingSectionsProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
@@ -146,7 +152,7 @@ export default function LandingSections({
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTabId>('projects');
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
-  useHomepageGsap({ rootRef });
+  useHomepageGsap({ rootRef, enabled: !panelMode });
 
   const activePipelineStep =
     PIPELINE_STEPS.find((step) => step.id === activePipe) ?? PIPELINE_STEPS[0];
@@ -157,11 +163,15 @@ export default function LandingSections({
   const year = new Date().getFullYear();
 
   return (
-    <div ref={rootRef} className="hm-sections">
+    <div
+      ref={rootRef}
+      className={`hm-sections${panelMode ? ' is-panel' : ''}`}
+      data-active-panel={activePanel ?? undefined}
+    >
       {/* ================================================================
           SECTION 01 — 4 KARTU JAMINAN INSTAN
          ================================================================ */}
-      <section className="hm-band hm-band-white" aria-labelledby="hm-guarantees-heading">
+      <section className="hm-band hm-band-white" data-panel="jaminan" aria-labelledby="hm-guarantees-heading">
         <div className="hm-gsap-rule" data-gsap="rule" aria-hidden="true" />
         <div className="hm-container">
           <div className="hm-section-head">
@@ -249,6 +259,7 @@ export default function LandingSections({
          ================================================================ */}
       <section
         id="performa"
+        data-panel="performa"
         className="hm-band hm-band-dark"
         aria-labelledby="hm-performance-heading"
       >
@@ -349,7 +360,7 @@ export default function LandingSections({
       {/* ================================================================
           SECTION 03 — WORKSPACE MANDIRI + PERBANDINGAN JUJUR
          ================================================================ */}
-      <section className="hm-band hm-band-white" aria-labelledby="hm-workspace-heading">
+      <section className="hm-band hm-band-white" data-panel="workspace" aria-labelledby="hm-workspace-heading">
         <div className="hm-gsap-rule" data-gsap="rule" aria-hidden="true" />
         <div className="hm-container">
           <div className="hm-section-head">
@@ -517,7 +528,7 @@ export default function LandingSections({
       {/* ================================================================
           SECTION 04 — MINI FAQ AKORDEON + CTA PENUTUP + FOOTER
          ================================================================ */}
-      <section className="hm-band hm-band-paper" aria-labelledby="hm-faq-heading">
+      <section className="hm-band hm-band-paper" data-panel="faq" aria-labelledby="hm-faq-heading">
         <div className="hm-gsap-rule" data-gsap="rule" aria-hidden="true" />
         <div className="hm-container">
           <div className="hm-faq-layout">
@@ -611,7 +622,7 @@ export default function LandingSections({
       </section>
 
       {/* Storefront Footer */}
-      <footer className="hm-footer">
+      <footer className="hm-footer" data-panel="faq">
         <div className="hm-container hm-footer-inner">
           <div className="hm-footer-brand">
             <span className="hm-footer-copy">© {year} Make it Better Studio</span>

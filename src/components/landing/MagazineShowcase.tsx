@@ -187,7 +187,9 @@ export default function MagazineShowcase({
   images,
   background = 'transparent',
   style,
+  paused = false,
 }: MagazineShowcaseProps) {
+  const pausedRef = useRef(paused);
   const stageRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const liveDialogRef = useRef<HTMLDivElement>(null);
@@ -341,6 +343,7 @@ export default function MagazineShowcase({
       .join('|');
     scene.setSize(container.clientWidth, container.clientHeight);
     scene.start();
+    scene.setPaused?.(pausedRef.current);
     // v1.5.7 — TIDAK ada lagi iframe "hangat" otomatis maupun prefetch
     // /preview/*: demo baru dimuat saat lembaran diketuk (onFocusStart),
     // agar selalu tepat 1 request per klik (bukan double fetch prefetch + iframe).
@@ -380,6 +383,11 @@ export default function MagazineShowcase({
       mountedImageKeyRef.current = null;
     };
   }, [clearParkedIframe, startPreloadForIndex]);
+
+  useEffect(() => {
+    pausedRef.current = paused;
+    sceneRef.current?.setPaused?.(paused);
+  }, [paused]);
 
   useEffect(() => {
     const scene = sceneRef.current;
@@ -574,7 +582,8 @@ export default function MagazineShowcase({
             position: 'absolute',
             inset: 0,
             cursor: 'grab',
-            touchAction: 'pan-y',
+            // Single-page: drag vertikal & horizontal sama-sama menggerakkan koridor.
+            touchAction: 'none',
           }}
         />
         {!live && arming && (

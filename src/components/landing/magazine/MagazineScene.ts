@@ -73,7 +73,17 @@ export class MagazineScene {
   private offsetAttr: THREE.InstancedBufferAttribute;
 
   private scroll = { target: 0, current: 0, speed: 0 };
-  private drag = { active: false, dragging: false, startX: 0, lastX: 0, id: -1 };
+  private drag = {
+    active: false,
+    dragging: false,
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    lastY: 0,
+    axis: '' as '' | 'x' | 'y',
+    id: -1,
+  };
+  private externalPaused = false;
 
   private focus = { index: -1, t: 0, target: 0, fired: false };
 
@@ -125,6 +135,18 @@ export class MagazineScene {
     }
   }
 
+  /** Pause eksternal (panel section terbuka) tanpa memutus state koridor. */
+  setPaused(paused: boolean) {
+    if (this.externalPaused === paused) return;
+    this.externalPaused = paused;
+    if (paused) {
+      this.stopLoop();
+      for (const el of this.videoEls) el.pause();
+    } else {
+      this.ensureLoop();
+    }
+  }
+
   /** Pause rAF + video otomatis saat Hero di-scroll keluar layar (hemat GPU/baterai). */
   setInView(visible: boolean) {
     if (this.inView === visible) return;
@@ -142,7 +164,12 @@ export class MagazineScene {
     this.cfg = cfg;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(
+      Math.min(
+        window.devicePixelRatio || 1,
+        window.innerWidth <= 640 || window.innerHeight <= 500 ? 1.5 : 2
+      )
+    );
 
     this.renderer.setClearColor(0x000000, 0);
     const canvas = this.renderer.domElement;
@@ -632,18 +659,14 @@ export class MagazineScene {
   }
 
   private onWheel = (event: WheelEvent) => {
-    if (this.disposed) return;
+    if (this.disposed || this.externalPaused) return;
     if (this.focus.index >= 0) return;
     const scale = this.wheelScale(event);
     const dx = event.deltaX * scale;
     const dy = event.deltaY * scale;
 
-    // Halaman `/` memiliki section marketing di bawah hero. Hanya tangkap
-    // guliran horizontal (trackpad) atau Shift+wheel untuk koridor 3D;
-    // scroll vertikal biasa diteruskan agar pengunjung bisa gulir ke bawah.
-    const isHorizontal = Math.abs(dx) > Math.abs(dy) || event.shiftKey;
-    if (!isHorizontal) return;
-
+    // Homepage single-page: gulir vertikal & horizontal sama-sama menyusuri
+    // koridor (halaman tidak lagi menggulir ke section bawah).
     event.preventDefault();
     const dominant = Math.abs(dx) > Math.abs(dy) ? dx : dy;
     const S = this.settings();
@@ -685,7 +708,10 @@ export class MagazineScene {
       active: true,
       dragging: false,
       startX: event.clientX,
+      startY: event.clientY,
       lastX: event.clientX,
+      lastY: event.clientY,
+      axis: '',
       id: event.pointerId,
     };
   };
@@ -695,16 +721,25 @@ export class MagazineScene {
     // Jangan mulai geser koridor sebelum melewati ambang drag: klik dengan
     // getaran halus tidak boleh menggeser tumpukan atau memicu snap.
     if (!this.drag.dragging) {
-      if (Math.abs(event.clientX - this.drag.startX) < DRAG_THRESHOLD) return;
+      const dxTotal = event.clientX - this.drag.startX;
+      const dyTotal = event.clientY - this.drag.startY;
+      if (Math.hypot(dxTotal, dyTotal) < DRAG_THRESHOLD) return;
       this.drag.dragging = true;
+      this.drag.axis = Math.abs(dxTotal) >= Math.abs(dyTotal) ? 'x' : 'y';
       this.drag.lastX = event.clientX;
+      this.drag.lastY = event.clientY;
       return;
     }
-    const delta = this.drag.lastX - event.clientX;
-    this.drag.lastX = event.clientX;
-
     const S = this.settings();
-    this.push(delta * 2 * S.worldPerPx * S.wheel);
+    if (this.drag.axis === 'y') {
+      const delta = this.drag.lastY - event.clientY;
+      this.drag.lastY = event.clientY;
+      this.push(delta * 2 * S.worldPerPx * S.wheel);
+    } else {
+      const delta = this.drag.lastX - event.clientX;
+      this.drag.lastX = event.clientX;
+      this.push(delta * 2 * S.worldPerPx * S.wheel);
+    }
   };
 
   private onPointerUp = (event: PointerEvent) => {
@@ -713,6 +748,7 @@ export class MagazineScene {
       wasDragging = this.drag.dragging;
       this.drag.active = false;
       this.drag.dragging = false;
+      this.drag.axis = '';
       this.drag.id = -1;
       // Snap ala carousel hanya jika pengguna benar-benar menggeser.
       if (wasDragging) {
@@ -749,6 +785,7 @@ export class MagazineScene {
     if (event.pointerId === this.drag.id) {
       this.drag.active = false;
       this.drag.dragging = false;
+      this.drag.axis = '';
       this.drag.id = -1;
     }
     if (event.pointerId === this.tap.id) {
@@ -879,6 +916,7 @@ export class MagazineScene {
   private shouldRunLoop(): boolean {
     return (
       !this.disposed &&
+      !this.externalPaused &&
       !this.liveActive &&
       this.inView &&
       !this.videoTabHidden &&

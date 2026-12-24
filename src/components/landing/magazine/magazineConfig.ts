@@ -91,6 +91,8 @@ export interface MagazineShowcaseProps {
   images: MagazineImage[];
   background?: string;
   style?: React.CSSProperties;
+  /** true saat panel section / overlay lain menutupi hero → hentikan loop WebGL. */
+  paused?: boolean;
 }
 
 export type View = { tap: boolean; zoom: number; speed: number };

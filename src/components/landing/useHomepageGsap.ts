@@ -10,6 +10,8 @@ if (typeof window !== 'undefined') {
 
 interface UseHomepageGsapOptions {
   rootRef: React.RefObject<HTMLDivElement | null>;
+  /** false = berada di panel sheet single-page (tidak ada scroll window). */
+  enabled?: boolean;
 }
 
 /**
@@ -21,10 +23,10 @@ interface UseHomepageGsapOptions {
  * 4. Kinetic stagger pada kartu jaminan, node pipeline, perbandingan, & FAQ (`y: 40 -> 0`, `scale: 0.97 -> 1`)
  * 5. Parallax desktop (`±32px`) & pengisian meteran kuota 10 GB (`scaleX: 0 -> 1`)
  */
-export function useHomepageGsap({ rootRef }: UseHomepageGsapOptions) {
+export function useHomepageGsap({ rootRef, enabled = true }: UseHomepageGsapOptions) {
   useEffect(() => {
     const root = rootRef.current;
-    if (!root || typeof window === 'undefined') return;
+    if (!enabled || !root || typeof window === 'undefined') return;
 
     ScrollTrigger.config({ ignoreMobileResize: true });
 
@@ -189,5 +191,5 @@ export function useHomepageGsap({ rootRef }: UseHomepageGsapOptions) {
     return () => {
       mm.revert();
     };
-  }, [rootRef]);
+  }, [rootRef, enabled]);
 }

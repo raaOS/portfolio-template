@@ -49,7 +49,14 @@ const useIsomorphicLayoutEffect =
 const DESIGN_W = 1440;
 const DESIGN_H = 900;
 
-export default function SpiralHero({ images = [] }: { images: MagazineImage[] }) {
+export default function SpiralHero({
+  images = [],
+  paused = false,
+}: {
+  images: MagazineImage[];
+  /** true saat panel section / overlay lain menutupi hero → hentikan loop WebGL. */
+  paused?: boolean;
+}) {
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
   const liveDialogRef = useRef<HTMLDivElement>(null);
@@ -57,6 +64,11 @@ export default function SpiralHero({ images = [] }: { images: MagazineImage[] })
   const cardButtonsRef = useRef<Array<HTMLButtonElement | null>>([]);
   const imagesRef = useRef(images);
   const liveOpenRef = useRef(false);
+  const pausedRef = useRef(paused);
+
+  useEffect(() => {
+    pausedRef.current = paused;
+  }, [paused]);
 
   const [mode, setMode] = useState<'fallback' | 'webgl'>('fallback');
   const [liveIndex, setLiveIndex] = useState<number | null>(null);
@@ -129,7 +141,6 @@ export default function SpiralHero({ images = [] }: { images: MagazineImage[] })
       navigator as Navigator & { connection?: { saveData?: boolean } }
     ).connection;
     if (conn?.saveData === true) return;
-    if (window.innerWidth <= 820 || window.innerHeight <= 480) return;
     const host = canvasHostRef.current;
     const root = rootRef.current;
     if (!host || !root) return;
@@ -147,7 +158,7 @@ export default function SpiralHero({ images = [] }: { images: MagazineImage[] })
           pointerEl: root,
           images: imagesRef.current.map((img) => ({ src: srcOf(img) })),
           buttons: cardButtonsRef.current,
-          isPaused: () => liveOpenRef.current,
+          isPaused: () => liveOpenRef.current || pausedRef.current,
           onContextLost: () => {
             teardown?.();
             if (!disposed) setMode('fallback');
@@ -645,7 +656,7 @@ export default function SpiralHero({ images = [] }: { images: MagazineImage[] })
             })}
           </div>
           <p className="spiral-hero-hint" aria-hidden="true">
-            Gerakkan kursor · klik kartu untuk membuka live preview
+            Gulir / geser untuk menyusuri lorong · ketuk kartu untuk live preview
           </p>
         </>
       )}

@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 beforeAll(() => {
   if (typeof globalThis.IntersectionObserver === 'undefined') {
@@ -46,6 +46,11 @@ vi.mock('@/lib/storefront', () => ({
 }));
 
 describe('Landing & PublicChrome A11y (T-112)', () => {
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+    document.body.classList.remove('sp-home-locked', 'sp-panel-active', 'mag-live-active');
+  });
+
   it('LandingPage memiliki #main-content, h1 sr-only tetap ada, dan Escape menutup menu mobile', () => {
     const { container } = render(<LandingPage basePrice={249000} />);
 
@@ -95,11 +100,32 @@ describe('Landing & PublicChrome A11y (T-112)', () => {
     expect(screen.getByRole('link', { name: /Pesan Sekarang/i })).toBeInTheDocument();
   });
 
-  it('Section interaktif homepage (pipeline Cloudflare, Workspace, FAQ) dan panel info Live Web bekerja', async () => {
-    render(<LandingPage />);
+  it('Section interaktif homepage (pipeline Cloudflare, Workspace, FAQ) dibuka lewat pil panel', async () => {
+    const { container } = render(<LandingPage />);
 
     // Hero hanya memiliki 1 tombol utama (tanpa tombol "Lihat 4 Gaya Demo")
     expect(screen.queryByRole('link', { name: /Lihat 4 Gaya Demo/i })).not.toBeInTheDocument();
+
+    // Panel tertutup → section tersembunyi dari pembaca layar.
+    expect(container.querySelector('.sp-sheet')).toHaveAttribute('hidden');
+
+    // Pil bawah: 4 tombol section + CTA Pesan terpisah.
+    const performaBtn = screen.getByRole('button', { name: 'Buka bagian Performa' });
+    expect(screen.getByRole('button', { name: 'Buka bagian Jaminan' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Buka bagian Workspace' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Buka bagian FAQ' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Pesan sekarang' })).toHaveAttribute(
+      'href',
+      '/checkout'
+    );
+
+    fireEvent.click(performaBtn);
+    expect(performaBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('dialog')).toHaveAttribute(
+      'aria-labelledby',
+      'hm-performance-heading'
+    );
+    expect(container.querySelector('.sp-sheet')).not.toHaveAttribute('hidden');
 
     // 1. Pipeline Cloudflare (Framer-style)
     const compressTab = screen.getByRole('tab', { name: /Kompresi \+ Poster/i });
@@ -120,6 +146,20 @@ describe('Landing & PublicChrome A11y (T-112)', () => {
     expect(secondFaq).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(secondFaq);
     expect(secondFaq).toHaveAttribute('aria-expanded', 'true');
+
+    // Tutup via tombol tutup → panel tersembunyi lagi, fokus kembali ke pil.
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup panel' }));
+    expect(container.querySelector('.sp-sheet')).toHaveAttribute('hidden');
+    expect(performaBtn).toHaveFocus();
+  });
+
+  it('deep-link ?panel=faq membuka panel FAQ dan Back menutupnya', () => {
+    window.history.replaceState(null, '', '/?panel=faq');
+    const { container } = render(<LandingPage />);
+    expect(container.querySelector('.sp-sheet')).not.toHaveAttribute('hidden');
+    expect(screen.getByRole('dialog')).toHaveAttribute('aria-labelledby', 'hm-faq-heading');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(container.querySelector('.sp-sheet')).toHaveAttribute('hidden');
   });
 
   it('LiveTemplateInfoPanel menampilkan deskripsi, fitur, dan CTA Pesan template', () => {
