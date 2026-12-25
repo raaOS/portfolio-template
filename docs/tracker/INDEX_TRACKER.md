@@ -29,7 +29,7 @@ Kalau token hampir habis di tengah kerja: isi `HANDOFF.md` dulu (status `tertund
 
 ## Tugas aktif
 
-- Hero spiral 1.6.28 (kartu dinding 16:9, klik kanan, animasi kupas) sudah di kode; belum deploy.
+- Hero spiral 1.6.28 (kartu dinding 16:9, klik kanan, kupas ke pusat, tutup kembali ke dinding) sudah di kode; belum deploy.
 - Utang dokumentasi (bukan blocker kode): selaraskan tracker/changelog/versi untuk homepage single-page **hanya jika** owner minta rilis atau pencatatan.
 
 ## Domain — jangan disentuh tanpa baca `10_DOMAIN_INVENTORY.md`
@@ -54,7 +54,7 @@ Kalau token hampir habis di tengah kerja: isi `HANDOFF.md` dulu (status `tertund
 
 Satu baris per item. Detail ada di log, bukan di sini.
 
-1. 2026-12-25 — v1.6.28 hero spiral: kartu dinding 16:9, klik kanan, animasi kupas. Belum deploy. Log: [`logs/bugfix_hero_spiral_dinding_16x9_klik_kanan_2026_12_25.md`](logs/bugfix_hero_spiral_dinding_16x9_klik_kanan_2026_12_25.md)
+1. 2026-12-25 — v1.6.28 hero spiral: kartu 16:9, klik kanan, kupas ke pusat layar, tutup kembali ke dinding. Belum deploy. Log: [`logs/bugfix_hero_spiral_dinding_16x9_klik_kanan_2026_12_25.md`](logs/bugfix_hero_spiral_dinding_16x9_klik_kanan_2026_12_25.md)
 2. 2026-12-25 — `AGENTS.md` versi sedang: pagar fail-closed dikembalikan, tetap muat dibaca utuh. Log: [`logs/docs_agents_versi_sedang_2026_12_25.md`](logs/docs_agents_versi_sedang_2026_12_25.md)
 3. 2026-12-25 — `AGENTS.md` dirampingkan; kunci refactor file inti dicabut. Log: [`logs/docs_agents_ramping_cabut_kunci_refactor_2026_12_25.md`](logs/docs_agents_ramping_cabut_kunci_refactor_2026_12_25.md)
 4. 2026-12-25 — Index tracker dirampingkan + `HANDOFF.md`. Log: [`logs/docs_index_tracker_ramping_handoff_2026_12_25.md`](logs/docs_index_tracker_ramping_handoff_2026_12_25.md)

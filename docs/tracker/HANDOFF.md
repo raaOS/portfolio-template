@@ -17,7 +17,7 @@ Tidak ada. Hero spiral 1.6.28 sudah dikerjakan; belum deploy.
 
 - Kartu demo dinding SpiralHero 16:9.
 - Setiap instance dinding kiri dan kanan bisa diklik.
-- Klik: kartu terkelupas ke tengah, baru live preview. Tutup: kartu kembali ke dinding.
+- Klik: kartu terkelupas ke tengah viewport (kiri dan kanan), baru live preview. Tutup: kartu kembali ke dinding.
 
 ## Langkah berikutnya
 
@@ -42,5 +42,5 @@ Tidak ada, kecuali owner minta deploy 1.6.28 atau ubahan hero lain.
 
 ## Terverifikasi / belum
 
-- Terverifikasi: tsc, eslint file tersentuh, vitest 19 tes area terkait, browser 1440×900 dan 900×700.
+- Terverifikasi: `tsc` 0 error, `npm run lint` PASS, `npm test` 1928 tes PASS (1 suite `site.test.ts` gagal karena `node:sqlite`, di luar area ini), browser 1440×900 dan 900×700.
 - Belum: deploy produksi.

@@ -677,7 +677,10 @@ export function createSpiralCorridorScene(
     onDone: (() => void) | null;
   };
   let peel: PeelState | null = null;
-  const peelWorld = new THREE.Vector3();
+  const peelDir = new THREE.Vector3();
+  const peelCenter = new THREE.Vector3();
+  const peelRight = new THREE.Vector3();
+  const peelUp = new THREE.Vector3();
   const fillCenterPose = (out: Float32Array) => {
     const vw = layout.vw;
     const vh = layout.vh;
@@ -685,18 +688,24 @@ export function createSpiralCorridorScene(
     const targetW = targetH * S.ratio;
     const dist = S.perspective * 0.62;
     camera.updateMatrixWorld();
+    // Pusat layar, bukan origin kamera: proyeksi off-axis + yaw pointer
+    // membuat pose camera-local mendarat di tepi, terutama dinding kanan.
+    peelDir.set(0, 0, 0.5).unproject(camera).sub(camera.position).normalize();
+    peelCenter.copy(camera.position).addScaledVector(peelDir, dist);
+    peelRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    peelUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
     for (let c = 0; c < PIC_COLS; c++) {
       const lx = (c / PIC_ALONG_SEG - 0.5) * targetW;
       const bottom = c * 3;
       const top = (PIC_COLS + c) * 3;
-      peelWorld.set(lx, -0.5 * targetH, -dist).applyMatrix4(camera.matrixWorld);
-      out[bottom] = peelWorld.x;
-      out[bottom + 1] = peelWorld.y;
-      out[bottom + 2] = peelWorld.z;
-      peelWorld.set(lx, 0.5 * targetH, -dist).applyMatrix4(camera.matrixWorld);
-      out[top] = peelWorld.x;
-      out[top + 1] = peelWorld.y;
-      out[top + 2] = peelWorld.z;
+      const by = -0.5 * targetH;
+      const ty = 0.5 * targetH;
+      out[bottom] = peelCenter.x + peelRight.x * lx + peelUp.x * by;
+      out[bottom + 1] = peelCenter.y + peelRight.y * lx + peelUp.y * by;
+      out[bottom + 2] = peelCenter.z + peelRight.z * lx + peelUp.z * by;
+      out[top] = peelCenter.x + peelRight.x * lx + peelUp.x * ty;
+      out[top + 1] = peelCenter.y + peelRight.y * lx + peelUp.y * ty;
+      out[top + 2] = peelCenter.z + peelRight.z * lx + peelUp.z * ty;
     }
   };
   const applyPeelPose = () => {
@@ -818,7 +827,7 @@ export function createSpiralCorridorScene(
 
   const onPointerMove = (event: PointerEvent) => {
     // Jari sentuh menggerakkan lorong (touchmove), bukan menekuk kamera.
-    if (event.pointerType === 'touch') return;
+    if (event.pointerType === 'touch' || peel) return;
     const rect = pointerEl.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
     const nx = clamp(
@@ -914,10 +923,6 @@ export function createSpiralCorridorScene(
     const rise = ((climb / 100) * height) / (far * step);
     updateRoom(curve, rise);
     placePictures(curve, rise, progress + travel);
-    if (peel) {
-      if (peel.target === 0) peel.to.set(peel.item.positions);
-      applyPeelPose();
-    }
     const turn = (curve * (S.perspective + far * step * 0.35)) / 2;
     aimCamera(
       vw,
@@ -928,6 +933,11 @@ export function createSpiralCorridorScene(
       S.perspective + (far + 1) * step + 1000,
       turn
     );
+    if (peel) {
+      if (peel.target === 1) fillCenterPose(peel.to);
+      else peel.to.set(peel.item.positions);
+      applyPeelPose();
+    }
     renderer.render(scene, camera);
     if (peel) hideButtons();
     else updateButtons(vw, vh);
@@ -981,24 +991,25 @@ export function createSpiralCorridorScene(
     }
 
     if (peel) {
-      const dir = peel.target === 1 ? 1 : -1;
-      peel.t = clamp(0, 1, peel.t + (dir * dt) / Math.max(0.05, peel.duration));
+      pointerTarget.x = 0;
+      pointerTarget.y = 0;
+      stepPointer(dt);
       active = true;
-      const finished =
-        (peel.target === 1 && peel.t >= 0.999) ||
-        (peel.target === 0 && peel.t <= 0.001);
-      if (finished) {
-        peel.t = peel.target;
-        const done = peel.onDone;
-        peel.onDone = null;
-        if (peel.target === 0) {
-          peel.item.mesh.renderOrder = 0;
-          peel = null;
+      if (!(peel.target === 1 && peel.t >= 0.999)) {
+        peel.t = clamp(0, 1, peel.t + dt / Math.max(0.05, peel.duration));
+        if (peel.t >= 0.999) {
+          peel.t = 1;
+          const done = peel.onDone;
+          peel.onDone = null;
+          if (peel.target === 0) {
+            peel.item.mesh.renderOrder = 0;
+            peel = null;
+          }
+          renderFrame();
+          needsRender = false;
+          done?.();
+          return;
         }
-        renderFrame();
-        needsRender = false;
-        done?.();
-        return;
       }
     } else if (stepTravel(dt)) {
       active = true;
@@ -1025,7 +1036,6 @@ export function createSpiralCorridorScene(
       }
       const from = new Float32Array(item.positions);
       const to = new Float32Array(item.positions.length);
-      fillCenterPose(to);
       peel = {
         item,
         from,
@@ -1047,7 +1057,7 @@ export function createSpiralCorridorScene(
       peel.target = 0;
       peel.duration = PEEL_CLOSE_SEC;
       peel.onDone = onDone ?? null;
-      peel.t = 1;
+      peel.t = 0;
       needsRender = true;
     },
     dispose() {

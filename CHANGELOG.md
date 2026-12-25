@@ -10,7 +10,8 @@ Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **U
 - **Kartu 16:9:** demo template di dinding kiri dan kanan `SpiralHero` memakai rasio 16:9 (sebelumnya potret 3:4). Tinggi kartu disesuaikan agar bingkai landscape muat di lorong.
 - **Klik dinding kanan:** setiap instance kartu yang terlihat punya tombol sendiri. Dulu satu tombol per template hanya menempel di instance terbesar, sehingga kartu yang sama di dinding seberang (sering dinding kanan) tidak merespons klik.
 - **Animasi buka/tutup:** ketuk kartu tidak langsung membuka overlay. Kartu terkelupas dari dinding ke tengah (~0,85 dtk), baru live preview tampil. Tutup mengembalikan kartu ke dinding (~1,25 dtk), mengikuti konsep angkat/kembali lembaran `MagazineShowcase`. `prefers-reduced-motion` tetap memakai grid fallback tanpa animasi WebGL.
-- **Verifikasi:** `tsc` 0 error, eslint file tersentuh bersih, vitest area terkait 3 file / 19 tes PASS. Browser lokal 1440×900 dan 900×700: kartu 16:9, klik kiri dan kanan membuka demo setelah animasi kupas, tutup mengembalikan kartu ke dinding.
+- **Pusat layar dinding kanan:** pose kupas memakai unproject titik NDC (0,0), bukan koordinat lokal kamera. Kamera off-axis + yaw pointer saat klik kanan dulu mendaratkan kartu besar di tepi kanan. Selama kupas, pointer diabaikan dan kamera kembali ke tengah; pose pusat dihitung ulang tiap frame. Tutup mulai dari pose sekarang (`t = 0`) lalu kembali ke dinding.
+- **Verifikasi:** `tsc` 0 error, `npm run lint` PASS. `npm test`: 1928 tes PASS; 1 suite gagal (`site.test.ts`, bundel `node:sqlite`) di luar area hero ini. Browser lokal 1440×900 dan 900×700: kartu 16:9 dengan preview terlihat (kartu abu-abu kanan = artwork Infinite Canvas), klik kanan mengupas ke tengah, overlay di pusat viewport, tutup mengembalikan kartu ke dinding.
 
 ## [1.6.27] - 2026-12-24
 
