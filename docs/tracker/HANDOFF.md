@@ -11,36 +11,36 @@ Isi ulang file ini di akhir setiap tugas, dan **segera** jika token hampir habis
 
 ## Tugas
 
-Tidak ada. `AGENTS.md` versi sedang sudah ditulis.
+Tidak ada. Hero spiral 1.6.28 sudah dikerjakan; belum deploy.
 
 ## Sudah selesai
 
-- `AGENTS.md` versi sedang: pagar fail-closed dikembalikan, file tetap pendek.
-- `AGENTS_LENGKAP.md` tetap arsip langkah operasional.
+- Kartu demo dinding SpiralHero 16:9.
+- Setiap instance dinding kiri dan kanan bisa diklik.
+- Klik: kartu terkelupas ke tengah, baru live preview. Tutup: kartu kembali ke dinding.
 
 ## Langkah berikutnya
 
-Tidak ada, kecuali owner minta:
-- commit dokumentasi 2026-12-25, atau
-- refactor kode satu area OS/canvas, atau
-- selaraskan changelog/versi homepage single-page.
+Tidak ada, kecuali owner minta deploy 1.6.28 atau ubahan hero lain.
 
 ## File tersentuh sesi terakhir
 
-- `AGENTS.md`
-- `docs/agent-context/AGENTS_LENGKAP.md`
+- `src/components/landing/spiralCorridorScene.ts`
+- `src/components/landing/SpiralHero.tsx`
+- `src/components/landing/landing.css`
+- `CHANGELOG.md`
+- `src/lib/constants.ts`
 - `docs/tracker/INDEX_TRACKER.md`
 - `docs/tracker/HANDOFF.md`
-- `docs/tracker/logs/docs_agents_versi_sedang_2026_12_25.md`
+- `docs/tracker/logs/bugfix_hero_spiral_dinding_16x9_klik_kanan_2026_12_25.md`
 
 ## Jangan diulang
 
-- Jangan kembalikan `AGENTS.md` ke 62 KB.
-- Jangan biarkan `AGENTS.md` kembali ke versi 6 KB yang bolong.
-- Jangan baca `AGENTS_LENGKAP.md` di awal sesi.
-- Jangan pasang Graphify untuk masalah token sesi baru.
+- Jangan kembalikan rasio kartu dinding ke 3:4.
+- Jangan kembalikan satu tombol per template (itu yang membuat dinding kanan bisu).
+- Jangan deploy kecuali owner minta.
 
 ## Terverifikasi / belum
 
-- Terverifikasi: ukuran dan keberadaan pagar fail-closed di `AGENTS.md`; path workspace/CSRF/`positionSync` dicek di kode.
-- Belum: tes, lint, browser. Tidak ada perubahan kode aplikasi.
+- Terverifikasi: tsc, eslint file tersentuh, vitest 19 tes area terkait, browser 1440×900 dan 900×700.
+- Belum: deploy produksi.

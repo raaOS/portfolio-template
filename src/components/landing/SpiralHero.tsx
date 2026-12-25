@@ -24,7 +24,14 @@ import {
   PreviewDeviceSwitcher,
   type PreviewDeviceKey,
 } from '@/components/templates/PreviewDeviceFrame';
-import { createSpiralCorridorScene } from './spiralCorridorScene';
+import {
+  createSpiralCorridorScene,
+  type SpiralCorridorHandle,
+  type SpiralPeelTarget,
+} from './spiralCorridorScene';
+
+/** Cukup untuk semua instance kartu yang terlihat di kedua dinding. */
+const CARD_HIT_POOL = 32;
 
 /**
  * SpiralHero (v1.6.25) — gaya hero "Spiral Museum Ramp" (variasi 8 Depth
@@ -36,7 +43,12 @@ import { createSpiralCorridorScene } from './spiralCorridorScene';
  * - Tiap kartu adalah `<button>` asli yang area kliknya diproyeksikan
  *   mengikuti bidang gambar melengkung (bisa diklik mouse, Enter/Space, dan
  *   tampil di pembaca layar).
- * - Klik kartu membuka SATU iframe demo live (tidak pernah 5 sekaligus)
+ * - Kartu dinding 16:9. Setiap instance di dinding kiri DAN kanan punya
+ *   tombol sendiri (bukan hanya instance terbesar per template).
+ * - Klik kartu: animasi kupas dari dinding ke tengah (konsep angkat
+ *   lembaran MagazineShowcase), baru overlay live. Tutup: overlay hilang,
+ *   kartu kembali pelan ke dinding.
+ * - Overlay live tetap SATU iframe (tidak pernah 5 sekaligus)
  *   dengan panel info, pemilih perangkat, tombol Pesan (bila orderable),
  *   dan Tab Baru.
  * - `prefers-reduced-motion`, hemat data, layar sempit, atau WebGL gagal →
@@ -65,6 +77,9 @@ export default function SpiralHero({
   const imagesRef = useRef(images);
   const liveOpenRef = useRef(false);
   const pausedRef = useRef(paused);
+  const sceneRef = useRef<SpiralCorridorHandle | null>(null);
+  const peelingRef = useRef(false);
+  const pendingLiveIndexRef = useRef<number | null>(null);
 
   useEffect(() => {
     pausedRef.current = paused;
@@ -72,6 +87,7 @@ export default function SpiralHero({
 
   const [mode, setMode] = useState<'fallback' | 'webgl'>('fallback');
   const [liveIndex, setLiveIndex] = useState<number | null>(null);
+  const [peeling, setPeeling] = useState(false);
   const [demoReady, setDemoReady] = useState(false);
   const [previewDevice, setPreviewDevice] = useState<PreviewDeviceKey>('desktop');
   const [desktopInfoOpen, setDesktopInfoOpen] = useState(true);
@@ -93,11 +109,46 @@ export default function SpiralHero({
     setLiveIndex(index);
   }, []);
 
+  const beginOpen = useCallback(
+    (index: number, target?: SpiralPeelTarget) => {
+      const img = imagesRef.current[index];
+      if (!img || !previewUrlOf(img)) return;
+      if (liveOpenRef.current || peelingRef.current) return;
+      const scene = sceneRef.current;
+      if (!scene || !target) {
+        openLive(index);
+        return;
+      }
+      peelingRef.current = true;
+      pendingLiveIndexRef.current = index;
+      setPeeling(true);
+      scene.peelOpen(target, () => {
+        const pending = pendingLiveIndexRef.current;
+        pendingLiveIndexRef.current = null;
+        if (pending !== null) openLive(pending);
+        else {
+          peelingRef.current = false;
+          setPeeling(false);
+        }
+      });
+    },
+    [openLive]
+  );
+
   const closeLive = useCallback(() => {
     setLiveIndex(null);
+    liveOpenRef.current = false;
     setDemoReady(false);
     setPreviewDevice('desktop');
     setMobileInfoOpen(false);
+    const scene = sceneRef.current;
+    if (!scene) return;
+    peelingRef.current = true;
+    setPeeling(true);
+    scene.peelClose(() => {
+      peelingRef.current = false;
+      setPeeling(false);
+    });
   }, []);
 
   useIsomorphicLayoutEffect(() => {
@@ -156,7 +207,10 @@ export default function SpiralHero({
           THREE,
           host,
           pointerEl: root,
-          images: imagesRef.current.map((img) => ({ src: srcOf(img) })),
+          images: imagesRef.current.map((img) => ({
+            src: srcOf(img),
+            alt: altOf(img),
+          })),
           buttons: cardButtonsRef.current,
           isPaused: () => liveOpenRef.current || pausedRef.current,
           onContextLost: () => {
@@ -164,7 +218,11 @@ export default function SpiralHero({
             if (!disposed) setMode('fallback');
           },
         });
-        teardown = () => handle.dispose();
+        sceneRef.current = handle;
+        teardown = () => {
+          handle.dispose();
+          if (sceneRef.current === handle) sceneRef.current = null;
+        };
         if (disposed) {
           teardown();
           return;
@@ -621,7 +679,10 @@ export default function SpiralHero({
   }
 
   return (
-    <div ref={rootRef} className="spiral-hero-stage">
+    <div
+      ref={rootRef}
+      className={`spiral-hero-stage${peeling && liveIndex === null ? ' is-peeling' : ''}`}
+    >
       <div ref={canvasHostRef} className="spiral-hero-canvas" aria-hidden="true" />
 
       {mode === 'fallback' ? (
@@ -632,28 +693,33 @@ export default function SpiralHero({
       ) : (
         <>
           <div className="spiral-card-layer">
-            {images.map((img, i) => {
-              const label = altOf(img) || `Template ${i + 1}`;
-              return (
-                <button
-                  key={img.previewUrl || `${img.src}-${i}`}
-                  ref={(el) => {
-                    cardButtonsRef.current[i] = el;
-                  }}
-                  type="button"
-                  className="spiral-card-btn"
-                  aria-label={`Buka demo ${label}`}
-                  title={`Live preview: ${label}`}
-                  onClick={() => openLive(i)}
-                  style={{ visibility: 'hidden' }}
-                >
-                  <span className="spiral-card-shape" aria-hidden="true" />
-                  <span className="spiral-card-label" aria-hidden="true">
-                    {label}
-                  </span>
-                </button>
-              );
-            })}
+            {Array.from({ length: CARD_HIT_POOL }, (_, slot) => (
+              <button
+                key={`spiral-hit-${slot}`}
+                ref={(el) => {
+                  cardButtonsRef.current[slot] = el;
+                }}
+                type="button"
+                className="spiral-card-btn"
+                aria-label="Buka demo template"
+                title="Live preview"
+                onClick={(event) => {
+                  const btn = event.currentTarget;
+                  const index = Number(btn.dataset.imageIndex);
+                  const sideIdx = Number(btn.dataset.sideIdx);
+                  const poolIndex = Number(btn.dataset.poolIndex);
+                  if (!Number.isInteger(index) || index < 0) return;
+                  const img = images[index];
+                  const label = altOf(img) || `Template ${index + 1}`;
+                  btn.setAttribute('aria-label', `Buka demo ${label}`);
+                  beginOpen(index, { imageIndex: index, sideIdx, poolIndex });
+                }}
+                style={{ visibility: 'hidden' }}
+              >
+                <span className="spiral-card-shape" aria-hidden="true" />
+                <span className="spiral-card-label" aria-hidden="true" />
+              </button>
+            ))}
           </div>
           <p className="spiral-hero-hint" aria-hidden="true">
             Gulir / geser untuk menyusuri lorong · ketuk kartu untuk live preview

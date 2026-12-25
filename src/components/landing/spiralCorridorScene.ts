@@ -12,6 +12,7 @@ import type * as ThreeNS from 'three';
 
 export interface SpiralCorridorImage {
   src: string;
+  alt?: string;
 }
 
 export interface SpiralCorridorOptions {
@@ -28,8 +29,18 @@ export interface SpiralCorridorOptions {
   onContextLost?: () => void;
 }
 
+export interface SpiralPeelTarget {
+  imageIndex: number;
+  sideIdx: number;
+  poolIndex: number;
+}
+
 export interface SpiralCorridorHandle {
   dispose(): void;
+  /** Angkat kartu dari dinding ke tengah; `onDone` dipanggil setelah animasi. */
+  peelOpen(target: SpiralPeelTarget, onDone?: () => void): void;
+  /** Kembalikan kartu ke dinding; `onDone` dipanggil setelah animasi. */
+  peelClose(onDone?: () => void): void;
 }
 
 const DEG = Math.PI / 180;
@@ -57,11 +68,16 @@ const S = {
   steer: 0.5,
   climb: 0,
   lift: 180,
-  ratio: 3 / 4,
-  height: 75,
-  gap: 20,
+  /** Demo dinding wajib 16:9 (permintaan owner). */
+  ratio: 16 / 9,
+  /** Tinggi kartu relatif viewport; 16:9 butuh tinggi lebih kecil dari 3:4 lama agar muat di dinding. */
+  height: 42,
+  gap: 18,
   depth: 16,
 } as const;
+
+const PEEL_OPEN_SEC = 0.85;
+const PEEL_CLOSE_SEC = 1.25;
 
 const INTRO_FROM = -5;
 const INTRO_SECONDS = 2.4;
@@ -124,8 +140,16 @@ interface PictureItem {
   posAttr: ThreeNS.BufferAttribute;
   geometry: ThreeNS.BufferGeometry;
   imageIndex: number;
+  sideIdx: number;
+  poolIndex: number;
   u: number;
 }
+
+const power2InOut = (t: number) => {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+};
 
 export function createSpiralCorridorScene(
   options: SpiralCorridorOptions
@@ -337,6 +361,8 @@ export function createSpiralCorridorScene(
         posAttr,
         geometry,
         imageIndex,
+        sideIdx,
+        poolIndex: n,
         u: 0,
       });
     }
@@ -523,93 +549,105 @@ export function createSpiralCorridorScene(
     ...PIC_SAMPLE_COLS,
     ...[...PIC_SAMPLE_COLS].reverse().map((c) => PIC_COLS + c),
   ];
+  type HitRect = {
+    area: number;
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+    clip: string;
+    imageIndex: number;
+    sideIdx: number;
+    poolIndex: number;
+  };
+  const projectItem = (item: PictureItem, vw: number, vh: number): HitRect | null => {
+    const screen: number[] = [];
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const vi of sampleIndices) {
+      const p = vi * 3;
+      tmpVec.set(item.positions[p], item.positions[p + 1], item.positions[p + 2]);
+      tmpVec.applyMatrix4(camera.matrixWorldInverse);
+      if (tmpVec.z >= -camera.near) return null;
+      tmpVec.applyMatrix4(camera.projectionMatrix);
+      if (!Number.isFinite(tmpVec.x) || !Number.isFinite(tmpVec.y)) return null;
+      const sx = (tmpVec.x * 0.5 + 0.5) * vw;
+      const sy = (-tmpVec.y * 0.5 + 0.5) * vh;
+      screen.push(sx, sy);
+      if (sx < minX) minX = sx;
+      if (sx > maxX) maxX = sx;
+      if (sy < minY) minY = sy;
+      if (sy > maxY) maxY = sy;
+    }
+    const left = Math.max(0, minX);
+    const top = Math.max(0, minY);
+    const right = Math.min(vw, maxX);
+    const bottom = Math.min(vh, maxY);
+    const rw = right - left;
+    const rh = bottom - top;
+    // Kartu jauh yang terlalu kecil tidak dapat tombol: hindari tumpukan
+    // target 44px di titik lenyap dan tab-stop yang tidak terpakai.
+    if (rw < 36 || rh < 28) return null;
+    const points: string[] = [];
+    for (let k = 0; k < screen.length; k += 2) {
+      const px = ((screen[k] - left) / rw) * 100;
+      const py = ((screen[k + 1] - top) / rh) * 100;
+      points.push(`${px.toFixed(2)}% ${py.toFixed(2)}%`);
+    }
+    return {
+      area: rw * rh,
+      left,
+      top,
+      width: rw,
+      height: rh,
+      clip: `polygon(${points.join(', ')})`,
+      imageIndex: item.imageIndex,
+      sideIdx: item.sideIdx,
+      poolIndex: item.poolIndex,
+    };
+  };
+  const hideButtons = () => {
+    for (const btn of buttons) {
+      if (!btn) continue;
+      btn.style.visibility = 'hidden';
+    }
+  };
   const updateButtons = (vw: number, vh: number) => {
-    const best = new Map<
-      number,
-      {
-        area: number;
-        left: number;
-        top: number;
-        width: number;
-        height: number;
-        clip: string;
-      }
-    >();
+    const hits: HitRect[] = [];
     for (const items of pool) {
       for (const item of items) {
         if (!item.mesh.visible) continue;
-        const screen: number[] = [];
-        let minX = Infinity;
-        let minY = Infinity;
-        let maxX = -Infinity;
-        let maxY = -Infinity;
-        let ok = true;
-        for (const vi of sampleIndices) {
-          const p = vi * 3;
-          tmpVec.set(
-            item.positions[p],
-            item.positions[p + 1],
-            item.positions[p + 2]
-          );
-          tmpVec.applyMatrix4(camera.matrixWorldInverse);
-          // Titik di belakang bidang near tidak bisa diproyeksikan dengan benar.
-          if (tmpVec.z >= -camera.near) {
-            ok = false;
-            break;
-          }
-          tmpVec.applyMatrix4(camera.projectionMatrix);
-          if (!Number.isFinite(tmpVec.x) || !Number.isFinite(tmpVec.y)) {
-            ok = false;
-            break;
-          }
-          const sx = (tmpVec.x * 0.5 + 0.5) * vw;
-          const sy = (-tmpVec.y * 0.5 + 0.5) * vh;
-          screen.push(sx, sy);
-          if (sx < minX) minX = sx;
-          if (sx > maxX) maxX = sx;
-          if (sy < minY) minY = sy;
-          if (sy > maxY) maxY = sy;
-        }
-        if (!ok) continue;
-        const left = Math.max(0, minX);
-        const top = Math.max(0, minY);
-        const right = Math.min(vw, maxX);
-        const bottom = Math.min(vh, maxY);
-        const rw = right - left;
-        const rh = bottom - top;
-        if (rw < 2 || rh < 2) continue;
-        const area = rw * rh;
-        const prev = best.get(item.imageIndex);
-        if (!prev || area > prev.area) {
-          const points: string[] = [];
-          for (let k = 0; k < screen.length; k += 2) {
-            const px = ((screen[k] - left) / rw) * 100;
-            const py = ((screen[k + 1] - top) / rh) * 100;
-            points.push(`${px.toFixed(2)}% ${py.toFixed(2)}%`);
-          }
-          best.set(item.imageIndex, {
-            area,
-            left,
-            top,
-            width: rw,
-            height: rh,
-            clip: `polygon(${points.join(', ')})`,
-          });
-        }
+        const rect = projectItem(item, vw, vh);
+        if (rect) hits.push(rect);
       }
     }
+    hits.sort((a, b) => a.area - b.area);
     for (let i = 0; i < buttons.length; i++) {
       const btn = buttons[i];
       if (!btn) continue;
-      const rect = best.get(i);
+      const rect = hits[i];
       if (!rect) {
         btn.style.visibility = 'hidden';
+        btn.removeAttribute('data-image-index');
+        btn.removeAttribute('data-side-idx');
+        btn.removeAttribute('data-pool-index');
         continue;
       }
       btn.style.visibility = 'visible';
       btn.style.transform = `translate3d(${rect.left.toFixed(1)}px, ${rect.top.toFixed(1)}px, 0)`;
       btn.style.width = `${rect.width.toFixed(1)}px`;
       btn.style.height = `${rect.height.toFixed(1)}px`;
+      btn.dataset.imageIndex = String(rect.imageIndex);
+      btn.dataset.sideIdx = String(rect.sideIdx);
+      btn.dataset.poolIndex = String(rect.poolIndex);
+      const img = images[rect.imageIndex];
+      const name = img?.alt?.trim() || `Template ${rect.imageIndex + 1}`;
+      btn.setAttribute('aria-label', `Buka demo ${name}`);
+      btn.setAttribute('title', `Live preview: ${name}`);
+      const labelEl = btn.querySelector<HTMLElement>('.spiral-card-label');
+      if (labelEl) labelEl.textContent = name;
       const shape = btn.querySelector<HTMLElement>('.spiral-card-shape');
       if (shape) shape.style.clipPath = rect.clip;
     }
@@ -628,6 +666,67 @@ export function createSpiralCorridorScene(
   let travel = 0;
   let travelTarget = 0;
   let travelVel = 0;
+
+  type PeelState = {
+    item: PictureItem;
+    from: Float32Array;
+    to: Float32Array;
+    t: number;
+    target: 0 | 1;
+    duration: number;
+    onDone: (() => void) | null;
+  };
+  let peel: PeelState | null = null;
+  const peelWorld = new THREE.Vector3();
+  const fillCenterPose = (out: Float32Array) => {
+    const vw = layout.vw;
+    const vh = layout.vh;
+    const targetH = Math.min(vh * 0.62, (vw * 0.72) / S.ratio);
+    const targetW = targetH * S.ratio;
+    const dist = S.perspective * 0.62;
+    camera.updateMatrixWorld();
+    for (let c = 0; c < PIC_COLS; c++) {
+      const lx = (c / PIC_ALONG_SEG - 0.5) * targetW;
+      const bottom = c * 3;
+      const top = (PIC_COLS + c) * 3;
+      peelWorld.set(lx, -0.5 * targetH, -dist).applyMatrix4(camera.matrixWorld);
+      out[bottom] = peelWorld.x;
+      out[bottom + 1] = peelWorld.y;
+      out[bottom + 2] = peelWorld.z;
+      peelWorld.set(lx, 0.5 * targetH, -dist).applyMatrix4(camera.matrixWorld);
+      out[top] = peelWorld.x;
+      out[top + 1] = peelWorld.y;
+      out[top + 2] = peelWorld.z;
+    }
+  };
+  const applyPeelPose = () => {
+    if (!peel) return;
+    const e = power2InOut(peel.t);
+    const lift = Math.sin(e * Math.PI) * layout.height * 0.08;
+    const positions = peel.item.positions;
+    for (let i = 0; i < positions.length; i += 3) {
+      positions[i] = peel.from[i] + (peel.to[i] - peel.from[i]) * e;
+      positions[i + 1] = peel.from[i + 1] + (peel.to[i + 1] - peel.from[i + 1]) * e + lift;
+      positions[i + 2] = peel.from[i + 2] + (peel.to[i + 2] - peel.from[i + 2]) * e;
+    }
+    peel.item.posAttr.needsUpdate = true;
+    peel.item.mesh.visible = true;
+    peel.item.material.color.setRGB(1, 1, 1);
+    peel.item.mesh.renderOrder = 2;
+  };
+  const findPeelItem = (target: SpiralPeelTarget): PictureItem | null => {
+    const items = pool[target.sideIdx];
+    const direct = items?.[target.poolIndex];
+    if (direct && direct.imageIndex === target.imageIndex) return direct;
+    let best: PictureItem | null = null;
+    for (const side of pool) {
+      for (const item of side) {
+        if (!item.mesh.visible || item.imageIndex !== target.imageIndex) continue;
+        if (!best || item.u < best.u) best = item;
+      }
+    }
+    return best;
+  };
   const nudgeTravel = (deltaPx: number) => {
     if (!isFinite(deltaPx)) return;
     travelTarget += deltaPx / 260;
@@ -660,7 +759,7 @@ export function createSpiralCorridorScene(
   };
 
   const onWheel = (event: WheelEvent) => {
-    if (options.isPaused?.() === true) return;
+    if (options.isPaused?.() === true || peel) return;
     const unit =
       event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? layout.vh : 1;
     event.preventDefault();
@@ -669,14 +768,14 @@ export function createSpiralCorridorScene(
   let touchId = -1;
   let lastTouchY = 0;
   const onTouchStart = (event: TouchEvent) => {
-    if (options.isPaused?.() === true || touchId !== -1) return;
+    if (options.isPaused?.() === true || peel || touchId !== -1) return;
     const t = event.changedTouches[0];
     if (!t) return;
     touchId = t.identifier;
     lastTouchY = t.clientY;
   };
   const onTouchMove = (event: TouchEvent) => {
-    if (touchId === -1 || options.isPaused?.() === true) return;
+    if (touchId === -1 || options.isPaused?.() === true || peel) return;
     let found: Touch | null = null;
     for (let i = 0; i < event.changedTouches.length; i++) {
       const t = event.changedTouches[i];
@@ -702,7 +801,7 @@ export function createSpiralCorridorScene(
     }
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (options.isPaused?.() === true) return;
+    if (options.isPaused?.() === true || peel) return;
     const target = event.target as HTMLElement | null;
     const tag = target?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) return;
@@ -815,6 +914,10 @@ export function createSpiralCorridorScene(
     const rise = ((climb / 100) * height) / (far * step);
     updateRoom(curve, rise);
     placePictures(curve, rise, progress + travel);
+    if (peel) {
+      if (peel.target === 0) peel.to.set(peel.item.positions);
+      applyPeelPose();
+    }
     const turn = (curve * (S.perspective + far * step * 0.35)) / 2;
     aimCamera(
       vw,
@@ -826,7 +929,8 @@ export function createSpiralCorridorScene(
       turn
     );
     renderer.render(scene, camera);
-    updateButtons(vw, vh);
+    if (peel) hideButtons();
+    else updateButtons(vw, vh);
   };
 
   let raf = 0;
@@ -876,7 +980,29 @@ export function createSpiralCorridorScene(
       if (!moving) pointerMoving = false;
     }
 
-    if (stepTravel(dt)) active = true;
+    if (peel) {
+      const dir = peel.target === 1 ? 1 : -1;
+      peel.t = clamp(0, 1, peel.t + (dir * dt) / Math.max(0.05, peel.duration));
+      active = true;
+      const finished =
+        (peel.target === 1 && peel.t >= 0.999) ||
+        (peel.target === 0 && peel.t <= 0.001);
+      if (finished) {
+        peel.t = peel.target;
+        const done = peel.onDone;
+        peel.onDone = null;
+        if (peel.target === 0) {
+          peel.item.mesh.renderOrder = 0;
+          peel = null;
+        }
+        renderFrame();
+        needsRender = false;
+        done?.();
+        return;
+      }
+    } else if (stepTravel(dt)) {
+      active = true;
+    }
 
     if (!active) return;
     needsRender = false;
@@ -891,6 +1017,39 @@ export function createSpiralCorridorScene(
   canvas.addEventListener('webglcontextlost', onContextLost);
 
   return {
+    peelOpen(target, onDone) {
+      const item = findPeelItem(target);
+      if (!item) {
+        onDone?.();
+        return;
+      }
+      const from = new Float32Array(item.positions);
+      const to = new Float32Array(item.positions.length);
+      fillCenterPose(to);
+      peel = {
+        item,
+        from,
+        to,
+        t: 0,
+        target: 1,
+        duration: PEEL_OPEN_SEC,
+        onDone: onDone ?? null,
+      };
+      needsRender = true;
+    },
+    peelClose(onDone) {
+      if (!peel) {
+        onDone?.();
+        return;
+      }
+      peel.from = new Float32Array(peel.item.positions);
+      peel.to = new Float32Array(peel.from.length);
+      peel.target = 0;
+      peel.duration = PEEL_CLOSE_SEC;
+      peel.onDone = onDone ?? null;
+      peel.t = 1;
+      needsRender = true;
+    },
     dispose() {
       if (disposed) return;
       disposed = true;

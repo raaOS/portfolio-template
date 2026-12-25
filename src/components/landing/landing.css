@@ -128,6 +128,8 @@
   background: transparent;
   color: inherit;
   pointer-events: none;
+  min-height: 0;
+  min-width: 0;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -216,7 +218,9 @@ body.mag-live-active .mag-stage {
 }
 
 body.mag-live-active .spiral-card-layer,
-body.mag-live-active .spiral-hero-hint {
+body.mag-live-active .spiral-hero-hint,
+.spiral-hero-stage.is-peeling .spiral-card-layer,
+.spiral-hero-stage.is-peeling .spiral-hero-hint {
   visibility: hidden;
 }
 
