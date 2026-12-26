@@ -77,5 +77,48 @@ describe('OrdersPanel', () => {
     expect(
       screen.getByText(/Belum ada bukti bayar — minta pembeli unggah ulang atau cek mutasi manual/i)
     ).toBeInTheDocument();
+    expect(screen.getByText('Detail pesanan')).toBeInTheDocument();
+    expect(screen.getByText(/budi-site/i)).toBeInTheDocument();
+  });
+
+  it('menyembunyikan Aktifkan pada order tes QRIS', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            success: true,
+            orders: [
+              {
+                id: 'ord-tes',
+                desired_slug: 'tes-qris-abcd1234',
+                buyer_name: 'Order tes QRIS',
+                buyer_email: 'qris-test@invalid.local',
+                buyer_whatsapp: '080000000000',
+                amount: 1237,
+                status: 'waiting_verification',
+                template_id: 'os-desktop',
+                payment_proof_url: null,
+                qris_detected_at: '2026-12-26T16:00:00.000Z',
+                is_test: 1,
+                expires_at: '2026-12-26T20:00:00.000Z',
+                created_at: '2026-12-26T16:00:00.000Z',
+                updated_at: '2026-12-26T16:00:00.000Z',
+              },
+            ],
+            total: 1,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+    );
+
+    render(<OrdersPanel />);
+
+    expect(await screen.findByText('ord-tes')).toBeInTheDocument();
+    expect(screen.getByText('Tes')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Aktifkan' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Batalkan' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Buat order tes' })).toBeInTheDocument();
   });
 });

@@ -38,6 +38,8 @@ interface OrderData {
   coupon_code?: string | null;
   payment_method: string;
   payment_proof_url?: string | null;
+  qris_detected_at?: string | null;
+  is_test?: number | null;
   cancel_reason?: string | null;
   terms_accepted_at?: string | null;
   /** Diisi portal onboarding setelah deploy sukses — `activated` saja belum berarti online. */
@@ -554,7 +556,9 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
             {order.status === 'pending_payment'
               ? 'Menunggu Pembayaran'
               : order.status === 'waiting_verification'
-              ? 'Verifikasi Admin'
+              ? order.qris_detected_at
+                ? 'Pembayaran Terdeteksi'
+                : 'Verifikasi Admin'
               : order.status === 'activating'
               ? 'Mengaktifkan...'
               : order.status === 'activated'
@@ -713,6 +717,18 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                     : 'Sisa batas waktu bayar:'}
                 </span>
                 <span className="font-mono font-extrabold tabular-nums">{formatCountdown(expiresMs)}</span>
+              </div>
+            )}
+
+            {Number(order.is_test) === 1 && (
+              <div className="mt-2.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-medium text-slate-700">
+                Order tes deteksi QRIS. Bayar nominal di struk ini, lalu batalkan dari panel. Order ini tidak bisa diaktifkan jadi situs.
+              </div>
+            )}
+
+            {order.status === 'waiting_verification' && order.qris_detected_at && (
+              <div className="mt-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-medium text-emerald-800">
+                Pembayaran terdeteksi dari notifikasi QRIS. Menunggu verifikasi admin. Unggah bukti tetap boleh sebagai cadangan.
               </div>
             )}
 

@@ -20,17 +20,26 @@ Kalau token hampir habis di tengah kerja: isi `HANDOFF.md` dulu (status `tertund
 ## Status sekarang
 
 - Produk: managed service, 1 klien = 1 akun Cloudflare = 1 D1 + 1 R2 + 1 Worker.
-- Versi kode: `APP_VERSION` = **1.6.27** (`src/lib/constants.ts`). Judul teratas `CHANGELOG.md` harus sama.
-- HEAD lokal saat index ini ditulis: `83d3de0` — homepage single-page (pil bawah 4 section + CTA, panel sheet, hero Stack/Spiral scroll-driven). Commit ini **lebih baru** dari catatan tracker lama.
-- Working tree: dokumentasi tracker sesi 2026-12-25 belum di-commit; `next-env.d.ts` juga berubah (noise Next.js, jangan ikut commit kecuali memang bagian tugas).
-- Branch `main` saat itu ahead 4 dari `origin/main`. Jangan push kecuali owner minta.
-- Produksi: sesi perapian index **tidak** memanggil `/api/health`. Catatan tracker lama: deploy terakhir yang tercatat = v1.6.27 (2026-12-24). Jangan klaim versi produksi tanpa cek ulang.
-- Homepage single-page: kode ada di `src/components/landing/LandingPage.tsx`. Entri arsip #228 masih bilang “belum dikerjakan” — **itu basi**. Belum ada log implementasi terpisah, dan `CHANGELOG.md` / `APP_VERSION` belum mencatat rilis baru untuk pekerjaan itu. Jangan anggap sudah diverifikasi ulang di sesi ini.
+- Versi kode: `APP_VERSION` = **1.6.31** (`src/lib/constants.ts`). Judul teratas `CHANGELOG.md` harus sama.
+- HEAD: `8c97c99` (docs). Fitur homepage single-page ada di `83d3de0`.
+- Working tree: log audit 2026-12-25 belum di-commit; `next-env.d.ts` noise Next.js, jangan ikut commit kecuali memang bagian tugas.
+- Produksi dicek 2026-12-25 setelah deploy: `/api/health` = **1.6.30**. Worker `52d2d50b-224c-41fc-bdb9-539ce3225387`. Homepage dan checkout 200.
+- Homepage single-page: kilatan 5 kartu cold load diperbaiki; panel section dibuat penuh. Log: [`logs/bugfix_flash_kartu_dan_panel_penuh_2026_12_25.md`](logs/bugfix_flash_kartu_dan_panel_penuh_2026_12_25.md). Belum commit/deploy. Hero `stack` belum diuji ulang.
+- CRUD Video Hero: pratinjau langsung + setting lorong. Log: [`logs/fitur_crud_video_hero_setting_lorong_2026_12_25.md`](logs/fitur_crud_video_hero_setting_lorong_2026_12_25.md). Panel sudah dicek visual. Belum commit/deploy.
+- Kunci lorong menikung: pose tersimpan + slider. Log: [`logs/fitur_kunci_lorong_menikung_2026_12_25.md`](logs/fitur_kunci_lorong_menikung_2026_12_25.md). Pratinjau dicek. Belum commit/deploy. Homepage belum disimpan.
+- Nilai slider lorong bisa diketik. Log: [`logs/fitur_nilai_slider_lorong_ketik_2026_12_25.md`](logs/fitur_nilai_slider_lorong_ketik_2026_12_25.md). Belum commit/deploy.
+- Fix simpan setelah ketik nilai lorong. Log: [`logs/bugfix_simpan_nilai_ketik_lorong_2026_12_25.md`](logs/bugfix_simpan_nilai_ketik_lorong_2026_12_25.md). Belum commit/deploy.
+- Tombol simpan berubah status. Log: [`logs/fitur_tombol_simpan_berubah_status_2026_12_25.md`](logs/fitur_tombol_simpan_berubah_status_2026_12_25.md). Video Hero + SaveActionBar + testimoni. Tes 1937 PASS. Belum commit/deploy.
+- Workspace UI tenang: accordion order/kupon, kelompok menu, tooltip. Log: [`logs/ui_workspace_tenang_accordion_2026_12_25.md`](logs/ui_workspace_tenang_accordion_2026_12_25.md). Video Hero tidak diubah. Tampilan login-gated belum dicek visual. Belum commit/deploy.
+- Order tes QRIS dibatalkan setelah `matched`. Log: [`logs/batal_order_tes_qris_setelah_matched_2026_12_26.md`](logs/batal_order_tes_qris_setelah_matched_2026_12_26.md). Deteksi produksi 1.6.30 lulus. Deploy 1.6.31 belum.
+- Bilah pratinjau device di `/preview/os-desktop` tidak lagi tertutup dock macOS: z-index dinaikkan dan bilah dipindah ke atas saat fullscreen. Log: [`logs/bugfix_bilah_pratinjau_device_tertutup_dock_2026_12_25.md`](logs/bugfix_bilah_pratinjau_device_tertutup_dock_2026_12_25.md). Terverifikasi lokal. Belum commit/deploy.
 
 ## Tugas aktif
 
-- Tidak ada tugas kode yang sedang dikerjakan.
+- Deteksi QRIS sudah `matched` pada order tes, lalu order dibatalkan. Pembeli sungguhan tidak wajib unggah bukti jika deteksi cocok. Deploy 1.6.31 hanya jika owner minta.
+- UI Workspace tenang sudah dipasang lokal. Belum commit/deploy. Cek visual panel setelah login masih tertunda.
 - Utang dokumentasi (bukan blocker kode): selaraskan tracker/changelog/versi untuk homepage single-page **hanya jika** owner minta rilis atau pencatatan.
+- Produksi 1.6.30 sudah live. Order tes Rp1.781 `matched` lalu dibatalkan. Commit git belum.
 
 ## Domain — jangan disentuh tanpa baca `10_DOMAIN_INVENTORY.md`
 
@@ -54,14 +63,14 @@ Kalau token hampir habis di tengah kerja: isi `HANDOFF.md` dulu (status `tertund
 
 Satu baris per item. Detail ada di log, bukan di sini.
 
-1. 2026-12-25 — `AGENTS.md` versi sedang: pagar fail-closed dikembalikan, tetap muat dibaca utuh. Log: [`logs/docs_agents_versi_sedang_2026_12_25.md`](logs/docs_agents_versi_sedang_2026_12_25.md)
-2. 2026-12-25 — `AGENTS.md` dirampingkan; kunci refactor file inti dicabut. Log: [`logs/docs_agents_ramping_cabut_kunci_refactor_2026_12_25.md`](logs/docs_agents_ramping_cabut_kunci_refactor_2026_12_25.md)
-3. 2026-12-25 — Index tracker dirampingkan + `HANDOFF.md`. Log: [`logs/docs_index_tracker_ramping_handoff_2026_12_25.md`](logs/docs_index_tracker_ramping_handoff_2026_12_25.md)
-4. 2026-12-24 — Homepage single-page masuk kode (`83d3de0`). Tracker lama #228 basi. Log keputusan awal: [`logs/dokumentasi_soul_gaya_berpikir_dan_keputusan_single_page_2026_12_24.md`](logs/dokumentasi_soul_gaya_berpikir_dan_keputusan_single_page_2026_12_24.md)
-5. 2026-12-24 — v1.6.27 fix CSRF cache basi. Log: [`logs/bugfix_csrf_cache_basi_hero_style_2026_12_24.md`](logs/bugfix_csrf_cache_basi_hero_style_2026_12_24.md)
-6. 2026-12-24 — v1.6.26 hapus CTA Pesan header. Log: [`logs/fitur_bersihkan_header_hero_2026_12_24.md`](logs/fitur_bersihkan_header_hero_2026_12_24.md)
-7. 2026-12-23 — v1.6.25 hero spiral. Log: [`logs/fitur_hero_spiral_dan_gaya_hero_2026_12_23.md`](logs/fitur_hero_spiral_dan_gaya_hero_2026_12_23.md)
-8. 2026-12-22 — v1.6.24 template depth-scroll. Log: [`logs/fitur_template_depth_scroll_2026_12_22.md`](logs/fitur_template_depth_scroll_2026_12_22.md)
+1. 2026-12-26 — Order tes QRIS dibatalkan setelah `matched`. Deteksi produksi lulus tanpa deploy 1.6.31. Log: [`logs/batal_order_tes_qris_setelah_matched_2026_12_26.md`](logs/batal_order_tes_qris_setelah_matched_2026_12_26.md)
+2. 2026-12-26 — Uji order tes QRIS Rp1.781: HP `matched`, order menunggu verifikasi. Log: [`logs/uji_order_tes_qris_matched_2026_12_26.md`](logs/uji_order_tes_qris_matched_2026_12_26.md)
+3. 2026-12-26 — Order tes QRIS owner-only: nominal kecil + kode unik, aktivasi diblokir, harga publik tetap. Log: [`logs/fitur_order_tes_qris_2026_12_26.md`](logs/fitur_order_tes_qris_2026_12_26.md)
+4. 2026-12-26 — APK QRIS Detect 1.2.0: inset status bar, URL utuh, tes ditahan jika belum simpan, pesan error server. Dicek di HP. Log: [`logs/bugfix_apk_qris_detect_inset_url_tes_2026_12_26.md`](logs/bugfix_apk_qris_detect_inset_url_tes_2026_12_26.md)
+5. 2026-12-25 — Bilah pratinjau device `/preview/os-desktop` tidak tertutup dock macOS; tes 3/3 PASS, cek browser lokal. Log: [`logs/bugfix_bilah_pratinjau_device_tertutup_dock_2026_12_25.md`](logs/bugfix_bilah_pratinjau_device_tertutup_dock_2026_12_25.md)
+6. 2026-12-25 — Deploy 1.6.30. Webhook deteksi produksi lulus. Log: [`logs/deploy_1630_uji_qris_produksi_2026_12_25.md`](logs/deploy_1630_uji_qris_produksi_2026_12_25.md)
+7. 2026-12-25 — Uji webhook QRIS lokal lulus. HP sudah izinkan notifikasi. Log: [`logs/uji_webhook_qris_detect_setelah_instal_hp_2026_12_25.md`](logs/uji_webhook_qris_detect_setelah_instal_hp_2026_12_25.md)
+8. 2026-12-25 — Install APK QRIS Detect ditahan Play Protect/Android. Log: [`logs/blokir_instal_apk_qris_detect_2026_12_25.md`](logs/blokir_instal_apk_qris_detect_2026_12_25.md)
 
 Cari kerja lebih lama: grep judul di `docs/tracker/logs/` atau buka `ARSIP_INDEX.md` hanya jika perlu.
 

@@ -56,7 +56,7 @@ export async function GET(
     await expireOrderIfStale(orderId);
 
     const rows = await queryD1(
-      'SELECT id, desired_slug, buyer_name, buyer_email, buyer_whatsapp, amount, subtotal, discount_total, coupon_code, payment_method, payment_proof_url, cancel_reason, terms_accepted_at, status, site_url, provisioned_at, expires_at, updated_at, created_at FROM orders WHERE id = ?',
+      'SELECT id, desired_slug, buyer_name, buyer_email, buyer_whatsapp, amount, subtotal, discount_total, coupon_code, payment_method, payment_proof_url, qris_detected_at, is_test, cancel_reason, terms_accepted_at, status, site_url, provisioned_at, expires_at, updated_at, created_at FROM orders WHERE id = ?',
       [orderId]
     );
 

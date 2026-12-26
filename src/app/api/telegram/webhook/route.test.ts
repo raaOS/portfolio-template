@@ -37,7 +37,10 @@ const {
   updateCouponMock: vi.fn(),
 }));
 
-vi.mock('@/lib/cloudflareD1', () => ({ queryD1: queryD1Mock }));
+vi.mock('@/lib/cloudflareD1', () => ({
+  queryD1: queryD1Mock,
+  bootstrapD1Schema: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock('@/lib/services/orderService', async () => {
   const actual = await vi.importActual<typeof import('@/lib/services/orderService')>(
     '@/lib/services/orderService'

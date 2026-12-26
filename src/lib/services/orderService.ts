@@ -50,6 +50,9 @@ export interface OrderRecord {
   coupon_code?: string | null;
   payment_method: string;
   payment_proof_url?: string | null;
+  qris_detected_at?: string | null;
+  /** 1 = order tes deteksi QRIS. Tidak boleh diaktifkan. */
+  is_test?: number | null;
   cancel_reason?: string | null;
   terms_accepted_at?: string | null;
   status: 'pending_payment' | 'waiting_verification' | 'activating' | 'activated' | 'failed' | 'expired' | 'canceled';
@@ -1310,6 +1313,160 @@ export async function createOrder(
   return { success: true, order: newOrder, accessToken };
 }
 
+/** Nominal dasar order tes QRIS. Harga jual publik dan lantai Rp50.000 tidak dipakai. */
+export const QRIS_TEST_AMOUNT_MIN = 1000;
+export const QRIS_TEST_AMOUNT_MAX = 10_000;
+
+const TEST_ORDER_REFUSE_ACTIVATE =
+  'Order tes QRIS tidak bisa diaktifkan. Cek deteksi, lalu batalkan order ini.';
+
+function isTestOrderFlag(value: unknown): boolean {
+  return Number(value) === 1;
+}
+
+/**
+ * Order owner untuk uji pencocokan notifikasi QRIS.
+ * Tidak membaca harga jual publik, tidak mengirim email pembeli, dan ditandai `is_test`.
+ */
+export async function createQrisTestOrder(
+  baseAmount: number
+): Promise<{
+  success: boolean;
+  order?: OrderRecord;
+  accessToken?: string;
+  error?: string;
+}> {
+  if (!Number.isInteger(baseAmount) || baseAmount < QRIS_TEST_AMOUNT_MIN || baseAmount > QRIS_TEST_AMOUNT_MAX) {
+    return {
+      success: false,
+      error: `Nominal tes harus bilangan bulat Rp ${QRIS_TEST_AMOUNT_MIN.toLocaleString('id-ID')}–Rp ${QRIS_TEST_AMOUNT_MAX.toLocaleString('id-ID')}.`,
+    };
+  }
+
+  const createdAt = new Date().toISOString();
+  await expireStalePendingOrders(createdAt);
+
+  const paymentConfig = await getPaymentConfig();
+  if (!paymentConfig.isActive) {
+    return { success: false, error: 'Pembayaran sedang tidak aktif. Aktifkan QRIS dulu sebelum uji.' };
+  }
+
+  const templateId = TEMPLATES.find((template) => template.orderable !== false)?.id ?? 'os-desktop';
+  const expiresAt = new Date(
+    Date.now() + PENDING_PAYMENT_EXPIRY_HOURS * 60 * 60 * 1000
+  ).toISOString();
+
+  let orderId = '';
+  let accessToken = '';
+  let amount = 0;
+  let slugLower = '';
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    slugLower = `tes-qris-${crypto.randomBytes(4).toString('hex')}`;
+    const slugFree = await isSlugAvailable(slugLower);
+    if (!slugFree) continue;
+
+    try {
+      amount = await resolveOrderAmount(baseAmount, paymentConfig, true);
+    } catch (err) {
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : 'Kode unik nominal tes tidak tersedia.',
+      };
+    }
+
+    const attemptOrderId = generateOrderId();
+    const attemptAccessToken = generateAccessToken();
+    const updatedAt = new Date().toISOString();
+
+    try {
+      await queryD1(
+        `INSERT INTO orders (
+          id, desired_slug, buyer_name, buyer_email, buyer_whatsapp,
+          amount, subtotal, discount_total, coupon_code, payment_method,
+          access_token_hash, status, expires_at, created_at, updated_at, template_id,
+          terms_accepted_at, is_test
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, 'manual_qris', ?, 'pending_payment', ?, ?, ?, ?, NULL, 1)`,
+        [
+          attemptOrderId,
+          slugLower,
+          'Order tes QRIS',
+          'qris-test@invalid.local',
+          '080000000000',
+          amount,
+          baseAmount,
+          hashAccessToken(attemptAccessToken),
+          expiresAt,
+          createdAt,
+          updatedAt,
+          templateId,
+        ]
+      );
+      orderId = attemptOrderId;
+      accessToken = attemptAccessToken;
+      break;
+    } catch (err) {
+      if (isUniqueConstraintError(err, 'desired_slug') || isUniqueConstraintError(err, 'id')) {
+        continue;
+      }
+      if (isUniqueConstraintError(err, 'amount') && attempt < 2) {
+        continue;
+      }
+      if (isUniqueConstraintError(err, 'amount')) {
+        return { success: false, error: 'Nominal unik sedang penuh. Silakan coba lagi.' };
+      }
+      throw err;
+    }
+  }
+
+  if (!orderId || !accessToken) {
+    return { success: false, error: 'Gagal membuat order tes. Silakan coba lagi.' };
+  }
+
+  try {
+    await queryD1(
+      `INSERT OR IGNORE INTO order_items
+         (id, order_id, template_id, template_name, list_price,
+          discount_amount, final_price, created_at)
+       VALUES (?, ?, ?, ?, ?, 0, ?, ?)`,
+      [
+        `itm-${orderId}-${templateId}`,
+        orderId,
+        templateId,
+        formatTemplateName(templateId),
+        baseAmount,
+        baseAmount,
+        createdAt,
+      ]
+    );
+  } catch (err) {
+    console.error(`[createQrisTestOrder] Gagal menyimpan rincian order ${orderId}:`, err);
+    await rollbackDraftOrder(orderId, 'createQrisTestOrder:itemInsertError');
+    return { success: false, error: 'Gagal menyimpan rincian order tes. Silakan coba lagi.' };
+  }
+
+  const newOrder: OrderRecord = {
+    id: orderId,
+    template_id: templateId,
+    desired_slug: slugLower,
+    buyer_name: 'Order tes QRIS',
+    buyer_email: 'qris-test@invalid.local',
+    buyer_whatsapp: '080000000000',
+    amount,
+    subtotal: baseAmount,
+    discount_total: 0,
+    coupon_code: null,
+    payment_method: 'manual_qris',
+    is_test: 1,
+    status: 'pending_payment',
+    expires_at: expiresAt,
+    created_at: createdAt,
+    updated_at: createdAt,
+  };
+
+  return { success: true, order: newOrder, accessToken };
+}
+
 // ---------------------------------------------------------------------------
 // Upload Payment Proof
 // ---------------------------------------------------------------------------
@@ -1696,6 +1853,14 @@ export async function activateOrder(
   const { allowExpired = false, proofUrl } = options;
   const now = new Date().toISOString();
 
+  const testGuardRows = await queryD1<{ is_test?: number | null }>(
+    'SELECT is_test FROM orders WHERE id = ?',
+    [orderId]
+  );
+  if (isTestOrderFlag(testGuardRows[0]?.is_test)) {
+    return { success: false, message: TEST_ORDER_REFUSE_ACTIVATE };
+  }
+
   if (allowExpired) {
     // Jalur "Aktivasi Late" (admin sudah cek mutasi manual di m-Banking/QRIS):
     // order expired dipindah ke antrean verifikasi; bukti URL opsional
@@ -1772,18 +1937,31 @@ export async function activateOrder(
      SET status = 'activating', updated_at = ?
      WHERE id = ?
        AND status = 'waiting_verification'
-       AND ( ? = 1 OR (payment_proof_url IS NOT NULL AND TRIM(payment_proof_url) != '') )
+       AND (
+         ? = 1
+         OR (payment_proof_url IS NOT NULL AND TRIM(payment_proof_url) != '')
+         OR (qris_detected_at IS NOT NULL AND TRIM(qris_detected_at) != '')
+       )
+       AND COALESCE(is_test, 0) = 0
      RETURNING *`,
     [now, orderId, allowExpired ? 1 : 0]
   );
 
   if (lockedOrders.length === 0) {
-    const existingRows = await queryD1<{ status: string; payment_proof_url?: string | null }>(
-      'SELECT status, payment_proof_url FROM orders WHERE id = ?',
+    const existingRows = await queryD1<{
+      status: string;
+      payment_proof_url?: string | null;
+      qris_detected_at?: string | null;
+      is_test?: number | null;
+    }>(
+      'SELECT status, payment_proof_url, qris_detected_at, is_test FROM orders WHERE id = ?',
       [orderId]
     );
     const existing = existingRows[0];
 
+    if (isTestOrderFlag(existing?.is_test)) {
+      return { success: false, message: TEST_ORDER_REFUSE_ACTIVATE };
+    }
     if (existing?.status === 'activated') {
       return { success: true, message: 'Order ini sudah diaktifkan sebelumnya.' };
     }
@@ -1799,7 +1977,7 @@ export async function activateOrder(
     if (existing?.status === 'waiting_verification') {
       return {
         success: false,
-        message: 'Bukti pembayaran belum tersedia. Upload bukti pembayaran dulu sebelum aktivasi.',
+        message: 'Bukti pembayaran atau deteksi QRIS belum tersedia. Upload bukti atau tunggu notifikasi merchant sebelum aktivasi.',
       };
     }
     return { success: false, message: `Gagal mengunci order (Status saat ini: ${existing?.status || 'tidak ditemukan'}).` };

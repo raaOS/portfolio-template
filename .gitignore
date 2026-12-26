@@ -21,6 +21,11 @@ desktop.ini
 
 # Build artifacts
 tsconfig.tsbuildinfo
+android/qris-detect/.gradle/
+android/qris-detect/.kotlin/
+android/qris-detect/build/
+android/qris-detect/app/build/
+android/qris-detect/local.properties
 
 # Local Environment
 .env

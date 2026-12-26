@@ -83,6 +83,8 @@ export function checkCSRF(request: NextRequest) {
       '/api/analytics',
       '/api/feedback',
       '/api/telegram/webhook',
+      // Pembaca notifikasi QRIS Android — diproteksi x-qris-detect-secret di handler.
+      '/api/billing/qris-detect',
       // Webhook eksternal (GitHub push) — diproteksi HMAC signature
       // `x-hub-signature-256` di handler, bukan cookie CSRF.
       '/api/revalidate',

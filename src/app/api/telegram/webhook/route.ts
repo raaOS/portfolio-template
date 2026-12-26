@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
+import { bootstrapD1Schema } from '@/lib/cloudflareD1';
 import { activateOrder, cancelOrder, escapeTelegramHtml, reopenOrder } from '@/lib/services/orderService';
 import { getVacationMode } from '@/lib/services/vacationModeService';
 import {
@@ -199,7 +200,7 @@ export async function POST(request: NextRequest) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             chat_id: chatId,
-            text: `⚠️ <b>Konfirmasi ${isActivateTap ? 'AKTIVASI' : 'PEMBATALAN/REFUND'}</b> order <code>${escapeTelegramHtml(orderId)}</code>\n\nTindakan ini langsung mengubah status order. ${isActivateTap ? 'Pastikan bukti bayar sudah benar.' : 'Pastikan refund ke pembeli sudah diatur.'}`,
+            text: `⚠️ <b>Konfirmasi ${isActivateTap ? 'AKTIVASI' : 'PEMBATALAN/REFUND'}</b> order <code>${escapeTelegramHtml(orderId)}</code>\n\nTindakan ini langsung mengubah status order. ${isActivateTap ? 'Pastikan mutasi pembayaran sudah dicek.' : 'Pastikan refund ke pembeli sudah diatur.'}`,
             parse_mode: 'HTML',
             reply_markup: {
               inline_keyboard: [
@@ -234,6 +235,7 @@ export async function POST(request: NextRequest) {
       if (callbackData.startsWith('confirm_activate_')) {
         const orderId = callbackData.replace('confirm_activate_', '');
 
+        await bootstrapD1Schema();
         const result = await activateOrder(orderId);
 
         if (botToken && callbackQuery.id) {

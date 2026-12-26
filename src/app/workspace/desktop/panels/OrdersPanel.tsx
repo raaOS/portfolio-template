@@ -23,6 +23,7 @@ import { useConfirm } from '@/components/admin/ConfirmDialog';
 import SmoothSelect from '@/components/ui/SmoothSelect';
 import { getWritableCsrfToken } from '@/lib/security/client-csrf';
 import { getTemplate, TEMPLATES } from '@/lib/templates/registry';
+import QuietDisclosure from '@/components/admin/QuietDisclosure';
 
 const ORDERABLE_TEMPLATES = TEMPLATES.filter((t) => t.orderable !== false);
 
@@ -51,6 +52,8 @@ interface OrderItem {
   status: OrderStatus;
   template_id?: string | null;
   payment_proof_url?: string | null;
+  qris_detected_at?: string | null;
+  is_test?: number | null;
   cancel_reason?: string | null;
   /** Diisi portal onboarding setelah deploy sukses; `activated` tanpa ini = belum online. */
   site_url?: string | null;
@@ -160,6 +163,9 @@ export default function OrdersPanel() {
   // Alur B (chat-first): form buat order dari panel + link checkout hasil
   // pembuatan (hanya tampil sekali — token mentah tidak disimpan di server).
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [showTestForm, setShowTestForm] = useState(false);
+  const [testAmount, setTestAmount] = useState('1000');
+  const [isCreatingTest, setIsCreatingTest] = useState(false);
   const [createForm, setCreateForm] = useState({
     buyerName: '',
     buyerEmail: '',
@@ -174,6 +180,7 @@ export default function OrdersPanel() {
     orderId: string;
     url: string;
     amount: number;
+    isTest?: boolean;
   } | null>(null);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_LIMIT));
@@ -242,7 +249,7 @@ export default function OrdersPanel() {
         title: isExpired ? 'Aktifkan order kedaluwarsa?' : 'Aktifkan order ini?',
         message: isExpired
           ? `Order ${order.id} berstatus kedaluwarsa dan akan diproses aktivasi telat (allowExpired). Pastikan mutasi pembayaran sudah dicek manual.`
-          : `Order ${order.id} akan diproses aktivasi dan email "website sedang disiapkan" dikirim ke pembeli. Pastikan bukti pembayaran sudah diverifikasi.`,
+          : `Order ${order.id} akan diproses aktivasi dan email "website sedang disiapkan" dikirim ke pembeli. Pastikan mutasi pembayaran sudah dicek manual.`,
         confirmText: 'Aktifkan',
         cancelText: 'Batal',
         tone: 'warning',
@@ -368,6 +375,7 @@ export default function OrdersPanel() {
         orderId: payload.order.id,
         url: payload.checkoutUrl || '',
         amount: payload.order.amount,
+        isTest: false,
       });
       setShowCreateForm(false);
       setPage(1);
@@ -379,6 +387,54 @@ export default function OrdersPanel() {
       showError(message);
     } finally {
       setIsCreating(false);
+    }
+  };
+
+  const submitCreateTestOrder = async (event: React.FormEvent): Promise<void> => {
+    event.preventDefault();
+    if (isCreatingTest) return;
+
+    const amount = Number(testAmount);
+    setIsCreatingTest(true);
+    setError('');
+    try {
+      const res = await fetch('/api/admin/orders', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-csrf-token': getWritableCsrfToken(csrfToken),
+        },
+        body: JSON.stringify({
+          action: 'create_test',
+          amount,
+        }),
+      });
+      const payload = (await res.json()) as OrderActionPayload & {
+        order?: OrderItem;
+        checkoutUrl?: string;
+      };
+      if (!res.ok || !payload.success || !payload.order) {
+        throw new Error(payload.error || 'Gagal membuat order tes');
+      }
+
+      showSuccess(payload.message || `Order tes ${payload.order.id} dibuat`);
+      setCreatedLink({
+        orderId: payload.order.id,
+        url: payload.checkoutUrl || '',
+        amount: payload.order.amount,
+        isTest: true,
+      });
+      setShowTestForm(false);
+      setPage(1);
+      await loadOrders();
+    } catch (err) {
+      console.error('[OrdersPanel] Buat order tes gagal:', err);
+      const message = err instanceof Error ? err.message : 'Gagal membuat order tes';
+      setError(message);
+      showError(message);
+    } finally {
+      setIsCreatingTest(false);
     }
   };
 
@@ -473,7 +529,20 @@ export default function OrdersPanel() {
             </button>
             <button
               type="button"
-              onClick={() => setShowCreateForm((value) => !value)}
+              onClick={() => {
+                setShowTestForm((value) => !value);
+                setShowCreateForm(false);
+              }}
+              className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50"
+            >
+              Buat order tes
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowCreateForm((value) => !value);
+                setShowTestForm(false);
+              }}
               className="flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-blue-700"
             >
               <Plus size={14} />
@@ -487,6 +556,51 @@ export default function OrdersPanel() {
             : `${orders.length} order ditampilkan · ${total} total`}
         </p>
       </div>
+
+      {showTestForm && (
+        <form
+          onSubmit={submitCreateTestOrder}
+          className="shrink-0 border-b border-gray-100 bg-gray-50 px-6 py-4"
+        >
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-semibold text-gray-800">Buat order tes QRIS</p>
+            <button
+              type="button"
+              onClick={() => setShowTestForm(false)}
+              aria-label="Tutup form order tes"
+              className="rounded-lg p-1 text-gray-400 transition-colors hover:bg-white hover:text-gray-600"
+            >
+              <X size={16} />
+            </button>
+          </div>
+          <p className="mt-1 text-xs text-gray-500">
+            Harga jual publik tidak berubah. Server menambah kode unik. Bayar total yang muncul, cek deteksi, lalu batalkan. Jangan aktifkan.
+          </p>
+          <div className="mt-3 flex flex-wrap items-end gap-3">
+            <label className="block text-xs text-gray-600">
+              Nominal dasar tes
+              <input
+                required
+                type="number"
+                min={1000}
+                max={10000}
+                step={1}
+                inputMode="numeric"
+                value={testAmount}
+                onChange={(event) => setTestAmount(event.target.value)}
+                className="mt-1 w-40 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-800 outline-none transition-colors focus:border-blue-500"
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={isCreatingTest}
+              className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+            >
+              {isCreatingTest ? 'Membuat…' : 'Buat order tes'}
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Alur B: buat order dari panel (chat-first) + kotak link checkout */}
       {showCreateForm && (
@@ -505,9 +619,11 @@ export default function OrdersPanel() {
               <X size={16} />
             </button>
           </div>
-          <p className="mt-1 text-xs text-gray-500">
-            Setelah deal di WhatsApp: isi data pembeli di sini, lalu <b>salin link checkout</b> dan
-            kirim ke pembeli. Link hanya tampil satu kali.
+          <p
+            className="mt-1 text-xs text-gray-500"
+            title="Setelah deal di WhatsApp: isi data pembeli, salin link checkout, kirim ke pembeli. Link hanya tampil satu kali."
+          >
+            Isi data pembeli, lalu salin link checkout.
           </p>
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <label className="block text-xs text-gray-600">
@@ -605,13 +721,16 @@ export default function OrdersPanel() {
             <div className="min-w-0">
               <p className="flex items-center gap-1.5 text-sm font-semibold text-emerald-800">
                 <Link2 size={14} />
-                Link checkout {createdLink.orderId} — salin & kirim ke pembeli via WhatsApp
+                {createdLink.isTest
+                  ? `Link order tes ${createdLink.orderId} — buka untuk melihat QRIS`
+                  : `Link checkout ${createdLink.orderId} — salin & kirim ke pembeli via WhatsApp`}
               </p>
               <p className="mt-0.5 truncate font-mono text-xs text-emerald-700" title={createdLink.url}>
                 {createdLink.url || 'Link tidak tersedia — buat ulang pesanan'}
               </p>
               <p className="mt-1 text-xs text-emerald-800">
                 Nominal yang harus masuk: <b>{formatRupiah(createdLink.amount)}</b>
+                {createdLink.isTest ? ' · setelah cocok, batalkan. Jangan aktifkan.' : ''}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -658,8 +777,10 @@ export default function OrdersPanel() {
         ) : (
           <div className={`space-y-4 ${isLoading ? 'opacity-60' : ''}`}>
             {orders.map((order) => {
+              const isTestOrder = Number(order.is_test) === 1;
               const canActivate =
-                order.status === 'waiting_verification' || order.status === 'expired';
+                !isTestOrder &&
+                (order.status === 'waiting_verification' || order.status === 'expired');
               const canCancel =
                 order.status !== 'canceled' &&
                 order.status !== 'activated' &&
@@ -671,9 +792,9 @@ export default function OrdersPanel() {
               return (
                 <article
                   key={order.id}
-                  className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"
+                  className="rounded-xl border border-[#E6E6EC] bg-white p-4"
                 >
-                  <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                  <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                     <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-sm font-semibold text-gray-900">
@@ -684,46 +805,21 @@ export default function OrdersPanel() {
                         >
                           {statusLabel}
                         </span>
+                        {isTestOrder ? (
+                          <span className="rounded-full border border-gray-300 px-2.5 py-0.5 text-xs font-semibold text-gray-700">
+                            Tes
+                          </span>
+                        ) : null}
                       </div>
 
                       <p className="text-sm font-medium text-gray-800">{order.buyer_name}</p>
-                      <p className="text-xs text-gray-500">
-                        Slug:{' '}
-                        <span className="font-mono text-gray-700">{order.desired_slug || '-'}</span>
-                        <span className="mx-2 text-gray-300">·</span>
-                        Template:{' '}
-                        <span className="font-medium text-blue-700">
-                          {order.items && order.items.length > 0
-                            ? order.items
-                                .map(
-                                  (item) =>
-                                    item.template_name ||
-                                    getTemplate(item.template_id)?.name ||
-                                    item.template_id
-                                )
-                                .join(', ')
-                            : order.template_id
-                            ? getTemplate(order.template_id)?.name ?? order.template_id
-                            : 'macOS Desktop'}
-                        </span>
-                      </p>
 
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">
-                        <span>WA: {order.buyer_whatsapp || '-'}</span>
-                        <span>Email: {order.buyer_email || '-'}</span>
-                      </div>
-
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-400">
-                        <span>Dibuat: {formatDate(order.created_at)}</span>
-                        {order.status === 'waiting_verification' ? (
-                          <span>
-                            Batas verifikasi (7 hari):{' '}
-                            {formatDate(addDaysIso(order.updated_at, 7) || order.expires_at)}
-                          </span>
-                        ) : (
-                          <span>Kedaluwarsa: {formatDate(order.expires_at)}</span>
-                        )}
-                      </div>
+                      {order.status === 'waiting_verification' ? (
+                        <p className="text-xs text-gray-500">
+                          Batas verifikasi (7 hari):{' '}
+                          {formatDate(addDaysIso(order.updated_at, 7) || order.expires_at)}
+                        </p>
+                      ) : null}
 
                       {order.cancel_reason && (
                         <p className="text-xs text-red-500">
@@ -731,72 +827,115 @@ export default function OrdersPanel() {
                         </p>
                       )}
 
-                      {/* Bukti serah terima (v1.3.85): "Aktif" berarti pembayaran
-                          terverifikasi — status deploy dibaca dari site_url. */}
-                      {order.status === 'activated' &&
-                        (order.site_url ? (
-                          <p className="flex items-center gap-1.5 text-xs text-emerald-700">
-                            <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            <span>Website:</span>
+                      {order.status === 'activated' && !order.site_url && (
+                        <p className="flex items-center gap-1.5 text-xs text-amber-700">
+                          <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span>Menunggu deploy lewat portal — website belum online.</span>
+                        </p>
+                      )}
+
+                      {isTestOrder ? (
+                        <p className="text-xs text-gray-600">
+                          Order tes. Bayar nominal ini, cek deteksi, lalu batalkan. Tidak bisa diaktifkan.
+                        </p>
+                      ) : null}
+
+                      {order.qris_detected_at && order.status === 'waiting_verification' ? (
+                        <p className="text-xs text-emerald-700">
+                          {isTestOrder
+                            ? 'Pembayaran terdeteksi dari notifikasi QRIS. Cek mutasi, lalu batalkan order tes ini.'
+                            : 'Pembayaran terdeteksi dari notifikasi QRIS. Cek mutasi sebelum aktivasi.'}
+                        </p>
+                      ) : null}
+
+                      {!order.payment_proof_url && !order.qris_detected_at && order.status === 'waiting_verification' ? (
+                        <p className="text-xs text-amber-600">
+                          Belum ada bukti bayar — minta pembeli unggah ulang atau cek mutasi manual sebelum aktivasi.
+                        </p>
+                      ) : null}
+
+                      <QuietDisclosure summary="Detail pesanan">
+                        <div className="space-y-1.5">
+                          <p>
+                            Slug:{' '}
+                            <span className="font-mono text-gray-700">{order.desired_slug || '-'}</span>
+                            <span className="mx-2 text-gray-300">·</span>
+                            Template:{' '}
+                            <span className="font-medium text-[#1E45FB]">
+                              {order.items && order.items.length > 0
+                                ? order.items
+                                    .map(
+                                      (item) =>
+                                        item.template_name ||
+                                        getTemplate(item.template_id)?.name ||
+                                        item.template_id
+                                    )
+                                    .join(', ')
+                                : order.template_id
+                                ? getTemplate(order.template_id)?.name ?? order.template_id
+                                : 'macOS Desktop'}
+                            </span>
+                          </p>
+                          <p>WA: {order.buyer_whatsapp || '-'}</p>
+                          <p>Email: {order.buyer_email || '-'}</p>
+                          <p>Dibuat: {formatDate(order.created_at)}</p>
+                          {order.status !== 'waiting_verification' && (
+                            <p>Kedaluwarsa: {formatDate(order.expires_at)}</p>
+                          )}
+                          {(order.discount_total ?? 0) > 0 && (
+                            <p>
+                              Subtotal {formatRupiah(order.subtotal ?? order.amount)} · diskon{' '}
+                              {formatRupiah(order.discount_total ?? 0)}
+                              {order.coupon_code ? ` (${order.coupon_code})` : ' (bundel)'}
+                            </p>
+                          )}
+                          <p title="Nominal tagihan sudah termasuk kode unik QRIS.">
+                            Termasuk kode unik QRIS
+                          </p>
+                          {order.payment_proof_url ? (
                             <a
-                              href={order.site_url}
+                              href={
+                                order.payment_proof_url.startsWith('/r2/orders/') ||
+                                order.payment_proof_url.includes(`/orders/${order.id}/`)
+                                  ? `/api/billing/orders/${order.id}/proof`
+                                  : order.payment_proof_url
+                              }
                               target="_blank"
                               rel="noreferrer noopener"
-                              className="font-mono underline-offset-2 hover:underline"
+                              className="inline-flex items-center gap-1 font-medium text-[#1E45FB] underline-offset-2 hover:underline"
                             >
-                              {order.site_url}
+                              Lihat bukti bayar
                             </a>
-                            {order.provisioned_at && (
-                              <span className="ml-1 text-emerald-600">
-                                (online {formatDate(order.provisioned_at)})
-                              </span>
-                            )}
-                          </p>
-                        ) : (
-                          <p className="flex items-center gap-1.5 text-xs text-amber-700">
-                            <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            <span>Menunggu deploy lewat portal — website belum online.</span>
-                          </p>
-                        ))}
+                          ) : order.status !== 'waiting_verification' ? (
+                            <p className="text-gray-400">Belum ada bukti bayar</p>
+                          ) : null}
+                          {order.status === 'activated' && order.site_url && (
+                            <p className="flex items-center gap-1.5 text-emerald-700">
+                              <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <span>Website:</span>
+                              <a
+                                href={order.site_url}
+                                target="_blank"
+                                rel="noreferrer noopener"
+                                className="font-mono underline-offset-2 hover:underline"
+                              >
+                                {order.site_url}
+                              </a>
+                              {order.provisioned_at && (
+                                <span className="ml-1 text-emerald-600">
+                                  (online {formatDate(order.provisioned_at)})
+                                </span>
+                              )}
+                            </p>
+                          )}
+                        </div>
+                      </QuietDisclosure>
                     </div>
 
                     <div className="flex flex-col items-start gap-2 lg:items-end">
                       <p className="text-base font-semibold text-gray-900">
                         {formatRupiah(order.amount)}
                       </p>
-                      {/* Nominal `amount` = total setelah diskon + kode unik QRIS.
-                          Rincian ini mencegah sengketa "kenapa beda dengan harga katalog". */}
-                      {(order.discount_total ?? 0) > 0 && (
-                        <p className="text-[11px] text-gray-500">
-                          Subtotal {formatRupiah(order.subtotal ?? order.amount)} · diskon{' '}
-                          {formatRupiah(order.discount_total ?? 0)}
-                          {order.coupon_code ? ` (${order.coupon_code})` : ' (bundel)'}
-                        </p>
-                      )}
-                      <p className="text-[11px] text-gray-400">
-                        Termasuk kode unik QRIS
-                      </p>
-                      {order.payment_proof_url ? (
-                        <a
-                          href={
-                            order.payment_proof_url.startsWith('/r2/orders/') ||
-                            order.payment_proof_url.includes(`/orders/${order.id}/`)
-                              ? `/api/billing/orders/${order.id}/proof`
-                              : order.payment_proof_url
-                          }
-                          target="_blank"
-                          rel="noreferrer noopener"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 underline-offset-2 hover:underline"
-                        >
-                          Lihat bukti bayar
-                        </a>
-                      ) : order.status === 'waiting_verification' ? (
-                        <span className="max-w-xs text-right text-xs text-amber-600">
-                          Belum ada bukti bayar — minta pembeli unggah ulang atau cek mutasi manual sebelum aktivasi.
-                        </span>
-                      ) : (
-                        <span className="text-xs text-gray-400">Belum ada bukti bayar</span>
-                      )}
                     </div>
                   </div>
 
@@ -835,9 +974,7 @@ export default function OrdersPanel() {
                       </button>
                     )}
                     {!canActivate && !canCancel && !canReopen && (
-                      <span className="text-xs text-gray-400">
-                        Tidak ada tindakan untuk status ini.
-                      </span>
+                      <span className="sr-only">Tidak ada tindakan untuk status ini.</span>
                     )}
                   </div>
                 </article>

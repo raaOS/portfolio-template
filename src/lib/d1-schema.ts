@@ -121,6 +121,11 @@ export const D1_SCHEMA_QUERIES = [
     coupon_code TEXT,
     payment_method TEXT DEFAULT 'manual_qris',
     payment_proof_url TEXT,
+    -- Diisi webhook deteksi QRIS saat nominal notifikasi cocok ke order ini.
+    -- Bukan bukti lunas: owner tetap cek mutasi sebelum aktivasi.
+    qris_detected_at TEXT,
+    -- 1 = order tes deteksi QRIS milik owner. Tidak boleh diaktifkan jadi situs.
+    is_test INTEGER NOT NULL DEFAULT 0,
     cancel_reason TEXT,
     access_token_hash TEXT,
     terms_accepted_at TEXT,
@@ -231,6 +236,17 @@ export const D1_SCHEMA_QUERIES = [
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_desired_slug_active ON orders(desired_slug) WHERE status IN ('pending_payment', 'waiting_verification', 'activating');`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_amount_active ON orders(amount) WHERE status IN ('pending_payment', 'waiting_verification', 'activating');`,
   `CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);`,
+  `CREATE TABLE IF NOT EXISTS qris_detection_events (
+    id TEXT PRIMARY KEY,
+    fingerprint TEXT NOT NULL UNIQUE,
+    amount INTEGER,
+    order_id TEXT,
+    result TEXT NOT NULL,
+    package_name TEXT NOT NULL,
+    posted_at TEXT,
+    created_at TEXT NOT NULL
+  ) STRICT;`,
+  `CREATE INDEX IF NOT EXISTS idx_qris_detection_events_order ON qris_detection_events(order_id);`,
   `CREATE INDEX IF NOT EXISTS idx_orders_email ON orders(buyer_email);`,
   `CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);`,
   `CREATE INDEX IF NOT EXISTS idx_coupons_active ON coupons(is_active, code);`,

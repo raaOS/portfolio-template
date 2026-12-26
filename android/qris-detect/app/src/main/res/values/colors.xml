@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#F8F8F6</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="ink">#0D0D10</color>
+    <color name="body">#2E2E35</color>
+    <color name="muted">#64646E</color>
+    <color name="cobalt">#1E45FB</color>
+    <color name="lime">#CDF22B</color>
+    <color name="danger">#DC2626</color>
+    <color name="on_cobalt">#FFFFFF</color>
+</resources>

@@ -3,6 +3,24 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.6.31] - 2026-12-26
+
+### Order tes deteksi QRIS
+
+- Owner bisa membuat order tes dari panel Order & Pembayaran dengan nominal dasar Rp1.000–Rp10.000. Server menambah kode unik seperti order biasa.
+- Order tes tidak memakai harga jual publik dan tidak mengubah lantai Rp50.000.
+- Order tes tidak bisa diaktifkan jadi situs. Setelah deteksi cocok, owner cek mutasi lalu membatalkan order tes.
+
+## [1.6.30] - 2026-12-25
+
+### Deteksi QRIS otomatis dari notifikasi Shopee Partner
+
+- HP owner membaca notifikasi Shopee Partner, lalu webhook `/api/billing/qris-detect` mencocokkan nominal unik ke tepat satu order aktif.
+- Order yang cocok pindah ke menunggu verifikasi. Owner tetap cek mutasi, baru menekan Aktifkan. Tidak ada auto-aktivasi dan tidak ada auto-deploy.
+- Jika nominal tidak ketemu, bentrok dengan order kedaluwarsa, atau notifikasi tidak terbaca, status order tidak diubah dan Telegram meminta cek manual.
+- Aktivasi boleh tanpa unggah bukti jika `qris_detected_at` terisi. Kode unik tetap dipakai sebagai kunci pencocokan.
+- Aplikasi Android sumber ada di `android/qris-detect`.
+
 ## [1.6.27] - 2026-12-24
 
 ### Fix Simpan Gaya Hero Gagal karena Token CSRF Client Basi

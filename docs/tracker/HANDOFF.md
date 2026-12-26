@@ -7,40 +7,42 @@ Isi ulang file ini di akhir setiap tugas, dan **segera** jika token hampir habis
 
 ## Status
 
-`diam`
+`tertunda`
 
 ## Tugas
 
-Tidak ada. `AGENTS.md` versi sedang sudah ditulis.
+Uji deteksi QRIS lulus. Order tes `ORD-20261226-6A4A16` sudah `canceled`.
+
+Produksi Worker masih 1.6.30. Deteksi nominal sudah hidup di versi itu.
+
+Workspace UI tenang masih menunggu cek visual setelah login.
+
+Fix bilah pratinjau device `/preview/os-desktop` selesai lokal; belum commit/deploy.
 
 ## Sudah selesai
 
-- `AGENTS.md` versi sedang: pagar fail-closed dikembalikan, file tetap pendek.
-- `AGENTS_LENGKAP.md` tetap arsip langkah operasional.
+- Order tes dibuat, dibayar Rp1.781, HP `matched`, lalu dibatalkan owner.
+- Pembeli tidak wajib unggah bukti jika deteksi cocok. Unggah tetap cadangan.
+- Owner tetap cek mutasi sebelum Aktifkan.
 
 ## Langkah berikutnya
 
-Tidak ada, kecuali owner minta:
-- commit dokumentasi 2026-12-25, atau
-- refactor kode satu area OS/canvas, atau
-- selaraskan changelog/versi homepage single-page.
+1. Deploy 1.6.31 hanya jika owner minta. Tidak wajib agar deteksi pembeli jalan.
+2. Deploy berguna jika panel produksi harus punya order tes dan pagar anti-aktivasi tes.
+3. Jangan auto-aktifkan. Jangan turunkan harga jual publik.
+4. Review owner untuk fix bilah pratinjau device; commit/deploy hanya jika owner minta.
 
 ## File tersentuh sesi terakhir
 
-- `AGENTS.md`
-- `docs/agent-context/AGENTS_LENGKAP.md`
-- `docs/tracker/INDEX_TRACKER.md`
-- `docs/tracker/HANDOFF.md`
-- `docs/tracker/logs/docs_agents_versi_sedang_2026_12_25.md`
+- tracker log batal order tes + index + handoff
 
 ## Jangan diulang
 
-- Jangan kembalikan `AGENTS.md` ke 62 KB.
-- Jangan biarkan `AGENTS.md` kembali ke versi 6 KB yang bolong.
-- Jangan baca `AGENTS_LENGKAP.md` di awal sesi.
-- Jangan pasang Graphify untuk masalah token sesi baru.
+- Jangan auto-aktifkan order dari deteksi.
+- Jangan tulis nilai `QRIS_DETECT_SECRET` ke log, chat, atau git.
+- Jangan aktifkan order tes. Jangan ubah harga publik untuk uji murah.
 
 ## Terverifikasi / belum
 
-- Terverifikasi: ukuran dan keberadaan pagar fail-closed di `AGENTS.md`; path workspace/CSRF/`positionSync` dicek di kode.
-- Belum: tes, lint, browser. Tidak ada perubahan kode aplikasi.
+- Terverifikasi: D1 order tes `canceled`; produksi health 1.6.30.
+- Belum: deploy 1.6.31, commit git.

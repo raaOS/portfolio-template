@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">QRIS Detect</string>
+    <string name="tagline">Pembaca notifikasi Shopee Partner. Aplikasi ini tidak mengaktifkan order.</string>
+    <string name="section_permission">Izin notifikasi</string>
+    <string name="permission_on_title">Aktif</string>
+    <string name="permission_off_title">Belum diizinkan</string>
+    <string name="permission_on_detail">QRIS Detect ada di daftar akses notifikasi. Biarkan HP nyala dan jangan paksa-henti aplikasi.</string>
+    <string name="permission_off_detail">Tanpa izin ini, notifikasi Shopee Partner tidak dikirim ke server. Ketuk tombol, lalu nyalakan QRIS Detect.</string>
+    <string name="permission_button_on">Izin aktif — buka pengaturan</string>
+    <string name="permission_button_off">Izinkan baca notifikasi</string>
+    <string name="section_settings">Pengaturan webhook</string>
+    <string name="label_url">URL webhook</string>
+    <string name="label_secret">Secret</string>
+    <string name="hint_url">https://makeitbetter.my.id/api/billing/qris-detect</string>
+    <string name="hint_secret">QRIS_DETECT_SECRET</string>
+    <string name="save">Simpan pengaturan</string>
+    <string name="test_connection">Tes koneksi</string>
+    <string name="section_last">Kiriman terakhir</string>
+    <string name="last_empty">Belum ada. Simpan pengaturan, lalu tes koneksi atau tunggu notifikasi Shopee Partner.</string>
+    <string name="testing">Mengirim tes…</string>
+</resources>
