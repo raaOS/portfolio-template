@@ -24,7 +24,17 @@ import {
   PreviewDeviceSwitcher,
   type PreviewDeviceKey,
 } from '@/components/templates/PreviewDeviceFrame';
-import { createSpiralCorridorScene } from './spiralCorridorScene';
+import {
+  createSpiralCorridorScene,
+  type SpiralCardRect,
+  type SpiralCorridorHandle,
+  type SpiralCorridorSettings,
+} from './spiralCorridorScene';
+import {
+  spiralLiveDemoBox,
+  spiralLiveHeader,
+  spiralLiveReservesSidePanel,
+} from './spiralLiveDemoSize';
 
 /**
  * SpiralHero (v1.6.25) — gaya hero "Spiral Museum Ramp" (variasi 8 Depth
@@ -36,9 +46,9 @@ import { createSpiralCorridorScene } from './spiralCorridorScene';
  * - Tiap kartu adalah `<button>` asli yang area kliknya diproyeksikan
  *   mengikuti bidang gambar melengkung (bisa diklik mouse, Enter/Space, dan
  *   tampil di pembaca layar).
- * - Klik kartu membuka SATU iframe demo live (tidak pernah 5 sekaligus)
- *   dengan panel info, pemilih perangkat, tombol Pesan (bila orderable),
- *   dan Tab Baru.
+ * - Klik kartu: hanya gambar dinding yang terlepas, miring, maju, membesar.
+ *   Live Web muncul sekali setelah gambar diam di depan. Satu iframe.
+ *   Tutup = Live Web hilang, gambar mengecil, miring, menempel.
  * - `prefers-reduced-motion`, hemat data, layar sempit, atau WebGL gagal →
  *   grid kartu statis; klik kartu tetap membuka demo live yang sama.
  */
@@ -48,14 +58,20 @@ const useIsomorphicLayoutEffect =
 
 const DESIGN_W = 1440;
 const DESIGN_H = 900;
+const LIVE_REVEAL_MS = 280;
 
 export default function SpiralHero({
   images = [],
   paused = false,
+  settings,
+  preview = false,
 }: {
   images: MagazineImage[];
   /** true saat panel section / overlay lain menutupi hero → hentikan loop WebGL. */
   paused?: boolean;
+  settings?: Partial<SpiralCorridorSettings>;
+  /** Pratinjau CRUD: lorong hidup, klik kartu tidak membuka demo. */
+  preview?: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
@@ -64,41 +80,195 @@ export default function SpiralHero({
   const cardButtonsRef = useRef<Array<HTMLButtonElement | null>>([]);
   const imagesRef = useRef(images);
   const liveOpenRef = useRef(false);
+  const liveSettledRef = useRef(false);
+  const demoReadyRef = useRef(false);
   const pausedRef = useRef(paused);
+  const previewRef = useRef(preview);
+  const settingsRef = useRef(settings);
+  const sceneRef = useRef<SpiralCorridorHandle | null>(null);
 
   useEffect(() => {
     pausedRef.current = paused;
-  }, [paused]);
+    previewRef.current = preview;
+  }, [paused, preview]);
 
-  const [mode, setMode] = useState<'fallback' | 'webgl'>('fallback');
-  const [liveIndex, setLiveIndex] = useState<number | null>(null);
+  useEffect(() => {
+    settingsRef.current = settings;
+    sceneRef.current?.updateSettings(settings ?? {});
+  }, [settings]);
+
+  const [mode, setMode] = useState<'pending' | 'fallback' | 'webgl'>('pending');
+  const [liveSession, setLiveSession] = useState<{
+    index: number;
+    originRect: SpiralCardRect | null;
+  } | null>(null);
+  const [liveMotion, setLiveMotion] = useState<'entering' | 'open' | 'closing'>('open');
+  const [canvasSettled, setCanvasSettled] = useState(false);
   const [demoReady, setDemoReady] = useState(false);
+  const [previewArmed, setPreviewArmed] = useState(false);
   const [previewDevice, setPreviewDevice] = useState<PreviewDeviceKey>('desktop');
-  const [desktopInfoOpen, setDesktopInfoOpen] = useState(true);
+  const [desktopInfoOpen, setDesktopInfoOpen] = useState(false);
   const [mobileInfoOpen, setMobileInfoOpen] = useState(false);
   const [compactStage, setCompactStage] = useState(false);
   const [viewportSize, setViewportSize] = useState({ w: 1280, h: 800 });
+  const lastPointerSelectAtRef = useRef(0);
+  const lastTriggerIndexRef = useRef<number | null>(null);
+  const openLiveRef = useRef<(index: number, originRect?: SpiralCardRect | null) => void>(
+    () => {}
+  );
+  const finishCloseRef = useRef<() => void>(() => {});
+  const liftHeldRef = useRef(false);
+  const revealTimerRef = useRef<number | null>(null);
+  const beginLiveRevealRef = useRef<() => void>(() => {});
+
+  const clearRevealTimer = useCallback(() => {
+    if (revealTimerRef.current !== null) {
+      window.clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     imagesRef.current = images;
   }, [images]);
 
-  const openLive = useCallback((index: number) => {
-    const img = imagesRef.current[index];
-    if (!img || !previewUrlOf(img)) return;
-    setDemoReady(false);
-    setPreviewDevice('desktop');
-    setDesktopInfoOpen(true);
-    setMobileInfoOpen(false);
-    setLiveIndex(index);
+  useEffect(() => {
+    return () => clearRevealTimer();
+  }, [clearRevealTimer]);
+
+  const prefersReducedMotion = useCallback(() => {
+    return (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
   }, []);
 
-  const closeLive = useCallback(() => {
-    setLiveIndex(null);
+  const beginLiveReveal = useCallback(() => {
+    clearRevealTimer();
+    setLiveMotion('open');
+    if (prefersReducedMotion()) {
+      liveSettledRef.current = true;
+      setCanvasSettled(true);
+      return;
+    }
+    liveSettledRef.current = false;
+    setCanvasSettled(false);
+    revealTimerRef.current = window.setTimeout(() => {
+      liveSettledRef.current = true;
+      setCanvasSettled(true);
+      revealTimerRef.current = null;
+    }, LIVE_REVEAL_MS);
+  }, [clearRevealTimer, prefersReducedMotion]);
+
+  useEffect(() => {
+    beginLiveRevealRef.current = beginLiveReveal;
+  }, [beginLiveReveal]);
+
+  const finishClose = useCallback(() => {
+    clearRevealTimer();
+    liveOpenRef.current = false;
+    liveSettledRef.current = false;
+    liftHeldRef.current = false;
+    sceneRef.current?.resetLift();
+    sceneRef.current?.setHiddenImage(null);
+    setLiveSession(null);
+    setLiveMotion('open');
+    setCanvasSettled(false);
     setDemoReady(false);
+    demoReadyRef.current = false;
+    setPreviewArmed(false);
     setPreviewDevice('desktop');
+    setDesktopInfoOpen(false);
     setMobileInfoOpen(false);
-  }, []);
+    const triggerIdx = lastTriggerIndexRef.current;
+    lastTriggerIndexRef.current = null;
+    if (triggerIdx !== null) {
+      const btn = cardButtonsRef.current[triggerIdx];
+      if (btn && getComputedStyle(btn).visibility !== 'hidden') {
+        btn.focus({ preventScroll: true });
+      }
+    }
+  }, [clearRevealTimer]);
+
+  const openLive = useCallback(
+    (index: number, originRect: SpiralCardRect | null = null) => {
+      if (preview) return;
+      const img = imagesRef.current[index];
+      if (!img || !previewUrlOf(img)) return;
+      lastTriggerIndexRef.current = index;
+      liveOpenRef.current = true;
+      liveSettledRef.current = false;
+      liftHeldRef.current = false;
+      clearRevealTimer();
+      setCanvasSettled(false);
+      setDemoReady(false);
+      demoReadyRef.current = false;
+      setPreviewArmed(false);
+      setPreviewDevice('desktop');
+      setDesktopInfoOpen(false);
+      setMobileInfoOpen(false);
+      setLiveSession({ index, originRect });
+
+      const scene = sceneRef.current;
+      const host = canvasHostRef.current ?? rootRef.current;
+      const viewportW = host?.clientWidth || window.innerWidth;
+      const viewportH = host?.clientHeight || window.innerHeight;
+      const compact = viewportW <= 640 || viewportH <= 500;
+      const demoBox = spiralLiveDemoBox({
+        viewportW,
+        viewportH,
+        compact,
+        reserveSidePanel: false,
+      });
+      const canLift =
+        Boolean(scene) &&
+        Boolean(originRect) &&
+        !prefersReducedMotion() &&
+        scene?.beginLift(
+          index,
+          demoBox.demoW,
+          demoBox.demoH,
+          demoBox.demoCx,
+          demoBox.demoCy
+        ) === true;
+
+      if (!canLift) {
+        scene?.setHiddenImage(index);
+        setPreviewArmed(true);
+        beginLiveReveal();
+        return;
+      }
+
+      scene?.setHiddenImage(index);
+      setLiveMotion('entering');
+    },
+    [beginLiveReveal, clearRevealTimer, prefersReducedMotion, preview]
+  );
+
+  useEffect(() => {
+    openLiveRef.current = openLive;
+  }, [openLive]);
+
+  useEffect(() => {
+    finishCloseRef.current = finishClose;
+  }, [finishClose]);
+
+  const closeLive = useCallback(() => {
+    if (!liveSession || liveMotion === 'closing') return;
+    if (prefersReducedMotion() || !liveSession.originRect || !sceneRef.current) {
+      finishClose();
+      return;
+    }
+    clearRevealTimer();
+    liveSettledRef.current = false;
+    setCanvasSettled(false);
+    sceneRef.current.setHiddenImage(null);
+    setLiveMotion('closing');
+    sceneRef.current.beginReturn();
+  }, [clearRevealTimer, finishClose, liveMotion, liveSession, prefersReducedMotion]);
+
+  const liveIndex = liveSession?.index ?? null;
 
   useIsomorphicLayoutEffect(() => {
     if (liveIndex !== null) {
@@ -106,17 +276,30 @@ export default function SpiralHero({
     } else {
       document.body.classList.remove('mag-live-active');
     }
+    if (liveIndex !== null && canvasSettled) {
+      document.body.classList.add('spiral-live-settled');
+      liveSettledRef.current = true;
+      sceneRef.current?.setLiftHeldVisible(false);
+    } else {
+      document.body.classList.remove('spiral-live-settled');
+      if (liveMotion !== 'open') {
+        liveSettledRef.current = false;
+      }
+      sceneRef.current?.setLiftHeldVisible(true);
+    }
     return () => {
       document.body.classList.remove('mag-live-active');
+      document.body.classList.remove('spiral-live-settled');
     };
-  }, [liveIndex]);
+  }, [canvasSettled, liveIndex, liveMotion]);
 
   useEffect(() => {
     liveOpenRef.current = liveIndex !== null;
-    if (liveIndex !== null) {
+    demoReadyRef.current = demoReady;
+    if (liveIndex !== null && liveMotion === 'open') {
       liveDialogRef.current?.focus({ preventScroll: true });
     }
-  }, [liveIndex]);
+  }, [liveIndex, liveMotion, demoReady]);
 
   useEffect(() => {
     const sync = () => {
@@ -135,12 +318,17 @@ export default function SpiralHero({
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     ) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- fallback hanya setelah cek reduced-motion di klien
+      setMode('fallback');
       return;
     }
     const conn = (
       navigator as Navigator & { connection?: { saveData?: boolean } }
     ).connection;
-    if (conn?.saveData === true) return;
+    if (conn?.saveData === true) {
+      setMode('fallback');
+      return;
+    }
     const host = canvasHostRef.current;
     const root = rootRef.current;
     if (!host || !root) return;
@@ -158,17 +346,39 @@ export default function SpiralHero({
           pointerEl: root,
           images: imagesRef.current.map((img) => ({ src: srcOf(img) })),
           buttons: cardButtonsRef.current,
-          isPaused: () => liveOpenRef.current || pausedRef.current,
+          isPaused: () => liveSettledRef.current || pausedRef.current,
+          isLiveOpen: () => liveOpenRef.current,
+          isPreview: () => previewRef.current,
+          onSelectPicture: (imageIndex, originRect) => {
+            lastPointerSelectAtRef.current = performance.now();
+            openLiveRef.current(imageIndex, originRect);
+          },
+          onLiftComplete: () => {
+            liftHeldRef.current = true;
+            setPreviewArmed(true);
+            if (demoReadyRef.current) {
+              beginLiveRevealRef.current();
+            }
+          },
+          onReturnComplete: () => {
+            finishCloseRef.current();
+          },
+          settings: settingsRef.current,
           onContextLost: () => {
             teardown?.();
             if (!disposed) setMode('fallback');
           },
         });
-        teardown = () => handle.dispose();
+        sceneRef.current = handle;
+        teardown = () => {
+          sceneRef.current = null;
+          handle.dispose();
+        };
         if (disposed) {
           teardown();
           return;
         }
+        handle.updateSettings(settingsRef.current ?? {});
         setMode('webgl');
       } catch (err) {
         console.warn('[SpiralHero] WebGL tidak tersedia, pakai grid:', err);
@@ -187,41 +397,50 @@ export default function SpiralHero({
   const livePreviewUrl = liveImg ? previewUrlOf(liveImg) : '';
   const liveTemplateId = liveImg ? templateIdOf(liveImg) : '';
 
+  // Pengaman agar indikator memuat tidak terjebak selamanya jika onLoad lambat/terlewat.
+  useEffect(() => {
+    if (!livePreviewUrl || !previewArmed || demoReady) return;
+    const timer = window.setTimeout(() => {
+      demoReadyRef.current = true;
+      setDemoReady(true);
+      if (liftHeldRef.current) {
+        beginLiveReveal();
+      }
+    }, 12000);
+    return () => window.clearTimeout(timer);
+  }, [beginLiveReveal, livePreviewUrl, previewArmed, demoReady]);
+
   // --- Overlay demo live (satu iframe, dimuat hanya saat kartu diklik) ---
   let liveOverlay: React.ReactNode = null;
   if (liveImg && livePreviewUrl) {
     const compact = compactStage;
-    const LIVE_HEADER = compact ? 48 : 40;
+    const LIVE_HEADER = spiralLiveHeader(compact);
     const hasDetails = Boolean(
       liveImg.description || (liveImg.features && liveImg.features.length > 0)
     );
-    const canSplitDesktop =
-      !compact && hasDetails && viewportSize.w >= 960;
-    const showSidePanel = canSplitDesktop && desktopInfoOpen;
-    const showMobileSheet = hasDetails && !canSplitDesktop && mobileInfoOpen;
+    const canSplitDesktop = spiralLiveReservesSidePanel({
+      compact,
+      hasDetails,
+      viewportW: viewportSize.w,
+    });
+    const showSidePanel =
+      canSplitDesktop && desktopInfoOpen && liveMotion === 'open';
+    const showMobileSheet =
+      hasDetails && !canSplitDesktop && mobileInfoOpen && liveMotion === 'open';
     const sidePanelW = viewportSize.w >= 1200 ? 320 : 288;
-    const activeSideW = showSidePanel ? sidePanelW : 0;
-    const padX = viewportSize.w >= 960 ? 20 : 14;
-    const padY = viewportSize.w >= 960 ? 18 : 14;
     const BORDER_TOTAL = 3;
-    const maxDemoW = Math.max(
-      320,
-      viewportSize.w - padX * 2 - activeSideW - BORDER_TOTAL
-    );
-    const maxDemoH = Math.max(
-      240,
-      viewportSize.h - padY * 2 - LIVE_HEADER - BORDER_TOTAL
-    );
-    const demoW = Math.min(maxDemoW, Math.round(maxDemoH * (16 / 10)));
-    const demoH = Math.round(demoW / (16 / 10));
-    const frameW = demoW + activeSideW + BORDER_TOTAL;
-    const frameH = demoH + LIVE_HEADER + BORDER_TOTAL;
-    const frameLeft = Math.max(padX, Math.round((viewportSize.w - frameW) / 2));
-    const frameTop = Math.max(padY, Math.round((viewportSize.h - frameH) / 2));
+    const { demoW, demoH, frameLeft, frameTop, frameW, frameH } =
+      spiralLiveDemoBox({
+        viewportW: viewportSize.w,
+        viewportH: viewportSize.h,
+        compact,
+        reserveSidePanel: false,
+      });
     const showLiveBadge = !compact && frameW >= 780;
     const ctrlHeight = compact ? 32 : 28;
     const isDesktopDevice = previewDevice === 'desktop';
     const deviceSpec = PREVIEW_DEVICES[previewDevice];
+    const showLiveUi = liveMotion === 'open';
     const scale = isDesktopDevice
       ? demoW / DESIGN_W
       : Math.min(
@@ -229,26 +448,37 @@ export default function SpiralHero({
           (demoH - 24) / deviceSpec.height,
           1
         );
+    const motionStyle: React.CSSProperties = {
+      opacity: showLiveUi ? 1 : 0,
+      visibility: 'visible',
+      pointerEvents: showLiveUi && canvasSettled ? 'auto' : 'none',
+    };
 
     liveOverlay = (
       <>
         <div
           aria-hidden="true"
+          className="spiral-live-backdrop"
           style={{
             position: 'absolute',
             inset: 0,
             zIndex: 2,
             background: 'rgba(0,0,0,0.45)',
+            opacity: showLiveUi ? 1 : 0,
+            visibility: 'visible',
+            pointerEvents: showLiveUi && canvasSettled ? 'auto' : 'none',
             cursor: 'default',
           }}
         />
         <div
           key="spiral-live-frame"
           ref={liveDialogRef}
+          className={`spiral-live-frame${liveMotion === 'closing' ? ' is-closing' : ''}`}
           role="dialog"
           aria-modal="true"
           aria-label={`Demo live ${altOf(liveImg) || 'template'}`}
           tabIndex={-1}
+          aria-hidden={liveMotion === 'open' ? undefined : true}
           style={
             compact
               ? {
@@ -258,6 +488,7 @@ export default function SpiralHero({
                   background: '#0d0d12',
                   boxShadow: 'none',
                   outline: 'none',
+                  ...motionStyle,
                 }
               : {
                   position: 'absolute',
@@ -272,6 +503,7 @@ export default function SpiralHero({
                   background: '#0d0d12',
                   boxShadow: 'none',
                   outline: 'none',
+                  ...motionStyle,
                 }
           }
         >
@@ -284,6 +516,8 @@ export default function SpiralHero({
               height: compact
                 ? `calc(${LIVE_HEADER}px + env(safe-area-inset-top, 0px))`
                 : LIVE_HEADER,
+              opacity: 1,
+              pointerEvents: 'auto',
               boxSizing: 'border-box',
               display: 'flex',
               alignItems: 'center',
@@ -518,7 +752,7 @@ export default function SpiralHero({
                     position: 'absolute',
                     top: LIVE_HEADER,
                     left: 0,
-                    right: showSidePanel ? sidePanelW : 0,
+                    right: 0,
                     bottom: 0,
                     overflow: 'hidden',
                     background: '#0d0d12',
@@ -528,7 +762,7 @@ export default function SpiralHero({
                   }
             }
           >
-            {!demoReady && (
+            {!demoReady && showLiveUi && (
               <div role="status" className="mag-live-loading">
                 <span className="mag-live-spinner" aria-hidden="true" />
                 <span>Memuat demo live…</span>
@@ -559,10 +793,17 @@ export default function SpiralHero({
             >
               <iframe
                 ref={iframeRef}
-                src={livePreviewUrl}
+                src={previewArmed ? livePreviewUrl : undefined}
                 title={`Demo live: ${altOf(liveImg) || 'template'}`}
                 data-spiral-template={liveTemplateId}
-                onLoad={() => setDemoReady(true)}
+                onLoad={() => {
+                  if (!previewArmed) return;
+                  demoReadyRef.current = true;
+                  setDemoReady(true);
+                  if (liftHeldRef.current) {
+                    beginLiveReveal();
+                  }
+                }}
                 style={{
                   width: compact
                     ? '100%'
@@ -582,30 +823,29 @@ export default function SpiralHero({
             </div>
           </div>
 
-          {showSidePanel && (
+          {canSplitDesktop && liveMotion === 'open' && (
             <div
+              className={`spiral-live-info-side${showSidePanel ? ' is-open' : ''}`}
+              aria-hidden={showSidePanel ? undefined : true}
+              inert={showSidePanel ? undefined : true}
               style={{
-                position: 'absolute',
                 top: LIVE_HEADER,
-                right: 0,
-                bottom: 0,
                 width: sidePanelW,
-                zIndex: 8,
               }}
             >
               <LiveTemplateInfoPanel img={liveImg} mode="side" />
             </div>
           )}
 
-          {showMobileSheet && (
+          {hasDetails && !canSplitDesktop && liveMotion === 'open' && (
             <div
+              className={`spiral-live-info-sheet${showMobileSheet ? ' is-open' : ''}`}
+              aria-hidden={showMobileSheet ? undefined : true}
+              inert={showMobileSheet ? undefined : true}
               style={{
-                position: 'absolute',
-                top: LIVE_HEADER,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                zIndex: 20,
+                top: compact
+                  ? `calc(${LIVE_HEADER}px + env(safe-area-inset-top, 0px))`
+                  : LIVE_HEADER,
               }}
             >
               <LiveTemplateInfoPanel
@@ -627,7 +867,7 @@ export default function SpiralHero({
       {mode === 'fallback' ? (
         <TemplateFallbackGrid
           images={images}
-          onSelect={(_img, index) => openLive(index)}
+          onSelect={preview ? undefined : (_img, index) => openLive(index)}
         />
       ) : (
         <>
@@ -644,7 +884,27 @@ export default function SpiralHero({
                   className="spiral-card-btn"
                   aria-label={`Buka demo ${label}`}
                   title={`Live preview: ${label}`}
-                  onClick={() => openLive(i)}
+                  onClick={(event) => {
+                    if (
+                      event.detail !== 0 &&
+                      performance.now() - lastPointerSelectAtRef.current < 300
+                    ) {
+                      return;
+                    }
+                    const hostRect = rootRef.current?.getBoundingClientRect();
+                    const btnRect = event.currentTarget.getBoundingClientRect();
+                    const originRect: SpiralCardRect | null =
+                      hostRect && btnRect.width > 0 && btnRect.height > 0
+                        ? {
+                            left: btnRect.left - hostRect.left,
+                            top: btnRect.top - hostRect.top,
+                            width: btnRect.width,
+                            height: btnRect.height,
+                          }
+                        : null;
+                    openLive(i, originRect);
+                  }}
+                  disabled={preview}
                   style={{ visibility: 'hidden' }}
                 >
                   <span className="spiral-card-shape" aria-hidden="true" />
@@ -655,9 +915,13 @@ export default function SpiralHero({
               );
             })}
           </div>
-          <p className="spiral-hero-hint" aria-hidden="true">
-            Gulir / geser untuk menyusuri lorong · ketuk kartu untuk live preview
-          </p>
+          {mode === 'webgl' ? (
+            <p className="spiral-hero-hint" aria-hidden="true">
+              {preview
+                ? 'Geser kursor atau gulir untuk mencoba lorong'
+                : 'Gulir / geser untuk menyusuri lorong · ketuk kartu untuk live preview'}
+            </p>
+          ) : null}
         </>
       )}
 

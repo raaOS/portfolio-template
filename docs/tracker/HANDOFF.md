@@ -7,42 +7,35 @@ Isi ulang file ini di akhir setiap tugas, dan **segera** jika token hampir habis
 
 ## Status
 
-`tertunda`
+`diam`
 
 ## Tugas
 
-Uji deteksi QRIS lulus. Order tes `ORD-20261226-6A4A16` sudah `canceled`.
+Tidak ada tugas terputus.
 
-Produksi Worker masih 1.6.30. Deteksi nominal sudah hidup di versi itu.
-
-Workspace UI tenang masih menunggu cek visual setelah login.
-
-Fix bilah pratinjau device `/preview/os-desktop` selesai lokal; belum commit/deploy.
-
-## Sudah selesai
-
-- Order tes dibuat, dibayar Rp1.781, HP `matched`, lalu dibatalkan owner.
-- Pembeli tidak wajib unggah bukti jika deteksi cocok. Unggah tetap cadangan.
-- Owner tetap cek mutasi sebelum Aktifkan.
+Order tes `ORD-20261226-92AFAF` Rp1.843 masih `waiting_verification`. Jangan aktifkan. Jangan batalkan kecuali owner minta.
 
 ## Langkah berikutnya
 
-1. Deploy 1.6.31 hanya jika owner minta. Tidak wajib agar deteksi pembeli jalan.
-2. Deploy berguna jika panel produksi harus punya order tes dan pagar anti-aktivasi tes.
-3. Jangan auto-aktifkan. Jangan turunkan harga jual publik.
-4. Review owner untuk fix bilah pratinjau device; commit/deploy hanya jika owner minta.
-
-## File tersentuh sesi terakhir
-
-- tracker log batal order tes + index + handoff
+Tidak ada. Tunggu owner.
 
 ## Jangan diulang
 
-- Jangan auto-aktifkan order dari deteksi.
-- Jangan tulis nilai `QRIS_DETECT_SECRET` ke log, chat, atau git.
-- Jangan aktifkan order tes. Jangan ubah harga publik untuk uji murah.
+- Jangan tumpuk gambar dinding, screenshot HTML, dan iframe saat copot.
+- Jangan 5 iframe Live Web sekaligus.
+- Jangan biarkan gambar dinding yang sama tampil di belakang Live Web.
+- Jangan taruh kartu yang sudah membesar di sumbu kamera; `originY` 63 membuatnya terlalu ke bawah.
+- Jangan taruh kartu yang sudah membesar di pusat layar. Header Live Web membuat area demo lebih rendah; kartu harus mendarat di kotak demo.
+- Jangan regangkan gambar 16:9 agar sama dengan jendela Live Web yang penuh atau berisi header.
+- Jangan buka Info otomatis saat Live Web spiral muncul. Jangan biarkan Info mengecilkan area demo.
+- Jangan muat iframe Live Web di tengah animasi copot. Jangan hitung ulang dinding dan semua kartu tiap frame saat gambar sedang terbang.
+- Jangan sembunyikan kanvas sebelum crossfade Live Web selesai. Jangan potong langsung dari gambar diam ke Live Web, kecuali `prefers-reduced-motion`.
+- Jangan sembunyikan seluruh kanvas spiral saat Live Web terbuka. Lorong dan dinding harus tetap tampil di belakang jendela. Sembunyikan hanya gambar template yang dibuka.
 
 ## Terverifikasi / belum
 
-- Terverifikasi: D1 order tes `canceled`; produksi health 1.6.30.
-- Belum: deploy 1.6.31, commit git.
+- Live Web spiral: lorong dan dinding tetap tampil di belakang jendela. Desktop 1920×1080: kanvas visible, tepi kanan menampilkan dinding dan kartu lain. HP dicek. Belum commit/deploy.
+- Copot lorong: gambar diam ke Live Web crossfade 280 ms. Desktop: fade ~1738–1997 ms, kanvas tampil selama fade. HP dicek. Belum commit/deploy.
+- Copot lorong: gambar diam mendarat di kotak demo Live Web. Desktop 1920×1080: tepi atas gambar 59, area demo atas 59, pusat demo 960.5×560. HP dicek. Belum commit/deploy.
+- Copot lorong: selama ~860ms gambar terbang, frame ~8–9ms, iframe belum dimuat. Live Web terbuka setelah gambar diam. Desktop + HP dicek. Belum commit/deploy.
+- Live Web spiral terbuka dengan Info tertutup. Info terbuka tanpa mengubah ukuran demo. Desktop + HP dicek. Belum commit/deploy.

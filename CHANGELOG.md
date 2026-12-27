@@ -3,6 +3,15 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.6.34] - 2026-12-27
+
+### Kartu lorong 16:9, Live Web bentuk sama
+
+- Kartu di dinding lorong memakai rasio 16:9, sama dengan bingkai demo desktop.
+- Klik kartu: hanya gambar dinding yang terlepas, miring, maju, lalu membesar. Gambar yang sudah di depan mendarat di kotak demo 16:9 Live Web, ukuran dan posisi sama. Header muncul di atas kotak itu. Live Web muncul dengan Info tertutup. Tombol Info membuka panel secara halus tanpa mengubah ukuran demo. Tutup: gambar mengecil, mundur, miring, menempel lagi.
+- Saat gambar copot dan membesar, lorong diam dan pratinjau Live Web baru dimuat setelah gambar selesai bergerak, supaya animasi tidak tersendat.
+- Setelah gambar diam dan pratinjau siap, Live Web muncul dengan crossfade 280 ms di atas gambar dinding. Lorong dan dinding tetap tampil di belakang jendela Live Web. Gambar template yang dibuka disembunyikan supaya tidak dobel.
+
 ## [1.6.31] - 2026-12-26
 
 ### Order tes deteksi QRIS

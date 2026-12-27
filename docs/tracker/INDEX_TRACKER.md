@@ -20,23 +20,30 @@ Kalau token hampir habis di tengah kerja: isi `HANDOFF.md` dulu (status `tertund
 ## Status sekarang
 
 - Produk: managed service, 1 klien = 1 akun Cloudflare = 1 D1 + 1 R2 + 1 Worker.
-- Versi kode: `APP_VERSION` = **1.6.31** (`src/lib/constants.ts`). Judul teratas `CHANGELOG.md` harus sama.
+- Versi kode: `APP_VERSION` = **1.6.34** (`src/lib/constants.ts`). Judul teratas `CHANGELOG.md` harus sama.
 - HEAD: `8c97c99` (docs). Fitur homepage single-page ada di `83d3de0`.
 - Working tree: log audit 2026-12-25 belum di-commit; `next-env.d.ts` noise Next.js, jangan ikut commit kecuali memang bagian tugas.
 - Produksi dicek 2026-12-25 setelah deploy: `/api/health` = **1.6.30**. Worker `52d2d50b-224c-41fc-bdb9-539ce3225387`. Homepage dan checkout 200.
+- Live Web spiral: lorong dan dinding tetap tampil di belakang jendela. Log: [`logs/bugfix_lorong_tetap_tampil_saat_live_web_2026_12_27.md`](logs/bugfix_lorong_tetap_tampil_saat_live_web_2026_12_27.md). Desktop + HP dicek. Belum commit/deploy.
+- Copot lorong: gambar diam ke Live Web memakai crossfade 280 ms. Log: [`logs/fitur_crossfade_gambar_diam_ke_live_web_2026_12_27.md`](logs/fitur_crossfade_gambar_diam_ke_live_web_2026_12_27.md). Desktop + HP dicek. Belum commit/deploy.
+- Copot lorong: gambar yang membesar mendarat di kotak demo Live Web, header muncul di atas. Log: [`logs/fitur_gambar_copot_mendarat_kotak_demo_2026_12_27.md`](logs/fitur_gambar_copot_mendarat_kotak_demo_2026_12_27.md). Desktop + HP dicek. Belum commit/deploy.
+- Copot lorong: animasi gambar dinding copot dan membesar tidak lagi tersendat. Log: [`logs/bugfix_copot_lorong_animasi_berat_2026_12_27.md`](logs/bugfix_copot_lorong_animasi_berat_2026_12_27.md). Desktop + HP dicek. Belum commit/deploy.
+- Live Web spiral: Info mulai tertutup dan tidak mengubah ukuran demo. Log: [`logs/fitur_info_live_web_tidak_ubah_ukuran_2026_12_27.md`](logs/fitur_info_live_web_tidak_ubah_ukuran_2026_12_27.md). Desktop + HP dicek. Belum commit/deploy.
+- Copot lorong: gambar yang sudah membesar seukuran area demo 16:9 Live Web. Log: [`logs/fitur_gambar_copot_seukuran_demo_live_2026_12_27.md`](logs/fitur_gambar_copot_seukuran_demo_live_2026_12_27.md). Desktop + HP dicek. Belum commit/deploy.
+- Copot lorong: gambar yang sudah membesar duduk di tengah layar. Log: [`logs/bugfix_gambar_copot_tengah_layar_2026_12_27.md`](logs/bugfix_gambar_copot_tengah_layar_2026_12_27.md). Desktop + HP dicek. Belum commit/deploy.
+- Copot lorong: hanya gambar dinding yang terbang; Live Web muncul setelah diam. Log: [`logs/fitur_copot_hanya_gambar_dinding_2026_12_27.md`](logs/fitur_copot_hanya_gambar_dinding_2026_12_27.md). Desktop + HP dicek. Belum commit/deploy.
+- Gambar dinding lorong copot miring, maju, membesar. Log: [`logs/fitur_copot_gambar_dinding_miring_live_web_2026_12_27.md`](logs/fitur_copot_gambar_dinding_miring_live_web_2026_12_27.md). Diganti opsi 1.
+- Live Web lorong opsi A: setelah terbuka penuh, kanvas disembunyikan supaya tidak dobel. Log: [`logs/fitur_sembunyi_gambar_dinding_saat_live_web_2026_12_27.md`](logs/fitur_sembunyi_gambar_dinding_saat_live_web_2026_12_27.md). Belum commit/deploy.
+- Kartu lorong 16:9. Log: [`logs/fitur_kartu_lorong_16_9_2026_12_27.md`](logs/fitur_kartu_lorong_16_9_2026_12_27.md). Belum commit/deploy.
 - Homepage single-page: kilatan 5 kartu cold load diperbaiki; panel section dibuat penuh. Log: [`logs/bugfix_flash_kartu_dan_panel_penuh_2026_12_25.md`](logs/bugfix_flash_kartu_dan_panel_penuh_2026_12_25.md). Belum commit/deploy. Hero `stack` belum diuji ulang.
 - CRUD Video Hero: pratinjau langsung + setting lorong. Log: [`logs/fitur_crud_video_hero_setting_lorong_2026_12_25.md`](logs/fitur_crud_video_hero_setting_lorong_2026_12_25.md). Panel sudah dicek visual. Belum commit/deploy.
 - Kunci lorong menikung: pose tersimpan + slider. Log: [`logs/fitur_kunci_lorong_menikung_2026_12_25.md`](logs/fitur_kunci_lorong_menikung_2026_12_25.md). Pratinjau dicek. Belum commit/deploy. Homepage belum disimpan.
 - Nilai slider lorong bisa diketik. Log: [`logs/fitur_nilai_slider_lorong_ketik_2026_12_25.md`](logs/fitur_nilai_slider_lorong_ketik_2026_12_25.md). Belum commit/deploy.
-- Fix simpan setelah ketik nilai lorong. Log: [`logs/bugfix_simpan_nilai_ketik_lorong_2026_12_25.md`](logs/bugfix_simpan_nilai_ketik_lorong_2026_12_25.md). Belum commit/deploy.
-- Tombol simpan berubah status. Log: [`logs/fitur_tombol_simpan_berubah_status_2026_12_25.md`](logs/fitur_tombol_simpan_berubah_status_2026_12_25.md). Video Hero + SaveActionBar + testimoni. Tes 1937 PASS. Belum commit/deploy.
-- Workspace UI tenang: accordion order/kupon, kelompok menu, tooltip. Log: [`logs/ui_workspace_tenang_accordion_2026_12_25.md`](logs/ui_workspace_tenang_accordion_2026_12_25.md). Video Hero tidak diubah. Tampilan login-gated belum dicek visual. Belum commit/deploy.
-- Order tes QRIS dibatalkan setelah `matched`. Log: [`logs/batal_order_tes_qris_setelah_matched_2026_12_26.md`](logs/batal_order_tes_qris_setelah_matched_2026_12_26.md). Deteksi produksi 1.6.30 lulus. Deploy 1.6.31 belum.
-- Bilah pratinjau device di `/preview/os-desktop` tidak lagi tertutup dock macOS: z-index dinaikkan dan bilah dipindah ke atas saat fullscreen. Log: [`logs/bugfix_bilah_pratinjau_device_tertutup_dock_2026_12_25.md`](logs/bugfix_bilah_pratinjau_device_tertutup_dock_2026_12_25.md). Terverifikasi lokal. Belum commit/deploy.
 
 ## Tugas aktif
 
-- Deteksi QRIS sudah `matched` pada order tes, lalu order dibatalkan. Pembeli sungguhan tidak wajib unggah bukti jika deteksi cocok. Deploy 1.6.31 hanya jika owner minta.
+- Struk per tahap 1.6.34 sudah lokal. Produksi masih 1.6.30 sampai owner minta deploy. Order tes `ORD-20261226-92AFAF` masih `waiting_verification`. Jangan aktifkan. Jangan batalkan kecuali owner minta.
+- Deteksi QRIS sudah `matched` pada order tes, lalu order dibatalkan. Pembeli sungguhan tidak wajib unggah bukti jika deteksi cocok.
 - UI Workspace tenang sudah dipasang lokal. Belum commit/deploy. Cek visual panel setelah login masih tertunda.
 - Utang dokumentasi (bukan blocker kode): selaraskan tracker/changelog/versi untuk homepage single-page **hanya jika** owner minta rilis atau pencatatan.
 - Produksi 1.6.30 sudah live. Order tes Rp1.781 `matched` lalu dibatalkan. Commit git belum.
@@ -63,14 +70,14 @@ Kalau token hampir habis di tengah kerja: isi `HANDOFF.md` dulu (status `tertund
 
 Satu baris per item. Detail ada di log, bukan di sini.
 
-1. 2026-12-26 — Order tes QRIS dibatalkan setelah `matched`. Deteksi produksi lulus tanpa deploy 1.6.31. Log: [`logs/batal_order_tes_qris_setelah_matched_2026_12_26.md`](logs/batal_order_tes_qris_setelah_matched_2026_12_26.md)
-2. 2026-12-26 — Uji order tes QRIS Rp1.781: HP `matched`, order menunggu verifikasi. Log: [`logs/uji_order_tes_qris_matched_2026_12_26.md`](logs/uji_order_tes_qris_matched_2026_12_26.md)
-3. 2026-12-26 — Order tes QRIS owner-only: nominal kecil + kode unik, aktivasi diblokir, harga publik tetap. Log: [`logs/fitur_order_tes_qris_2026_12_26.md`](logs/fitur_order_tes_qris_2026_12_26.md)
-4. 2026-12-26 — APK QRIS Detect 1.2.0: inset status bar, URL utuh, tes ditahan jika belum simpan, pesan error server. Dicek di HP. Log: [`logs/bugfix_apk_qris_detect_inset_url_tes_2026_12_26.md`](logs/bugfix_apk_qris_detect_inset_url_tes_2026_12_26.md)
-5. 2026-12-25 — Bilah pratinjau device `/preview/os-desktop` tidak tertutup dock macOS; tes 3/3 PASS, cek browser lokal. Log: [`logs/bugfix_bilah_pratinjau_device_tertutup_dock_2026_12_25.md`](logs/bugfix_bilah_pratinjau_device_tertutup_dock_2026_12_25.md)
-6. 2026-12-25 — Deploy 1.6.30. Webhook deteksi produksi lulus. Log: [`logs/deploy_1630_uji_qris_produksi_2026_12_25.md`](logs/deploy_1630_uji_qris_produksi_2026_12_25.md)
-7. 2026-12-25 — Uji webhook QRIS lokal lulus. HP sudah izinkan notifikasi. Log: [`logs/uji_webhook_qris_detect_setelah_instal_hp_2026_12_25.md`](logs/uji_webhook_qris_detect_setelah_instal_hp_2026_12_25.md)
-8. 2026-12-25 — Install APK QRIS Detect ditahan Play Protect/Android. Log: [`logs/blokir_instal_apk_qris_detect_2026_12_25.md`](logs/blokir_instal_apk_qris_detect_2026_12_25.md)
+1. 2026-12-27 — Live Web spiral: lorong dan dinding tetap tampil di belakang jendela. Log: [`logs/bugfix_lorong_tetap_tampil_saat_live_web_2026_12_27.md`](logs/bugfix_lorong_tetap_tampil_saat_live_web_2026_12_27.md)
+2. 2026-12-27 — Copot lorong: gambar diam ke Live Web memakai crossfade 280 ms. Log: [`logs/fitur_crossfade_gambar_diam_ke_live_web_2026_12_27.md`](logs/fitur_crossfade_gambar_diam_ke_live_web_2026_12_27.md)
+3. 2026-12-27 — Copot lorong: gambar yang membesar mendarat di kotak demo Live Web. Log: [`logs/fitur_gambar_copot_mendarat_kotak_demo_2026_12_27.md`](logs/fitur_gambar_copot_mendarat_kotak_demo_2026_12_27.md)
+4. 2026-12-27 — Copot lorong: animasi gambar dinding copot dan membesar tidak lagi tersendat. Log: [`logs/bugfix_copot_lorong_animasi_berat_2026_12_27.md`](logs/bugfix_copot_lorong_animasi_berat_2026_12_27.md)
+5. 2026-12-27 — Info Live Web mulai tertutup, buka-tutup halus, ukuran demo tetap. Log: [`logs/fitur_info_live_web_tidak_ubah_ukuran_2026_12_27.md`](logs/fitur_info_live_web_tidak_ubah_ukuran_2026_12_27.md)
+6. 2026-12-27 — Gambar lorong yang membesar seukuran area demo 16:9 Live Web. Log: [`logs/fitur_gambar_copot_seukuran_demo_live_2026_12_27.md`](logs/fitur_gambar_copot_seukuran_demo_live_2026_12_27.md)
+7. 2026-12-27 — Gambar lorong yang sudah membesar duduk di tengah layar. Log: [`logs/bugfix_gambar_copot_tengah_layar_2026_12_27.md`](logs/bugfix_gambar_copot_tengah_layar_2026_12_27.md)
+8. 2026-12-27 — Copot lorong: hanya gambar dinding yang terbang; Live Web muncul setelah diam. Log: [`logs/fitur_copot_hanya_gambar_dinding_2026_12_27.md`](logs/fitur_copot_hanya_gambar_dinding_2026_12_27.md)
 
 Cari kerja lebih lama: grep judul di `docs/tracker/logs/` atau buka `ARSIP_INDEX.md` hanya jika perlu.
 

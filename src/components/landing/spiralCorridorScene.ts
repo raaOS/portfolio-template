@@ -14,6 +14,35 @@ export interface SpiralCorridorImage {
   src: string;
 }
 
+export interface SpiralCorridorSettings {
+  lockPointer: boolean;
+  steer: number;
+  lift: number;
+  poseX: number;
+  poseY: number;
+  height: number;
+  gap: number;
+  depth: number;
+}
+
+export const DEFAULT_SPIRAL_CORRIDOR_SETTINGS: SpiralCorridorSettings = {
+  lockPointer: false,
+  steer: 0.5,
+  lift: 180,
+  poseX: 0,
+  poseY: 0,
+  height: 75,
+  gap: 20,
+  depth: 16,
+};
+
+export interface SpiralCardRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
 export interface SpiralCorridorOptions {
   THREE: typeof ThreeNS;
   /** Elemen panggung (ukuran = viewport hero) dan rumah canvas. */
@@ -25,11 +54,39 @@ export interface SpiralCorridorOptions {
   buttons: Array<HTMLButtonElement | null>;
   /** true saat demo live terbuka / animasi tak perlu digambar. */
   isPaused?: () => boolean;
+  /** Pratinjau CRUD: matikan klik buka demo & cursor pointer. */
+  isPreview?: () => boolean;
+  /** Dipanggil saat gambar mana pun di dinding diklik/diketuk. */
+  onSelectPicture?: (imageIndex: number, rect: SpiralCardRect) => void;
+  /** true saat Live Web terbuka; koridor tidak menerima klik/gulir. */
+  isLiveOpen?: () => boolean;
+  /** Angkat mesh tuntas; Live Web baru boleh tampil. */
+  onLiftComplete?: () => void;
+  /** Mesh sudah kembali ke dinding setelah Live Web ditutup. */
+  onReturnComplete?: () => void;
   onContextLost?: () => void;
+  settings?: Partial<SpiralCorridorSettings>;
 }
 
 export interface SpiralCorridorHandle {
   dispose(): void;
+  updateSettings(next: Partial<SpiralCorridorSettings>): void;
+  /** Angkat mesh yang diklik (atau salinan terbesar untuk indeks itu). */
+  beginLift(
+    imageIndex: number,
+    targetW?: number,
+    targetH?: number,
+    targetCx?: number,
+    targetCy?: number
+  ): boolean;
+  /** Turunkan mesh kembali ke dinding. */
+  beginReturn(): void;
+  /** Langsung kembalikan mesh ke dinding tanpa animasi. */
+  resetLift(): void;
+  /** Sembunyikan semua salinan gambar template yang sedang dibuka di Live Web. */
+  setHiddenImage(imageIndex: number | null): void;
+  /** Sembunyikan mesh yang sudah mendarat setelah Live Web menutupinya. */
+  setLiftHeldVisible(visible: boolean): void;
 }
 
 const DEG = Math.PI / 180;
@@ -47,24 +104,51 @@ const GALLERY = {
 
 type SurfaceKind = keyof typeof GALLERY;
 
-// Default variasi 8 (index8.js) dengan `room` aktif.
+// Default variasi 8 (index8.js) dengan `room` aktif. Nilai tetap yang tidak
+// masuk CRUD owner.
 const S = {
   perspective: 720,
   originX: 50,
   originY: 63,
   width: 100,
   angle: 90,
-  steer: 0.5,
   climb: 0,
-  lift: 180,
-  ratio: 3 / 4,
-  height: 75,
-  gap: 20,
-  depth: 16,
+  ratio: 16 / 9,
 } as const;
+
+const clampSetting = (
+  min: number,
+  max: number,
+  value: unknown,
+  fallback: number
+) => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, value));
+};
+
+export function normalizeSpiralCorridorSettings(
+  value?: Partial<SpiralCorridorSettings> | null
+): SpiralCorridorSettings {
+  const src = value ?? {};
+  return {
+    lockPointer: src.lockPointer === true,
+    steer: clampSetting(0, 0.6, src.steer, DEFAULT_SPIRAL_CORRIDOR_SETTINGS.steer),
+    lift: clampSetting(0, 300, src.lift, DEFAULT_SPIRAL_CORRIDOR_SETTINGS.lift),
+    poseX: clampSetting(-1, 1, src.poseX, DEFAULT_SPIRAL_CORRIDOR_SETTINGS.poseX),
+    poseY: clampSetting(-1, 1, src.poseY, DEFAULT_SPIRAL_CORRIDOR_SETTINGS.poseY),
+    height: clampSetting(20, 90, src.height, DEFAULT_SPIRAL_CORRIDOR_SETTINGS.height),
+    gap: clampSetting(0, 100, src.gap, DEFAULT_SPIRAL_CORRIDOR_SETTINGS.gap),
+    depth: clampSetting(2, 16, src.depth, DEFAULT_SPIRAL_CORRIDOR_SETTINGS.depth),
+  };
+}
 
 const INTRO_FROM = -5;
 const INTRO_SECONDS = 2.4;
+// Cukup lama supaya copot miring, maju, dan membesar terbaca.
+const LIFT_SECONDS = 0.86;
+const LIFT_FILL = 0.72;
+const power2InOut = (t: number) =>
+  t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
 const ROOM_ALONG_SEG = 256;
 const ROOM_ACROSS_SEG = 16;
@@ -125,18 +209,66 @@ interface PictureItem {
   geometry: ThreeNS.BufferGeometry;
   imageIndex: number;
   u: number;
+  shown: number;
+}
+
+interface CamPoint {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/**
+ * Klip poligon 3D di ruang kamera terhadap bidang near (`z <= -near`),
+ * sehingga kartu besar di tepi depan koridor tetap punya area klik & rect valid.
+ */
+export function clipPolygonToNearPlane(
+  pts: Array<{ x: number; y: number; z: number }>,
+  near: number
+): Array<{ x: number; y: number; z: number }> {
+  if (pts.length < 3) return [];
+  const zLimit = -near - 0.01;
+  const out: CamPoint[] = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % pts.length];
+    const aIn = a.z <= zLimit;
+    const bIn = b.z <= zLimit;
+    if (aIn && bIn) {
+      out.push(b);
+    } else if (aIn && !bIn) {
+      const t = (zLimit - a.z) / (b.z - a.z || -1e-6);
+      out.push({
+        x: a.x + (b.x - a.x) * t,
+        y: a.y + (b.y - a.y) * t,
+        z: zLimit,
+      });
+    } else if (!aIn && bIn) {
+      const t = (zLimit - a.z) / (b.z - a.z || 1e-6);
+      out.push({
+        x: a.x + (b.x - a.x) * t,
+        y: a.y + (b.y - a.y) * t,
+        z: zLimit,
+      });
+      out.push(b);
+    }
+  }
+  return out;
 }
 
 export function createSpiralCorridorScene(
   options: SpiralCorridorOptions
 ): SpiralCorridorHandle {
   const { THREE, host, pointerEl, images, buttons } = options;
+  let live = normalizeSpiralCorridorSettings(options.settings);
 
   // Renderer dulu: bila WebGL gagal, error dilempar sebelum resource lain dibuat.
   const renderer = new THREE.WebGLRenderer({
     // HP: matikan MSAA + batasi DPR agar GPU/WebView tidak kewalahan.
     antialias: typeof window === 'undefined' || window.innerWidth > 820,
     alpha: false,
+    // Jaga frame terakhir tetap utuh saat loop dijeda di balik backdrop Live Web.
+    preserveDrawingBuffer: true,
     powerPreference: 'high-performance',
   });
   const canvas = renderer.domElement;
@@ -172,7 +304,7 @@ export function createSpiralCorridorScene(
     width: 1,
     step: 1,
     near: 1,
-    far: S.depth,
+    far: live.depth,
     wall: 1,
   };
 
@@ -290,7 +422,7 @@ export function createSpiralCorridorScene(
   // Elemen per baris harus kelipatan count/gcd(count, 2) agar gambar konsisten
   // saat indeks berputar, dan cukup banyak untuk near + far + cadangan.
   const unit = count > 0 ? count / gcd(count, 2) : 1;
-  const wantedSize = Math.ceil((S.depth + 2 + 3.5) / unit) * unit;
+  const wantedSize = Math.ceil((16 + 2 + 3.5) / unit) * unit;
   const size = count > 0 ? Math.max(unit, wantedSize) : 0;
 
   const picUv = new Float32Array(PIC_VERTS * 2);
@@ -323,6 +455,7 @@ export function createSpiralCorridorScene(
       geometry.setIndex(picIndices.slice());
       const material = new THREE.MeshBasicMaterial({
         side: THREE.DoubleSide,
+        transparent: true,
       });
       const tex = textures[imageIndex];
       if (tex) material.map = tex;
@@ -338,11 +471,48 @@ export function createSpiralCorridorScene(
         geometry,
         imageIndex,
         u: 0,
+        shown: 0,
       });
     }
     return items;
   });
 
+  const meshToItem = new Map<ThreeNS.Object3D, PictureItem>();
+  for (const items of pool) {
+    for (const item of items) {
+      meshToItem.set(item.mesh, item);
+    }
+  }
+
+  type LiftPhase = 'idle' | 'lifting' | 'held' | 'returning';
+  let liftItem: PictureItem | null = null;
+  let liftPhase: LiftPhase = 'idle';
+  let liftT = 0;
+  let liftTargetW = 0;
+  let liftTargetH = 0;
+  let liftTargetCx = 0;
+  let liftTargetCy = 0;
+  const liftFrom = new Float32Array(PIC_VERTS * 3);
+  let liftFired = false;
+  let lastPickedItem: PictureItem | null = null;
+  let hiddenImageIndex: number | null = null;
+  let liftHeldVisible = true;
+  const liftCamDir = new THREE.Vector3();
+  const liftCamRight = new THREE.Vector3();
+  const liftCamUp = new THREE.Vector3();
+  const liftCenter = new THREE.Vector3();
+  const liftScreenNear = new THREE.Vector3();
+  const liftScreenFar = new THREE.Vector3();
+  const liftScreenDir = new THREE.Vector3();
+  const liftBusy = () => liftPhase !== 'idle';
+  const liftAnimating = () =>
+    liftPhase === 'lifting' || liftPhase === 'returning';
+  const inputBlocked = () =>
+    options.isPaused?.() === true ||
+    options.isLiveOpen?.() === true ||
+    liftBusy();
+
+  let initialized = false;
   const resize = () => {
     const vw = Math.max(1, host.clientWidth);
     const vh = Math.max(1, host.clientHeight);
@@ -356,18 +526,27 @@ export function createSpiralCorridorScene(
       )
     );
     renderer.setSize(vw, vh, false);
-    const height = (S.height / 100) * vh;
-    const width = height * S.ratio;
-    const step = width * (1 + S.gap / 100);
+    let height = (live.height / 100) * vh;
+    let width = height * S.ratio;
+    // Kartu 16:9: tinggi 75% layar membuat lebar melewati panggung.
+    const maxW = vw * (vw <= 820 ? 0.88 : 0.46);
+    if (width > maxW) {
+      width = maxW;
+      height = width / S.ratio;
+    }
+    const step = width * (1 + live.gap / 100);
     const reach = (width / 2) * Math.sin(S.angle * DEG);
     const near = (S.perspective + reach) / step;
     const far = Math.max(
       1,
-      Math.min(S.depth, size > 0 ? size - near - 2 : S.depth)
+      Math.min(live.depth, size > 0 ? size - near - 2 : live.depth)
     );
     const wall = ((S.width / 100) * vw) / 2;
     layout = { vw, vh, height, width, step, near, far, wall };
     needsRender = true;
+    if (initialized && options.isPaused?.() === true) {
+      renderFrame();
+    }
   };
 
   const updateRoom = (curve: number, rise: number) => {
@@ -448,10 +627,14 @@ export function createSpiralCorridorScene(
       positions[top + 2] = z;
     }
     item.posAttr.needsUpdate = true;
+    // Batalkan cache boundingSphere saat vertex bergerak; hanya dihitung ulang jika ada raycast.
+    item.geometry.boundingSphere = null;
+    item.geometry.boundingBox = null;
     const shown = 1 - smooth(far * 0.35, far, u);
     item.material.color.setRGB(shown, shown, shown);
     item.mesh.visible = true;
     item.u = u;
+    item.shown = shown;
   };
 
   const placePictures = (
@@ -466,7 +649,7 @@ export function createSpiralCorridorScene(
     const { near, far } = layout;
     const first = Math.ceil(progress - near);
     const last = Math.floor(progress + far);
-    const minGap = 1 / (1 + S.gap / 100);
+    const minGap = 1 / (1 + live.gap / 100);
     for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
       const side = sideIdx === 0 ? -1 : 1;
       const turn = (sideIdx ? -1 : 1) * S.angle * DEG;
@@ -519,15 +702,246 @@ export function createSpiralCorridorScene(
   };
 
   const tmpVec = new THREE.Vector3();
+  const raycaster = new THREE.Raycaster();
+  const rayNdc = new THREE.Vector2();
   const sampleIndices = [
     ...PIC_SAMPLE_COLS,
     ...[...PIC_SAMPLE_COLS].reverse().map((c) => PIC_COLS + c),
   ];
+
+  const projectItemPolygon = (
+    item: PictureItem,
+    vw: number,
+    vh: number
+  ): {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+    area: number;
+    clip: string;
+  } | null => {
+    const camPts: CamPoint[] = [];
+    for (const vi of sampleIndices) {
+      const p = vi * 3;
+      tmpVec.set(
+        item.positions[p],
+        item.positions[p + 1],
+        item.positions[p + 2]
+      );
+      tmpVec.applyMatrix4(camera.matrixWorldInverse);
+      camPts.push({ x: tmpVec.x, y: tmpVec.y, z: tmpVec.z });
+    }
+    const clipped = clipPolygonToNearPlane(camPts, camera.near);
+    if (clipped.length < 3) return null;
+
+    const screen: number[] = [];
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const pt of clipped) {
+      tmpVec.set(pt.x, pt.y, pt.z).applyMatrix4(camera.projectionMatrix);
+      if (!Number.isFinite(tmpVec.x) || !Number.isFinite(tmpVec.y)) {
+        return null;
+      }
+      const sx = (tmpVec.x * 0.5 + 0.5) * vw;
+      const sy = (-tmpVec.y * 0.5 + 0.5) * vh;
+      screen.push(sx, sy);
+      if (sx < minX) minX = sx;
+      if (sx > maxX) maxX = sx;
+      if (sy < minY) minY = sy;
+      if (sy > maxY) maxY = sy;
+    }
+
+    const left = Math.max(0, minX);
+    const top = Math.max(0, minY);
+    const right = Math.min(vw, maxX);
+    const bottom = Math.min(vh, maxY);
+    const rw = right - left;
+    const rh = bottom - top;
+    if (rw < 2 || rh < 2) return null;
+
+    const points: string[] = [];
+    for (let k = 0; k < screen.length; k += 2) {
+      const px = ((screen[k] - left) / rw) * 100;
+      const py = ((screen[k + 1] - top) / rh) * 100;
+      points.push(`${px.toFixed(2)}% ${py.toFixed(2)}%`);
+    }
+    return {
+      left,
+      top,
+      width: rw,
+      height: rh,
+      area: rw * rh,
+      clip: `polygon(${points.join(', ')})`,
+    };
+  };
+
+  const findBestVisible = (imageIndex: number): PictureItem | null => {
+    let best: PictureItem | null = null;
+    let bestArea = 0;
+    const { vw, vh } = layout;
+    for (const items of pool) {
+      for (const item of items) {
+        if (item.imageIndex !== imageIndex) continue;
+        if (!item.mesh.visible || item.shown <= 0.04) continue;
+        const proj = projectItemPolygon(item, vw, vh);
+        const area = proj?.area ?? 0;
+        if (!best || area > bestArea) {
+          best = item;
+          bestArea = area;
+        }
+      }
+    }
+    if (best) return best;
+    for (const items of pool) {
+      for (const item of items) {
+        if (item.imageIndex === imageIndex && item.mesh.visible) return item;
+      }
+    }
+    return null;
+  };
+
+  const clearLift = () => {
+    if (liftItem) {
+      liftItem.mesh.renderOrder = 0;
+      liftItem.material.opacity = 1;
+    }
+    liftItem = null;
+    liftPhase = 'idle';
+    liftT = 0;
+    liftFired = false;
+    liftHeldVisible = true;
+    lastPickedItem = null;
+    needsRender = true;
+  };
+
+  const startLift = (item: PictureItem) => {
+    liftItem = item;
+    liftPhase = 'lifting';
+    liftT = 0;
+    liftFired = false;
+    liftFrom.set(item.positions);
+    item.material.opacity = 1;
+    item.mesh.renderOrder = 12;
+    needsRender = true;
+  };
+
+  const applyLift = () => {
+    if (!liftItem || liftPhase === 'idle') return;
+    const item = liftItem;
+    item.mesh.visible = liftHeldVisible;
+    item.material.color.setRGB(1, 1, 1);
+    item.material.opacity = 1;
+    item.shown = 1;
+    const e = power2InOut(liftT);
+    if (e <= 0) return;
+
+    const { vw, vh, height, width, wall } = layout;
+    const planeW = width;
+    const planeH = height;
+    const targetW =
+      liftTargetW > 0 ? liftTargetW : LIFT_FILL * Math.max(1, vw);
+    const targetH =
+      liftTargetH > 0 ? liftTargetH : LIFT_FILL * Math.max(1, vh);
+    const distH = (planeH * S.perspective) / Math.max(1, targetH);
+    const distW = (planeW * S.perspective) / Math.max(1, targetW);
+    const dist = Math.max(distH, distW, camera.near + 8);
+
+    liftCamDir.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    liftCamRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    liftCamUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    // originY 63: sumbu kamera bukan pusat layar. Taruh kartu di sinar pusat area demo Live Web.
+    const cx = liftTargetCx > 0 ? liftTargetCx : vw / 2;
+    const cy = liftTargetCy > 0 ? liftTargetCy : vh / 2;
+    const ndcX = (cx / Math.max(1, vw)) * 2 - 1;
+    const ndcY = 1 - (cy / Math.max(1, vh)) * 2;
+    liftScreenNear.set(ndcX, ndcY, -1).unproject(camera);
+    liftScreenFar.set(ndcX, ndcY, 1).unproject(camera);
+    liftScreenDir.copy(liftScreenFar).sub(liftScreenNear).normalize();
+    const screenDot = liftScreenDir.dot(liftCamDir);
+    const screenTFill = screenDot > 1e-6 ? dist / screenDot : dist;
+    liftCenter.copy(camera.position).addScaledVector(liftScreenDir, screenTFill);
+    // Layar sempit + lorong menikung: jarak isi 72% menaruh kartu di balik dinding.
+    // Majukan di sinar yang sama sampai di depan ruangan, kecilkan bidang 3D,
+    // ukuran di layar tetap, pusat tetap di tengah viewport.
+    let sizeScale = 1;
+    const roomLimit = Math.max(24, wall * 0.52);
+    if (Math.abs(liftCenter.x) > roomLimit) {
+      const frontForward = Math.max(camera.near + 48, S.perspective * 0.38);
+      sizeScale = Math.min(1, frontForward / dist);
+    }
+    const drawW = planeW * sizeScale;
+    const drawH = planeH * sizeScale;
+    liftCenter.copy(camera.position).addScaledVector(
+      liftScreenDir,
+      screenTFill * sizeScale
+    );
+
+    const positions = item.positions;
+    for (let c = 0; c < PIC_COLS; c++) {
+      const lx = c / PIC_ALONG_SEG - 0.5;
+      const across = lx * drawW;
+      const bottom = c * 3;
+      const top = (PIC_COLS + c) * 3;
+      const halfH = drawH * 0.5;
+      const bx =
+        liftCenter.x + liftCamRight.x * across - liftCamUp.x * halfH;
+      const by =
+        liftCenter.y + liftCamRight.y * across - liftCamUp.y * halfH;
+      const bz =
+        liftCenter.z + liftCamRight.z * across - liftCamUp.z * halfH;
+      const tx =
+        liftCenter.x + liftCamRight.x * across + liftCamUp.x * halfH;
+      const ty =
+        liftCenter.y + liftCamRight.y * across + liftCamUp.y * halfH;
+      const tz =
+        liftCenter.z + liftCamRight.z * across + liftCamUp.z * halfH;
+      positions[bottom] = liftFrom[bottom] + (bx - liftFrom[bottom]) * e;
+      positions[bottom + 1] =
+        liftFrom[bottom + 1] + (by - liftFrom[bottom + 1]) * e;
+      positions[bottom + 2] =
+        liftFrom[bottom + 2] + (bz - liftFrom[bottom + 2]) * e;
+      positions[top] = liftFrom[top] + (tx - liftFrom[top]) * e;
+      positions[top + 1] = liftFrom[top + 1] + (ty - liftFrom[top + 1]) * e;
+      positions[top + 2] = liftFrom[top + 2] + (tz - liftFrom[top + 2]) * e;
+    }
+    item.posAttr.needsUpdate = true;
+    item.geometry.boundingSphere = null;
+    item.geometry.boundingBox = null;
+  };
+
+  const pickPictureAt = (clientX: number, clientY: number): PictureItem | null => {
+    if (size <= 0) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const u = (clientX - rect.left) / rect.width;
+    const v = (clientY - rect.top) / rect.height;
+    if (u < 0 || v < 0 || u >= 1 || v >= 1) return null;
+
+    rayNdc.set(u * 2 - 1, 1 - v * 2);
+    raycaster.setFromCamera(rayNdc, camera);
+    const targets: ThreeNS.Object3D[] = [];
+    for (const items of pool) {
+      for (const item of items) {
+        if (item.mesh.visible && item.shown > 0.02) {
+          targets.push(item.mesh);
+        }
+      }
+    }
+    if (targets.length === 0) return null;
+    const hits = raycaster.intersectObjects(targets, false);
+    if (hits.length === 0) return null;
+    return meshToItem.get(hits[0].object) ?? null;
+  };
+
   const updateButtons = (vw: number, vh: number) => {
     const best = new Map<
       number,
       {
         area: number;
+        u: number;
         left: number;
         top: number;
         width: number;
@@ -537,63 +951,19 @@ export function createSpiralCorridorScene(
     >();
     for (const items of pool) {
       for (const item of items) {
-        if (!item.mesh.visible) continue;
-        const screen: number[] = [];
-        let minX = Infinity;
-        let minY = Infinity;
-        let maxX = -Infinity;
-        let maxY = -Infinity;
-        let ok = true;
-        for (const vi of sampleIndices) {
-          const p = vi * 3;
-          tmpVec.set(
-            item.positions[p],
-            item.positions[p + 1],
-            item.positions[p + 2]
-          );
-          tmpVec.applyMatrix4(camera.matrixWorldInverse);
-          // Titik di belakang bidang near tidak bisa diproyeksikan dengan benar.
-          if (tmpVec.z >= -camera.near) {
-            ok = false;
-            break;
-          }
-          tmpVec.applyMatrix4(camera.projectionMatrix);
-          if (!Number.isFinite(tmpVec.x) || !Number.isFinite(tmpVec.y)) {
-            ok = false;
-            break;
-          }
-          const sx = (tmpVec.x * 0.5 + 0.5) * vw;
-          const sy = (-tmpVec.y * 0.5 + 0.5) * vh;
-          screen.push(sx, sy);
-          if (sx < minX) minX = sx;
-          if (sx > maxX) maxX = sx;
-          if (sy < minY) minY = sy;
-          if (sy > maxY) maxY = sy;
-        }
-        if (!ok) continue;
-        const left = Math.max(0, minX);
-        const top = Math.max(0, minY);
-        const right = Math.min(vw, maxX);
-        const bottom = Math.min(vh, maxY);
-        const rw = right - left;
-        const rh = bottom - top;
-        if (rw < 2 || rh < 2) continue;
-        const area = rw * rh;
+        if (!item.mesh.visible || item.shown <= 0.04) continue;
+        const proj = projectItemPolygon(item, vw, vh);
+        if (!proj) continue;
         const prev = best.get(item.imageIndex);
-        if (!prev || area > prev.area) {
-          const points: string[] = [];
-          for (let k = 0; k < screen.length; k += 2) {
-            const px = ((screen[k] - left) / rw) * 100;
-            const py = ((screen[k + 1] - top) / rh) * 100;
-            points.push(`${px.toFixed(2)}% ${py.toFixed(2)}%`);
-          }
+        if (!prev || proj.area > prev.area) {
           best.set(item.imageIndex, {
-            area,
-            left,
-            top,
-            width: rw,
-            height: rh,
-            clip: `polygon(${points.join(', ')})`,
+            area: proj.area,
+            u: item.u,
+            left: proj.left,
+            top: proj.top,
+            width: proj.width,
+            height: proj.height,
+            clip: proj.clip,
           });
         }
       }
@@ -607,6 +977,7 @@ export function createSpiralCorridorScene(
         continue;
       }
       btn.style.visibility = 'visible';
+      btn.style.zIndex = String(Math.max(1, 1000 - Math.round(rect.u * 20)));
       btn.style.transform = `translate3d(${rect.left.toFixed(1)}px, ${rect.top.toFixed(1)}px, 0)`;
       btn.style.width = `${rect.width.toFixed(1)}px`;
       btn.style.height = `${rect.height.toFixed(1)}px`;
@@ -616,13 +987,16 @@ export function createSpiralCorridorScene(
   };
 
   // ---------- Pointer + animasi pembuka (seperti demo) ----------
-  const pointerValue = { x: -1, y: 0 };
+  const pointerValue = {
+    x: live.lockPointer ? live.poseX : -1,
+    y: live.lockPointer ? live.poseY : 0,
+  };
   const pointerTarget = { x: 0, y: 0 };
   const pointerVel = { x: 0, y: 0 };
   let pointerMoving = false;
   const startedAt = performance.now();
   let introStart: number | null = startedAt;
-  let sweepStart: number | null = startedAt;
+  let sweepStart: number | null = live.lockPointer ? null : startedAt;
   let progress = INTRO_FROM;
   // Gulir/touch menggerakkan lorong (pengganti `travel` infinite demo asli).
   let travel = 0;
@@ -660,23 +1034,27 @@ export function createSpiralCorridorScene(
   };
 
   const onWheel = (event: WheelEvent) => {
-    if (options.isPaused?.() === true) return;
+    if (inputBlocked()) return;
     const unit =
       event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? layout.vh : 1;
     event.preventDefault();
     nudgeTravel(event.deltaY * unit);
   };
   let touchId = -1;
+  let touchStartY = 0;
   let lastTouchY = 0;
+  let touchScrolling = false;
   const onTouchStart = (event: TouchEvent) => {
-    if (options.isPaused?.() === true || touchId !== -1) return;
+    if (inputBlocked() || touchId !== -1) return;
     const t = event.changedTouches[0];
     if (!t) return;
     touchId = t.identifier;
+    touchStartY = t.clientY;
     lastTouchY = t.clientY;
+    touchScrolling = false;
   };
   const onTouchMove = (event: TouchEvent) => {
-    if (touchId === -1 || options.isPaused?.() === true) return;
+    if (touchId === -1 || inputBlocked()) return;
     let found: Touch | null = null;
     for (let i = 0; i < event.changedTouches.length; i++) {
       const t = event.changedTouches[i];
@@ -686,6 +1064,11 @@ export function createSpiralCorridorScene(
       }
     }
     if (!found) return;
+    if (!touchScrolling) {
+      if (Math.abs(found.clientY - touchStartY) <= 8) return;
+      touchScrolling = true;
+      lastTouchY = found.clientY;
+    }
     event.preventDefault();
     const dy = (lastTouchY - found.clientY) / 200;
     lastTouchY = found.clientY;
@@ -697,12 +1080,61 @@ export function createSpiralCorridorScene(
     for (let i = 0; i < event.changedTouches.length; i++) {
       if (event.changedTouches[i].identifier === touchId) {
         touchId = -1;
+        touchScrolling = false;
         break;
       }
     }
   };
+
+  let tap = { id: -1, x: 0, y: 0, at: 0 };
+  const isInteractiveOverlayTarget = (target: EventTarget | null): boolean => {
+    if (!(target instanceof Element)) return false;
+    return Boolean(target.closest('[role="dialog"], .spiral-hero-hint'));
+  };
+  const onPointerDown = (event: PointerEvent) => {
+    if (options.isPreview?.() || inputBlocked()) return;
+    if (event.pointerType !== 'touch' && event.button !== 0) return;
+    if (isInteractiveOverlayTarget(event.target)) return;
+    if (tap.id !== -1 && event.pointerId !== tap.id) return;
+    tap = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      at: event.timeStamp || performance.now(),
+    };
+  };
+  const onPointerUp = (event: PointerEvent) => {
+    if (event.pointerId !== tap.id) return;
+    const saved = tap;
+    tap = { id: -1, x: 0, y: 0, at: 0 };
+    if (options.isPreview?.() || inputBlocked()) return;
+    if (isInteractiveOverlayTarget(event.target)) return;
+    const moved = Math.hypot(event.clientX - saved.x, event.clientY - saved.y);
+    const held = (event.timeStamp || performance.now()) - saved.at;
+    if (moved > 10 || held > 900) return;
+    const item = pickPictureAt(event.clientX, event.clientY);
+    if (!item) return;
+    lastPickedItem = item;
+    const proj = projectItemPolygon(item, layout.vw, layout.vh);
+    const hostRect = pointerEl.getBoundingClientRect();
+    const rect: SpiralCardRect = proj
+      ? { left: proj.left, top: proj.top, width: proj.width, height: proj.height }
+      : {
+          left: Math.max(0, event.clientX - hostRect.left - 40),
+          top: Math.max(0, event.clientY - hostRect.top - 40),
+          width: 80,
+          height: 80,
+        };
+    options.onSelectPicture?.(item.imageIndex, rect);
+  };
+  const onPointerCancel = (event: PointerEvent) => {
+    if (event.pointerId === tap.id) {
+      tap = { id: -1, x: 0, y: 0, at: 0 };
+    }
+    onPointerLeave();
+  };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (options.isPaused?.() === true) return;
+    if (inputBlocked()) return;
     const target = event.target as HTMLElement | null;
     const tag = target?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) return;
@@ -720,6 +1152,13 @@ export function createSpiralCorridorScene(
   const onPointerMove = (event: PointerEvent) => {
     // Jari sentuh menggerakkan lorong (touchmove), bukan menekuk kamera.
     if (event.pointerType === 'touch') return;
+    if (!options.isPreview?.() && !inputBlocked()) {
+      const hit = pickPictureAt(event.clientX, event.clientY);
+      pointerEl.style.cursor = hit ? 'pointer' : '';
+    } else {
+      pointerEl.style.cursor = '';
+    }
+    if (live.lockPointer) return;
     const rect = pointerEl.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
     const nx = clamp(
@@ -739,15 +1178,30 @@ export function createSpiralCorridorScene(
     needsRender = true;
   };
   const onPointerLeave = () => {
+    pointerEl.style.cursor = '';
+    if (live.lockPointer) return;
     sweepStart = null;
     pointerTarget.x = 0;
     pointerTarget.y = 0;
     pointerMoving = true;
     needsRender = true;
   };
+  const freezePointer = () => {
+    sweepStart = null;
+    pointerTarget.x = live.poseX;
+    pointerTarget.y = live.poseY;
+    pointerValue.x = live.poseX;
+    pointerValue.y = live.poseY;
+    pointerVel.x = 0;
+    pointerVel.y = 0;
+    pointerMoving = false;
+    needsRender = true;
+  };
+  pointerEl.addEventListener('pointerdown', onPointerDown);
+  pointerEl.addEventListener('pointerup', onPointerUp);
   pointerEl.addEventListener('pointermove', onPointerMove);
   pointerEl.addEventListener('pointerleave', onPointerLeave);
-  pointerEl.addEventListener('pointercancel', onPointerLeave);
+  pointerEl.addEventListener('pointercancel', onPointerCancel);
   pointerEl.addEventListener('wheel', onWheel, { passive: false });
   pointerEl.addEventListener('touchstart', onTouchStart, { passive: true });
   pointerEl.addEventListener('touchmove', onTouchMove, { passive: false });
@@ -808,13 +1262,27 @@ export function createSpiralCorridorScene(
 
   const renderFrame = () => {
     const { vw, vh, height, step, near, far } = layout;
-    const bend = clamp(-0.6, 0.6, -pointerValue.x * S.steer);
+    const steer = live.steer;
+    const lift = live.lift;
+    const bend = clamp(-0.6, 0.6, -pointerValue.x * steer);
     const rawCurve = (bend * 2 * Math.PI) / ((near + far) * step);
     const curve = Math.abs(rawCurve) < 1e-9 ? 1e-9 : rawCurve;
-    const climb = S.climb - pointerValue.y * S.lift;
+    const climb = S.climb - pointerValue.y * lift;
     const rise = ((climb / 100) * height) / (far * step);
-    updateRoom(curve, rise);
-    placePictures(curve, rise, progress + travel);
+    // Saat copot/pulang, lorong diam. Jangan hitung ulang dinding dan semua kartu tiap frame.
+    if (liftPhase === 'idle') {
+      updateRoom(curve, rise);
+      placePictures(curve, rise, progress + travel);
+    }
+    if (hiddenImageIndex !== null) {
+      for (const items of pool) {
+        for (const item of items) {
+          if (item.imageIndex === hiddenImageIndex && item !== liftItem) {
+            item.mesh.visible = false;
+          }
+        }
+      }
+    }
     const turn = (curve * (S.perspective + far * step * 0.35)) / 2;
     aimCamera(
       vw,
@@ -825,9 +1293,13 @@ export function createSpiralCorridorScene(
       S.perspective + (far + 1) * step + 1000,
       turn
     );
+    applyLift();
     renderer.render(scene, camera);
-    updateButtons(vw, vh);
+    if (options.isLiveOpen?.() !== true) {
+      updateButtons(vw, vh);
+    }
   };
+  initialized = true;
 
   let raf = 0;
   let lastTime = 0;
@@ -837,7 +1309,7 @@ export function createSpiralCorridorScene(
       disposed ||
       !inView ||
       document.hidden ||
-      options.isPaused?.() === true
+      (options.isPaused?.() === true && !liftAnimating())
     ) {
       lastTime = 0;
       needsRender = true;
@@ -847,36 +1319,55 @@ export function createSpiralCorridorScene(
     lastTime = now;
     let active = needsRender;
 
-    if (introStart !== null) {
-      const t = Math.min(1, (now - introStart) / 1000 / INTRO_SECONDS);
-      const ease = 1 - Math.pow(1 - t, 3);
-      progress = INTRO_FROM * (1 - ease);
-      if (t >= 1) {
-        progress = 0;
-        introStart = null;
+    if (liftPhase === 'idle') {
+      if (introStart !== null) {
+        const t = Math.min(1, (now - introStart) / 1000 / INTRO_SECONDS);
+        const ease = 1 - Math.pow(1 - t, 3);
+        progress = INTRO_FROM * (1 - ease);
+        if (t >= 1) {
+          progress = 0;
+          introStart = null;
+        }
+        active = true;
       }
-      active = true;
+
+      if (sweepStart !== null) {
+        const t = Math.min(1, (now - sweepStart) / 1000 / INTRO_SECONDS);
+        const ease = 1 - Math.pow(1 - t, 3);
+        pointerValue.x = -1 * (1 - ease);
+        pointerValue.y = 0;
+        pointerVel.x = 0;
+        pointerVel.y = 0;
+        if (t >= 1) {
+          pointerValue.x = 0;
+          sweepStart = null;
+        }
+        active = true;
+      } else if (pointerMoving) {
+        const moving = stepPointer(dt);
+        active = active || moving;
+        if (!moving) pointerMoving = false;
+      }
     }
 
-    if (sweepStart !== null) {
-      const t = Math.min(1, (now - sweepStart) / 1000 / INTRO_SECONDS);
-      const ease = 1 - Math.pow(1 - t, 3);
-      pointerValue.x = -1 * (1 - ease);
-      pointerValue.y = 0;
-      pointerVel.x = 0;
-      pointerVel.y = 0;
-      if (t >= 1) {
-        pointerValue.x = 0;
-        sweepStart = null;
-      }
+    if (liftPhase === 'idle') {
+      if (stepTravel(dt)) active = true;
+    } else if (liftPhase === 'lifting' || liftPhase === 'returning') {
+      const dir = liftPhase === 'lifting' ? 1 : -1;
+      liftT = clamp(0, 1, liftT + (dir * dt) / LIFT_SECONDS);
       active = true;
-    } else if (pointerMoving) {
-      const moving = stepPointer(dt);
-      active = active || moving;
-      if (!moving) pointerMoving = false;
+      if (liftPhase === 'lifting' && liftT >= 1) {
+        liftT = 1;
+        liftPhase = 'held';
+        if (!liftFired) {
+          liftFired = true;
+          options.onLiftComplete?.();
+        }
+      } else if (liftPhase === 'returning' && liftT <= 0) {
+        clearLift();
+        options.onReturnComplete?.();
+      }
     }
-
-    if (stepTravel(dt)) active = true;
 
     if (!active) return;
     needsRender = false;
@@ -891,6 +1382,72 @@ export function createSpiralCorridorScene(
   canvas.addEventListener('webglcontextlost', onContextLost);
 
   return {
+    updateSettings(next) {
+      if (disposed) return;
+      live = normalizeSpiralCorridorSettings({ ...live, ...next });
+      if (live.lockPointer) freezePointer();
+      resize();
+    },
+    beginLift(imageIndex, targetW, targetH, targetCx, targetCy) {
+      if (disposed) return false;
+      if (liftPhase !== 'idle') return liftItem?.imageIndex === imageIndex;
+      const picked =
+        lastPickedItem &&
+        lastPickedItem.imageIndex === imageIndex &&
+        lastPickedItem.mesh.visible
+          ? lastPickedItem
+          : findBestVisible(imageIndex);
+      lastPickedItem = null;
+      if (!picked) return false;
+      liftTargetW =
+        typeof targetW === 'number' && Number.isFinite(targetW) && targetW > 0
+          ? targetW
+          : 0;
+      liftTargetH =
+        typeof targetH === 'number' && Number.isFinite(targetH) && targetH > 0
+          ? targetH
+          : 0;
+      liftTargetCx =
+        typeof targetCx === 'number' && Number.isFinite(targetCx) && targetCx > 0
+          ? targetCx
+          : 0;
+      liftTargetCy =
+        typeof targetCy === 'number' && Number.isFinite(targetCy) && targetCy > 0
+          ? targetCy
+          : 0;
+      startLift(picked);
+      return true;
+    },
+    beginReturn() {
+      if (disposed) return;
+      if (liftPhase === 'idle') {
+        options.onReturnComplete?.();
+        return;
+      }
+      liftPhase = 'returning';
+      needsRender = true;
+    },
+    resetLift() {
+      if (disposed) return;
+      clearLift();
+    },
+    setHiddenImage(imageIndex) {
+      if (disposed) return;
+      hiddenImageIndex = imageIndex;
+      needsRender = true;
+      if (initialized && options.isPaused?.() === true && !liftAnimating()) {
+        renderFrame();
+      }
+    },
+    setLiftHeldVisible(visible) {
+      if (disposed) return;
+      liftHeldVisible = visible;
+      if (liftItem) liftItem.mesh.visible = visible;
+      needsRender = true;
+      if (initialized && options.isPaused?.() === true && !liftAnimating()) {
+        renderFrame();
+      }
+    },
     dispose() {
       if (disposed) return;
       disposed = true;
@@ -898,9 +1455,12 @@ export function createSpiralCorridorScene(
       ro?.disconnect();
       io?.disconnect();
       window.removeEventListener('resize', onWindowResize);
+      pointerEl.style.cursor = '';
+      pointerEl.removeEventListener('pointerdown', onPointerDown);
+      pointerEl.removeEventListener('pointerup', onPointerUp);
       pointerEl.removeEventListener('pointermove', onPointerMove);
       pointerEl.removeEventListener('pointerleave', onPointerLeave);
-      pointerEl.removeEventListener('pointercancel', onPointerLeave);
+      pointerEl.removeEventListener('pointercancel', onPointerCancel);
       pointerEl.removeEventListener('wheel', onWheel);
       pointerEl.removeEventListener('touchstart', onTouchStart);
       pointerEl.removeEventListener('touchmove', onTouchMove);

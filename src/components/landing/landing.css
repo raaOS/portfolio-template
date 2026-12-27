@@ -220,11 +220,67 @@ body.mag-live-active .spiral-hero-hint {
   visibility: hidden;
 }
 
-/* v1.3.97 — saat demo live terbuka, kanvas koridor (termasuk lapisan
-   Video Hero dan posternya) disembunyikan total. Tumpukan hanya boleh
-   terlihat sebelum demo dibuka; latar belakang brand tetap tampil. */
+/* v1.3.97 — saat demo live terbuka pada Tumpukan Demo (MagazineShowcase),
+   kanvas koridor disembunyikan. Pada Spiral Museum Ramp, lorong dan dinding
+   tetap tampil di belakang Live Web. Gambar template yang dibuka disembunyikan
+   di mesh, bukan dengan mematikan seluruh kanvas. */
 body.mag-live-active .mag-stage canvas {
   visibility: hidden;
+}
+
+body.mag-live-active .mag-stage .spiral-hero-stage canvas {
+  visibility: visible;
+}
+
+.spiral-live-backdrop,
+.spiral-live-frame {
+  transition: opacity 280ms ease;
+}
+
+.spiral-live-frame {
+  transform-origin: center center;
+}
+
+.spiral-live-frame.is-closing {
+  transition: none;
+}
+
+.spiral-live-info-side,
+.spiral-live-info-sheet {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 280ms ease, opacity 280ms ease;
+}
+
+.spiral-live-info-side {
+  transform: translateX(100%);
+}
+
+.spiral-live-info-sheet {
+  left: 0;
+  transform: translateY(18px);
+}
+
+.spiral-live-info-side.is-open,
+.spiral-live-info-sheet.is-open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(0, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .spiral-live-backdrop,
+  .spiral-live-frame,
+  .spiral-live-frame.is-closing,
+  .spiral-live-info-side,
+  .spiral-live-info-sheet {
+    transition: none;
+  }
 }
 
 body.mag-live-active .wave-nav-floating {
