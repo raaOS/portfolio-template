@@ -3,7 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { clipPolygonToNearPlane } from '../spiralCorridorScene';
+import {
+  clipPolygonToNearPlane,
+  SPIRAL_REFERENCE_STAGE_W,
+  spiralStagePerspective,
+} from '../spiralCorridorScene';
 
 vi.mock('three', () => ({
   WebGLRenderer: class {
@@ -198,6 +202,11 @@ describe('SpiralHero (v1.6.25)', () => {
     expect(container.querySelector('iframe')?.getAttribute('src')).toBe(
       '/preview/spatial-gallery'
     );
+  });
+
+  it('jarak kamera ikut lebar panggung supaya sudut pandang sama dengan pratinjau', () => {
+    expect(spiralStagePerspective(SPIRAL_REFERENCE_STAGE_W)).toBe(720);
+    expect(spiralStagePerspective(SPIRAL_REFERENCE_STAGE_W * 2)).toBe(1440);
   });
 
   it('clipPolygonToNearPlane menjaga kartu depan yang melewati near-plane tetap punya area klik valid', () => {

@@ -15,6 +15,7 @@ import {
   altOf,
   openDemo,
   previewUrlOf,
+  previewVideoOf,
   srcOf,
   templateIdOf,
   type MagazineImage,
@@ -354,7 +355,10 @@ export default function SpiralHero({
           THREE,
           host,
           pointerEl: root,
-          images: imagesRef.current.map((img) => ({ src: srcOf(img) })),
+          images: imagesRef.current.map((img) => ({
+            src: srcOf(img),
+            video: previewVideoOf(img) || undefined,
+          })),
           buttons: cardButtonsRef.current,
           isPaused: () => liveSettledRef.current || pausedRef.current,
           isLiveOpen: () => liveOpenRef.current,
@@ -486,7 +490,7 @@ export default function SpiralHero({
           style={{
             position: 'absolute',
             inset: 0,
-            zIndex: 2,
+            zIndex: 1100,
             background: 'rgba(0,0,0,0.45)',
             opacity: showLiveUi ? 1 : 0,
             visibility: 'visible',
@@ -508,7 +512,7 @@ export default function SpiralHero({
               ? {
                   position: 'absolute',
                   inset: 0,
-                  zIndex: 3,
+                  zIndex: 1101,
                   background: demoSurface,
                   boxShadow: 'none',
                   outline: 'none',
@@ -520,7 +524,7 @@ export default function SpiralHero({
                   top: frameTop,
                   width: frameW,
                   height: frameH,
-                  zIndex: 3,
+                  zIndex: 1101,
                   borderRadius: 10,
                   overflow: 'hidden',
                   border: '1.5px solid rgba(255,255,255,0.2)',
@@ -909,6 +913,7 @@ export default function SpiralHero({
                   aria-label={`Buka demo ${label}`}
                   title={`Live preview: ${label}`}
                   onClick={(event) => {
+                    if (liveOpenRef.current) return;
                     if (
                       event.detail !== 0 &&
                       performance.now() - lastPointerSelectAtRef.current < 300

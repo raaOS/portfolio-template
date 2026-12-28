@@ -18,8 +18,10 @@
   --wr-border-hover: #1e45fb;
   --wr-text-primary: #0d0d10;
   --wr-text-secondary: #64646e;
-  --wr-accent: #1e45fb; /* Electric Cobalt */
-  --wr-pop-green: #cdf22b; /* Acid Lime — khusus dot/chip/CTA di atas gelap */
+  --wr-accent: #1e45fb;
+  /* Electric Cobalt */
+  --wr-pop-green: #cdf22b;
+  /* Acid Lime — khusus dot/chip/CTA di atas gelap */
 }
 
 /* ---------- Scrollable Storefront Page + Hero Stage ---------- */
@@ -96,6 +98,118 @@
   height: 52vh;
   width: 100%;
   z-index: 5;
+}
+
+/* ---------- Warp Speed Picture Tunnel (variasi 4) ---------- */
+.tunnel-hero-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+}
+
+.tunnel-hero-canvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.tunnel-card-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.tunnel-card-btn {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: inherit;
+  pointer-events: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tunnel-card-btn[data-parked='true'] {
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.tunnel-card-hit {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.tunnel-card-btn[data-parked='true'] .tunnel-card-hit {
+  pointer-events: none;
+}
+
+.tunnel-card-btn:focus-visible {
+  outline: none;
+  clip-path: none;
+  overflow: visible;
+}
+
+.tunnel-card-btn:focus-visible .tunnel-card-hit {
+  box-shadow: inset 0 0 0 4px #1e45fb, inset 0 0 0 6px #ffffff;
+}
+
+.tunnel-card-label {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  max-width: calc(100% - 16px);
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: rgba(13, 13, 16, 0.9);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.tunnel-card-btn:hover .tunnel-card-label,
+.tunnel-card-btn:focus-visible .tunnel-card-label {
+  opacity: 1;
+}
+
+.tunnel-hero-hint {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(14px, 4vh, 34px);
+  transform: translateX(-50%);
+  z-index: 2;
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(10, 10, 14, 0.55);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 280ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tunnel-hero-hint,
+  .tunnel-card-label {
+    transition: none;
+  }
 }
 
 /* ---------- Spiral Museum Ramp hero (v1.6.25) ---------- */
@@ -216,8 +330,19 @@ body.mag-live-active .mag-stage {
 }
 
 body.mag-live-active .spiral-card-layer,
-body.mag-live-active .spiral-hero-hint {
+body.mag-live-active .spiral-hero-hint,
+body.mag-live-active .tunnel-hero-hint,
+body.mag-live-active .tunnel-card-layer {
   visibility: hidden;
+}
+
+/* Kartu dinding memasang visibility:visible dan z-index sampai 1000 lewat
+   style inline. Tanpa ini kartu tetap di atas Live Web, dan klik ikon di
+   dalam demo mengenai kartu dinding di belakangnya. */
+body.mag-live-active .spiral-card-btn,
+body.mag-live-active .spiral-card-shape {
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 
 /* v1.3.97 — saat demo live terbuka pada Tumpukan Demo (MagazineShowcase),
@@ -811,6 +936,7 @@ body.mag-live-active .wave-nav-sheet {
 /* ---------- Responsive Adjustments ---------- */
 /* ≤900px: nav tautan + toggle pattern disembunyikan, menu pindah ke sheet. */
 @media (max-width: 900px) {
+
   .wave-nav-links,
   .wave-nav-center {
     display: none;
@@ -867,11 +993,13 @@ body.sp-home-locked {
 
 /* Gulir/touch milik koridor, bukan browser (pull-to-refresh/pan). */
 .sp-single-page .spiral-hero-stage,
+.sp-single-page .tunnel-hero-stage,
 .sp-single-page .mag-stage {
   touch-action: none;
 }
 
-.sp-single-page .spiral-hero-hint {
+.sp-single-page .spiral-hero-hint,
+.sp-single-page .tunnel-hero-hint {
   bottom: calc(86px + env(safe-area-inset-bottom, 0px));
   max-width: calc(100vw - 32px);
   white-space: normal;
@@ -960,22 +1088,25 @@ body.sp-home-locked {
   background: rgba(13, 13, 16, 0.14);
 }
 
-body.mag-live-active .sp-pill,
-body.sp-panel-active .sp-pill {
+body.mag-live-active .sp-pill {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
 }
 
+body.sp-panel-active .sp-pill {
+  z-index: 90;
+}
+
 /* ---------- Panel sheet section ---------- */
 .sp-sheet {
   position: fixed;
-  inset: 0;
+  inset: 0 0 calc(86px + env(safe-area-inset-bottom, 0px)) 0;
   z-index: 80;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
 }
 
 .sp-sheet[hidden] {
@@ -985,9 +1116,7 @@ body.sp-panel-active .sp-pill {
 .sp-sheet-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(13, 13, 16, 0.54);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  background: #ffffff;
 }
 
 .sp-panel {
@@ -995,48 +1124,47 @@ body.sp-panel-active .sp-pill {
   z-index: 1;
   display: flex;
   flex-direction: column;
-  width: min(100%, 1040px);
-  max-height: min(88vh, 920px);
-  max-height: min(88dvh, 920px);
+  width: 100%;
+  height: 100%;
+  max-height: none;
   overflow: hidden;
-  border: 1px solid rgba(13, 13, 16, 0.12);
-  border-radius: 14px;
+  border: 0;
+  border-radius: 0;
   background: #ffffff;
   color: #0d0d10;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.3);
+  box-shadow: none;
+  transform: scale(0.88);
+  opacity: 0.2;
+  transform-origin: center center;
+  transition: transform 220ms ease, opacity 220ms ease;
+}
+
+.sp-sheet.is-shown .sp-panel {
+  transform: scale(1);
+  opacity: 1;
+}
+
+.sp-sheet.is-switch .sp-panel,
+.sp-sheet.is-out .sp-panel {
+  transform: scale(0.88);
+  opacity: 0.2;
 }
 
 .sp-panel:focus {
   outline: none;
 }
 
-.sp-panel-head {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 8px 8px 18px;
-  border-bottom: 1px solid rgba(13, 13, 16, 0.1);
-  background: rgba(255, 255, 255, 0.96);
-}
-
-.sp-panel-title {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: rgba(13, 13, 16, 0.62);
-}
-
 .sp-panel-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 0;
   background: transparent;
   color: #0d0d10;
   cursor: pointer;
@@ -1058,6 +1186,7 @@ body.sp-panel-active .sp-pill {
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  padding-top: 44px;
 }
 
 .sp-panel-body .hm-sections {
@@ -1074,15 +1203,16 @@ body.sp-panel-active .sp-pill {
 }
 
 /* Hanya section aktif yang ditampilkan di panel (sisanya tetap di DOM). */
-.hm-sections.is-panel[data-active-panel="jaminan"] > :not([data-panel="jaminan"]),
-.hm-sections.is-panel[data-active-panel="performa"] > :not([data-panel="performa"]),
-.hm-sections.is-panel[data-active-panel="workspace"] > :not([data-panel="workspace"]),
-.hm-sections.is-panel[data-active-panel="faq"] > :not([data-panel="faq"]) {
+.hm-sections.is-panel[data-active-panel="jaminan"]> :not([data-panel="jaminan"]),
+.hm-sections.is-panel[data-active-panel="performa"]> :not([data-panel="performa"]),
+.hm-sections.is-panel[data-active-panel="workspace"]> :not([data-panel="workspace"]),
+.hm-sections.is-panel[data-active-panel="faq"]> :not([data-panel="faq"]) {
   display: none;
 }
 
 /* ---------- HP: pil ikon saja + bubble label saat ditekan/fokus ---------- */
-@media (max-width: 640px), (max-height: 480px) {
+@media (max-width: 640px),
+(max-height: 480px) {
   .sp-pill {
     bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   }
@@ -1139,18 +1269,16 @@ body.sp-panel-active .sp-pill {
 
 @media (max-width: 640px) {
   .sp-sheet {
-    align-items: flex-end;
+    inset: 0 0 calc(76px + env(safe-area-inset-bottom, 0px)) 0;
+    align-items: stretch;
     padding: 0;
   }
 
   .sp-panel {
     width: 100%;
-    max-height: 92vh;
-    max-height: 92dvh;
-    border-radius: 18px 18px 0 0;
-    border-left: 0;
-    border-right: 0;
-    border-bottom: 0;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
   }
 
   .sp-panel-body {
@@ -1166,17 +1294,25 @@ body.sp-panel-active .sp-pill {
     padding-right: 16px;
   }
 
-  .sp-single-page .spiral-hero-hint {
+  .sp-single-page .spiral-hero-hint,
+  .sp-single-page .tunnel-hero-hint {
     bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .sp-pill,
   .sp-pill-btn,
   .sp-pill-cta,
   .sp-pill-btn::after,
-  .sp-pill-cta::after {
+  .sp-pill-cta::after,
+  .sp-panel {
     transition: none;
+  }
+
+  .sp-panel {
+    transform: none;
+    opacity: 1;
   }
 }

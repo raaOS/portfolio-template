@@ -5,7 +5,7 @@ import { isStorefrontDeployment } from '@/lib/storefront';
 import { SITE_ID } from '@/crud/shared/config';
 import { queryD1 } from '@/lib/cloudflareD1';
 import { getHeroPreviewPosters, getHeroPreviewVideos } from '@/lib/services/heroVideoService';
-import { getHeroStyle } from '@/lib/services/heroStyleService';
+import { getHeroAppearance } from '@/lib/services/heroStyleService';
 import { getBasePrice, getBundleTiers } from '@/lib/services/pricingConfigService';
 import { loadHomepageData } from '@/lib/loaders';
 import { loadAboutData } from '@/lib/about';
@@ -55,13 +55,13 @@ export default async function Home() {
     // Gaya hero (v1.6.25, panel admin "Video Hero", owner-only): `stack` =
     // koridor majalah WebGL, `spiral` = Spiral Museum Ramp. Fallback aman
     // `stack` bila D1 kosong/gagal sehingga homepage tidak pernah kosong.
-    const [heroVideos, heroPosters, basePrice, bundleTiers, heroStyle] =
+    const [heroVideos, heroPosters, basePrice, bundleTiers, heroAppearance] =
       await Promise.all([
         getHeroPreviewVideos(),
         getHeroPreviewPosters(),
         getBasePrice(),
         getBundleTiers(),
-        getHeroStyle(),
+        getHeroAppearance(),
       ]);
     // v1.3.99 — preload poster hero di HTML awal. Tanpa ini atlas poster baru
     // diminta SETELAH bundel JS mount (~3 dtk), sehingga lembaran sempat
@@ -88,7 +88,9 @@ export default async function Home() {
       <LandingPage
         heroVideos={heroVideos}
         heroPosters={heroPosters}
-        heroStyle={heroStyle}
+        heroStyle={heroAppearance.style}
+        heroSpiral={heroAppearance.spiral}
+        heroTunnel={heroAppearance.tunnel}
         basePrice={basePrice}
         bundleTiers={bundleTiers}
       />

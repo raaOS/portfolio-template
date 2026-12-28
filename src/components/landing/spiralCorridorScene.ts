@@ -1,4 +1,5 @@
 import type * as ThreeNS from 'three';
+import { prefersStaticHero } from './magazine/magazineConfig';
 
 /**
  * Scene lorong Spiral Museum Ramp (variasi 8 Depth Scroll `#room=1`).
@@ -12,6 +13,8 @@ import type * as ThreeNS from 'three';
 
 export interface SpiralCorridorImage {
   src: string;
+  /** Rekaman Video Hero. Kosong = kartu tetap poster. */
+  video?: string;
 }
 
 export interface SpiralCorridorSettings {
@@ -116,6 +119,18 @@ const S = {
   ratio: 16 / 9,
 } as const;
 
+/**
+ * Lebar panggung pratinjau Video Hero saat panel selebar maksimum.
+ * Jarak kamera 720 px hanya pas di lebar ini. Panggung lebih lebar
+ * memakai jarak yang ikut membesar, supaya sudut pandang — dan jarak
+ * dinding kiri ke kanan — sama dengan pratinjau.
+ */
+export const SPIRAL_REFERENCE_STAGE_W = 690;
+
+export function spiralStagePerspective(vw: number): number {
+  return S.perspective * (Math.max(1, vw) / SPIRAL_REFERENCE_STAGE_W);
+}
+
 const clampSetting = (
   min: number,
   max: number,
@@ -187,6 +202,7 @@ interface Layout {
   near: number;
   far: number;
   wall: number;
+  perspective: number;
 }
 
 interface RoomSurface {
@@ -306,6 +322,7 @@ export function createSpiralCorridorScene(
     near: 1,
     far: live.depth,
     wall: 1,
+    perspective: S.perspective,
   };
 
   const textures: Array<ThreeNS.Texture | null> = new Array(
@@ -484,6 +501,82 @@ export function createSpiralCorridorScene(
     }
   }
 
+  const videoEls: HTMLVideoElement[] = [];
+  const videoTextures: ThreeNS.VideoTexture[] = [];
+  const cropTexture = (
+    tex: ThreeNS.Texture,
+    iw: number,
+    ih: number
+  ) => {
+    const fit = S.ratio / (iw / Math.max(1, ih));
+    const cropX = Math.min(fit, 1);
+    const cropY = Math.min(1 / fit, 1);
+    tex.repeat.set(cropX, cropY);
+    tex.offset.set((1 - cropX) / 2, (1 - cropY) / 2);
+    tex.needsUpdate = true;
+  };
+  // HP, layar pendek, hemat data, reduced-motion: poster saja.
+  // Satu video per template, dipakai bersama oleh semua kartu template itu.
+  const reducedMotion =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (
+    typeof document !== 'undefined' &&
+    !prefersStaticHero() &&
+    !reducedMotion
+  ) {
+    for (let i = 0; i < images.length; i++) {
+      const url = images[i]?.video;
+      if (!url) continue;
+      const el = document.createElement('video');
+      el.muted = true;
+      el.loop = true;
+      el.playsInline = true;
+      el.preload = 'auto';
+      el.crossOrigin = 'anonymous';
+      el.setAttribute('aria-hidden', 'true');
+      el.src = url;
+      el.style.cssText =
+        'position:fixed;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none';
+      document.body.appendChild(el);
+      const tex = new THREE.VideoTexture(el);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const showVideo = () => {
+        if (disposed || el.videoWidth < 2) return;
+        cropTexture(tex, el.videoWidth, el.videoHeight);
+        for (const items of pool) {
+          for (const item of items) {
+            if (item.imageIndex !== i) continue;
+            item.material.map = tex;
+            item.material.needsUpdate = true;
+          }
+        }
+        needsRender = true;
+      };
+      el.addEventListener('loadeddata', showVideo);
+      el.addEventListener('error', () => {
+        el.pause();
+      });
+      el.play().catch(() => {});
+      videoEls.push(el);
+      videoTextures.push(tex);
+    }
+  }
+  const syncVideos = () => {
+    const play =
+      !document.hidden &&
+      options.isPaused?.() !== true &&
+      options.isLiveOpen?.() !== true;
+    for (const el of videoEls) {
+      if (play) {
+        if (el.paused) el.play().catch(() => {});
+      } else if (!el.paused) {
+        el.pause();
+      }
+    }
+  };
+
   type LiftPhase = 'idle' | 'lifting' | 'held' | 'returning';
   let liftItem: PictureItem | null = null;
   let liftPhase: LiftPhase = 'idle';
@@ -536,13 +629,14 @@ export function createSpiralCorridorScene(
     }
     const step = width * (1 + live.gap / 100);
     const reach = (width / 2) * Math.sin(S.angle * DEG);
-    const near = (S.perspective + reach) / step;
+    const perspective = spiralStagePerspective(vw);
+    const near = (perspective + reach) / step;
     const far = Math.max(
       1,
       Math.min(live.depth, size > 0 ? size - near - 2 : live.depth)
     );
     const wall = ((S.width / 100) * vw) / 2;
-    layout = { vw, vh, height, width, step, near, far, wall };
+    layout = { vw, vh, height, width, step, near, far, wall, perspective };
     needsRender = true;
     if (initialized && options.isPaused?.() === true) {
       renderFrame();
@@ -550,8 +644,7 @@ export function createSpiralCorridorScene(
   };
 
   const updateRoom = (curve: number, rise: number) => {
-    const { height, step, far, wall } = layout;
-    const lead = S.perspective;
+    const { height, step, far, wall, perspective: lead } = layout;
     const tall = height * (1 + 2 * MARGIN);
     const wallS = wall + BEHIND;
     const spanStart = -0.2 * lead;
@@ -600,8 +693,7 @@ export function createSpiralCorridorScene(
     curve: number,
     rise: number
   ) => {
-    const { height, width, step, wall, far } = layout;
-    const lead = S.perspective;
+    const { height, width, step, wall, far, perspective: lead } = layout;
     const atS = u * step;
     const ring = side * wall * curve + 1;
     const sinT = Math.sin(turn);
@@ -845,8 +937,8 @@ export function createSpiralCorridorScene(
       liftTargetW > 0 ? liftTargetW : LIFT_FILL * Math.max(1, vw);
     const targetH =
       liftTargetH > 0 ? liftTargetH : LIFT_FILL * Math.max(1, vh);
-    const distH = (planeH * S.perspective) / Math.max(1, targetH);
-    const distW = (planeW * S.perspective) / Math.max(1, targetW);
+    const distH = (planeH * layout.perspective) / Math.max(1, targetH);
+    const distW = (planeW * layout.perspective) / Math.max(1, targetW);
     const dist = Math.max(distH, distW, camera.near + 8);
 
     liftCamDir.set(0, 0, -1).applyQuaternion(camera.quaternion);
@@ -869,7 +961,7 @@ export function createSpiralCorridorScene(
     let sizeScale = 1;
     const roomLimit = Math.max(24, wall * 0.52);
     if (Math.abs(liftCenter.x) > roomLimit) {
-      const frontForward = Math.max(camera.near + 48, S.perspective * 0.38);
+      const frontForward = Math.max(camera.near + 48, layout.perspective * 0.38);
       sizeScale = Math.min(1, frontForward / dist);
     }
     const drawW = planeW * sizeScale;
@@ -1283,14 +1375,14 @@ export function createSpiralCorridorScene(
         }
       }
     }
-    const turn = (curve * (S.perspective + far * step * 0.35)) / 2;
+    const turn = (curve * (layout.perspective + far * step * 0.35)) / 2;
     aimCamera(
       vw,
       vh,
-      S.perspective,
+      layout.perspective,
       S.originX,
       S.originY,
-      S.perspective + (far + 1) * step + 1000,
+      layout.perspective + (far + 1) * step + 1000,
       turn
     );
     applyLift();
@@ -1305,6 +1397,7 @@ export function createSpiralCorridorScene(
   let lastTime = 0;
   const tick = (now: number) => {
     raf = requestAnimationFrame(tick);
+    syncVideos();
     if (
       disposed ||
       !inView ||
@@ -1477,6 +1570,13 @@ export function createSpiralCorridorScene(
         }
       }
       for (const tex of textures) tex?.dispose();
+      for (const tex of videoTextures) tex.dispose();
+      for (const el of videoEls) {
+        el.pause();
+        el.removeAttribute('src');
+        el.load();
+        el.remove();
+      }
       renderer.dispose();
       try {
         renderer.forceContextLoss();
