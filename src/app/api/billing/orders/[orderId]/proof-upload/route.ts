@@ -9,9 +9,9 @@ import { bootstrapD1Schema } from '@/lib/cloudflareD1';
 import { validateAdminRequest } from '@/lib/auth';
 import { getPublicBaseUrl } from '@/lib/constants';
 import { enforceRequestRateLimit } from '@/lib/security/request';
-import { uploadToR2, isR2StorageConfigured, deleteFromR2 } from '@/lib/r2Storage';
+import { uploadToR2, isR2StorageConfigured, deleteFromR2, listR2ObjectKeys } from '@/lib/r2Storage';
+import { nextOrderProofKey } from '@/lib/billing/orderProofName';
 import { mediaDisabled } from '@/lib/api-response';
-import crypto from 'crypto';
 
 /**
  * POST /api/billing/orders/[orderId]/proof-upload
@@ -102,8 +102,8 @@ export async function POST(
     }
 
     const buffer = new Uint8Array(await file.arrayBuffer());
-    const randomSuffix = crypto.randomBytes(4).toString('hex');
-    const key = `orders/${orderId}/proof-${Date.now()}-${randomSuffix}.${extension}`;
+    const existingKeys = await listR2ObjectKeys({ prefix: `orders/${orderId}/` }).catch(() => []);
+    const key = nextOrderProofKey(orderId, 'pembayaran', extension, existingKeys);
 
     let uploaded: { key: string; url: string } | null = null;
     try {

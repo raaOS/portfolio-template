@@ -173,6 +173,9 @@ const SELF_HEAL_TABLE_COLUMNS: ReadonlyArray<{
       ['terms_accepted_at', 'ALTER TABLE orders ADD COLUMN terms_accepted_at TEXT'],
       ['qris_detected_at', 'ALTER TABLE orders ADD COLUMN qris_detected_at TEXT'],
       ['is_test', 'ALTER TABLE orders ADD COLUMN is_test INTEGER NOT NULL DEFAULT 0'],
+      ['refund_required', 'ALTER TABLE orders ADD COLUMN refund_required INTEGER NOT NULL DEFAULT 0'],
+      ['refund_proof_url', 'ALTER TABLE orders ADD COLUMN refund_proof_url TEXT'],
+      ['refunded_at', 'ALTER TABLE orders ADD COLUMN refunded_at TEXT'],
     ],
   },
 ];

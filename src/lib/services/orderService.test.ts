@@ -5,6 +5,7 @@ import {
   activateOrder,
   createQrisTestOrder,
   cancelOrder,
+  saveRefundProof,
   reopenOrder,
   expireOrderIfStale,
   sweepExpiredOrders,
@@ -956,6 +957,79 @@ describe('orderService', () => {
       const sqls = vi.mocked(cloudflareD1.queryD1).mock.calls.map(([sql]) => String(sql));
       expect(sqls.some((sql) => sql.includes("SET status = 'canceled'"))).toBe(true);
     });
+
+    it('menahan bukti bayar jika order sudah punya jejak pembayaran', async () => {
+      vi.mocked(cloudflareD1.queryD1)
+        .mockResolvedValueOnce([
+          {
+            id: 'ORD-HOLD',
+            status: 'waiting_verification',
+            payment_proof_url: '/r2/orders/ORD-HOLD/pembayaran_ORD-HOLD.jpg',
+            qris_detected_at: '2026-12-27T00:00:00.000Z',
+            is_test: 1,
+            buyer_email: 'qris-test@invalid.local',
+          },
+        ])
+        .mockResolvedValueOnce([
+          {
+            id: 'ORD-HOLD',
+            status: 'canceled',
+            payment_proof_url: '/r2/orders/ORD-HOLD/pembayaran_ORD-HOLD.jpg',
+            refund_required: 1,
+          },
+        ])
+        .mockResolvedValue([]);
+
+      const res = await cancelOrder('ORD-HOLD', 'hanya test');
+
+      expect(res.success).toBe(true);
+      expect(res.message).toContain('ditahan');
+      const updateSql = String(vi.mocked(cloudflareD1.queryD1).mock.calls[1][0]);
+      expect(updateSql).toContain('refund_required');
+      expect(updateSql).toContain('CASE WHEN ? = 1 THEN payment_proof_url ELSE NULL END');
+    });
+  });
+
+  describe('saveRefundProof', () => {
+    it('menolak unggah bukti refund jika order belum dibatalkan', async () => {
+      vi.mocked(cloudflareD1.queryD1).mockResolvedValueOnce([
+        { id: 'ORD-RF', status: 'waiting_verification', refund_required: 1 },
+      ]);
+
+      const res = await saveRefundProof('ORD-RF', '/r2/orders/ORD-RF/refund_ORD-RF.jpg');
+      expect(res.success).toBe(false);
+      expect(res.message).toContain('dibatalkan');
+    });
+
+    it('menyimpan bukti refund pada order batal yang memerlukan refund', async () => {
+      vi.mocked(cloudflareD1.queryD1)
+        .mockResolvedValueOnce([
+          { id: 'ORD-RF', status: 'canceled', refund_required: 1 },
+        ])
+        .mockResolvedValueOnce([
+          {
+            id: 'ORD-RF',
+            status: 'canceled',
+            refund_required: 1,
+            refund_proof_url: '/r2/orders/ORD-RF/refund_ORD-RF.jpg',
+            refunded_at: '2026-12-27T00:00:00.000Z',
+          },
+        ])
+        .mockResolvedValueOnce([
+          {
+            id: 'ORD-RF',
+            status: 'canceled',
+            refund_required: 1,
+            payment_proof_url: null,
+            refunded_at: '2026-12-27T00:00:00.000Z',
+          },
+        ])
+        .mockResolvedValue([]);
+
+      const res = await saveRefundProof('ORD-RF', '/r2/orders/ORD-RF/refund_ORD-RF.jpg');
+      expect(res.success).toBe(true);
+      expect(res.order?.refunded_at).toBeTruthy();
+    });
   });
 
   describe('reopenOrder', () => {
@@ -977,6 +1051,20 @@ describe('orderService', () => {
       const sqls = vi.mocked(cloudflareD1.queryD1).mock.calls.map(([sql]) => String(sql));
       expect(sqls[1]).toContain("SET status = 'waiting_verification'");
       expect(sqls[1]).toContain("'canceled', 'failed'");
+    });
+
+    it('menolak buka kembali jika refund sudah selesai', async () => {
+      vi.mocked(cloudflareD1.queryD1).mockResolvedValueOnce([
+        {
+          id: 'ORD-RF-DONE',
+          status: 'canceled',
+          refunded_at: '2026-12-27T00:00:00.000Z',
+        },
+      ]);
+
+      const res = await reopenOrder('ORD-RF-DONE');
+      expect(res.success).toBe(false);
+      expect(res.message).toContain('refund selesai');
     });
 
     it('refuses to reopen an activated order', async () => {
@@ -1173,7 +1261,8 @@ describe('orderService', () => {
       expect(email).toBeDefined();
       expect(email?.body).toContain('budi@test.com');
       expect(email?.body).toContain('order@makeitbetter.my.id');
-      expect(email?.body).toContain('Dibatalkan Otomatis');
+      expect(email?.body).toContain('Pesanan Dibatalkan');
+      expect(email?.body).toContain('pengembalian dana diproses manual');
       expect(email?.body).toContain('ORD-AC');
 
       const telegram = calls.find((c) => c.url.includes('api.telegram.org') && c.url.includes('sendMessage'));
@@ -1245,6 +1334,19 @@ describe('orderService', () => {
 
       expect(res.limit).toBe(100);
       expect(res.hasMore).toBe(false);
+    });
+
+    it('memfilter order refund yang belum selesai', async () => {
+      vi.mocked(cloudflareD1.queryD1)
+        .mockResolvedValueOnce([{ total: 1 }])
+        .mockResolvedValueOnce([{ id: 'ORD-RF', refund_required: 1 }])
+        .mockResolvedValueOnce([]);
+
+      await getAdminOrders({ status: 'refund_pending' }, { page: 1, limit: 50 });
+
+      const countSql = String(vi.mocked(cloudflareD1.queryD1).mock.calls[0][0]);
+      expect(countSql).toContain('refund_required');
+      expect(countSql).toContain('refunded_at');
     });
 
     it('melampirkan rincian items dari order_items ke setiap order', async () => {

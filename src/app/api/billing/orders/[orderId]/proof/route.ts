@@ -137,7 +137,7 @@ export async function GET(
         // yang sudah mengotorisasi diri, bukan oleh shared cache/CDN.
         'cache-control': 'private, max-age=3600',
         'x-content-type-options': 'nosniff',
-        'content-disposition': 'inline',
+        'content-disposition': `inline; filename="${key.split('/').pop() || 'pembayaran'}"`,
       });
       if (typeof object.ContentLength === 'number') {
         headers.set('content-length', String(object.ContentLength));

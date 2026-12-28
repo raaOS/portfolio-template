@@ -8,22 +8,25 @@ import { buildWhatsAppLink } from '@/utils/whatsappLink';
 import {
   Copy,
   Check,
-  QrCode,
-  Upload,
   UploadCloud,
   MessageCircle,
   RefreshCw,
   AlertCircle,
   Laptop,
-  CheckCircle2,
   Clock,
   Landmark,
   Printer,
-  ShieldCheck,
   ShieldAlert,
   Link2,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import {
+  receiptHeaderSubtitle,
+  receiptTotalNote,
+  resolveReceiptStage,
+  resolveReceiptTone,
+} from '@/lib/billing/orderReceiptStage';
+import ReceiptStageBar from './ReceiptStageBar';
 
 interface OrderData {
   id: string;
@@ -41,6 +44,8 @@ interface OrderData {
   qris_detected_at?: string | null;
   is_test?: number | null;
   cancel_reason?: string | null;
+  refund_required?: number | null;
+  refunded_at?: string | null;
   terms_accepted_at?: string | null;
   /** Diisi portal onboarding setelah deploy sukses — `activated` saja belum berarti online. */
   site_url?: string | null;
@@ -104,6 +109,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
   const [copiedBank, setCopiedBank] = useState(false);
   const [copiedAmount, setCopiedAmount] = useState(false);
   const [receiptAnimationRun, setReceiptAnimationRun] = useState(0);
+  const printedStageRef = useRef<string | null>(null);
 
   const [proofUrl, setProofUrl] = useState('');
   const [submittingProof, setSubmittingProof] = useState(false);
@@ -118,8 +124,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
   // status yang benar-benar menampilkan countdown — hemat CPU/baterai di device
   // lemah/mobile (tidak ada re-render 1x/detik saat status terminal).
   const [now, setNow] = useState<number>(() => Date.now());
-  const needsCountdown =
-    order?.status === 'pending_payment' || order?.status === 'waiting_verification';
+  const needsCountdown = order?.status === 'pending_payment';
   useEffect(() => {
     if (!needsCountdown) return;
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -148,7 +153,18 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
     } finally {
       setLoading(false);
     }
-  }, [orderId, accessToken]);
+  }, [orderId, accessToken, setProofUrl]);
+
+  const receiptStage = order ? resolveReceiptStage(order) : null;
+  const receiptStageId = receiptStage?.id ?? null;
+
+  useEffect(() => {
+    if (!receiptStageId) return;
+    if (printedStageRef.current && printedStageRef.current !== receiptStageId) {
+      setReceiptAnimationRun((run) => run + 1);
+    }
+    printedStageRef.current = receiptStageId;
+  }, [receiptStageId]);
 
   const isTerminalStatus =
     order?.status === 'activated' || order?.status === 'canceled' || order?.status === 'expired';
@@ -417,19 +433,23 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
 
   const rawAdminWa = paymentInfo?.adminWhatsapp || process.env.NEXT_PUBLIC_ADMIN_WA || '';
   const selectedLabel = selectedAccount ? selectedAccount.label : 'QRIS';
+  const formatRupiah = (num: number) =>
+    new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(num);
+  const amountLabel = formatRupiah(order.amount);
   const waUrl =
     buildWhatsAppLink(
       rawAdminWa,
-      `Halo Admin, saya sudah memesan Portfolio OS.\nOrder ID: ${order.id}\nNama: ${order.buyer_name}\nSlug: ${order.desired_slug}\nMetode: ${selectedLabel}`
+      order.status === 'canceled'
+        ? Number(order.refund_required) === 1
+          ? `Halo Admin, pesanan saya dibatalkan. Saya ingin menanyakan pengembalian dana.\nOrder ID: ${order.id}\nNama: ${order.buyer_name}\nNominal: ${amountLabel}`
+          : `Halo Admin, pesanan saya dibatalkan.\nOrder ID: ${order.id}\nNama: ${order.buyer_name}\nNominal: ${amountLabel}`
+        : `Halo Admin, saya sudah memesan Portfolio OS.\nOrder ID: ${order.id}\nNama: ${order.buyer_name}\nNominal: ${amountLabel}\nSlug: ${order.desired_slug}\nMetode: ${selectedLabel}`
     ) || '';
   const lateWaUrl =
     buildWhatsAppLink(
       rawAdminWa,
       `Halo Admin, pesanan saya ${order.id} (Slug: ${order.desired_slug}) kedaluwarsa, namun saya sudah terlanjur melakukan transfer/scan QRIS. Mohon bantuan verifikasi manual.`
     ) || '';
-
-  const formatRupiah = (num: number) =>
-    new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(num);
 
   const verificationHours = paymentInfo?.verificationHours || '08:00 – 22:00 WIB (maks. 1x24 jam)';
   // Blok transfer bank hanya dirender kalau rekeningnya benar-benar diisi.
@@ -441,13 +461,22 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
   const bankAccountNumber = paymentInfo?.bankAccountNumber || '-';
   const bankAccountName = paymentInfo?.bankAccountName || '-';
   const paymentInstructions = paymentInfo?.paymentInstructions || 'Transfer tepat sesuai nominal tagihan.';
+  const stage = receiptStage ?? resolveReceiptStage(order);
+  const tone = resolveReceiptTone(stage);
+  const accentBar = tone === 'emerald' ? 'bg-emerald-600' : tone === 'rose' ? 'bg-rose-500' : 'bg-amber-500';
+  const totalAmountClass =
+    tone === 'emerald'
+      ? 'font-mono text-2xl font-bold tracking-tight text-emerald-700'
+      : tone === 'rose'
+        ? 'font-mono text-2xl font-bold tracking-tight text-slate-400 line-through decoration-rose-400'
+        : 'font-mono text-2xl font-bold tracking-tight text-slate-900';
 
   // Fallback static accounts
   const staticAccounts = paymentInfo?.qrisAccounts?.filter((a) => a.isActive && a.imageUrl) || [];
   const primaryStaticImage = paymentInfo?.qrisImageUrl || staticAccounts[0]?.imageUrl || '';
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#e7f0f4] text-slate-800 flex flex-col items-center justify-start px-4 py-10 sm:px-6 sm:py-14 lg:px-8 font-sans selection:bg-slate-900 selection:text-white print:bg-white print:p-0">
+    <div className="min-h-screen overflow-x-hidden bg-[#F1F5F9] text-slate-800 flex flex-col items-center justify-start px-4 py-10 sm:px-6 sm:py-14 lg:px-8 font-sans selection:bg-slate-900 selection:text-white print:bg-white print:p-0">
       
       {/* Top Utility Actions (Non-printable) */}
       <div className="w-full max-w-xl mb-5 flex items-center justify-between px-2 text-xs font-semibold text-slate-500 print:hidden">
@@ -500,7 +529,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
               : { y: [0, 0, 1.5, -1, 1, 0], rotate: [0, 0, 0.08, -0.08, 0.05, 0] }
           }
           transition={
-            prefersReducedMotion ? { duration: 0 } : { duration: 6.2, delay: 0.45, ease: 'easeInOut' }
+              prefersReducedMotion ? { duration: 0 } : { duration: 6.2, delay: 0.45, ease: 'easeInOut' }
           }
           className="pointer-events-none relative z-30 h-24 sm:h-28 rounded-[22px] border border-slate-400/90 bg-[linear-gradient(180deg,#f8fafc_0%,#a9afb6_38%,#eef0f2_68%,#8d949c_100%)] shadow-[0_15px_24px_rgba(51,65,85,0.28),inset_0_2px_2px_rgba(255,255,255,0.95),inset_0_-2px_3px_rgba(15,23,42,0.28)] print:hidden"
         >
@@ -533,57 +562,37 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                   x: { duration: 5.8, delay: 0.65, ease: 'linear' },
                 }
           }
-          className="relative z-10 mx-auto -mt-5 w-[88%] max-w-xl overflow-hidden border-x border-slate-200/80 bg-[#fffefb] bg-[linear-gradient(90deg,rgba(15,23,42,0.018)_1px,transparent_1px)] bg-[length:5px_5px] shadow-[0_24px_38px_rgba(51,65,85,0.24)] font-sans sm:w-[80%] print:mt-0 print:h-auto print:w-full print:max-w-none print:overflow-visible print:border-0 print:shadow-none"
+          className="relative z-10 mx-auto -mt-5 w-[88%] max-w-xl overflow-hidden border-x border-slate-200/80 bg-white shadow-[0_24px_38px_rgba(51,65,85,0.24)] font-sans sm:w-[80%] print:mt-0 print:h-auto print:w-full print:max-w-none print:overflow-visible print:border-0 print:shadow-none"
         >
+        <div className={`h-1.5 w-full ${accentBar}`} />
         {/* Receipt Header Bar */}
-        <div className="px-5 pb-4 pt-7 text-slate-950 sm:px-7 sm:pt-8">
+        <div className="px-5 pb-2 pt-7 text-slate-950 sm:px-8 sm:pt-8">
           <div className="text-center">
-            <h1 className="text-3xl font-black uppercase tracking-tight sm:text-4xl">Receipt</h1>
-            <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.28em] text-slate-500">Portfolio OS • Struk Pembayaran</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400">
+              Portfolio OS • Make it Better Studio
+            </p>
+            <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">STRUK PEMBAYARAN</h1>
+            <p className="mt-1 text-xs text-slate-500">{receiptHeaderSubtitle(stage)}</p>
           </div>
-
-          <span
-            className={`mx-auto mt-3 block w-fit rounded-full border px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider ${
-              order.status === 'activated'
-                ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
-                : order.status === 'waiting_verification' || order.status === 'activating'
-                ? 'border-amber-300 bg-amber-50 text-amber-700'
-                : order.status === 'canceled'
-                ? 'border-rose-300 bg-rose-50 text-rose-700'
-                : 'border-slate-300 bg-slate-100 text-slate-700'
-            }`}
-          >
-            {order.status === 'pending_payment'
-              ? 'Menunggu Pembayaran'
-              : order.status === 'waiting_verification'
-              ? order.qris_detected_at
-                ? 'Pembayaran Terdeteksi'
-                : 'Verifikasi Admin'
-              : order.status === 'activating'
-              ? 'Mengaktifkan...'
-              : order.status === 'activated'
-              ? 'Terverifikasi & Aktif'
-              : order.status === 'canceled'
-              ? 'Dibatalkan'
-              : order.status}
-          </span>
         </div>
 
-        <div className="mx-6 border-t-2 border-slate-800 sm:mx-8" />
+        <div className="px-5 pt-4 sm:px-8">
+          <ReceiptStageBar stage={stage} />
+        </div>
 
         {/* Receipt Body */}
-        <div className="space-y-4 p-4 sm:p-6">
+        <div className="space-y-5 px-5 pb-6 pt-4 sm:px-8">
 
           {/* Struk Metadata Section */}
-          <div className="grid grid-cols-1 gap-3 border-b border-dashed border-slate-300 pb-3 text-xs sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 border-t border-dashed border-slate-300 py-3.5 text-xs sm:grid-cols-2 sm:gap-4">
             <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">No. Struk / Order ID</span>
-              <div className="flex items-center gap-1.5 mt-1">
-                <span className="font-mono text-sm font-extrabold text-slate-900">{order.id}</span>
+              <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">No. Struk / Order ID</span>
+              <div className="flex items-center gap-1.5">
+                <span className="whitespace-nowrap font-mono text-[12px] font-semibold tracking-tight text-slate-900">{order.id}</span>
                 <button
                   type="button"
                   onClick={handleCopyId}
-                  className="p-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 transition"
+                  className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800"
                   title="Salin Order ID"
                   aria-label="Salin Order ID"
                 >
@@ -593,41 +602,43 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
             </div>
 
             <div className="sm:text-right">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Tanggal Order</span>
-              <span className="font-mono text-xs font-semibold text-slate-700 mt-1 block">
+              <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Tanggal Order</span>
+              <span className="font-mono text-[12px] font-medium text-slate-800">
                 {order.created_at ? new Date(order.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}
               </span>
             </div>
           </div>
 
           {/* Customer & Target Details */}
-          <div className="space-y-1.5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-xs font-sans">
-            <div className="flex flex-col items-start gap-1 border-b border-slate-200/60 pb-1.5 sm:flex-row sm:items-center sm:justify-between">
-              <span className="text-slate-500 font-medium">Pemesan:</span>
-              <span className="font-bold text-slate-900">{order.buyer_name} ({order.buyer_email})</span>
+          <div className="space-y-2 rounded-lg border border-slate-200/70 bg-slate-50/80 p-3.5 text-xs">
+            <div className="flex items-start justify-between gap-2">
+              <span className="shrink-0 text-slate-500">Pemesan</span>
+              <span className="min-w-0 text-right font-medium text-slate-900 break-words">
+                {order.buyer_name} <span className="font-normal text-slate-500">({order.buyer_email})</span>
+              </span>
             </div>
-            <div className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between">
-              <span className="text-slate-500 font-medium">Alamat Website:</span>
+            <div className="flex items-start justify-between gap-2">
+              <span className="shrink-0 text-slate-500">Alamat Website</span>
               {order.site_url ? (
                 <a
                   href={order.site_url}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="font-mono font-bold text-blue-600 underline underline-offset-2"
+                  className="text-right font-mono text-[11px] font-semibold text-slate-800 underline underline-offset-2"
                 >
                   {order.site_url.replace(/^https?:\/\//, '')}
                 </a>
               ) : (
-                <span className="font-mono font-semibold text-slate-500">
-                  {order.desired_slug} · dikabarkan saat online
+                <span className="text-right font-mono text-[11px] text-slate-800">
+                  {order.desired_slug}
                 </span>
               )}
             </div>
           </div>
 
           {/* Compact bill summary */}
-          <div className="border-y border-slate-800 py-3 text-xs">
-            {orderItems.length > 0 ? (
+          <div className="space-y-2.5 border-t border-dashed border-slate-300 py-4 text-sm">
+            {resolveReceiptStage(order).showPayTools && orderItems.length > 0 ? (
               <>
                 {orderItems.map((item) => (
                   <div
@@ -676,47 +687,44 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                   </div>
                 )}
               </>
-            ) : (
+            ) : resolveReceiptStage(order).showPayTools ? (
               <div className="flex items-center justify-between gap-3 text-slate-600">
                 <span>Portfolio OS</span>
                 <span className="font-mono">{formatRupiah(order.amount)}</span>
               </div>
-            )}
-            <div className="mt-2 flex items-center justify-between gap-3">
+            ) : null}
+            <div className="mt-2 flex items-end justify-between gap-3 border-t border-slate-200 pt-3">
               <div>
-                <span className="block font-black uppercase text-slate-950">Total Bayar</span>
-                <span className="text-[10px] text-slate-500">Sesuai digit terakhir</span>
+                <span className="block text-xs font-bold uppercase tracking-wider text-slate-900">Total Bayar</span>
+                <span className="text-[11px] text-slate-500">{receiptTotalNote(stage)}</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="font-mono text-lg font-black text-slate-950">{formatRupiah(order.amount)}</span>
+                <span className={totalAmountClass}>{formatRupiah(order.amount)}</span>
+                {tone !== 'rose' && (
                 <button
                   type="button"
                   onClick={() => handleCopyAmount(order.amount)}
-                  className="rounded bg-slate-100 p-1 text-slate-700 transition-colors hover:bg-slate-200"
+                  className="rounded-lg border border-slate-200/80 bg-slate-100 p-2 text-slate-700 transition-colors hover:bg-slate-200"
                   title="Salin Nominal Tagihan"
                   aria-label="Salin nominal tagihan"
                 >
                   {copiedAmount ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
                 </button>
+                )}
               </div>
             </div>
 
-            {/* M1: Countdown batas bayar — hanya untuk status pembayaran aktif */}
-            {(order.status === 'pending_payment' || order.status === 'waiting_verification') && (
-              <div className={`mt-2.5 flex items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${
-                order.status === 'waiting_verification'
-                  ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                  : countdownUrgent
-                  ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                  : 'bg-slate-100 text-slate-700 border border-slate-200'
+            {order.status === 'pending_payment' && (
+              <div className={`mt-2.5 flex items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 ${
+                countdownUrgent
+                  ? 'border-rose-200 bg-rose-50 text-rose-800'
+                  : 'border-amber-200/90 bg-amber-50 text-amber-800'
               }`}>
-                <span className="flex items-center gap-1.5">
-                  <Clock className="h-3.5 w-3.5" />
-                  {order.status === 'waiting_verification'
-                    ? 'Dibatalkan otomatis dalam:'
-                    : 'Sisa batas waktu bayar:'}
+                <span className="flex items-center gap-2 text-xs font-medium">
+                  <Clock className="h-4 w-4 shrink-0" />
+                  Batas waktu bayar
                 </span>
-                <span className="font-mono font-extrabold tabular-nums">{formatCountdown(expiresMs)}</span>
+                <span className="font-mono text-xs font-bold tracking-wide tabular-nums">{formatCountdown(expiresMs)}</span>
               </div>
             )}
 
@@ -726,41 +734,59 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
               </div>
             )}
 
-            {order.status === 'waiting_verification' && order.qris_detected_at && (
-              <div className="mt-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-medium text-emerald-800">
-                Pembayaran terdeteksi dari notifikasi QRIS. Menunggu verifikasi admin. Unggah bukti tetap boleh sebagai cadangan.
-              </div>
-            )}
-
-            {order.status === 'expired' && (
-              <div className="mt-2.5 flex items-center justify-between gap-3 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1.5 text-[11px] font-medium">
-                <span className="flex items-center gap-1.5">
-                  <ShieldAlert className="h-3.5 w-3.5" />
-                  Order kedaluwarsa — upload bukti tetap dapat diproses manual.
-                </span>
-              </div>
-            )}
           </div>
+
+          {stage.id === 'dicek' && (
+            <div className="rounded-xl border border-amber-200/90 bg-amber-50/80 p-5 text-center">
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-amber-500 text-white">
+                <Clock className="h-6 w-6" />
+              </div>
+              <h3 className="text-sm font-bold text-amber-950">{stage.title}</h3>
+              <p className="mt-1 text-xs leading-relaxed text-amber-900/80">{stage.detail}</p>
+            </div>
+          )}
 
           {/* Canceled Order Banner */}
           {order.status === 'canceled' && (
-            <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-50 p-3">
-              <div className="flex items-center gap-2.5 text-rose-700">
-                <AlertCircle className="h-4 w-4 shrink-0" />
-                <h3 className="text-[11px] font-extrabold uppercase tracking-wide">Pesanan Dibatalkan</h3>
+            <div className="space-y-3 rounded-xl border border-rose-200/90 bg-rose-50/70 p-5 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-rose-200 bg-rose-100 text-rose-700">
+                <AlertCircle className="h-6 w-6" />
               </div>
-              <p className="rounded-lg border border-rose-200/80 bg-white p-2 text-[11px] font-medium text-rose-900">
+              <h3 className="text-sm font-bold text-rose-950">{stage.title}</h3>
+              <p className="text-xs leading-relaxed text-rose-800/80">
                 <strong>Alasan:</strong> {order.cancel_reason || 'Bukti pembayaran tidak sesuai atau mutasi tidak terdeteksi.'}
               </p>
+              {Number(order.refund_required) === 1 && (
+                <p className="text-xs font-medium text-rose-900">
+                  Chat admin dengan Order ID dan nominal di struk ini jika perlu menanyakan dana.
+                </p>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <span className="text-[11px] font-medium text-rose-800">Perlu bantuan soal pesanan ini?</span>
+                {waUrl ? (
+                  <a
+                    href={waUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-[11px] font-bold text-white"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" /> Chat Admin
+                  </a>
+                ) : (
+                  <span className="text-[11px] font-medium text-rose-900">
+                    Balas email struk pesanan untuk bantuan.
+                  </span>
+                )}
+              </div>
             </div>
           )}
 
           {/* Expired Order Banner */}
           {order.status === 'expired' && (
-            <div className="space-y-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3">
-              <div className="flex items-center gap-2.5 text-amber-700">
+            <div className="space-y-2.5 rounded-xl border border-rose-200/90 bg-rose-50/70 p-5">
+              <div className="flex items-center justify-center gap-2.5 text-rose-700">
                 <Clock className="h-4 w-4 shrink-0" />
-                <h3 className="text-[11px] font-extrabold uppercase tracking-wide">Pesanan Kedaluwarsa</h3>
+                <h3 className="text-sm font-bold text-rose-950">Pesanan Kedaluwarsa</h3>
               </div>
               <p className="text-[11px] font-medium text-amber-900">
                 Batas waktu pembayaran 24 jam telah lewat. Jika sudah terlanjur membayar, silakan unggah bukti di
@@ -794,19 +820,17 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
           )}
 
           {/* Payment Section (QRIS & Bank Transfer Struk) — hidden when expired/activated/canceled */}
-          {order.status !== 'activated' && order.status !== 'canceled' && order.status !== 'expired' && (
-            <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+          {resolveReceiptStage(order).showPayTools && (
+            <div className="relative rounded-xl border border-slate-200 bg-white p-5 text-center">
               
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 font-bold text-blue-600">
-                    <QrCode className="h-3.5 w-3.5" />
-                  </div>
-                  <div>
-                    <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-900">Pembayaran</h3>
-                    <p className="text-[10px] text-slate-500">{paymentInstructions}</p>
-                  </div>
+              <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="text-left">
+                  <h3 className="text-xs font-bold tracking-wide text-slate-900">QRIS MIB</h3>
+                  <p className="text-[11px] text-slate-500">{paymentInstructions}</p>
                 </div>
+                <span className="rounded border border-slate-200 bg-slate-100 px-2 py-1 text-[10px] font-mono font-semibold uppercase tracking-wider text-slate-600">
+                  Scan &amp; Pay
+                </span>
               </div>
 
               {/* Multi-QRIS Account Tab Switcher */}
@@ -836,11 +860,11 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
               <div className={`grid grid-cols-1 items-stretch gap-3 ${hasBankAccount ? 'sm:grid-cols-2' : ''}`}>
                 
                 {/* QRIS Container */}
-                <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-3 text-center">
+                <div className="flex flex-col items-center justify-center p-1 text-center">
                   {selectedAccount?.qrisPayload ? (
                     <>
-                      <div className="flex h-32 w-32 items-center justify-center rounded-lg border border-slate-200 bg-white p-2 shadow-xs">
-                        <QRCodeSVG value={selectedAccount.qrisPayload} size={112} />
+                      <div className="mb-3 inline-block rounded-xl border-2 border-slate-900 bg-white p-3">
+                        <QRCodeSVG value={selectedAccount.qrisPayload} size={160} />
                       </div>
                       <span className="hidden">
                         ✓ {selectedAccount.label} (Nominal Auto)
@@ -854,7 +878,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                       <img
                         src={primaryStaticImage}
                         alt="Scan QRIS Statis"
-                        className="h-32 w-32 rounded-lg border border-slate-200 bg-white p-1.5 object-contain shadow-xs"
+                        className="mb-3 h-40 w-40 rounded-xl border-2 border-slate-900 bg-white p-2 object-contain"
                       />
                       <span className="mt-2.5 text-[10px] font-bold text-slate-500">Scan QRIS</span>
                     </>
@@ -924,72 +948,122 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
           {/* Status setelah pembayaran terverifikasi. `activated` = uang masuk,
               BELUM tentu situs online; `site_url` baru diisi portal setelah deploy
               sukses (v1.3.85). Jangan pernah menampilkan alamat karangan. */}
-          {order.status === 'activated' && (
-            order.site_url ? (
-              <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-center">
-                <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-600" />
-                <h3 className="text-sm font-extrabold text-emerald-900">
-                  🎉 Website Anda Sudah Online
-                </h3>
-                <p className="text-[11px] text-slate-600">
-                  Buka alamat berikut dari perangkat mana pun:
-                </p>
-                <p className="text-[11px]">
-                  <a
-                    href={order.site_url}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="font-mono font-bold text-emerald-800 underline underline-offset-2"
-                  >
-                    {order.site_url}
-                  </a>
-                </p>
-                <p className="text-[10px] text-slate-500">
-                  Akses login admin diserahkan lewat WhatsApp. Butuh penyesuaian? Balas email
-                  &quot;sudah online&quot; atau hubungi kami.
-                </p>
-                <p className="text-[11px]">
-                  <Link
-                    href="/panduan"
-                    className="font-bold text-emerald-800 underline underline-offset-2 hover:text-emerald-950"
-                  >
-                      Baca Panduan Klien
-                  </Link>
-                </p>
+          {order.status === 'activated' && order.site_url && (
+            <div className="relative overflow-hidden rounded-xl border border-emerald-200 bg-emerald-50/70 p-5 text-center">
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-600 text-white">
+                <Check className="h-6 w-6" />
               </div>
-            ) : (
-              <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-center">
-                <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-600" />
-                <h3 className="text-sm font-extrabold text-emerald-900">
-                  ✅ Pembayaran Terverifikasi — Website Sedang Disiapkan
-                </h3>
-                <p className="text-[11px] text-slate-600">
-                  Website Anda diupayakan online paling lambat <strong>1×24 jam kerja</strong>.
-                  Alamat lengkapnya kami kabarkan lewat email dan WhatsApp begitu situs benar-benar
-                  bisa dibuka — kami tidak akan mengirim alamat yang belum aktif.
-                </p>
-                <p className="text-[10px] text-slate-500">
-                  Nama alamat Anda: <code className="font-mono font-bold text-slate-900">{order.desired_slug}</code>
-                  {' · '}Akses login diserahkan lewat WhatsApp.
-                </p>
-                <p className="text-[11px]">
-                  <Link
-                    href="/panduan"
-                    className="font-bold text-emerald-800 underline underline-offset-2 hover:text-emerald-950"
-                  >
-                      Baca Panduan Klien
-                  </Link>
-                </p>
+              <div className="mb-2 inline-block -rotate-3 rounded border-2 border-emerald-700/80 px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-800">
+                Terverifikasi • Lunas
               </div>
-            )
+              <h3 className="text-sm font-bold text-emerald-950">Website siap</h3>
+              <p className="mt-1 text-xs text-emerald-800/80">Buka alamat berikut dari perangkat mana pun:</p>
+              <p className="text-[11px]">
+                <a
+                  href={order.site_url}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="font-mono font-bold text-emerald-800 underline underline-offset-2"
+                >
+                  {order.site_url}
+                </a>
+              </p>
+              <p className="text-[11px]">
+                <Link
+                  href="/panduan"
+                  className="font-bold text-emerald-800 underline underline-offset-2 hover:text-emerald-950"
+                >
+                  Baca Panduan Klien
+                </Link>
+              </p>
+            </div>
           )}
 
           {/* Form Upload Bukti Bayar — hidden when activated or canceled (H3: expired tetap bisa upload) */}
           {order.status !== 'activated' && order.status !== 'canceled' && (
+            order.status === 'waiting_verification' ? (
+              <details className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <summary className="cursor-pointer text-xs font-bold text-slate-700">
+                  Unggah bukti cadangan
+                </summary>
+                <div className="mt-3 space-y-2">
+              {needsTermsConsent && (
+                <label className="flex items-start gap-2 rounded-lg border border-slate-200 bg-white p-2.5 text-[11px] leading-relaxed text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={termsAccepted}
+                    onChange={(e) => {
+                      setTermsAccepted(e.target.checked);
+                      if (e.target.checked) setProofFeedback(null);
+                    }}
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-blue-600 cursor-pointer"
+                  />
+                  <span>
+                    Saya menyetujui{' '}
+                    <a href="/syarat-ketentuan" target="_blank" rel="noreferrer noopener" className="font-semibold text-blue-700 underline underline-offset-2">
+                      Syarat &amp; Ketentuan
+                    </a>{' '}
+                    dan{' '}
+                    <a href="/kebijakan-privasi" target="_blank" rel="noreferrer noopener" className="font-semibold text-blue-700 underline underline-offset-2">
+                      Kebijakan Privasi
+                    </a>
+                    .
+                  </span>
+                </label>
+              )}
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+                <div className="flex flex-1 items-center gap-2 rounded-lg border border-dashed border-blue-300 bg-blue-50/50 px-3 py-2">
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleProofFileChange} className="hidden" id="proof-file-input-backup" />
+                  <label htmlFor="proof-file-input-backup" className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800">
+                    <UploadCloud className="h-3.5 w-3.5" /> Pilih File
+                  </label>
+                  <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-slate-600">
+                    {proofFile ? proofFile.name : 'JPG/PNG/WebP, maks 5MB'}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={!proofFile || uploadingProofFile || (needsTermsConsent && !termsAccepted)}
+                    onClick={() => void handleUploadProofFile()}
+                    className="shrink-0 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white disabled:opacity-40"
+                  >
+                    {uploadingProofFile ? 'Mengunggah...' : 'Unggah'}
+                  </button>
+                </div>
+              </div>
+              <form onSubmit={handleSubmitProof} className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  type="url"
+                  placeholder="URL bukti transfer (mis. link gambar)"
+                  value={proofUrl}
+                  aria-label="URL bukti transfer cadangan"
+                  onChange={(e) => setProofUrl(e.target.value)}
+                  className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={submittingProof || (needsTermsConsent && !termsAccepted)}
+                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-900 disabled:opacity-50"
+                >
+                  {submittingProof ? 'Mengirim...' : 'Kirim'}
+                </button>
+              </form>
+              {proofFeedback && (
+                <p
+                  role={proofFeedback.type === 'error' ? 'alert' : 'status'}
+                  className={
+                    proofFeedback.type === 'error'
+                      ? 'rounded-lg border border-rose-200 bg-rose-50 p-2 text-[11px] font-medium text-rose-700'
+                      : 'rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-[11px] font-medium text-emerald-700'
+                  }
+                >
+                  {proofFeedback.text}
+                </p>
+              )}
+                </div>
+              </details>
+            ) : (
             <div className="space-y-2 pt-1">
-              <h3 className="text-xs font-extrabold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-                <Upload className="w-4 h-4 text-blue-600" /> Bukti Pembayaran
-              </h3>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">Konfirmasi Bukti Bayar</h3>
 
               {order.status === 'expired' && (
                 <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-[10px] text-amber-800">
@@ -1048,9 +1122,9 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                   />
                   <label
                     htmlFor="proof-file-input"
-                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white shadow-sm  transition hover:bg-blue-700"
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50"
                   >
-                    <UploadCloud className="h-3.5 w-3.5" /> Pilih Gambar
+                    <UploadCloud className="h-3.5 w-3.5" /> Pilih File
                   </label>
                   <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-slate-600">
                     {proofFile ? proofFile.name : 'JPG/PNG/WebP, maks 5MB'}
@@ -1083,9 +1157,9 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                 <button
                   type="submit"
                   disabled={submittingProof || (needsTermsConsent && !termsAccepted)}
-                  className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm  transition hover:bg-blue-700 disabled:opacity-50"
+                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-50 disabled:opacity-50"
                 >
-                  {submittingProof ? 'Mengirim...' : 'Kirim URL'}
+                  {submittingProof ? 'Mengirim...' : 'Kirim'}
                 </button>
               </form>
 
@@ -1102,36 +1176,55 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                 </p>
               )}
 
-              {/* Alternative WA Contact */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2">
-                <span className="text-[11px] font-medium text-slate-500">Perlu konfirmasi cepat?</span>
-                {waUrl ? (
-                  <a
-                    href={waUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-[11px] font-bold text-white shadow-sm transition hover:bg-emerald-700"
-                  >
-                    <MessageCircle className="h-3.5 w-3.5" /> Chat Admin
-                  </a>
-                ) : (
-                  <span className="text-[11px] font-medium text-slate-600">
-                    Balas email struk pesanan untuk bantuan.
-                  </span>
-                )}
-              </div>
+            </div>
+            )
+          )}
+
+          {order.status !== 'canceled' && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2">
+              <span className="text-[11px] font-medium text-slate-500">Perlu bantuan?</span>
+              {waUrl ? (
+                <a
+                  href={waUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" /> Chat Admin
+                </a>
+              ) : (
+                <span className="text-[11px] font-medium text-slate-600">
+                  Balas email struk pesanan untuk bantuan.
+                </span>
+              )}
             </div>
           )}
 
           {/* Receipt Footer */}
-          <div className="space-y-1 border-t border-dashed border-slate-300 pt-3 text-center text-[10px] text-slate-400">
-            <div className="flex items-center justify-center gap-1 font-bold text-slate-600">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Struk Terverifikasi Portfolio OS</span>
+          <div className="mt-2 space-y-2 border-t border-dashed border-slate-300 pt-5 text-center text-[10px] text-slate-400">
+            <div className="mx-auto flex h-7 items-end justify-center gap-[2px] opacity-60" aria-hidden="true">
+              <span className="h-full w-[2px] bg-slate-800" />
+              <span className="h-full w-px bg-slate-800" />
+              <span className="h-full w-[3px] bg-slate-800" />
+              <span className="h-full w-px bg-slate-800" />
+              <span className="h-full w-[2px] bg-slate-800" />
+              <span className="h-full w-1 bg-slate-800" />
+              <span className="h-full w-px bg-slate-800" />
+              <span className="h-full w-[2px] bg-slate-800" />
+              <span className="h-full w-px bg-slate-800" />
+              <span className="h-full w-[3px] bg-slate-800" />
+              <span className="h-full w-[2px] bg-slate-800" />
+              <span className="h-full w-px bg-slate-800" />
+              <span className="h-full w-1 bg-slate-800" />
+              <span className="h-full w-[2px] bg-slate-800" />
+              <span className="h-full w-px bg-slate-800" />
+              <span className="h-full w-[3px] bg-slate-800" />
             </div>
+            <p className="font-mono text-[10px] tracking-[0.18em] text-slate-400">
+              {order.id} • MIB-STUDIO
+            </p>
             <p className="text-[10px] leading-relaxed">
-              Simpan tautan halaman ini (klik "Salin Link Pesanan" di atas) — tanpa tautan ini Anda tidak
-              dapat melihat status pesanan kembali.
+              Simpan tautan halaman ini. Tanpa tautan itu status pesanan tidak bisa dibuka lagi.
             </p>
             <p className="pt-1 text-[10px] text-slate-500">
               <a href="/syarat-ketentuan" className="underline hover:text-slate-700">
@@ -1150,7 +1243,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
             className="absolute inset-x-0 -bottom-3 h-3 bg-transparent"
             style={{
               backgroundImage:
-                'linear-gradient(135deg, #fffefb 50%, transparent 50%), linear-gradient(225deg, #fffefb 50%, transparent 50%)',
+                'linear-gradient(135deg, #ffffff 50%, transparent 50%), linear-gradient(225deg, #ffffff 50%, transparent 50%)',
               backgroundPosition: '0 0, 8px 0',
               backgroundSize: '16px 16px',
               backgroundRepeat: 'repeat-x',

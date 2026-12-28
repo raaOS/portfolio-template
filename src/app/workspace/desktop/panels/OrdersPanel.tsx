@@ -10,10 +10,12 @@ import {
   Globe,
   Link2,
   Plus,
+  MessageCircle,
   Receipt,
   RefreshCw,
   RotateCcw,
   Search,
+  Upload,
   X,
   XCircle,
 } from 'lucide-react';
@@ -24,6 +26,7 @@ import SmoothSelect from '@/components/ui/SmoothSelect';
 import { getWritableCsrfToken } from '@/lib/security/client-csrf';
 import { getTemplate, TEMPLATES } from '@/lib/templates/registry';
 import QuietDisclosure from '@/components/admin/QuietDisclosure';
+import { buildWhatsAppLink } from '@/utils/whatsappLink';
 
 const ORDERABLE_TEMPLATES = TEMPLATES.filter((t) => t.orderable !== false);
 
@@ -55,6 +58,9 @@ interface OrderItem {
   qris_detected_at?: string | null;
   is_test?: number | null;
   cancel_reason?: string | null;
+  refund_required?: number | null;
+  refund_proof_url?: string | null;
+  refunded_at?: string | null;
   /** Diisi portal onboarding setelah deploy sukses; `activated` tanpa ini = belum online. */
   site_url?: string | null;
   provisioned_at?: string | null;
@@ -85,13 +91,16 @@ interface OrderActionPayload {
 
 const PAGE_LIMIT = 10;
 
-const STATUS_OPTIONS: Array<{ value: OrderStatus | 'all'; label: string }> = [
+type OrderStatusFilter = OrderStatus | 'all' | 'refund_pending';
+
+const STATUS_OPTIONS: Array<{ value: OrderStatusFilter; label: string }> = [
   { value: 'all', label: 'Semua Status' },
   { value: 'pending_payment', label: 'Menunggu Pembayaran' },
   { value: 'waiting_verification', label: 'Menunggu Verifikasi' },
   { value: 'activating', label: 'Aktivasi' },
   { value: 'activated', label: 'Aktif' },
   { value: 'canceled', label: 'Dibatalkan' },
+  { value: 'refund_pending', label: 'Refund belum selesai' },
   { value: 'expired', label: 'Kedaluwarsa' },
   { value: 'failed', label: 'Gagal' },
 ];
@@ -151,7 +160,7 @@ export default function OrdersPanel() {
   const [orders, setOrders] = useState<OrderItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('all');
+  const [statusFilter, setStatusFilter] = useState<OrderStatusFilter>('all');
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [isLoading, setIsLoading] = useState(true);
@@ -259,9 +268,15 @@ export default function OrdersPanel() {
     }
 
     if (action === 'cancel') {
+      const holdProof =
+        order.status === 'waiting_verification' ||
+        Boolean(order.payment_proof_url?.trim()) ||
+        Boolean(order.qris_detected_at?.trim());
       const reason = await prompt({
         title: `Batalkan order ${order.id}?`,
-        message: 'Bukti bayar akan dihapus dari database dan R2. Alasan wajib diisi untuk audit.',
+        message: holdProof
+          ? 'Uang tidak dikembalikan otomatis. Bukti bayar ditahan sampai refund selesai. Alasan wajib diisi untuk audit.'
+          : 'Belum ada jejak bayar. Bukti akan dihapus jika ada. Alasan wajib diisi untuk audit.',
         placeholder: 'Contoh: bukti bayar tidak valid / mutasi tidak ditemukan',
         confirmText: 'Batalkan Order',
         cancelText: 'Kembali',
@@ -307,6 +322,36 @@ export default function OrdersPanel() {
     } catch (err) {
       console.error('[OrdersPanel] Aksi order gagal:', err);
       const message = err instanceof Error ? err.message : 'Gagal memproses order';
+      setError(message);
+      showError(message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const uploadRefundProof = async (order: OrderItem, file: File): Promise<void> => {
+    setBusyId(order.id);
+    setError('');
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const res = await fetch(`/api/admin/orders/${order.id}/refund-proof`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'x-csrf-token': getWritableCsrfToken(csrfToken),
+        },
+        body: form,
+      });
+      const payload = (await res.json()) as OrderActionPayload;
+      if (!res.ok || !payload.success) {
+        throw new Error(payload.error || 'Gagal mengunggah bukti refund');
+      }
+      showSuccess(payload.message || 'Bukti refund tersimpan');
+      await loadOrders();
+    } catch (err) {
+      console.error('[OrdersPanel] Unggah bukti refund gagal:', err);
+      const message = err instanceof Error ? err.message : 'Gagal mengunggah bukti refund';
       setError(message);
       showError(message);
     } finally {
@@ -454,7 +499,7 @@ export default function OrdersPanel() {
     setSearch(searchInput.trim());
   };
 
-  const changeStatus = (value: OrderStatus | 'all') => {
+  const changeStatus = (value: OrderStatusFilter) => {
     setPage(1);
     setStatusFilter(value);
   };
@@ -482,7 +527,7 @@ export default function OrdersPanel() {
                 type="search"
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Cari id, slug, nama, email…"
+                placeholder="Cari id, slug, nama, email, refund…"
                 aria-label="Cari order"
                 className="w-56 rounded-lg border border-gray-200 bg-white py-1.5 pl-8 pr-3 text-sm outline-none transition-colors focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
               />
@@ -515,7 +560,7 @@ export default function OrdersPanel() {
               minMenuWidth={190}
               value={statusFilter}
               options={STATUS_OPTIONS}
-              onChange={(nextStatus) => changeStatus(nextStatus as OrderStatus | 'all')}
+              onChange={(nextStatus) => changeStatus(nextStatus as OrderStatusFilter)}
               className="w-44"
             />
             <button
@@ -785,7 +830,17 @@ export default function OrdersPanel() {
                 order.status !== 'canceled' &&
                 order.status !== 'activated' &&
                 order.status !== 'activating';
-              const canReopen = order.status === 'canceled' || order.status === 'failed';
+              const refundPending =
+                Number(order.refund_required) === 1 && !order.refunded_at?.trim();
+              const refundDone = Boolean(order.refunded_at?.trim());
+              const canReopen =
+                (order.status === 'canceled' || order.status === 'failed') && !refundDone;
+              const buyerWaUrl = buildWhatsAppLink(
+                order.buyer_whatsapp,
+                refundPending
+                  ? `Halo, pesanan ${order.id} telah dibatalkan. Nominal ${formatRupiah(order.amount)}. Jika Anda sudah membayar, kita bahas pengembalian dana.`
+                  : `Halo, terkait pesanan ${order.id}. Nominal ${formatRupiah(order.amount)}.`
+              );
               const badge = STATUS_BADGE[order.status] ?? STATUS_BADGE.pending_payment;
               const statusLabel = STATUS_LABEL[order.status] ?? order.status;
 
@@ -808,6 +863,16 @@ export default function OrdersPanel() {
                         {isTestOrder ? (
                           <span className="rounded-full border border-gray-300 px-2.5 py-0.5 text-xs font-semibold text-gray-700">
                             Tes
+                          </span>
+                        ) : null}
+                        {refundPending ? (
+                          <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                            Refund belum selesai
+                          </span>
+                        ) : null}
+                        {refundDone ? (
+                          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                            Refund selesai
                           </span>
                         ) : null}
                       </div>
@@ -909,6 +974,16 @@ export default function OrdersPanel() {
                           ) : order.status !== 'waiting_verification' ? (
                             <p className="text-gray-400">Belum ada bukti bayar</p>
                           ) : null}
+                          {order.refund_proof_url ? (
+                            <a
+                              href={`/api/admin/orders/${order.id}/refund-proof`}
+                              target="_blank"
+                              rel="noreferrer noopener"
+                              className="inline-flex items-center gap-1 font-medium text-[#1E45FB] underline-offset-2 hover:underline"
+                            >
+                              Lihat bukti refund
+                            </a>
+                          ) : null}
                           {order.status === 'activated' && order.site_url && (
                             <p className="flex items-center gap-1.5 text-emerald-700">
                               <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -973,7 +1048,36 @@ export default function OrdersPanel() {
                         Buka Kembali
                       </button>
                     )}
-                    {!canActivate && !canCancel && !canReopen && (
+                    {order.status === 'canceled' && buyerWaUrl ? (
+                      <a
+                        href={buyerWaUrl}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 px-3 py-2 text-sm font-medium text-emerald-700 transition-colors hover:bg-emerald-50"
+                      >
+                        <MessageCircle className="h-4 w-4" />
+                        Chat WA
+                      </a>
+                    ) : null}
+                    {refundPending || refundDone ? (
+                      <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#1E45FB]">
+                        <Upload className="h-4 w-4" />
+                        {refundDone ? 'Ganti bukti refund' : 'Unggah bukti refund'}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          aria-label={refundDone ? 'Ganti bukti refund' : 'Unggah bukti refund'}
+                          className="sr-only"
+                          disabled={isBusy}
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            event.target.value = '';
+                            if (file) void uploadRefundProof(order, file);
+                          }}
+                        />
+                      </label>
+                    ) : null}
+                    {!canActivate && !canCancel && !canReopen && order.status !== 'canceled' && (
                       <span className="sr-only">Tidak ada tindakan untuk status ini.</span>
                     )}
                   </div>

@@ -127,6 +127,10 @@ export const D1_SCHEMA_QUERIES = [
     -- 1 = order tes deteksi QRIS milik owner. Tidak boleh diaktifkan jadi situs.
     is_test INTEGER NOT NULL DEFAULT 0,
     cancel_reason TEXT,
+    -- 1 = order dibatalkan setelah ada jejak bayar; bukti ditahan sampai refund selesai.
+    refund_required INTEGER NOT NULL DEFAULT 0,
+    refund_proof_url TEXT,
+    refunded_at TEXT,
     access_token_hash TEXT,
     terms_accepted_at TEXT,
     status TEXT NOT NULL DEFAULT 'pending_payment',

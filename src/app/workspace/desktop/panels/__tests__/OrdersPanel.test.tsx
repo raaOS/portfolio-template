@@ -121,4 +121,49 @@ describe('OrdersPanel', () => {
     expect(screen.getByRole('button', { name: 'Batalkan' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Buat order tes' })).toBeInTheDocument();
   });
+
+  it('menampilkan Chat WA dan unggah bukti refund pada order batal yang perlu refund', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            success: true,
+            orders: [
+              {
+                id: 'ORD-REFUND',
+                desired_slug: 'budi-site',
+                buyer_name: 'Budi',
+                buyer_email: 'budi@example.com',
+                buyer_whatsapp: '081234567890',
+                amount: 1843,
+                status: 'canceled',
+                template_id: 'os-desktop',
+                payment_proof_url: '/r2/orders/ORD-REFUND/pembayaran_ORD-REFUND.jpg',
+                refund_required: 1,
+                refunded_at: null,
+                cancel_reason: 'hanya test',
+                expires_at: '2026-12-26T20:00:00.000Z',
+                created_at: '2026-12-26T16:00:00.000Z',
+                updated_at: '2026-12-26T16:00:00.000Z',
+              },
+            ],
+            total: 1,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+    );
+
+    render(<OrdersPanel />);
+
+    expect(await screen.findByText('ORD-REFUND')).toBeInTheDocument();
+    expect(screen.getByText('Refund belum selesai')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Chat WA' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('https://wa.me/6281234567890')
+    );
+    expect(screen.getByText('Unggah bukti refund')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Buka Kembali' })).toBeInTheDocument();
+  });
 });

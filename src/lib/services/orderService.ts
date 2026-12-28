@@ -14,6 +14,7 @@ import { extractStoragePath } from '@/lib/urlResolver';
 import { getBasePrice, getBundleTiers } from '@/lib/services/pricingConfigService';
 import { getTemplate, TEMPLATES } from '@/lib/templates/registry';
 import { buildWhatsAppLink } from '@/utils/whatsappLink';
+import { orderNeedsRefundHold } from '@/lib/billing/orderProofName';
 import {
   PUBLIC_COUPON_ERROR,
   evaluateCoupon,
@@ -54,6 +55,9 @@ export interface OrderRecord {
   /** 1 = order tes deteksi QRIS. Tidak boleh diaktifkan. */
   is_test?: number | null;
   cancel_reason?: string | null;
+  refund_required?: number | null;
+  refund_proof_url?: string | null;
+  refunded_at?: string | null;
   terms_accepted_at?: string | null;
   status: 'pending_payment' | 'waiting_verification' | 'activating' | 'activated' | 'failed' | 'expired' | 'canceled';
   /** URL asli hasil deploy (diisi portal; `activated` tanpa ini = belum online). */
@@ -161,7 +165,7 @@ async function expireStalePendingOrders(nowIso: string, pendingCutoffIso?: strin
     `UPDATE orders
      SET status = 'canceled',
          cancel_reason = ?,
-         payment_proof_url = NULL,
+         refund_required = 1,
          updated_at = ?
      WHERE status = 'waiting_verification'
        AND datetime(updated_at) <= datetime(?, '-7 days')
@@ -169,19 +173,19 @@ async function expireStalePendingOrders(nowIso: string, pendingCutoffIso?: strin
     ['Dibatalkan otomatis: bukti pembayaran tidak selesai diverifikasi dalam 7 hari.', nowIso, nowIso]
   );
 
-  // Bersihkan juga file bukti bayarnya di R2 (DB sudah tidak merujuknya).
+  // Bukti bayar ditahan: order waiting_verification sudah punya jejak bayar.
   for (const row of staleCanceled || []) {
     if (!row?.id) continue;
     await releaseCouponRedemption(row.id).catch((err) =>
       console.error(`[expireStalePendingOrders] Gagal lepas kupon order ${row.id}:`, err)
     );
-    await cleanupOrderProofObjects(row.id);
     sendOrderCanceledEmail({
       to: row.buyer_email,
       orderId: row.id,
       buyerName: row.buyer_name,
       desiredSlug: row.desired_slug,
       checkoutUrl,
+      refundPending: true,
     }).catch((err) => console.error(`[expireStalePendingOrders] Canceled email failed for ${row.id}:`, err));
     notifyAutoCanceledOrder(row).catch((err) =>
       console.error(`[expireStalePendingOrders] Telegram notice failed for ${row.id}:`, err)
@@ -724,12 +728,14 @@ async function sendOrderCanceledEmail({
   buyerName,
   desiredSlug,
   checkoutUrl,
+  refundPending = false,
 }: {
   to: string;
   orderId: string;
   buyerName: string;
   desiredSlug: string;
   checkoutUrl: string;
+  refundPending?: boolean;
 }): Promise<boolean> {
   const provider = (cleanEnvVar('NOTIFICATION_PROVIDER') || '').toLowerCase();
   if (provider !== 'resend') return false;
@@ -753,16 +759,19 @@ async function sendOrderCanceledEmail({
         from,
         to,
         reply_to: cleanEnvVar('NOTIFICATION_ORDER_REPLY_TO') || DEFAULT_ORDER_EMAIL,
-        subject: `🚫 Pesanan ${orderId} Dibatalkan Otomatis — Portfolio OS`,
+        subject: refundPending
+          ? `Pesanan ${orderId} Dibatalkan — Portfolio OS`
+          : `🚫 Pesanan ${orderId} Dibatalkan Otomatis — Portfolio OS`,
         text: [
           `Halo ${buyerName},`,
           '',
-          `Pesanan ${orderId} (slug '${desiredSlug}') dibatalkan otomatis karena bukti pembayaran`,
-          'tidak selesai diverifikasi dalam 7 hari.',
+          refundPending
+            ? `Pesanan ${orderId} (slug '${desiredSlug}') telah dibatalkan.`
+            : `Pesanan ${orderId} (slug '${desiredSlug}') dibatalkan otomatis karena bukti pembayaran tidak selesai diverifikasi dalam 7 hari.`,
           '',
-          'Jika Anda SUDAH MENTRANSFER: mohon maaf — segera hubungi kami dengan',
-          `menyebutkan ID pesanan ${orderId}. Pesanan bisa dibuka kembali dan`,
-          'pembayaran diverifikasi manual, lalu Anda cukup upload ulang bukti bayar.',
+          refundPending
+            ? `Jika Anda sudah membayar, pengembalian dana diproses manual. Buka halaman pesanan atau hubungi kami dengan Order ID ${orderId}.`
+            : `Jika Anda SUDAH MENTRANSFER: mohon maaf — segera hubungi kami dengan menyebutkan ID pesanan ${orderId}. Pesanan bisa dibuka kembali dan pembayaran diverifikasi manual, lalu Anda cukup upload ulang bukti bayar.`,
           '',
           'Jika Anda BELUM membayar, pesanan baru bisa dibuat kembali di sini:',
           checkoutUrl,
@@ -774,12 +783,16 @@ async function sendOrderCanceledEmail({
         ].join('\n'),
         html: [
           `<div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px">`,
-          `<h2 style="margin:0 0 4px;color:#dc2626">Pesanan Dibatalkan Otomatis</h2>`,
+          `<h2 style="margin:0 0 4px;color:#dc2626">${refundPending ? 'Pesanan Dibatalkan' : 'Pesanan Dibatalkan Otomatis'}</h2>`,
           `<p style="color:#64748b;font-size:13px;margin:0 0 20px">Portfolio OS</p>`,
           `<p style="font-size:13px;color:#334155">Halo <strong>${buyerNameHtml}</strong>,</p>`,
-          `<p style="font-size:13px;color:#334155">Pesanan <code style="font-family:monospace;font-weight:bold">${orderId}</code> (slug <strong>${desiredSlugHtml}</strong>) dibatalkan otomatis karena bukti pembayaran tidak selesai diverifikasi dalam 7 hari.</p>`,
+          refundPending
+            ? `<p style="font-size:13px;color:#334155">Pesanan <code style="font-family:monospace;font-weight:bold">${orderId}</code> (slug <strong>${desiredSlugHtml}</strong>) telah dibatalkan.</p>`
+            : `<p style="font-size:13px;color:#334155">Pesanan <code style="font-family:monospace;font-weight:bold">${orderId}</code> (slug <strong>${desiredSlugHtml}</strong>) dibatalkan otomatis karena bukti pembayaran tidak selesai diverifikasi dalam 7 hari.</p>`,
           `<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:12px;margin:16px 0;font-size:12px;color:#991b1b">`,
-          `<strong>Sudah mentransfer?</strong> Mohon maaf — segera hubungi kami dengan menyebutkan ID pesanan ${orderId}. Pesanan bisa dibuka kembali, lalu Anda cukup upload ulang bukti bayar.`,
+          refundPending
+            ? `<strong>Sudah membayar?</strong> Pengembalian dana diproses manual. Buka halaman pesanan atau hubungi kami dengan Order ID ${orderId}.`
+            : `<strong>Sudah mentransfer?</strong> Mohon maaf — segera hubungi kami dengan menyebutkan ID pesanan ${orderId}. Pesanan bisa dibuka kembali, lalu Anda cukup upload ulang bukti bayar.`,
           `</div>`,
           `<p style="font-size:13px;margin:0 0 16px">Belum membayar dan masih berminat? Buat pesanan baru:</p>`,
           `<a href="${checkoutUrl}" style="display:inline-block;background:#d97706;color:#fff;padding:10px 24px;border-radius:8px;font-size:13px;font-weight:700;text-decoration:none">Buat Pesanan Baru</a>`,
@@ -811,9 +824,9 @@ async function notifyAutoCanceledOrder(order: {
     `ID: <code>${escapeTelegramHtml(order.id)}</code>\n` +
     `Slug: <code>${escapeTelegramHtml(order.desired_slug)}</code>\n` +
     `Pembeli: ${escapeTelegramHtml(order.buyer_name)}\n\n` +
-    `Bukti bayar tidak selesai diverifikasi dalam 7 hari. Jika uangnya sudah masuk, ` +
-    `tekan tombol di bawah untuk membuka kembali order, lalu minta pembeli upload ` +
-    `ulang bukti bayar sebelum aktivasi.`;
+    `Bukti bayar tidak selesai diverifikasi dalam 7 hari. Bukti ditahan. ` +
+    `Jika uangnya sudah masuk, transfer balik manual lalu unggah bukti refund di panel. ` +
+    `Buka kembali hanya jika refund belum selesai.`;
 
   const replyMarkup = {
     inline_keyboard: [[{ text: '♻️ Buka Kembali Order', callback_data: `reopen_${order.id}` }]],
@@ -1794,7 +1807,7 @@ export async function uploadPaymentProof(
             callback_data: `activate_${order.id}`
           },
           {
-            text: '❌ Batalkan / Refund',
+            text: '❌ Batalkan Order',
             callback_data: `cancel_${order.id}`
           }
         ]
@@ -2107,6 +2120,20 @@ async function cleanupOrderProofObjects(orderId: string): Promise<void> {
   }
 }
 
+async function cleanupPaymentProofObjects(orderId: string): Promise<void> {
+  if (!isR2StorageConfigured()) return;
+  try {
+    const keys = await listR2ObjectKeys({ prefix: `orders/${orderId}/` });
+    const paymentKeys = keys.filter((key) => {
+      const fileName = key.split('/').pop() || '';
+      return !fileName.startsWith('refund_');
+    });
+    await Promise.all(paymentKeys.map((key) => deleteFromR2(key)));
+  } catch (error) {
+    console.warn('[OrderService] Gagal membersihkan bukti bayar setelah refund:', error);
+  }
+}
+
 export async function cancelOrder(
   orderId: string,
   reason?: string
@@ -2144,7 +2171,9 @@ export async function cancelOrder(
     };
   }
 
-  const cancelReason = reason?.trim() || 'Dibatalkan oleh Admin (Bukti bayar tidak valid / mutasi tidak ditemukan)';
+  const cancelReason = reason?.trim() || 'Dibatalkan oleh Admin';
+  const holdProof = orderNeedsRefundHold(order);
+  const refundRequired = holdProof ? 1 : 0;
 
   // Guard status ATOMIK + urutan yang benar (audit 2026-10-08, temuan #4):
   //   1. UPDATE dengan syarat status dulu — order yang keburu diaktifkan /
@@ -2160,25 +2189,26 @@ export async function cancelOrder(
       `UPDATE orders
        SET status = 'canceled',
            cancel_reason = ?,
-           payment_proof_url = NULL,
+           payment_proof_url = CASE WHEN ? = 1 THEN payment_proof_url ELSE NULL END,
+           refund_required = ?,
            updated_at = ?
        WHERE id = ?
          AND status NOT IN ('activated', 'activating', 'canceled')
        RETURNING *`,
-      [cancelReason, now, orderId]
+      [cancelReason, refundRequired, refundRequired, now, orderId]
     );
   } catch {
-    // Fallback: kolom `cancel_reason` mungkin belum ada di DB lama — tetap
-    // batalkan tanpa kolom itu, TAPI guard statusnya tetap dipertahankan.
+    // Fallback: kolom baru mungkin belum ada di DB lama — tetap batalkan,
+    // TAPI guard statusnya tetap dipertahankan.
     canceledRows = await queryD1<OrderRecord>(
       `UPDATE orders
        SET status = 'canceled',
-           payment_proof_url = NULL,
+           payment_proof_url = CASE WHEN ? = 1 THEN payment_proof_url ELSE NULL END,
            updated_at = ?
        WHERE id = ?
          AND status NOT IN ('activated', 'activating', 'canceled')
        RETURNING *`,
-      [now, orderId]
+      [refundRequired, now, orderId]
     );
   }
 
@@ -2200,12 +2230,23 @@ export async function cancelOrder(
     };
   }
 
-  // Bersihkan objek bukti bayar di R2 (audit 2026-09-29: PII transfer harus
-  // ikut hilang saat pembatalan) — hanya setelah status terkunci 'canceled'.
-  // Keep `amount` intact for late-payment reconciliation and keep
-  // `access_token_hash` so the buyer can still view their order status page
-  // via their secret token link.
-  await cleanupOrderProofObjects(orderId);
+  // Bukti bayar hanya dihapus jika tidak ada jejak pembayaran. Jika refund
+  // masih perlu, file ditahan sampai owner mengunggah bukti transfer balik.
+  if (!holdProof) {
+    await cleanupOrderProofObjects(orderId);
+  }
+
+  if (holdProof && Number(order.is_test) !== 1 && order.buyer_email) {
+    const checkoutUrl = `${getPublicBaseUrl()}/checkout`;
+    sendOrderCanceledEmail({
+      to: order.buyer_email,
+      orderId,
+      buyerName: order.buyer_name,
+      desiredSlug: order.desired_slug,
+      checkoutUrl,
+      refundPending: true,
+    }).catch((err) => console.error(`[cancelOrder] Canceled email failed for ${orderId}:`, err));
+  }
 
   // Lepas reservasi kupon agar kuota bisa dipakai pembeli lain (v1.3.93).
   await releaseCouponRedemption(orderId).catch((err) =>
@@ -2220,8 +2261,66 @@ export async function cancelOrder(
 
   return {
     success: true,
-    message: `Pesanan ${orderId} telah dibatalkan dan data sensitif dibersihkan.`,
+    message: holdProof
+      ? `Pesanan ${orderId} telah dibatalkan. Bukti bayar ditahan sampai refund selesai.`
+      : `Pesanan ${orderId} telah dibatalkan dan data sensitif dibersihkan.`,
     order: updatedOrder,
+  };
+}
+
+export async function saveRefundProof(
+  orderId: string,
+  proofUrl: string
+): Promise<{ success: boolean; message: string; order?: OrderRecord }> {
+  const now = new Date().toISOString();
+  const rows = await queryD1<OrderRecord>('SELECT * FROM orders WHERE id = ?', [orderId]);
+  const order = rows[0];
+
+  if (!order) {
+    return { success: false, message: `Pesanan ${orderId} tidak ditemukan` };
+  }
+  if (order.status !== 'canceled') {
+    return { success: false, message: 'Bukti refund hanya untuk order yang sudah dibatalkan.', order };
+  }
+  if (Number(order.refund_required) !== 1) {
+    return { success: false, message: 'Order ini tidak memerlukan refund.', order };
+  }
+
+  const updated = await queryD1<OrderRecord>(
+    `UPDATE orders
+     SET refund_proof_url = ?,
+         refunded_at = ?,
+         updated_at = ?
+     WHERE id = ?
+       AND status = 'canceled'
+       AND COALESCE(refund_required, 0) = 1
+     RETURNING *`,
+    [proofUrl, now, now, orderId]
+  );
+
+  if (!updated[0]) {
+    return { success: false, message: 'Gagal menyimpan bukti refund.', order };
+  }
+
+  await cleanupPaymentProofObjects(orderId);
+  const cleaned = await queryD1<OrderRecord>(
+    `UPDATE orders
+     SET payment_proof_url = NULL,
+         updated_at = ?
+     WHERE id = ?
+     RETURNING *`,
+    [now, orderId]
+  );
+
+  await logActivity('billing.order_refund_proof', {
+    category: 'billing',
+    orderId,
+  });
+
+  return {
+    success: true,
+    message: `Bukti refund ${orderId} tersimpan.`,
+    order: cleaned[0] || updated[0],
   };
 }
 
@@ -2257,6 +2356,14 @@ export async function reopenOrder(
     return {
       success: false,
       message: `Hanya order berstatus canceled atau failed yang bisa dibuka kembali. Status saat ini: ${order.status}.`,
+    };
+  }
+
+  if (order.refunded_at?.trim()) {
+    return {
+      success: false,
+      message: 'Order ini sudah ditandai refund selesai. Jangan dibuka kembali.',
+      order,
     };
   }
 
@@ -2313,8 +2420,10 @@ export async function reopenOrder(
       `UPDATE orders
        SET status = 'waiting_verification',
            cancel_reason = NULL,
+           refund_required = 0,
            updated_at = ?
        WHERE id = ? AND status IN ('canceled', 'failed')
+         AND (refunded_at IS NULL OR refunded_at = '')
        RETURNING *`,
       [now, orderId]
     );
@@ -2393,17 +2502,30 @@ export async function getAdminOrders(
   const params: (string | number | boolean | null)[] = [];
   const conditions: string[] = [];
 
-  if (filters?.status && filters.status !== 'all') {
+  if (filters?.status === 'refund_pending') {
+    conditions.push(
+      "COALESCE(refund_required, 0) = 1 AND (refunded_at IS NULL OR refunded_at = '')"
+    );
+  } else if (filters?.status && filters.status !== 'all') {
     conditions.push('status = ?');
     params.push(filters.status);
   }
 
   if (filters?.search && filters.search.trim()) {
-    const q = `%${filters.search.trim().toLowerCase()}%`;
-    conditions.push(
-      '(LOWER(id) LIKE ? OR LOWER(buyer_name) LIKE ? OR LOWER(buyer_email) LIKE ? OR LOWER(buyer_whatsapp) LIKE ? OR LOWER(desired_slug) LIKE ?)'
-    );
+    const raw = filters.search.trim().toLowerCase();
+    const q = `%${raw}%`;
+    const searchParts = [
+      'LOWER(id) LIKE ?',
+      'LOWER(buyer_name) LIKE ?',
+      'LOWER(buyer_email) LIKE ?',
+      'LOWER(buyer_whatsapp) LIKE ?',
+      'LOWER(desired_slug) LIKE ?',
+    ];
     params.push(q, q, q, q, q);
+    if (raw.includes('refund')) {
+      searchParts.push('COALESCE(refund_required, 0) = 1');
+    }
+    conditions.push(`(${searchParts.join(' OR ')})`);
   }
 
   const where = conditions.length > 0 ? ' WHERE ' + conditions.join(' AND ') : '';

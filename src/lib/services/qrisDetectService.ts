@@ -295,7 +295,7 @@ export async function detectQrisPayment(input: QrisDetectInput): Promise<QrisDet
       inline_keyboard: [
         [
           { text: '✅ Verifikasi & Aktifkan', callback_data: `activate_${order.id}` },
-          { text: '❌ Batalkan / Refund', callback_data: `cancel_${order.id}` },
+          { text: '❌ Batalkan Order', callback_data: `cancel_${order.id}` },
         ],
       ],
     }
