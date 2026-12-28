@@ -20,25 +20,18 @@ Kalau token hampir habis di tengah kerja: isi `HANDOFF.md` dulu (status `tertund
 ## Status sekarang
 
 - Produk: managed service, 1 klien = 1 akun Cloudflare = 1 D1 + 1 R2 + 1 Worker.
-- Versi kode: `APP_VERSION` = **1.6.34** (`src/lib/constants.ts`). Judul teratas `CHANGELOG.md` harus sama.
+- Versi kode: `APP_VERSION` = **1.6.40** (`src/lib/constants.ts`). Judul teratas `CHANGELOG.md` harus sama.
 - HEAD: `8c97c99` (docs). Fitur homepage single-page ada di `83d3de0`.
 - Working tree: log audit 2026-12-25 belum di-commit; `next-env.d.ts` noise Next.js, jangan ikut commit kecuali memang bagian tugas.
 - Produksi dicek 2026-12-25 setelah deploy: `/api/health` = **1.6.30**. Worker `52d2d50b-224c-41fc-bdb9-539ce3225387`. Homepage dan checkout 200.
+- Video dinding spiral + klik Live Web: 3 rekaman berputar di desktop; klik ikon di dalam OS Desktop tetap di OS Desktop. Log: [`logs/fitur_video_dinding_spiral_dan_klik_live_web_2026_12_28.md`](logs/fitur_video_dinding_spiral_dan_klik_live_web_2026_12_28.md). Desktop + HP dicek. Belum commit/deploy.
+- Recheck copot lorong: jendela sudah tampil setelah mendarat, tetapi Spatial Gallery masih bisa hitam karena siap dihitung di `onLoad`. Log: [`logs/analisis_recheck_copot_lorong_live_web_2026_12_28.md`](logs/analisis_recheck_copot_lorong_live_web_2026_12_28.md). Kode tidak diubah. Belum commit/deploy.
+- Copot lorong: setelah gambar mendarat, jendela Live Web langsung tampil; iframe crossfade setelah siap. Log: [`logs/bugfix_jendela_live_web_langsung_setelah_mendarat_2026_12_28.md`](logs/bugfix_jendela_live_web_langsung_setelah_mendarat_2026_12_28.md). Desktop + HP dicek. Belum commit/deploy.
 - Live Web spiral: lorong dan dinding tetap tampil di belakang jendela. Log: [`logs/bugfix_lorong_tetap_tampil_saat_live_web_2026_12_27.md`](logs/bugfix_lorong_tetap_tampil_saat_live_web_2026_12_27.md). Desktop + HP dicek. Belum commit/deploy.
 - Copot lorong: gambar diam ke Live Web memakai crossfade 280 ms. Log: [`logs/fitur_crossfade_gambar_diam_ke_live_web_2026_12_27.md`](logs/fitur_crossfade_gambar_diam_ke_live_web_2026_12_27.md). Desktop + HP dicek. Belum commit/deploy.
 - Copot lorong: gambar yang membesar mendarat di kotak demo Live Web, header muncul di atas. Log: [`logs/fitur_gambar_copot_mendarat_kotak_demo_2026_12_27.md`](logs/fitur_gambar_copot_mendarat_kotak_demo_2026_12_27.md). Desktop + HP dicek. Belum commit/deploy.
 - Copot lorong: animasi gambar dinding copot dan membesar tidak lagi tersendat. Log: [`logs/bugfix_copot_lorong_animasi_berat_2026_12_27.md`](logs/bugfix_copot_lorong_animasi_berat_2026_12_27.md). Desktop + HP dicek. Belum commit/deploy.
 - Live Web spiral: Info mulai tertutup dan tidak mengubah ukuran demo. Log: [`logs/fitur_info_live_web_tidak_ubah_ukuran_2026_12_27.md`](logs/fitur_info_live_web_tidak_ubah_ukuran_2026_12_27.md). Desktop + HP dicek. Belum commit/deploy.
-- Copot lorong: gambar yang sudah membesar seukuran area demo 16:9 Live Web. Log: [`logs/fitur_gambar_copot_seukuran_demo_live_2026_12_27.md`](logs/fitur_gambar_copot_seukuran_demo_live_2026_12_27.md). Desktop + HP dicek. Belum commit/deploy.
-- Copot lorong: gambar yang sudah membesar duduk di tengah layar. Log: [`logs/bugfix_gambar_copot_tengah_layar_2026_12_27.md`](logs/bugfix_gambar_copot_tengah_layar_2026_12_27.md). Desktop + HP dicek. Belum commit/deploy.
-- Copot lorong: hanya gambar dinding yang terbang; Live Web muncul setelah diam. Log: [`logs/fitur_copot_hanya_gambar_dinding_2026_12_27.md`](logs/fitur_copot_hanya_gambar_dinding_2026_12_27.md). Desktop + HP dicek. Belum commit/deploy.
-- Gambar dinding lorong copot miring, maju, membesar. Log: [`logs/fitur_copot_gambar_dinding_miring_live_web_2026_12_27.md`](logs/fitur_copot_gambar_dinding_miring_live_web_2026_12_27.md). Diganti opsi 1.
-- Live Web lorong opsi A: setelah terbuka penuh, kanvas disembunyikan supaya tidak dobel. Log: [`logs/fitur_sembunyi_gambar_dinding_saat_live_web_2026_12_27.md`](logs/fitur_sembunyi_gambar_dinding_saat_live_web_2026_12_27.md). Belum commit/deploy.
-- Kartu lorong 16:9. Log: [`logs/fitur_kartu_lorong_16_9_2026_12_27.md`](logs/fitur_kartu_lorong_16_9_2026_12_27.md). Belum commit/deploy.
-- Homepage single-page: kilatan 5 kartu cold load diperbaiki; panel section dibuat penuh. Log: [`logs/bugfix_flash_kartu_dan_panel_penuh_2026_12_25.md`](logs/bugfix_flash_kartu_dan_panel_penuh_2026_12_25.md). Belum commit/deploy. Hero `stack` belum diuji ulang.
-- CRUD Video Hero: pratinjau langsung + setting lorong. Log: [`logs/fitur_crud_video_hero_setting_lorong_2026_12_25.md`](logs/fitur_crud_video_hero_setting_lorong_2026_12_25.md). Panel sudah dicek visual. Belum commit/deploy.
-- Kunci lorong menikung: pose tersimpan + slider. Log: [`logs/fitur_kunci_lorong_menikung_2026_12_25.md`](logs/fitur_kunci_lorong_menikung_2026_12_25.md). Pratinjau dicek. Belum commit/deploy. Homepage belum disimpan.
-- Nilai slider lorong bisa diketik. Log: [`logs/fitur_nilai_slider_lorong_ketik_2026_12_25.md`](logs/fitur_nilai_slider_lorong_ketik_2026_12_25.md). Belum commit/deploy.
 
 ## Tugas aktif
 
@@ -70,14 +63,14 @@ Kalau token hampir habis di tengah kerja: isi `HANDOFF.md` dulu (status `tertund
 
 Satu baris per item. Detail ada di log, bukan di sini.
 
-1. 2026-12-27 — Live Web spiral: lorong dan dinding tetap tampil di belakang jendela. Log: [`logs/bugfix_lorong_tetap_tampil_saat_live_web_2026_12_27.md`](logs/bugfix_lorong_tetap_tampil_saat_live_web_2026_12_27.md)
-2. 2026-12-27 — Copot lorong: gambar diam ke Live Web memakai crossfade 280 ms. Log: [`logs/fitur_crossfade_gambar_diam_ke_live_web_2026_12_27.md`](logs/fitur_crossfade_gambar_diam_ke_live_web_2026_12_27.md)
-3. 2026-12-27 — Copot lorong: gambar yang membesar mendarat di kotak demo Live Web. Log: [`logs/fitur_gambar_copot_mendarat_kotak_demo_2026_12_27.md`](logs/fitur_gambar_copot_mendarat_kotak_demo_2026_12_27.md)
-4. 2026-12-27 — Copot lorong: animasi gambar dinding copot dan membesar tidak lagi tersendat. Log: [`logs/bugfix_copot_lorong_animasi_berat_2026_12_27.md`](logs/bugfix_copot_lorong_animasi_berat_2026_12_27.md)
-5. 2026-12-27 — Info Live Web mulai tertutup, buka-tutup halus, ukuran demo tetap. Log: [`logs/fitur_info_live_web_tidak_ubah_ukuran_2026_12_27.md`](logs/fitur_info_live_web_tidak_ubah_ukuran_2026_12_27.md)
-6. 2026-12-27 — Gambar lorong yang membesar seukuran area demo 16:9 Live Web. Log: [`logs/fitur_gambar_copot_seukuran_demo_live_2026_12_27.md`](logs/fitur_gambar_copot_seukuran_demo_live_2026_12_27.md)
-7. 2026-12-27 — Gambar lorong yang sudah membesar duduk di tengah layar. Log: [`logs/bugfix_gambar_copot_tengah_layar_2026_12_27.md`](logs/bugfix_gambar_copot_tengah_layar_2026_12_27.md)
-8. 2026-12-27 — Copot lorong: hanya gambar dinding yang terbang; Live Web muncul setelah diam. Log: [`logs/fitur_copot_hanya_gambar_dinding_2026_12_27.md`](logs/fitur_copot_hanya_gambar_dinding_2026_12_27.md)
+1. 2026-12-28 — Analisis video di dinding spiral: belum dipasang, risiko HP. Log: [`logs/analisis_video_dinding_spiral_2026_12_28.md`](logs/analisis_video_dinding_spiral_2026_12_28.md)
+2. 2026-12-28 — Spiral Museum Ramp: dinding halaman utama dirapatkan agar sama dengan pratinjau. Log: [`logs/bugfix_jarak_dinding_spiral_homepage_2026_12_28.md`](logs/bugfix_jarak_dinding_spiral_homepage_2026_12_28.md)
+3. 2026-12-28 — Tahan Warp Speed jadi garis ke titik lenyap, seperti variasi 4. Log: [`logs/bugfix_streak_warp_tunnel_tahan_2026_12_28.md`](logs/bugfix_streak_warp_tunnel_tahan_2026_12_28.md)
+4. 2026-12-28 — Setting Warp Speed Picture Tunnel di Video Hero, slider mengubah pratinjau. Log: [`logs/fitur_setting_warp_tunnel_video_hero_2026_12_28.md`](logs/fitur_setting_warp_tunnel_video_hero_2026_12_28.md)
+5. 2026-12-28 — Hero variasi 4 Warp Speed Picture Tunnel jadi pilihan Video Hero, gambar 5 demo template. Log: [`logs/fitur_hero_warp_tunnel_variasi_4_2026_12_28.md`](logs/fitur_hero_warp_tunnel_variasi_4_2026_12_28.md)
+6. 2026-12-28 — Recheck copot lorong: belum paling baik; Spatial Gallery bisa hitam setelah `onLoad`. Log: [`logs/analisis_recheck_copot_lorong_live_web_2026_12_28.md`](logs/analisis_recheck_copot_lorong_live_web_2026_12_28.md)
+7. 2026-12-28 — Copot lorong: jendela Live Web langsung tampil setelah gambar mendarat. Log: [`logs/bugfix_jendela_live_web_langsung_setelah_mendarat_2026_12_28.md`](logs/bugfix_jendela_live_web_langsung_setelah_mendarat_2026_12_28.md)
+8. 2026-12-28 — Analisis jeda copot lorong: setelah gambar mendarat, gerak berhenti ~0,8–1,0 dtk menunggu iframe. Log: [`logs/analisis_jeda_copot_lorong_ke_live_web_2026_12_28.md`](logs/analisis_jeda_copot_lorong_ke_live_web_2026_12_28.md)
 
 Cari kerja lebih lama: grep judul di `docs/tracker/logs/` atau buka `ARSIP_INDEX.md` hanya jika perlu.
 
