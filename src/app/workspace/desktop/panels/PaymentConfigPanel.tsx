@@ -206,11 +206,15 @@ export default function PaymentConfigPanel() {
         <section className="rounded-xl border border-black/10 bg-white p-4">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <label htmlFor="payment-is-active" className="block text-sm font-semibold text-gray-900">
+              <label
+                htmlFor="payment-is-active"
+                className="block text-sm font-semibold text-gray-900"
+                title="Matikan sementara jika proses order baru sedang ditutup."
+              >
                 Aktifkan Pembayaran Checkout
               </label>
-              <p className="mt-0.5 text-xs text-gray-500">
-                Matikan sementara jika proses order baru sedang ditutup.
+              <p className="sr-only" title="Matikan sementara jika proses order baru sedang ditutup.">
+                Matikan jika order baru sedang ditutup.
               </p>
             </div>
             <button
@@ -241,8 +245,16 @@ export default function PaymentConfigPanel() {
         <section className="space-y-4 rounded-xl border border-black/10 bg-white p-4">
           <div className="flex items-center justify-between gap-4 border-b border-black/5 pb-3">
             <div>
-              <h2 className="text-sm font-semibold text-gray-900">QRIS &amp; Nominal Unik</h2>
-              <p className="mt-0.5 text-xs text-gray-500">
+              <h2
+                className="text-sm font-semibold text-gray-900"
+                title="Atur gambar QRIS statis dan payload EMVCo untuk generate QRIS dinamis per order."
+              >
+                QRIS &amp; Nominal Unik
+              </h2>
+              <p
+                className="sr-only"
+                title="Atur gambar QRIS statis dan payload EMVCo untuk generate QRIS dinamis per order."
+              >
                 Atur gambar QRIS statis dan payload EMVCo untuk generate QRIS dinamis per order.
               </p>
             </div>
@@ -260,10 +272,14 @@ export default function PaymentConfigPanel() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="flex items-center justify-between rounded-lg border border-black/10 px-3 py-2">
               <div>
-                <label htmlFor="qris-dynamic-enabled" className="block text-xs font-semibold text-gray-800">
+                <label
+                  htmlFor="qris-dynamic-enabled"
+                  className="block text-xs font-semibold text-gray-800"
+                  title="Sisipkan nominal tagihan ke QR"
+                >
                   QRIS Dinamis Otomatis
                 </label>
-                <p className="text-[11px] text-gray-500">Sisipkan nominal tagihan ke QR</p>
+                <p className="sr-only">Sisipkan nominal tagihan ke QR</p>
               </div>
               <button
                 id="qris-dynamic-enabled"
@@ -292,10 +308,14 @@ export default function PaymentConfigPanel() {
 
             <div className="flex items-center justify-between gap-2 rounded-lg border border-black/10 px-3 py-2">
               <div>
-                <label htmlFor="qris-unique-enabled" className="block text-xs font-semibold text-gray-800">
+                <label
+                  htmlFor="qris-unique-enabled"
+                  className="block text-xs font-semibold text-gray-800"
+                  title="Maks. offset Rp1–9999"
+                >
                   Kode Unik Nominal
                 </label>
-                <p className="text-[11px] text-gray-500">Maks. offset Rp1–9999</p>
+                <p className="sr-only">Maks. offset Rp1–9999</p>
               </div>
               <div className="flex items-center gap-2">
                 <input

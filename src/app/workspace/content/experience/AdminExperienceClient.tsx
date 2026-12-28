@@ -167,7 +167,10 @@ export default function AdminExperienceClient({ hideHeader = false }: { hideHead
         <div className="space-y-1">
           {!hideHeader && (
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h2 className="text-xl font-bold tracking-tight text-[#0D0D10]">
+              <h2
+                className="text-xl font-bold tracking-tight text-[#0D0D10]"
+                title="Kelola riwayat pengalaman kerja yang tampil di tab CV pada jendela About Me dan panel CV situs portofoliomu."
+              >
                 Pengalaman &amp; CV
               </h2>
               <span className="font-mono text-xs text-[#64646E]">
@@ -175,7 +178,7 @@ export default function AdminExperienceClient({ hideHeader = false }: { hideHead
               </span>
             </div>
           )}
-          <p className="text-xs text-[#64646E]">
+          <p className="sr-only">
             Kelola riwayat pengalaman kerja yang tampil di tab CV pada jendela About Me dan panel CV
             situs portofoliomu.
           </p>

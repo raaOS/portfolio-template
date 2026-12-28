@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Banknote, Save } from 'lucide-react';
 import { getWritableCsrfToken } from '@/lib/security/client-csrf';
 import { formatIdr } from '@/constants/pricing';
+import QuietDisclosure from '@/components/admin/QuietDisclosure';
 
 /**
  * Panel Harga Jual (PK4): owner mengubah harga dasar template tanpa deploy.
@@ -280,10 +281,17 @@ export default function HargaPanel() {
         </div>
 
         <div className="rounded-xl border border-gray-200 bg-white p-5">
-          <h3 className="mb-1 text-sm font-semibold text-gray-800">Diskon bundel otomatis</h3>
-          <p className="mb-3 text-xs text-gray-500">
-            Pembeli yang memilih beberapa template sekaligus mendapat potongan otomatis.
-            Kupon dan bundel <strong>tidak ditumpuk</strong> — checkout memakai yang lebih besar.
+          <h3
+            className="mb-1 text-sm font-semibold text-gray-800"
+            title="Pembeli yang memilih beberapa template sekaligus mendapat potongan otomatis. Kupon dan bundel tidak ditumpuk — checkout memakai yang lebih besar."
+          >
+            Diskon bundel otomatis
+          </h3>
+          <p
+            className="sr-only"
+            title="Pembeli yang memilih beberapa template sekaligus mendapat potongan otomatis. Kupon dan bundel tidak ditumpuk — checkout memakai yang lebih besar."
+          >
+            Potongan otomatis jika pembeli mengambil beberapa template.
           </p>
 
           <div className="space-y-2">
@@ -362,14 +370,12 @@ export default function HargaPanel() {
           <label
             htmlFor="owner-whatsapp"
             className="mb-1 block text-sm font-semibold text-gray-800"
+            title="Khusus urusan transaksi: tombol WA di halaman status pesanan dan tombol Pesan di halaman jualan. Kontak publik diatur terpisah di Komunikasi → Contacts."
           >
-            WhatsApp Transaksi — buyer chat setelah membeli
+            WhatsApp Transaksi
           </label>
-          <p className="mb-2 text-xs text-gray-500">
-            Khusus urusan transaksi: tombol WA di halaman status pesanan (konfirmasi bayar
-            &amp; serah-terima akses) dan tombol &quot;Pesan&quot; di halaman jualan.
-            Kontak publik yang tampil ke pengunjung diatur terpisah di
-            <strong> Komunikasi → Contacts</strong>.
+          <p className="sr-only">
+            Nomor untuk transaksi dan tombol Pesan. Kontak publik diatur terpisah di Komunikasi.
           </p>
           <input
             id="owner-whatsapp"
@@ -414,8 +420,7 @@ export default function HargaPanel() {
           </div>
         )}
 
-        <div className="rounded-xl border border-gray-100 bg-gray-50/70 p-4 text-xs leading-relaxed text-gray-500">
-          <p className="mb-1 font-semibold text-gray-600">Catatan</p>
+        <QuietDisclosure summary="Catatan harga">
           <ul className="list-disc space-y-1 pl-4">
             <li>Harga tampil di halaman jualan dan checkout; order yang sudah dibuat nominalnya tetap (terkunci di orders).</li>
             <li>Nominal tagihan tetap dihitung server dari database — bukan dari browser pengunjung.</li>
@@ -427,7 +432,7 @@ export default function HargaPanel() {
               &quot;Pesan&quot; ke halaman checkout.
             </li>
           </ul>
-        </div>
+        </QuietDisclosure>
       </div>
     </div>
   );

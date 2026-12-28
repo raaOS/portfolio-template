@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { AlertCircle, Loader2, RotateCcw, Save, X } from 'lucide-react';
+import { AlertCircle, RotateCcw, Save, X } from 'lucide-react';
 import {
   formatSaveError,
   type SaveBarStatus,
@@ -215,6 +215,82 @@ export function useSaveBar({
   };
 }
 
+export type SaveMorphPhase = 'idle' | 'saving' | 'saved' | 'error';
+
+export interface SaveMorphButtonProps {
+  phase: SaveMorphPhase;
+  idleLabel?: string;
+  savingLabel?: string;
+  savedLabel?: string;
+  errorLabel?: string;
+  disabled?: boolean;
+  onClick?: () => void;
+  className?: string;
+}
+
+/**
+ * Tombol simpan yang berubah status:
+ * biru Simpan → isi hijau bergerak di dalam tombol (tanpa persen) → hijau Tersimpan / merah Coba Lagi.
+ * Isi hijau hanya tanda sedang jalan. Simpan form tidak punya progres byte.
+ */
+export function SaveMorphButton({
+  phase,
+  idleLabel = 'Simpan',
+  savingLabel = 'Menyimpan…',
+  savedLabel = 'Tersimpan',
+  errorLabel = 'Coba Lagi',
+  disabled = false,
+  onClick,
+  className = '',
+}: SaveMorphButtonProps) {
+  const prefersReducedMotion = useReducedMotion();
+  const label =
+    phase === 'saving'
+      ? savingLabel
+      : phase === 'saved'
+        ? savedLabel
+        : phase === 'error'
+          ? errorLabel
+          : idleLabel;
+  const isBusy = phase === 'saving';
+  const isSaved = phase === 'saved';
+  const clickable = Boolean(onClick) && !disabled && !isBusy && !isSaved;
+
+  return (
+    <button
+      type="button"
+      onClick={clickable ? onClick : undefined}
+      disabled={disabled || isBusy || isSaved}
+      aria-busy={isBusy}
+      className={`relative inline-flex h-8 min-h-0 min-w-[8.5rem] cursor-pointer items-center justify-center overflow-hidden rounded-lg px-3.5 text-xs font-semibold text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed ${
+        phase === 'saved'
+          ? 'bg-[#15803D] focus-visible:outline-[#15803D]'
+          : phase === 'error'
+            ? 'bg-[#DC2626] hover:bg-[#B91C1C] focus-visible:outline-[#DC2626]'
+            : phase === 'saving'
+              ? 'bg-[#166534] focus-visible:outline-[#15803D]'
+              : 'bg-[#1E45FB] hover:bg-[#3B5EFF] focus-visible:outline-[#1E45FB] disabled:opacity-50'
+      } ${className}`}
+    >
+      {phase === 'saving' && (
+        <span className="pointer-events-none absolute inset-0" aria-hidden="true">
+          {prefersReducedMotion ? (
+            <span className="absolute inset-y-0 left-0 w-2/5 bg-[#22C55E]" />
+          ) : (
+            <motion.span
+              className="absolute inset-y-0 w-2/5 bg-[#22C55E]"
+              initial={{ x: '-120%' }}
+              animate={{ x: ['-120%', '280%'] }}
+              transition={{ duration: 1.4, ease: 'easeInOut', repeat: Infinity }}
+            />
+          )}
+        </span>
+      )}
+      <span className="relative z-10 truncate">{label}</span>
+    </button>
+  );
+}
+
 export interface SaveActionBarProps {
   status: SaveBarStatus;
   errorMessage?: string | null;
@@ -233,10 +309,9 @@ export interface SaveActionBarProps {
  * - Muncul halus di bawah layar saat ada perubahan (`dirty`), saat menyimpan (`saving`),
  *   saat berhasil (`saved`), atau saat gagal (`error`).
  * - Permukaan kaca terang (putih transparan + hairline) agar ringan dan menyatu dengan Workspace.
- * - Bar progress bawah: track biru muda tipis dengan satu kilau lembut yang menyapu
- *   perlahan dari kiri ke kanan saat `saving` (tanpa angka persen palsu), lalu terisi
- *   penuh emerald saat berhasil atau merah saat gagal. Menghormati `prefers-reduced-motion`.
- * - Dilengkapi animasi ceklis SVG saat berhasil serta penjelasan alasan gagal yang jujur + Coba Lagi.
+ * - Tombol Simpan biru berubah saat proses: isi hijau bergerak di dalam tombol tanpa persen,
+ *   lalu hijau Tersimpan atau merah Coba Lagi. Menghormati `prefers-reduced-motion`.
+ * - Dilengkapi penjelasan alasan gagal yang jujur.
  */
 export default function SaveActionBar({
   status,
@@ -284,47 +359,6 @@ export default function SaveActionBar({
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               {/* Kiri: Ikon Status + Pesan */}
               <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                {status === 'saving' && (
-                  <>
-                    <Loader2
-                      className="h-4 w-4 shrink-0 animate-spin text-[#1E45FB] motion-reduce:animate-none"
-                      aria-hidden="true"
-                    />
-                    <span className="truncate text-xs font-semibold text-[#0D0D10]">
-                      {savingLabel}
-                    </span>
-                  </>
-                )}
-
-                {status === 'saved' && (
-                  <>
-                    <span
-                      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600"
-                      aria-hidden="true"
-                    >
-                      <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 fill-none">
-                        <motion.path
-                          d="M4.5 10.5L8.2 14.2L15.5 6.5"
-                          stroke="currentColor"
-                          strokeWidth="2.4"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          initial={prefersReducedMotion ? { pathLength: 1 } : { pathLength: 0 }}
-                          animate={{ pathLength: 1 }}
-                          transition={
-                            prefersReducedMotion
-                              ? { duration: 0 }
-                              : { duration: 0.32, ease: 'easeOut' }
-                          }
-                        />
-                      </svg>
-                    </span>
-                    <span className="truncate text-xs font-semibold text-emerald-700">
-                      {savedLabel}
-                    </span>
-                  </>
-                )}
-
                 {status === 'error' && (
                   <>
                     <AlertCircle
@@ -360,26 +394,26 @@ export default function SaveActionBar({
                   </button>
                 )}
 
-                {status === 'dirty' && onSave && (
-                  <button
-                    type="button"
+                {(status === 'dirty' || status === 'saving' || status === 'saved') && onSave && (
+                  <SaveMorphButton
+                    phase={status === 'dirty' ? 'idle' : status}
+                    idleLabel={saveButtonLabel}
+                    savingLabel={savingLabel}
+                    savedLabel={savedLabel}
                     onClick={onSave}
-                    className="inline-flex h-8 min-h-0 min-w-0 cursor-pointer items-center gap-1.5 rounded-lg bg-[#1E45FB] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#3B5EFF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB]"
-                  >
-                    <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{saveButtonLabel}</span>
-                  </button>
+                  />
+                )}
+
+                {status === 'saved' && !onSave && (
+                  <SaveMorphButton phase="saved" savedLabel={savedLabel} />
+                )}
+
+                {status === 'saving' && !onSave && (
+                  <SaveMorphButton phase="saving" savingLabel={savingLabel} />
                 )}
 
                 {status === 'error' && onSave && (
-                  <button
-                    type="button"
-                    onClick={onSave}
-                    className="inline-flex h-8 min-h-0 min-w-0 cursor-pointer items-center gap-1.5 rounded-lg bg-[#1E45FB] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#3B5EFF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E45FB]"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Coba Lagi</span>
-                  </button>
+                  <SaveMorphButton phase="error" onClick={onSave} />
                 )}
 
                 {status === 'error' && onDismissError && (
@@ -394,41 +428,6 @@ export default function SaveActionBar({
                 )}
               </div>
             </div>
-
-            {/* Bar Progress Animasi di Tepi Bawah — track biru muda + kilau menyapu */}
-            {status === 'saving' && (
-              <div
-                className="h-[3px] w-full overflow-hidden bg-[#DCE3FF]"
-                role="progressbar"
-                aria-label={savingLabel}
-              >
-                {prefersReducedMotion ? (
-                  <div className="h-full w-2/5 rounded-full bg-[#1E45FB]" />
-                ) : (
-                  <motion.div
-                    className="h-full w-2/5"
-                    style={{
-                      background:
-                        'linear-gradient(90deg, rgba(30,69,251,0) 0%, #1E45FB 30%, #60A5FA 58%, #FFFFFF 82%, rgba(255,255,255,0) 100%)',
-                    }}
-                    initial={{ x: '-120%' }}
-                    animate={{ x: ['-120%', '280%'] }}
-                    transition={{ duration: 1.8, ease: 'easeInOut', repeat: Infinity }}
-                  />
-                )}
-              </div>
-            )}
-
-            {(status === 'saved' || status === 'error') && (
-              <motion.div
-                className={`h-[3px] w-full ${status === 'saved' ? 'bg-emerald-500' : 'bg-red-500'}`}
-                aria-hidden="true"
-                initial={prefersReducedMotion ? { scaleX: 1 } : { scaleX: 0 }}
-                animate={{ scaleX: 1 }}
-                style={{ transformOrigin: 'left' }}
-                transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.32, ease: 'easeOut' }}
-              />
-            )}
           </motion.div>
         )}
       </AnimatePresence>

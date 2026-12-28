@@ -183,11 +183,17 @@ export default function SpatialModelManager({
 
       {/* Upload Custom 3D Model Section */}
       <div className="space-y-3">
-        <h4 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
+        <h4
+          className="text-sm font-semibold text-gray-900 flex items-center gap-2"
+          title="Ganti helm dengan model 3D apa pun (logo, sneaker, patung, objek produk). Sistem otomatis menormalkan ukuran dan titik pusat putaran agar pas di tengah ring."
+        >
           <Upload className="h-4 w-4 text-purple-600" />
           Unggah Model 3D Kustom (.glb / .gltf)
         </h4>
-        <p className="text-xs text-gray-500">
+        <p
+          className="sr-only"
+          title="Ganti helm dengan model 3D apa pun (logo, sneaker, patung, objek produk). Sistem otomatis menormalkan ukuran dan titik pusat putaran agar pas di tengah ring."
+        >
           Ganti helm dengan model 3D apa pun (logo, sneaker, patung, objek produk). Sistem otomatis menormalkan ukuran dan titik pusat putaran agar pas di tengah ring.
         </p>
 
@@ -251,6 +257,7 @@ export default function SpatialModelManager({
           <button
             type="button"
             onClick={() => handleStyleChange('glass')}
+            title="Material kaca futuristik semi-transparan dengan pantulan iridescence pelangi (gaya khas Spatial Gallery)."
             className={`flex flex-col items-start rounded-xl border p-4 text-left transition ${
               config.materialStyle === 'glass'
                 ? 'border-purple-600 bg-purple-50/50 shadow-sm ring-2 ring-purple-600/20'
@@ -263,7 +270,10 @@ export default function SpatialModelManager({
                 <Check className="h-4 w-4 text-purple-600" />
               )}
             </div>
-            <p className="mt-1 text-xs text-gray-500">
+            <p
+              className="sr-only"
+              title="Material kaca futuristik semi-transparan dengan pantulan iridescence pelangi (gaya khas Spatial Gallery)."
+            >
               Material kaca futuristik semi-transparan dengan pantulan iridescence pelangi (gaya khas Spatial Gallery).
             </p>
           </button>
@@ -271,6 +281,7 @@ export default function SpatialModelManager({
           <button
             type="button"
             onClick={() => handleStyleChange('original')}
+            title="Pertahankan warna, tekstur, dan material asli bawaan dari model 3D GLB yang Anda unggah."
             className={`flex flex-col items-start rounded-xl border p-4 text-left transition ${
               config.materialStyle === 'original'
                 ? 'border-purple-600 bg-purple-50/50 shadow-sm ring-2 ring-purple-600/20'
@@ -283,7 +294,10 @@ export default function SpatialModelManager({
                 <Check className="h-4 w-4 text-purple-600" />
               )}
             </div>
-            <p className="mt-1 text-xs text-gray-500">
+            <p
+              className="sr-only"
+              title="Pertahankan warna, tekstur, dan material asli bawaan dari model 3D GLB yang Anda unggah."
+            >
               Pertahankan warna, tekstur, dan material asli bawaan dari model 3D GLB yang Anda unggah.
             </p>
           </button>
@@ -293,14 +307,20 @@ export default function SpatialModelManager({
       {/* Scale Multiplier Slider */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h4 className="text-sm font-semibold text-gray-900">
+          <h4
+            className="text-sm font-semibold text-gray-900"
+            title="Model otomatis di-fit ke ukuran ideal (1.8 unit). Geser slider bila ingin memperbesar atau memperkecil objek di dalam lingkaran kartu."
+          >
             Skala Ukuran Objek (Auto-Fit Multiplier)
           </h4>
           <span className="font-mono text-xs font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded">
             {config.modelScale?.toFixed(2)}x
           </span>
         </div>
-        <p className="text-xs text-gray-500">
+        <p
+          className="sr-only"
+          title="Model otomatis di-fit ke ukuran ideal (1.8 unit). Geser slider bila ingin memperbesar atau memperkecil objek di dalam lingkaran kartu."
+        >
           Model otomatis di-fit ke ukuran ideal (1.8 unit). Geser slider bila ingin memperbesar atau memperkecil objek di dalam lingkaran kartu.
         </p>
         <input

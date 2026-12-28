@@ -450,12 +450,21 @@ export default function GalleryManager({ gallery, onSave }: GalleryManagerProps)
           </button>
           <div>
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-              <span className="text-xs font-bold text-[#0D0D10]">Tampilkan di halaman About</span>
+              <span
+                className="text-xs font-bold text-[#0D0D10]"
+                title={
+                  isEnabled
+                    ? 'Aktif — pengunjung dapat melihat galeri foto pribadimu.'
+                    : 'Disembunyikan — tab Galeri Foto tidak tampil di situs publik.'
+                }
+              >
+                Tampilkan di halaman About
+              </span>
               <span className="font-mono text-[11px] text-[#64646E]">
                 {state.photos.length} foto · {publicCount} publik · {draftCount} draf
               </span>
             </div>
-            <span className="block text-xs text-[#64646E]">
+            <span className="sr-only">
               {isEnabled
                 ? 'Aktif — pengunjung dapat melihat galeri foto pribadimu.'
                 : 'Disembunyikan — tab Galeri Foto tidak tampil di situs publik.'}
@@ -483,10 +492,12 @@ export default function GalleryManager({ gallery, onSave }: GalleryManagerProps)
         </div>
       </div>
 
-      {/* Petunjuk Singkat */}
-      <p className="text-xs text-[#64646E]">
+      <p
+        className="sr-only"
+        title="Seret handle di pojok kiri kartu untuk atur urutan. Klik foto untuk menulis caption dan lokasi."
+      >
         Seret handle di pojok kiri kartu untuk atur urutan · Klik foto untuk menulis caption &amp;
-        lokasi. Nama file unggahan otomatis dirapikan (<code className="font-mono">about-gallery/galeri-foto-…</code>).
+        lokasi. Nama file unggahan otomatis dirapikan.
       </p>
 
       {/* Grid Foto Interaktif ala Apple Photos */}

@@ -42,6 +42,30 @@ const DESKTOP_NAV_GROUP: AdminNavGroup = {
   icon: Monitor,
 };
 
+const OWNER_OPS_NAV_GROUP: AdminNavGroup = {
+  id: 'ownerOps',
+  label: 'Operasi',
+  icon: BarChart3,
+};
+
+const OWNER_SALES_NAV_GROUP: AdminNavGroup = {
+  id: 'ownerSales',
+  label: 'Jualan',
+  icon: Receipt,
+};
+
+const OWNER_STORE_NAV_GROUP: AdminNavGroup = {
+  id: 'ownerStore',
+  label: 'Toko',
+  icon: Clapperboard,
+};
+
+const COMMUNICATIONS_NAV_GROUP: AdminNavGroup = {
+  id: 'communications',
+  label: 'Pesan',
+  icon: MessageSquare,
+};
+
 /**
  * Nilai ter-inline saat build: site klien selalu `false` (pipeline deploy
  * memaksa `NEXT_PUBLIC_OWNER_MODE='false'`), jadi app `ownerOnly` tidak
@@ -179,6 +203,7 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         iconBg: 'bg-teal-100',
         defaultWidth: 950,
         defaultHeight: 680,
+        navGroup: OWNER_OPS_NAV_GROUP,
       },
       {
         id: 'activityLog',
@@ -188,6 +213,7 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         iconBg: 'bg-slate-100',
         defaultWidth: 900,
         defaultHeight: 650,
+        navGroup: OWNER_OPS_NAV_GROUP,
       },
       {
         id: 'backup',
@@ -197,18 +223,7 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         iconBg: 'bg-emerald-100',
         defaultWidth: 900,
         defaultHeight: 600,
-      },
-      {
-        // Peta referensi: app CRUD mana yang kontennya tampil di template mana.
-        // Informasional (read-only), jawaban atas kebingungan owner soal
-        // "CRUD ini punya template mana" — pasangan filter templateScope.
-        id: 'petaFitur',
-        label: 'Peta Fitur & Template',
-        icon: MapIcon,
-        iconColor: 'text-slate-600',
-        iconBg: 'bg-slate-100',
-        defaultWidth: 980,
-        defaultHeight: 720,
+        navGroup: OWNER_OPS_NAV_GROUP,
       },
       {
         id: 'harga',
@@ -219,6 +234,7 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         defaultWidth: 800,
         defaultHeight: 560,
         ownerOnly: true,
+        navGroup: OWNER_SALES_NAV_GROUP,
       },
       {
         id: 'payment',
@@ -229,6 +245,7 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         defaultWidth: 960,
         defaultHeight: 720,
         ownerOnly: true,
+        navGroup: OWNER_SALES_NAV_GROUP,
       },
       {
         id: 'orders',
@@ -239,6 +256,7 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         defaultWidth: 1100,
         defaultHeight: 720,
         ownerOnly: true,
+        navGroup: OWNER_SALES_NAV_GROUP,
       },
       {
         // Kupon diskon checkout — alat penjualan owner (bukan konten klien).
@@ -251,6 +269,20 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         defaultWidth: 1000,
         defaultHeight: 720,
         ownerOnly: true,
+        navGroup: OWNER_SALES_NAV_GROUP,
+      },
+      {
+        // Peta referensi: app CRUD mana yang kontennya tampil di template mana.
+        // Informasional (read-only), jawaban atas kebingungan owner soal
+        // "CRUD ini punya template mana" — pasangan filter templateScope.
+        id: 'petaFitur',
+        label: 'Peta Fitur & Template',
+        icon: MapIcon,
+        iconColor: 'text-slate-600',
+        iconBg: 'bg-slate-100',
+        defaultWidth: 980,
+        defaultHeight: 720,
+        navGroup: OWNER_STORE_NAV_GROUP,
       },
       {
         // Video preview lembaran hero halaman jualan (storefront milik
@@ -266,6 +298,7 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         defaultWidth: 860,
         defaultHeight: 620,
         ownerOnly: true,
+        navGroup: OWNER_STORE_NAV_GROUP,
       },
       {
         // Peta Bisnis — alur jualan & peta aset. Pindah penuh dari portal
@@ -279,6 +312,7 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         defaultWidth: 1180,
         defaultHeight: 780,
         ownerOnly: true,
+        navGroup: OWNER_STORE_NAV_GROUP,
       },
     ],
   },
@@ -365,6 +399,7 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         iconBg: 'bg-green-100',
         defaultWidth: 1000,
         defaultHeight: 700,
+        navGroup: COMMUNICATIONS_NAV_GROUP,
         templateScope: ['os-desktop', 'spatial-gallery'],
       },
       {
@@ -375,6 +410,7 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         iconBg: 'bg-emerald-100',
         defaultWidth: 900,
         defaultHeight: 650,
+        navGroup: COMMUNICATIONS_NAV_GROUP,
         templateScope: ['os-desktop'],
       },
       {
@@ -385,6 +421,7 @@ const ALL_ADMIN_ZONES: AdminZone[] = [
         iconBg: 'bg-amber-100',
         defaultWidth: 850,
         defaultHeight: 600,
+        navGroup: COMMUNICATIONS_NAV_GROUP,
         templateScope: ['os-desktop', 'spatial-gallery'],
       },
     ],

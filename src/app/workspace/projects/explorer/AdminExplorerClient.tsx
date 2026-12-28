@@ -518,12 +518,20 @@ export default function AdminExplorerClient() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 className="text-xl font-bold tracking-tight text-[#0D0D10]">Folder Project</h2>
+            <h2
+              className="text-xl font-bold tracking-tight text-[#0D0D10]"
+              title="Susun folder dan unggah gambar atau dokumen PDF yang tampil di jendela Finder desktop macOS."
+            >
+              Folder Project
+            </h2>
             <span className="font-mono text-xs text-[#64646E]">
               {folderCount} folder · {fileCount} berkas
             </span>
           </div>
-          <p className="text-xs text-[#64646E]">
+          <p
+            className="sr-only"
+            title="Susun folder dan unggah gambar atau dokumen PDF (presentasi, brand guidelines, katalog) yang tampil di jendela Finder desktop macOS. Dokumen PDF otomatis mendukung macOS Preview & Mode Buku 3D."
+          >
             Susun folder dan unggah gambar atau dokumen PDF (presentasi, brand guidelines, katalog)
             yang tampil di jendela Finder desktop macOS. Dokumen PDF otomatis mendukung macOS
             Preview &amp; Mode Buku 3D.

@@ -346,7 +346,12 @@ function ContactInfoForm({ info, onUpdate }: ContactInfoFormProps) {
     <form onSubmit={handleSubmit} className="space-y-5">
       {fields.map((f) => (
         <div key={f.key}>
-          <label className="mb-1 block text-sm font-medium text-gray-700">{f.label}</label>
+          <label
+            className="mb-1 block text-sm font-medium text-gray-700"
+            title={'hint' in f && f.hint ? f.hint : undefined}
+          >
+            {f.label}
+          </label>
           <input
             type={f.type}
             autoComplete="off"
@@ -354,9 +359,10 @@ function ContactInfoForm({ info, onUpdate }: ContactInfoFormProps) {
             placeholder={f.placeholder}
             value={f.value}
             aria-label={f.label}
+            title={'hint' in f && f.hint ? f.hint : undefined}
             onChange={(e) => f.onChange(e.target.value)}
           />
-          {'hint' in f && f.hint && <p className="mt-1 text-xs text-gray-500">{f.hint}</p>}
+          {'hint' in f && f.hint && <p className="sr-only">{f.hint}</p>}
         </div>
       ))}
 

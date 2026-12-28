@@ -45,8 +45,13 @@ export default function DockPanel() {
   return (
     <div className="ws-modal-root mx-auto max-w-4xl space-y-6 p-4 md:p-6">
       <header className="space-y-1">
-        <h2 className="text-xl font-bold tracking-tight text-[#0D0D10]">Dock</h2>
-        <p className="text-xs text-[#64646E]">
+        <h2
+          className="text-xl font-bold tracking-tight text-[#0D0D10]"
+          title="Klik ikon pada pratinjau Dock di bawah untuk mengubah nama, mengganti ikon, mengatur urutan, atau menyembunyikan aplikasi dari desktop macOS."
+        >
+          Dock
+        </h2>
+        <p className="sr-only">
           Klik ikon pada pratinjau Dock di bawah untuk mengubah nama, mengganti ikon, mengatur
           urutan, atau menyembunyikan aplikasi dari desktop macOS.
         </p>

@@ -376,8 +376,13 @@ export default function ProfessionalSectionForm({
       {canvasMode && (
         <section className="space-y-4" aria-label="Identitas dan foto profil">
           <div>
-            <h3 className="text-sm font-bold text-[#0D0D10]">Identitas &amp; Foto Profil</h3>
-            <p className="mt-0.5 text-xs text-[#64646E]">
+            <h3
+              className="text-sm font-bold text-[#0D0D10]"
+              title="Tampil pada kartu polaroid, struk tengah, dan drawer profil Infinite Canvas."
+            >
+              Identitas &amp; Foto Profil
+            </h3>
+            <p className="sr-only">
               Tampil pada kartu polaroid, struk tengah, dan drawer profil Infinite Canvas.
             </p>
           </div>
@@ -525,8 +530,13 @@ export default function ProfessionalSectionForm({
         aria-label="Status ketersediaan"
       >
         <div>
-          <h3 className="text-sm font-bold text-[#0D0D10]">Status Ketersediaan</h3>
-          <p className="mt-0.5 text-xs text-[#64646E]">
+          <h3
+            className="text-sm font-bold text-[#0D0D10]"
+            title="Beri tahu calon klien apakah kamu sedang terbuka untuk proyek baru."
+          >
+            Status Ketersediaan
+          </h3>
+          <p className="sr-only">
             Beri tahu calon klien apakah kamu sedang terbuka untuk proyek baru.
           </p>
         </div>
@@ -584,8 +594,13 @@ export default function ProfessionalSectionForm({
       {/* Motto & Bio */}
       <section className="space-y-4 border-t border-zinc-200 pt-7" aria-label="Motto dan biografi">
         <div>
-          <h3 className="text-sm font-bold text-[#0D0D10]">Motto &amp; Tentang Saya</h3>
-          <p className="mt-0.5 text-xs text-[#64646E]">
+          <h3
+            className="text-sm font-bold text-[#0D0D10]"
+            title="Perkenalan singkat dan prinsip kerja yang muncul di halaman About."
+          >
+            Motto &amp; Tentang Saya
+          </h3>
+          <p className="sr-only">
             Perkenalan singkat dan prinsip kerja yang muncul di halaman About.
           </p>
         </div>

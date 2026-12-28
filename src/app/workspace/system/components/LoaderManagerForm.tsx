@@ -833,11 +833,12 @@ export default function LoaderManagerForm({
           )}
 
           {activeConfig.style === 'hello' ? (
-            <p className="border-t border-[#E6E6EC] pt-4 text-xs text-[#64646E]">
-              Animasi <span className="font-semibold text-[#0D0D10]">HELLO</span> diputar otomatis
-              selama satu putaran (±6 detik) dengan warna dan tempo bawaan. Klik{' '}
-              <span className="font-semibold text-[#0D0D10]">Putar Pratinjau</span> di kanan atas
-              untuk melihat tampilannya secara langsung.
+            <p
+              className="sr-only"
+              title="Animasi HELLO diputar otomatis selama satu putaran (±6 detik) dengan warna dan tempo bawaan. Klik Putar Pratinjau untuk melihat tampilannya."
+            >
+              Animasi HELLO diputar otomatis selama satu putaran (±6 detik) dengan warna dan tempo
+              bawaan. Klik Putar Pratinjau di kanan atas untuk melihat tampilannya secara langsung.
             </p>
           ) : (
             <>

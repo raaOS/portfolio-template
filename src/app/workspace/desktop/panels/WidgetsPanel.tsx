@@ -45,8 +45,13 @@ export default function WidgetsPanel() {
   return (
     <div className="ws-modal-root mx-auto max-w-5xl space-y-6 p-4 md:p-6">
       <header className="space-y-1">
-        <h2 className="text-xl font-bold tracking-tight text-[#0D0D10]">Catatan Tempel</h2>
-        <p className="text-xs text-[#64646E]">
+        <h2
+          className="text-xl font-bold tracking-tight text-[#0D0D10]"
+          title="Buat, edit warna, sematkan, atau hapus catatan tempel (Sticky Notes) yang tampil di layar desktop macOS portofoliomu."
+        >
+          Catatan Tempel
+        </h2>
+        <p className="sr-only">
           Buat, edit warna, sematkan, atau hapus catatan tempel (Sticky Notes) yang tampil di layar
           desktop macOS portofoliomu.
         </p>

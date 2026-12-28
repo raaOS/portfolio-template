@@ -55,10 +55,17 @@ export default function AppearancePanel() {
   return (
     <div className="ws-modal-root mx-auto max-w-5xl space-y-6 p-4 md:p-6">
       <header className="space-y-1">
-        <h2 className="text-xl font-bold tracking-tight text-[#0D0D10]">
+        <h2
+          className="text-xl font-bold tracking-tight text-[#0D0D10]"
+          title={
+            isSpatialView
+              ? 'Ganti model 3D di tengah pameran silinder template Spatial Gallery (.glb atau preset bawaan).'
+              : 'Atur gambar atau video latar belakang (wallpaper) yang tampil di layar utama desktop macOS portofoliomu.'
+          }
+        >
           {isSpatialView ? 'Objek 3D Spatial' : 'Wallpaper'}
         </h2>
-        <p className="text-xs text-[#64646E]">
+        <p className="sr-only">
           {isSpatialView
             ? 'Ganti model 3D di tengah pameran silinder template Spatial Gallery (.glb atau preset bawaan).'
             : 'Atur gambar atau video latar belakang (wallpaper) yang tampil di layar utama desktop macOS portofoliomu.'}

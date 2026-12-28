@@ -221,14 +221,28 @@ export default function HardSkillsManager() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-            <h3 className="text-sm font-bold text-[#0D0D10]">
+            <h3
+              className="text-sm font-bold text-[#0D0D10]"
+              title={
+                canReorder
+                  ? 'Software, tools, atau bahasa teknis. Seret handle kiri untuk atur urutan · klik baris untuk edit.'
+                  : 'Software, tools, atau bahasa teknis yang kamu kuasai.'
+              }
+            >
               Keahlian Teknis &amp; Alat (Hard Skills)
             </h3>
             <span className="font-mono text-xs text-[#64646E]">
               {skills.length} total · {publicCount} publik
             </span>
           </div>
-          <p className="mt-0.5 text-xs text-[#64646E]">
+          <p
+            className="sr-only"
+            title={
+              canReorder
+                ? 'Software, tools, atau bahasa teknis. Seret handle kiri untuk atur urutan · klik baris untuk edit.'
+                : 'Software, tools, atau bahasa teknis yang kamu kuasai.'
+            }
+          >
             {canReorder
               ? 'Software, tools, atau bahasa teknis. Seret handle kiri untuk atur urutan · klik baris untuk edit.'
               : 'Software, tools, atau bahasa teknis yang kamu kuasai.'}

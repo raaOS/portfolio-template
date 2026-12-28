@@ -7,6 +7,7 @@
 // Sumber kebenaran: audit konten CRUD 2026-11-15 (log tracker).
 // ═══════════════════════════════════════════════════════════════════
 import { Check, Minus } from 'lucide-react';
+import QuietDisclosure from '@/components/admin/QuietDisclosure';
 
 type TemplateKey = 'os-desktop' | 'infinite-canvas' | 'spatial-gallery' | 'leafthrough';
 
@@ -58,13 +59,11 @@ function Cell({ ok }: { ok: boolean }) {
 export default function PetaFiturPanel() {
   return (
     <div className="flex h-full flex-col gap-4 overflow-y-auto p-1 text-sm">
-      <p className="text-xs leading-relaxed text-gray-500">
-        Peta ini menunjukkan <strong>app CRUD mana yang kontennya benar-benar tampil di
-        template mana</strong>. Workspace otomatis menyembunyikan app yang tidak
-        relevan untuk template aktif deployment ini (filter
-        <code className="mx-1 rounded bg-gray-100 px-1 py-0.5 font-mono text-[10px]">templateScope</code>),
-        dan datanya tetap aman: mengganti template tidak pernah kehilangan konten.
-      </p>
+      <QuietDisclosure summary="Cara membaca peta">
+        Peta ini menunjukkan app CRUD mana yang kontennya tampil di template mana.
+        Workspace menyembunyikan app yang tidak relevan untuk template aktif.
+        Mengganti template tidak menghapus konten.
+      </QuietDisclosure>
 
       <div className="overflow-x-auto rounded-lg border border-gray-200">
         <table className="w-full min-w-[620px] border-collapse text-left text-xs">
@@ -102,11 +101,10 @@ export default function PetaFiturPanel() {
         </table>
       </div>
 
-      <p className="text-[11px] leading-relaxed text-gray-400">
+      <QuietDisclosure summary="Catatan template">
         Fitur khas macOS (Explorer, wallpaper, musik, Spotlight, dll.) tidak diporting ke
-        template lain — keputusan owner 2026-11-15. Detail audit:{' '}
-        <code className="font-mono text-[10px]">docs/tracker/logs/fitur_penyamaan_konten_template_2026_11_15.md</code>.
-      </p>
+        template lain — keputusan owner 2026-11-15.
+      </QuietDisclosure>
     </div>
   );
 }
