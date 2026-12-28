@@ -21,10 +21,10 @@ Kalau token hampir habis di tengah kerja: isi `HANDOFF.md` dulu (status `tertund
 
 - Produk: managed service, 1 klien = 1 akun Cloudflare = 1 D1 + 1 R2 + 1 Worker.
 - Versi kode: `APP_VERSION` = **1.6.40** (`src/lib/constants.ts`). Judul teratas `CHANGELOG.md` harus sama.
-- HEAD: `8c97c99` (docs). Fitur homepage single-page ada di `83d3de0`.
-- Working tree: log audit 2026-12-25 belum di-commit; `next-env.d.ts` noise Next.js, jangan ikut commit kecuali memang bagian tugas.
-- Produksi dicek 2026-12-25 setelah deploy: `/api/health` = **1.6.30**. Worker `52d2d50b-224c-41fc-bdb9-539ce3225387`. Homepage dan checkout 200.
-- Video dinding spiral + klik Live Web: 3 rekaman berputar di desktop; klik ikon di dalam OS Desktop tetap di OS Desktop. Log: [`logs/fitur_video_dinding_spiral_dan_klik_live_web_2026_12_28.md`](logs/fitur_video_dinding_spiral_dan_klik_live_web_2026_12_28.md). Desktop + HP dicek. Belum commit/deploy.
+- HEAD: `72c034f` (docs rilis 1.6.40). Empat commit lokal belum di-push.
+- Working tree: `next-env.d.ts` noise Next.js, jangan ikut commit kecuali memang bagian tugas.
+- Produksi dicek 2026-12-29 setelah deploy: `/api/health` = **1.6.40**. Worker `063c1f63-472a-4314-95cc-d184ed1ac002`. Homepage spiral dan checkout 200. Log: [`logs/deploy_1640_commit_dan_produksi_2026_12_29.md`](logs/deploy_1640_commit_dan_produksi_2026_12_29.md).
+- Video dinding spiral + klik Live Web: 3 rekaman berputar di desktop; klik ikon di dalam OS Desktop tetap di OS Desktop. Log: [`logs/fitur_video_dinding_spiral_dan_klik_live_web_2026_12_28.md`](logs/fitur_video_dinding_spiral_dan_klik_live_web_2026_12_28.md). Desktop + HP dicek. Sudah commit dan deploy.
 - Recheck copot lorong: jendela sudah tampil setelah mendarat, tetapi Spatial Gallery masih bisa hitam karena siap dihitung di `onLoad`. Log: [`logs/analisis_recheck_copot_lorong_live_web_2026_12_28.md`](logs/analisis_recheck_copot_lorong_live_web_2026_12_28.md). Kode tidak diubah. Belum commit/deploy.
 - Copot lorong: setelah gambar mendarat, jendela Live Web langsung tampil; iframe crossfade setelah siap. Log: [`logs/bugfix_jendela_live_web_langsung_setelah_mendarat_2026_12_28.md`](logs/bugfix_jendela_live_web_langsung_setelah_mendarat_2026_12_28.md). Desktop + HP dicek. Belum commit/deploy.
 - Live Web spiral: lorong dan dinding tetap tampil di belakang jendela. Log: [`logs/bugfix_lorong_tetap_tampil_saat_live_web_2026_12_27.md`](logs/bugfix_lorong_tetap_tampil_saat_live_web_2026_12_27.md). Desktop + HP dicek. Belum commit/deploy.
@@ -35,7 +35,7 @@ Kalau token hampir habis di tengah kerja: isi `HANDOFF.md` dulu (status `tertund
 
 ## Tugas aktif
 
-- Struk per tahap 1.6.34 sudah lokal. Produksi masih 1.6.30 sampai owner minta deploy. Order tes `ORD-20261226-92AFAF` masih `waiting_verification`. Jangan aktifkan. Jangan batalkan kecuali owner minta.
+- Produksi sudah 1.6.40. Order tes `ORD-20261226-92AFAF` masih `waiting_verification`. Jangan aktifkan. Jangan batalkan kecuali owner minta. Commit lokal belum di-push.
 - Deteksi QRIS sudah `matched` pada order tes, lalu order dibatalkan. Pembeli sungguhan tidak wajib unggah bukti jika deteksi cocok.
 - UI Workspace tenang sudah dipasang lokal. Belum commit/deploy. Cek visual panel setelah login masih tertunda.
 - Utang dokumentasi (bukan blocker kode): selaraskan tracker/changelog/versi untuk homepage single-page **hanya jika** owner minta rilis atau pencatatan.
