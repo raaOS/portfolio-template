@@ -35,6 +35,10 @@ import {
   spiralLiveHeader,
   spiralLiveReservesSidePanel,
 } from './spiralLiveDemoSize';
+import {
+  isDeferredReadyTemplate,
+  startPreviewReadyPoll,
+} from './previewReady';
 
 /**
  * SpiralHero (v1.6.25) — gaya hero "Spiral Museum Ramp" (variasi 8 Depth
@@ -47,8 +51,11 @@ import {
  *   mengikuti bidang gambar melengkung (bisa diklik mouse, Enter/Space, dan
  *   tampil di pembaca layar).
  * - Klik kartu: hanya gambar dinding yang terlepas, miring, maju, membesar.
- *   Live Web muncul sekali setelah gambar diam di depan. Satu iframe.
- *   Tutup = Live Web hilang, gambar mengecil, miring, menempel.
+ *   Setelah gambar diam, jendela Live Web langsung tampil. Gambar tetap di
+ *   kotak demo sampai pratinjau benar-benar siap (dokumen ter-paint, dan
+ *   untuk Spatial Gallery / LeafThrough penanda muat hilang), lalu crossfade.
+ *   Satu iframe, baru dimuat setelah angkat selesai. Tutup = Live Web hilang,
+ *   gambar mengecil, miring, menempel.
  * - `prefers-reduced-motion`, hemat data, layar sempit, atau WebGL gagal →
  *   grid kartu statis; klik kartu tetap membuka demo live yang sama.
  */
@@ -118,6 +125,7 @@ export default function SpiralHero({
   );
   const finishCloseRef = useRef<() => void>(() => {});
   const liftHeldRef = useRef(false);
+  const [pictureHeld, setPictureHeld] = useState(false);
   const revealTimerRef = useRef<number | null>(null);
   const beginLiveRevealRef = useRef<() => void>(() => {});
 
@@ -170,6 +178,7 @@ export default function SpiralHero({
     liveOpenRef.current = false;
     liveSettledRef.current = false;
     liftHeldRef.current = false;
+    setPictureHeld(false);
     sceneRef.current?.resetLift();
     sceneRef.current?.setHiddenImage(null);
     setLiveSession(null);
@@ -200,6 +209,7 @@ export default function SpiralHero({
       liveOpenRef.current = true;
       liveSettledRef.current = false;
       liftHeldRef.current = false;
+      setPictureHeld(false);
       clearRevealTimer();
       setCanvasSettled(false);
       setDemoReady(false);
@@ -355,7 +365,9 @@ export default function SpiralHero({
           },
           onLiftComplete: () => {
             liftHeldRef.current = true;
+            setPictureHeld(true);
             setPreviewArmed(true);
+            setLiveMotion('open');
             if (demoReadyRef.current) {
               beginLiveRevealRef.current();
             }
@@ -397,18 +409,28 @@ export default function SpiralHero({
   const livePreviewUrl = liveImg ? previewUrlOf(liveImg) : '';
   const liveTemplateId = liveImg ? templateIdOf(liveImg) : '';
 
-  // Pengaman agar indikator memuat tidak terjebak selamanya jika onLoad lambat/terlewat.
+  const markDemoReady = useCallback(() => {
+    if (demoReadyRef.current) return;
+    demoReadyRef.current = true;
+    setDemoReady(true);
+    if (liftHeldRef.current) {
+      beginLiveReveal();
+    }
+  }, [beginLiveReveal]);
+
+  // Syarat siap sama dengan MagazineShowcase: dokumen ter-paint, dan untuk
+  // Spatial Gallery / LeafThrough menunggu [data-preview-loading] hilang.
+  // `onLoad` saja terlalu dini — penanda bisa muncul setelah load, lalu kotak
+  // demo hitam jika gambar mendarat sudah disembunyikan.
   useEffect(() => {
     if (!livePreviewUrl || !previewArmed || demoReady) return;
-    const timer = window.setTimeout(() => {
-      demoReadyRef.current = true;
-      setDemoReady(true);
-      if (liftHeldRef.current) {
-        beginLiveReveal();
-      }
-    }, 12000);
-    return () => window.clearTimeout(timer);
-  }, [beginLiveReveal, livePreviewUrl, previewArmed, demoReady]);
+    return startPreviewReadyPoll({
+      getFrame: () => iframeRef.current,
+      expectedUrl: livePreviewUrl,
+      templateId: liveTemplateId,
+      onReady: markDemoReady,
+    });
+  }, [demoReady, livePreviewUrl, liveTemplateId, markDemoReady, previewArmed]);
 
   // --- Overlay demo live (satu iframe, dimuat hanya saat kartu diklik) ---
   let liveOverlay: React.ReactNode = null;
@@ -441,6 +463,8 @@ export default function SpiralHero({
     const isDesktopDevice = previewDevice === 'desktop';
     const deviceSpec = PREVIEW_DEVICES[previewDevice];
     const showLiveUi = liveMotion === 'open';
+    const holdLandedPicture = pictureHeld && !canvasSettled;
+    const demoSurface = holdLandedPicture ? 'transparent' : '#0d0d12';
     const scale = isDesktopDevice
       ? demoW / DESIGN_W
       : Math.min(
@@ -451,7 +475,7 @@ export default function SpiralHero({
     const motionStyle: React.CSSProperties = {
       opacity: showLiveUi ? 1 : 0,
       visibility: 'visible',
-      pointerEvents: showLiveUi && canvasSettled ? 'auto' : 'none',
+      pointerEvents: showLiveUi ? 'auto' : 'none',
     };
 
     liveOverlay = (
@@ -466,7 +490,7 @@ export default function SpiralHero({
             background: 'rgba(0,0,0,0.45)',
             opacity: showLiveUi ? 1 : 0,
             visibility: 'visible',
-            pointerEvents: showLiveUi && canvasSettled ? 'auto' : 'none',
+            pointerEvents: showLiveUi ? 'auto' : 'none',
             cursor: 'default',
           }}
         />
@@ -485,7 +509,7 @@ export default function SpiralHero({
                   position: 'absolute',
                   inset: 0,
                   zIndex: 3,
-                  background: '#0d0d12',
+                  background: demoSurface,
                   boxShadow: 'none',
                   outline: 'none',
                   ...motionStyle,
@@ -500,7 +524,7 @@ export default function SpiralHero({
                   borderRadius: 10,
                   overflow: 'hidden',
                   border: '1.5px solid rgba(255,255,255,0.2)',
-                  background: '#0d0d12',
+                  background: demoSurface,
                   boxShadow: 'none',
                   outline: 'none',
                   ...motionStyle,
@@ -746,7 +770,7 @@ export default function SpiralHero({
                     right: 0,
                     bottom: 0,
                     overflow: 'hidden',
-                    background: '#0d0d12',
+                    background: demoSurface,
                   }
                 : {
                     position: 'absolute',
@@ -755,14 +779,14 @@ export default function SpiralHero({
                     right: 0,
                     bottom: 0,
                     overflow: 'hidden',
-                    background: '#0d0d12',
+                    background: demoSurface,
                     display: !isDesktopDevice ? 'flex' : 'block',
                     alignItems: 'center',
                     justifyContent: 'center',
                   }
             }
           >
-            {!demoReady && showLiveUi && (
+            {!demoReady && showLiveUi && !pictureHeld && (
               <div role="status" className="mag-live-loading">
                 <span className="mag-live-spinner" aria-hidden="true" />
                 <span>Memuat demo live…</span>
@@ -785,7 +809,7 @@ export default function SpiralHero({
                       ),
                       border: '1.5px solid rgba(255, 255, 255, 0.24)',
                       overflow: 'hidden',
-                      background: '#0d0d12',
+                      background: demoSurface,
                       flexShrink: 0,
                     }
                   : { display: 'contents' }
@@ -798,10 +822,11 @@ export default function SpiralHero({
                 data-spiral-template={liveTemplateId}
                 onLoad={() => {
                   if (!previewArmed) return;
-                  demoReadyRef.current = true;
-                  setDemoReady(true);
-                  if (liftHeldRef.current) {
-                    beginLiveReveal();
+                  /* Template non-deferred siap segera setelah onLoad; template
+                     deferred (spatial-gallery & leafthrough) dipantau oleh
+                     polling [data-preview-loading]. */
+                  if (!isDeferredReadyTemplate(liveTemplateId)) {
+                    markDemoReady();
                   }
                 }}
                 style={{
@@ -817,7 +842,6 @@ export default function SpiralHero({
                   display: 'block',
                   background: '#0d0d12',
                   opacity: demoReady ? 1 : 0,
-                  transition: 'opacity 0.25s ease',
                 }}
               />
             </div>

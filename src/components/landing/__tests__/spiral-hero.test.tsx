@@ -72,6 +72,7 @@ describe('SpiralHero (v1.6.25)', () => {
     const iframes = container.querySelectorAll('iframe');
     expect(iframes).toHaveLength(1);
     expect(iframes[0].getAttribute('src')).toBe('/preview/os-desktop');
+    expect(container.textContent).toContain('Memuat demo live');
 
     const pesan = screen.getByRole('link', { name: 'Pesan template OS Desktop' });
     expect(pesan).toHaveAttribute('href', '/checkout?template=os-desktop');
@@ -86,6 +87,45 @@ describe('SpiralHero (v1.6.25)', () => {
     expect(
       screen.getByRole('complementary', { name: /Detail template OS Desktop/i })
     ).toBeInTheDocument();
+  });
+
+  it('Spatial Gallery tidak melepas muat hanya karena onLoad selama penanda deferred ada', async () => {
+    const { container } = render(<SpiralHero images={IMAGES} />);
+    await waitFor(() => {
+      expect(cardsOf(container)[0]?.querySelector('img')).not.toBeNull();
+    });
+    const spatialIndex = TEMPLATES_DATA.findIndex((tpl) => tpl.id === 'spatial-gallery');
+
+    fireEvent.click(cardsOf(container)[spatialIndex]);
+    const iframe = container.querySelector('iframe') as HTMLIFrameElement;
+    expect(iframe.getAttribute('src')).toBe('/preview/spatial-gallery');
+    expect(container.textContent).toContain('Memuat demo live');
+
+    const fakeDoc = document.implementation.createHTMLDocument('spatial');
+    const loader = fakeDoc.createElement('div');
+    loader.setAttribute('data-preview-loading', '');
+    fakeDoc.body.appendChild(loader);
+    Object.defineProperty(fakeDoc, 'readyState', {
+      value: 'interactive',
+      configurable: true,
+    });
+    Object.defineProperty(iframe, 'contentDocument', {
+      value: fakeDoc,
+      configurable: true,
+    });
+    Object.defineProperty(iframe, 'contentWindow', {
+      value: { location: { pathname: '/preview/spatial-gallery' } },
+      configurable: true,
+    });
+
+    fireEvent.load(iframe);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(container.textContent).toContain('Memuat demo live');
+
+    loader.remove();
+    await waitFor(() => {
+      expect(container.textContent).not.toContain('Memuat demo live');
+    });
   });
 
   it('template demo (orderable: false) tidak menampilkan tombol Pesan', async () => {
@@ -200,7 +240,9 @@ describe('SpiralHero (v1.6.25)', () => {
       'body.spiral-live-settled .mag-stage .spiral-hero-stage canvas'
     );
     expect(css).toContain('.spiral-live-frame');
-    expect(css).toContain('.spiral-live-backdrop,\n.spiral-live-frame {\n  transition: opacity 280ms ease;');
+    expect(css).toContain(
+      '.spiral-live-backdrop,\n.spiral-live-frame,\n.spiral-live-frame iframe {\n  transition: opacity 280ms ease;'
+    );
     expect(css).toContain('.spiral-live-frame.is-closing');
     expect(css).toContain('.spiral-live-info-side.is-open');
     expect(css).toContain('transform 280ms ease, opacity 280ms ease');

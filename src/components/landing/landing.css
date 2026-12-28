@@ -233,7 +233,8 @@ body.mag-live-active .mag-stage .spiral-hero-stage canvas {
 }
 
 .spiral-live-backdrop,
-.spiral-live-frame {
+.spiral-live-frame,
+.spiral-live-frame iframe {
   transition: opacity 280ms ease;
 }
 
@@ -276,6 +277,7 @@ body.mag-live-active .mag-stage .spiral-hero-stage canvas {
 
   .spiral-live-backdrop,
   .spiral-live-frame,
+  .spiral-live-frame iframe,
   .spiral-live-frame.is-closing,
   .spiral-live-info-side,
   .spiral-live-info-sheet {
