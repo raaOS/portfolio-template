@@ -12,6 +12,7 @@ const {
   uploadR2Mock,
   isR2ConfiguredMock,
   deleteR2Mock,
+  listR2Mock,
 } = vi.hoisted(() => ({
   bootstrapMock: vi.fn(),
   expireOrderMock: vi.fn(),
@@ -23,6 +24,7 @@ const {
   uploadR2Mock: vi.fn(),
   isR2ConfiguredMock: vi.fn(),
   deleteR2Mock: vi.fn(),
+  listR2Mock: vi.fn(),
 }));
 
 vi.mock('@/lib/cloudflareD1', () => ({ bootstrapD1Schema: bootstrapMock }));
@@ -38,6 +40,7 @@ vi.mock('@/lib/r2Storage', () => ({
   uploadToR2: uploadR2Mock,
   isR2StorageConfigured: isR2ConfiguredMock,
   deleteFromR2: deleteR2Mock,
+  listR2ObjectKeys: listR2Mock,
 }));
 
 import { POST } from './route';
@@ -74,6 +77,7 @@ describe('POST /api/billing/orders/[orderId]/proof-upload', () => {
     verifyTokenMock.mockResolvedValue(true);
     isR2ConfiguredMock.mockReturnValue(true);
     deleteR2Mock.mockResolvedValue(undefined);
+    listR2Mock.mockResolvedValue([]);
   });
 
   it('menolak order yang sudah canceled/activated SEBELUM upload ke R2 (T-114)', async () => {
@@ -118,6 +122,11 @@ describe('POST /api/billing/orders/[orderId]/proof-upload', () => {
       requireTermsAccepted: true,
       hasTermsAccepted: true,
     });
+    expect(uploadR2Mock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        key: `orders/${ORDER_ID}/pembayaran_${ORDER_ID}.png`,
+      })
+    );
     expect(uploadProofMock).toHaveBeenCalledWith(
       ORDER_ID,
       `/r2/orders/${ORDER_ID}/proof.png`,

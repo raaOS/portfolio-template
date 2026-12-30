@@ -20,6 +20,7 @@ const activateOrder = vi.fn();
 const cancelOrder = vi.fn();
 const reopenOrder = vi.fn();
 const createOrder = vi.fn();
+const createQrisTestOrder = vi.fn();
 
 vi.mock('@/lib/services/orderService', async () => {
   const actual = await vi.importActual<typeof import('@/lib/services/orderService')>(
@@ -32,6 +33,7 @@ vi.mock('@/lib/services/orderService', async () => {
     cancelOrder: (...args: unknown[]) => cancelOrder(...args),
     reopenOrder: (...args: unknown[]) => reopenOrder(...args),
     createOrder: (...args: unknown[]) => createOrder(...args),
+    createQrisTestOrder: (...args: unknown[]) => createQrisTestOrder(...args),
     validateBuyerIdentity: actual.validateBuyerIdentity,
     generateSlugFromName: actual.generateSlugFromName,
   };
@@ -185,6 +187,45 @@ describe('POST /api/admin/orders', () => {
       const body = await res.json();
       expect(body.success).toBe(false);
       expect(body.error).toContain('Slug tidak tersedia');
+    });
+
+    it('membuat order tes tanpa memanggil createOrder chat-first', async () => {
+      createQrisTestOrder.mockResolvedValue({
+        success: true,
+        order: { id: 'ORD-TEST', amount: 1237, status: 'pending_payment', is_test: 1 },
+        accessToken: 'token-tes',
+      });
+
+      const res = await POST(
+        buildRequest('http://localhost/api/admin/orders', 'POST', {
+          action: 'create_test',
+          amount: 1000,
+        })
+      );
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.success).toBe(true);
+      expect(body.order.id).toBe('ORD-TEST');
+      expect(body.checkoutUrl).toContain('/orders/ORD-TEST?token=token-tes');
+      expect(createQrisTestOrder).toHaveBeenCalledWith(1000);
+      expect(createOrder).not.toHaveBeenCalled();
+    });
+
+    it('menolak nominal tes yang tidak valid', async () => {
+      createQrisTestOrder.mockResolvedValue({
+        success: false,
+        error: 'Nominal tes harus bilangan bulat Rp 1.000–Rp 10.000.',
+      });
+
+      const res = await POST(
+        buildRequest('http://localhost/api/admin/orders', 'POST', {
+          action: 'create_test',
+          amount: 1,
+        })
+      );
+      expect(res.status).toBe(400);
+      expect(createQrisTestOrder).toHaveBeenCalledWith(1);
+      expect(createOrder).not.toHaveBeenCalled();
     });
 
     it('auto-slug tidak pernah berakhiran tanda hubung meski nama terpotong di tanda hubung (T-114)', async () => {

@@ -37,6 +37,10 @@ vi.mock('../SpiralHero', () => ({
   default: () => <div data-testid="spiral-hero" />,
 }));
 
+vi.mock('../TunnelHero', () => ({
+  default: () => <div data-testid="tunnel-hero" />,
+}));
+
 vi.mock('../PublicNav', () => ({
   PublicNav: () => <nav data-testid="public-nav" />,
 }));
@@ -71,15 +75,21 @@ describe('Landing & PublicChrome A11y (T-112)', () => {
     expect(container.querySelector('#wave-nav-sheet')).not.toBeInTheDocument();
   });
 
-  it('gaya hero memilih MagazineShowcase (stack) atau SpiralHero (spiral)', () => {
+  it('gaya hero memilih tumpukan, spiral, atau lorong variasi 4', () => {
     const stack = render(<LandingPage />);
     expect(screen.getByTestId('magazine-showcase')).toBeInTheDocument();
     expect(screen.queryByTestId('spiral-hero')).not.toBeInTheDocument();
     stack.unmount();
 
-    render(<LandingPage heroStyle="spiral" />);
+    const spiral = render(<LandingPage heroStyle="spiral" />);
     expect(screen.getByTestId('spiral-hero')).toBeInTheDocument();
     expect(screen.queryByTestId('magazine-showcase')).not.toBeInTheDocument();
+    spiral.unmount();
+
+    render(<LandingPage heroStyle="tunnel" />);
+    expect(screen.getByTestId('tunnel-hero')).toBeInTheDocument();
+    expect(screen.queryByTestId('magazine-showcase')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('spiral-hero')).not.toBeInTheDocument();
   });
 
   it('blok hero copy (judul/subjudul/CTA) tidak lagi dirender di hero', () => {

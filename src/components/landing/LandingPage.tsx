@@ -15,10 +15,17 @@ import {
 import { archivoBlack } from '@/app/fonts';
 import { BASE_PRICE } from '@/constants/pricing';
 import { DEFAULT_BUNDLE_TIERS, type BundleTier } from '@/lib/services/checkoutPricing';
-import type { HeroStyle } from '@/lib/services/heroStyleService';
+import {
+  DEFAULT_HERO_SPIRAL,
+  DEFAULT_HERO_TUNNEL,
+  type HeroSpiralSettings,
+  type HeroStyle,
+  type HeroTunnelSettings,
+} from '@/lib/services/heroStyleService';
 import { TEMPLATES_DATA } from './templates';
 import MagazineShowcase from './MagazineShowcase';
 import SpiralHero from './SpiralHero';
+import TunnelHero from './TunnelHero';
 import LandingSections from './LandingSections';
 import './landing.css';
 
@@ -102,19 +109,26 @@ export default function LandingPage({
   heroVideos,
   heroPosters,
   heroStyle = 'stack',
+  heroSpiral = DEFAULT_HERO_SPIRAL,
+  heroTunnel = DEFAULT_HERO_TUNNEL,
   basePrice = BASE_PRICE,
   bundleTiers = DEFAULT_BUNDLE_TIERS,
 }: {
   heroVideos?: Record<string, string>;
   heroPosters?: Record<string, string>;
-  /** Gaya hero homepage (owner): `stack` = koridor majalah, `spiral` = Spiral Museum Ramp. */
+  /** Gaya hero homepage (owner): `stack` koridor, `spiral` lorong, `tunnel` variasi 4. */
   heroStyle?: HeroStyle;
+  heroSpiral?: HeroSpiralSettings;
+  heroTunnel?: HeroTunnelSettings;
   basePrice?: number;
   bundleTiers?: BundleTier[];
 }) {
   const [bgPattern, setBgPattern] = useState<'grid' | 'dots'>('dots');
   const [menuOpen, setMenuOpen] = useState(false);
   const [panel, setPanel] = useState<PanelId | null>(null);
+  const [panelMotion, setPanelMotion] = useState<'in' | 'shown' | 'switch' | 'out'>('in');
+  const pendingPanelRef = useRef<PanelId | null>(null);
+  const reduceMotionRef = useRef(false);
   const burgerRef = useRef<HTMLButtonElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -128,14 +142,20 @@ export default function LandingPage({
   // `?panel=` setelah mount (hindari hydration mismatch) + sinkron popstate.
   useEffect(() => {
     document.body.classList.add('sp-home-locked');
+    reduceMotionRef.current =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const initial = panelFromLocation();
     if (initial) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setPanel(initial);
+      setPanelMotion(reduceMotionRef.current ? 'shown' : 'in');
     }
     const onPopState = () => {
       pushedPanelRef.current = false;
-      setPanel(panelFromLocation());
+      const next = panelFromLocation();
+      setPanel(next);
+      setPanelMotion(next ? (reduceMotionRef.current ? 'shown' : 'in') : 'in');
     };
     window.addEventListener('popstate', onPopState);
     return () => {
@@ -162,7 +182,7 @@ export default function LandingPage({
     prevPanelRef.current = panel;
   }, [panel]);
 
-  const closePanel = useCallback(() => {
+  const finishClose = useCallback(() => {
     if (typeof window !== 'undefined') {
       if (pushedPanelRef.current) {
         pushedPanelRef.current = false;
@@ -171,11 +191,32 @@ export default function LandingPage({
         window.history.replaceState(window.history.state, '', panelUrl(null));
       }
     }
+    pendingPanelRef.current = null;
     setPanel(null);
+    setPanelMotion('in');
   }, []);
 
+  const panelTransitionMs = () => {
+    if (!panelRef.current) return 0;
+    const raw = getComputedStyle(panelRef.current).transitionDuration;
+    const first = raw.split(',')[0]?.trim() ?? '0s';
+    if (!first || first === '0s') return 0;
+    return first.endsWith('ms') ? parseFloat(first) : parseFloat(first) * 1000;
+  };
+
+  const closePanel = useCallback(() => {
+    if (reduceMotionRef.current || panelTransitionMs() === 0) {
+      finishClose();
+      return;
+    }
+    setPanelMotion('out');
+  }, [finishClose]);
+
   const openPanel = (id: PanelId) => {
-    if (panel === id) return;
+    if (panel === id) {
+      closePanel();
+      return;
+    }
     const activeEl = document.activeElement;
     lastTriggerRef.current =
       activeEl instanceof HTMLElement && activeEl !== document.body ? activeEl : null;
@@ -196,7 +237,38 @@ export default function LandingPage({
         );
       }
     }
+    if (panel !== null && !reduceMotionRef.current && panelTransitionMs() > 0) {
+      pendingPanelRef.current = id;
+      setPanelMotion('switch');
+      return;
+    }
     setPanel(id);
+    setPanelMotion(reduceMotionRef.current ? 'shown' : 'in');
+  };
+
+  useEffect(() => {
+    if (!panel || panelMotion !== 'in') return;
+    const frame = window.requestAnimationFrame(() => setPanelMotion('shown'));
+    return () => window.cancelAnimationFrame(frame);
+  }, [panel, panelMotion]);
+
+  const onPanelTransitionEnd = (event: React.TransitionEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget) return;
+    if (event.propertyName !== 'transform') return;
+    if (panelMotion === 'in') {
+      setPanelMotion('shown');
+      return;
+    }
+    if (panelMotion === 'switch') {
+      const next = pendingPanelRef.current;
+      pendingPanelRef.current = null;
+      if (next) setPanel(next);
+      setPanelMotion('in');
+      return;
+    }
+    if (panelMotion === 'out') {
+      finishClose();
+    }
   };
 
   useEffect(() => {
@@ -354,7 +426,7 @@ export default function LandingPage({
       )}
 
       {/* ================================================================
-          SECTION 1 — HERO PANGKUNG KORIDOR 3D / SPIRAL MUSEUM RAMP
+          SECTION 1 — HERO: TUMPUKAN / SPIRAL / WARP TUNNEL
          ================================================================ */}
       <section
         className={`wave-hero-viewport pattern-${bgPattern}`}
@@ -368,7 +440,17 @@ export default function LandingPage({
 
         <div className="mag-stage">
           {heroStyle === 'spiral' ? (
-            <SpiralHero images={heroImages} paused={backgroundInert} />
+            <SpiralHero
+              images={heroImages}
+              paused={backgroundInert}
+              settings={heroSpiral}
+            />
+          ) : heroStyle === 'tunnel' ? (
+            <TunnelHero
+              images={heroImages}
+              paused={backgroundInert}
+              settings={heroTunnel}
+            />
           ) : (
             <MagazineShowcase images={heroImages} paused={backgroundInert} />
           )}
@@ -381,7 +463,6 @@ export default function LandingPage({
       <nav
         className="sp-pill"
         aria-label="Bagian homepage"
-        inert={backgroundInert}
       >
         <div className="sp-pill-track">
           {PANEL_ITEMS.map((item) => {
@@ -423,7 +504,10 @@ export default function LandingPage({
           SECTION 2–5 — PANEL OVERLAY (tetap dirender di DOM untuk SEO;
           hidden saat tertutup, hanya section aktif yang tampil saat dibuka)
          ================================================================ */}
-      <div className="sp-sheet" hidden={!panel}>
+      <div
+        className={`sp-sheet is-${panelMotion}`}
+        hidden={!panel}
+      >
         <div
           className="sp-sheet-backdrop"
           aria-hidden="true"
@@ -438,21 +522,17 @@ export default function LandingPage({
           aria-labelledby={activePanelMeta?.headingId}
           tabIndex={-1}
           onKeyDown={onPanelKeyDown}
+          onTransitionEnd={onPanelTransitionEnd}
         >
-          <div className="sp-panel-head">
-            <span className="sp-panel-title">
-              {activePanelMeta?.label ?? 'Bagian'}
-            </span>
-            <button
-              ref={closeBtnRef}
-              type="button"
-              className="sp-panel-close"
-              aria-label="Tutup panel"
-              onClick={closePanel}
-            >
-              <X size={20} strokeWidth={1.8} aria-hidden="true" />
-            </button>
-          </div>
+          <button
+            ref={closeBtnRef}
+            type="button"
+            className="sp-panel-close"
+            aria-label="Tutup panel"
+            onClick={closePanel}
+          >
+            <X size={20} strokeWidth={1.8} aria-hidden="true" />
+          </button>
           <div className="sp-panel-body">
             <LandingSections
               panelMode

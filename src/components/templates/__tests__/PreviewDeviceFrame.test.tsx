@@ -36,6 +36,10 @@ describe('PreviewDeviceFrame & PreviewDeviceSwitcher', () => {
 
     expect(screen.getByTestId('preview-child')).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Pilih ukuran layar pratinjau' })).toBeInTheDocument();
+    expect(screen.getByTestId('preview-device-bar')).toHaveStyle({
+      bottom: '16px',
+      zIndex: '1000001',
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'HP' }));
 
@@ -45,6 +49,27 @@ describe('PreviewDeviceFrame & PreviewDeviceSwitcher', () => {
     expect(iframe).toHaveStyle({
       width: `${PREVIEW_DEVICES.mobile.width}px`,
       height: `${PREVIEW_DEVICES.mobile.height}px`,
+    });
+  });
+
+  it('memindahkan bilah ke atas dock pada template OS dan kembali ke bawah saat mode frame', () => {
+    Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true });
+
+    render(
+      <PreviewDeviceFrame templateTitle="OS Desktop" hasBottomDock>
+        <div>Konten OS</div>
+      </PreviewDeviceFrame>
+    );
+
+    const bar = screen.getByTestId('preview-device-bar');
+    expect(bar).toHaveStyle({ top: '48px', zIndex: '1000001' });
+    expect(bar).not.toHaveStyle({ bottom: '16px' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tablet' }));
+    expect(screen.getByTestId('preview-device-bar')).toHaveStyle({
+      bottom: '16px',
+      zIndex: '1000001',
     });
   });
 });

@@ -20,17 +20,27 @@ Kalau token hampir habis di tengah kerja: isi `HANDOFF.md` dulu (status `tertund
 ## Status sekarang
 
 - Produk: managed service, 1 klien = 1 akun Cloudflare = 1 D1 + 1 R2 + 1 Worker.
-- Versi kode: `APP_VERSION` = **1.6.28** (`src/lib/constants.ts`). Judul teratas `CHANGELOG.md` harus sama.
-- HEAD lokal saat index ini ditulis: `83d3de0` — homepage single-page (pil bawah 4 section + CTA, panel sheet, hero Stack/Spiral scroll-driven). Commit ini **lebih baru** dari catatan tracker lama.
-- Working tree: dokumentasi tracker sesi 2026-12-25 belum di-commit; `next-env.d.ts` juga berubah (noise Next.js, jangan ikut commit kecuali memang bagian tugas).
-- Branch `main` saat itu ahead 4 dari `origin/main`. Jangan push kecuali owner minta.
-- Produksi: sesi perapian index **tidak** memanggil `/api/health`. Catatan tracker lama: deploy terakhir yang tercatat = v1.6.27 (2026-12-24). Jangan klaim versi produksi tanpa cek ulang.
-- Homepage single-page: kode ada di `src/components/landing/LandingPage.tsx`. Entri arsip #228 masih bilang “belum dikerjakan” — **itu basi**. Belum ada log implementasi terpisah, dan `CHANGELOG.md` / `APP_VERSION` belum mencatat rilis baru untuk pekerjaan itu. Jangan anggap sudah diverifikasi ulang di sesi ini.
+- Versi kode: `APP_VERSION` = **1.6.41** (`src/lib/constants.ts`). Judul teratas `CHANGELOG.md` harus sama.
+- HEAD: `72c034f` (docs rilis 1.6.40) + merge cabang `cursor/spiral-wall-demos-16x9-c6e3` (2026-12-30, konflik selesai). Empat commit lokal belum di-push.
+- Cabang spiral-wall: tombol kartu dinding 16:9 per instance (kiri+kanan), label/aria dinamis; logika 1.6.40 tetap. Belum deploy 1.6.41. Log: [`logs/merge_cabang_spiral_dinding_16x9_2026_12_30.md`](logs/merge_cabang_spiral_dinding_16x9_2026_12_30.md).
+- Working tree: `next-env.d.ts` noise Next.js, jangan ikut commit kecuali memang bagian tugas.
+- Produksi dicek 2026-12-29 setelah deploy: `/api/health` = **1.6.40**. Worker `063c1f63-472a-4314-95cc-d184ed1ac002`. Homepage spiral dan checkout 200. Log: [`logs/deploy_1640_commit_dan_produksi_2026_12_29.md`](logs/deploy_1640_commit_dan_produksi_2026_12_29.md).
+- Video dinding spiral + klik Live Web: 3 rekaman berputar di desktop; klik ikon di dalam OS Desktop tetap di OS Desktop. Log: [`logs/fitur_video_dinding_spiral_dan_klik_live_web_2026_12_28.md`](logs/fitur_video_dinding_spiral_dan_klik_live_web_2026_12_28.md). Desktop + HP dicek. Sudah commit dan deploy.
+- Recheck copot lorong: jendela sudah tampil setelah mendarat, tetapi Spatial Gallery masih bisa hitam karena siap dihitung di `onLoad`. Log: [`logs/analisis_recheck_copot_lorong_live_web_2026_12_28.md`](logs/analisis_recheck_copot_lorong_live_web_2026_12_28.md). Kode tidak diubah. Belum commit/deploy.
+- Copot lorong: setelah gambar mendarat, jendela Live Web langsung tampil; iframe crossfade setelah siap. Log: [`logs/bugfix_jendela_live_web_langsung_setelah_mendarat_2026_12_28.md`](logs/bugfix_jendela_live_web_langsung_setelah_mendarat_2026_12_28.md). Desktop + HP dicek. Belum commit/deploy.
+- Live Web spiral: lorong dan dinding tetap tampil di belakang jendela. Log: [`logs/bugfix_lorong_tetap_tampil_saat_live_web_2026_12_27.md`](logs/bugfix_lorong_tetap_tampil_saat_live_web_2026_12_27.md). Desktop + HP dicek. Belum commit/deploy.
+- Copot lorong: gambar diam ke Live Web memakai crossfade 280 ms. Log: [`logs/fitur_crossfade_gambar_diam_ke_live_web_2026_12_27.md`](logs/fitur_crossfade_gambar_diam_ke_live_web_2026_12_27.md). Desktop + HP dicek. Belum commit/deploy.
+- Copot lorong: gambar yang membesar mendarat di kotak demo Live Web, header muncul di atas. Log: [`logs/fitur_gambar_copot_mendarat_kotak_demo_2026_12_27.md`](logs/fitur_gambar_copot_mendarat_kotak_demo_2026_12_27.md). Desktop + HP dicek. Belum commit/deploy.
+- Copot lorong: animasi gambar dinding copot dan membesar tidak lagi tersendat. Log: [`logs/bugfix_copot_lorong_animasi_berat_2026_12_27.md`](logs/bugfix_copot_lorong_animasi_berat_2026_12_27.md). Desktop + HP dicek. Belum commit/deploy.
+- Live Web spiral: Info mulai tertutup dan tidak mengubah ukuran demo. Log: [`logs/fitur_info_live_web_tidak_ubah_ukuran_2026_12_27.md`](logs/fitur_info_live_web_tidak_ubah_ukuran_2026_12_27.md). Desktop + HP dicek. Belum commit/deploy.
 
 ## Tugas aktif
 
-- Hero spiral 1.6.28 (kartu dinding 16:9, klik kanan, kupas ke pusat, tutup kembali ke dinding) sudah di kode; belum deploy.
+- Produksi sudah 1.6.40. Order tes `ORD-20261226-92AFAF` masih `waiting_verification`. Jangan aktifkan. Jangan batalkan kecuali owner minta. Commit lokal belum di-push.
+- Deteksi QRIS sudah `matched` pada order tes, lalu order dibatalkan. Pembeli sungguhan tidak wajib unggah bukti jika deteksi cocok.
+- UI Workspace tenang sudah dipasang lokal. Belum commit/deploy. Cek visual panel setelah login masih tertunda.
 - Utang dokumentasi (bukan blocker kode): selaraskan tracker/changelog/versi untuk homepage single-page **hanya jika** owner minta rilis atau pencatatan.
+- Produksi 1.6.30 sudah live. Order tes Rp1.781 `matched` lalu dibatalkan. Commit git belum.
 
 ## Domain — jangan disentuh tanpa baca `10_DOMAIN_INVENTORY.md`
 
@@ -54,14 +64,14 @@ Kalau token hampir habis di tengah kerja: isi `HANDOFF.md` dulu (status `tertund
 
 Satu baris per item. Detail ada di log, bukan di sini.
 
-1. 2026-12-25 — v1.6.28 hero spiral: kartu 16:9, klik kanan, kupas ke pusat layar, tutup kembali ke dinding. Belum deploy. Log: [`logs/bugfix_hero_spiral_dinding_16x9_klik_kanan_2026_12_25.md`](logs/bugfix_hero_spiral_dinding_16x9_klik_kanan_2026_12_25.md)
-2. 2026-12-25 — `AGENTS.md` versi sedang: pagar fail-closed dikembalikan, tetap muat dibaca utuh. Log: [`logs/docs_agents_versi_sedang_2026_12_25.md`](logs/docs_agents_versi_sedang_2026_12_25.md)
-3. 2026-12-25 — `AGENTS.md` dirampingkan; kunci refactor file inti dicabut. Log: [`logs/docs_agents_ramping_cabut_kunci_refactor_2026_12_25.md`](logs/docs_agents_ramping_cabut_kunci_refactor_2026_12_25.md)
-4. 2026-12-25 — Index tracker dirampingkan + `HANDOFF.md`. Log: [`logs/docs_index_tracker_ramping_handoff_2026_12_25.md`](logs/docs_index_tracker_ramping_handoff_2026_12_25.md)
-5. 2026-12-24 — Homepage single-page masuk kode (`83d3de0`). Tracker lama #228 basi. Log keputusan awal: [`logs/dokumentasi_soul_gaya_berpikir_dan_keputusan_single_page_2026_12_24.md`](logs/dokumentasi_soul_gaya_berpikir_dan_keputusan_single_page_2026_12_24.md)
-6. 2026-12-24 — v1.6.27 fix CSRF cache basi. Log: [`logs/bugfix_csrf_cache_basi_hero_style_2026_12_24.md`](logs/bugfix_csrf_cache_basi_hero_style_2026_12_24.md)
-7. 2026-12-24 — v1.6.26 hapus CTA Pesan header. Log: [`logs/fitur_bersihkan_header_hero_2026_12_24.md`](logs/fitur_bersihkan_header_hero_2026_12_24.md)
-8. 2026-12-23 — v1.6.25 hero spiral. Log: [`logs/fitur_hero_spiral_dan_gaya_hero_2026_12_23.md`](logs/fitur_hero_spiral_dan_gaya_hero_2026_12_23.md)
+1. 2026-12-30 — Merge cabang `cursor/spiral-wall-demos-16x9-c6e3`: kartu dinding 16:9 + tombol per instance kiri/kanan; konflik 7 file selesai, logika 1.6.40 tetap. Log: [`logs/merge_cabang_spiral_dinding_16x9_2026_12_30.md`](logs/merge_cabang_spiral_dinding_16x9_2026_12_30.md)
+2. 2026-12-28 — Analisis video di dinding spiral: belum dipasang, risiko HP. Log: [`logs/analisis_video_dinding_spiral_2026_12_28.md`](logs/analisis_video_dinding_spiral_2026_12_28.md)
+3. 2026-12-28 — Spiral Museum Ramp: dinding halaman utama dirapatkan agar sama dengan pratinjau. Log: [`logs/bugfix_jarak_dinding_spiral_homepage_2026_12_28.md`](logs/bugfix_jarak_dinding_spiral_homepage_2026_12_28.md)
+4. 2026-12-28 — Tahan Warp Speed jadi garis ke titik lenyap, seperti variasi 4. Log: [`logs/bugfix_streak_warp_tunnel_tahan_2026_12_28.md`](logs/bugfix_streak_warp_tunnel_tahan_2026_12_28.md)
+5. 2026-12-28 — Setting Warp Speed Picture Tunnel di Video Hero, slider mengubah pratinjau. Log: [`logs/fitur_setting_warp_tunnel_video_hero_2026_12_28.md`](logs/fitur_setting_warp_tunnel_video_hero_2026_12_28.md)
+6. 2026-12-28 — Hero variasi 4 Warp Speed Picture Tunnel jadi pilihan Video Hero, gambar 5 demo template. Log: [`logs/fitur_hero_warp_tunnel_variasi_4_2026_12_28.md`](logs/fitur_hero_warp_tunnel_variasi_4_2026_12_28.md)
+7. 2026-12-28 — Recheck copot lorong: belum paling baik; Spatial Gallery bisa hitam setelah `onLoad`. Log: [`logs/analisis_recheck_copot_lorong_live_web_2026_12_28.md`](logs/analisis_recheck_copot_lorong_live_web_2026_12_28.md)
+8. 2026-12-28 — Copot lorong: jendela Live Web langsung tampil setelah gambar mendarat. Log: [`logs/bugfix_jendela_live_web_langsung_setelah_mendarat_2026_12_28.md`](logs/bugfix_jendela_live_web_langsung_setelah_mendarat_2026_12_28.md)
 
 Cari kerja lebih lama: grep judul di `docs/tracker/logs/` atau buka `ARSIP_INDEX.md` hanya jika perlu.
 

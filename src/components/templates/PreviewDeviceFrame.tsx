@@ -172,12 +172,24 @@ const getClientEmbedded = () =>
   window.self !== window.top || new URLSearchParams(window.location.search).get('embed') === '1';
 const getServerEmbedded = () => true;
 
+/**
+ * Di atas seluruh lapisan template/OS (dock OS 99_999, dock popover 100_000,
+ * boot 999_999, critical modal 1_000_000) supaya bilah kendali pratinjau tidak
+ * pernah tertutup konten atau dock template.
+ */
+const PREVIEW_BAR_Z_INDEX = 1_000_001;
+/** Tinggi menu bar OS (32 px pada layar >=640 px) + jarak 16 px. */
+const DOCK_SAFE_TOP = 48;
+
 export function PreviewDeviceFrame({
   children,
   templateTitle,
+  hasBottomDock = false,
 }: {
   children: ReactNode;
   templateTitle?: string;
+  /** Template punya dock bawah-tengah saat fullscreen (mis. os-desktop); bilah dipindah ke atas dock. */
+  hasBottomDock?: boolean;
 }) {
   const mounted = useSyncExternalStore(noopSubscribe, getClientMounted, getServerMounted);
   const isEmbedded = useSyncExternalStore(noopSubscribe, getClientEmbedded, getServerEmbedded);
@@ -207,6 +219,7 @@ export function PreviewDeviceFrame({
   const spec = PREVIEW_DEVICES[device];
   const isFrameMode = mounted && !isEmbedded && device !== 'desktop';
   const showBar = mounted && !isEmbedded && viewport.w >= 640;
+  const dockAvoided = hasBottomDock && !isFrameMode;
 
   const frameScale = useMemo(() => {
     if (!isFrameMode) return 1;
@@ -292,12 +305,13 @@ export function PreviewDeviceFrame({
 
       {showBar && (
         <div
+          data-testid="preview-device-bar"
           style={{
             position: 'fixed',
             left: '50%',
-            bottom: 16,
+            ...(dockAvoided ? { top: DOCK_SAFE_TOP } : { bottom: 16 }),
             transform: 'translateX(-50%)',
-            zIndex: 9999,
+            zIndex: PREVIEW_BAR_Z_INDEX,
             display: 'flex',
             alignItems: 'center',
             gap: 8,

@@ -6,6 +6,7 @@ import { getWritableCsrfToken } from '@/lib/security/client-csrf';
 import { formatIdr } from '@/constants/pricing';
 import { TEMPLATES } from '@/lib/templates/registry';
 import { useConfirm } from '@/components/admin/ConfirmDialog';
+import QuietDisclosure from '@/components/admin/QuietDisclosure';
 import SmoothSelect from '@/components/ui/SmoothSelect';
 
 const ORDERABLE_TEMPLATES = TEMPLATES.filter((template) => template.orderable !== false);
@@ -362,7 +363,13 @@ export default function CouponsPanel() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <label htmlFor="coupon-code" className="mb-1 block text-xs font-semibold text-gray-700">Kode kupon</label>
+                <label
+                  htmlFor="coupon-code"
+                  title="Huruf A–Z, angka, garis bawah, tanda hubung. 3–32 karakter."
+                  className="mb-1 block text-xs font-semibold text-gray-700"
+                >
+                  Kode kupon
+                </label>
                 <div className="flex gap-2">
                   <input
                     id="coupon-code"
@@ -385,7 +392,7 @@ export default function CouponsPanel() {
                     Acak
                   </button>
                 </div>
-                <p className="mt-1 text-xs text-gray-500">
+                <p className="sr-only">
                   Huruf A–Z, angka, garis bawah, tanda hubung. 3–32 karakter. Huruf kecil otomatis jadi besar.
                 </p>
               </div>
@@ -420,7 +427,7 @@ export default function CouponsPanel() {
                   }
                   className="w-full rounded-lg border border-gray-300 px-3 py-2 font-mono text-sm text-gray-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100"
                 />
-                <p className="mt-1 text-xs text-gray-500">
+                <p className="sr-only">
                   {form.kind === 'percent' ? '1–90%.' : 'Minimal Rp1.000.'}
                 </p>
               </div>
@@ -499,7 +506,7 @@ export default function CouponsPanel() {
                   }
                   className="w-full rounded-lg border border-gray-300 px-3 py-2 font-mono text-sm text-gray-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100"
                 />
-                <p className="mt-1 text-xs text-gray-500">
+                <p className="sr-only">
                   Best-effort: pembeli yang ganti email tetap bisa memakai kode.
                 </p>
               </div>
@@ -554,7 +561,7 @@ export default function CouponsPanel() {
                     );
                   })}
                 </div>
-                <p className="mt-1 text-xs text-gray-500">
+                <p className="sr-only">
                   Tidak memilih apa pun = berlaku untuk semua template.
                 </p>
               </div>
@@ -611,109 +618,94 @@ export default function CouponsPanel() {
             Belum ada kupon. Klik <strong>Kupon Baru</strong> untuk membuat kode promo pertama.
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
-            <table className="min-w-full text-sm">
-              <thead className="border-b border-gray-100 bg-gray-50/70 text-left text-xs uppercase tracking-wide text-gray-500">
-                <tr>
-                  <th className="px-4 py-2.5 font-semibold">Kode</th>
-                  <th className="px-4 py-2.5 font-semibold">Potongan</th>
-                  <th className="px-4 py-2.5 font-semibold">Pemakaian</th>
-                  <th className="px-4 py-2.5 font-semibold">Periode</th>
-                  <th className="px-4 py-2.5 font-semibold">Status</th>
-                  <th className="px-4 py-2.5 font-semibold text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {coupons.map((coupon) => {
-                  const badge = couponStatusLabel(coupon);
-                  const templates = parseAppliesTo(coupon.applies_to);
-                  return (
-                    <tr key={coupon.id} className="align-top">
-                      <td className="px-4 py-3">
-                        <span className="font-mono text-sm font-semibold text-gray-900">
-                          {coupon.code}
-                        </span>
-                        {templates.length > 0 && (
-                          <span className="mt-1 block text-[11px] text-gray-500">
-                            {templates
-                              .map((id) => TEMPLATES.find((t) => t.id === id)?.name || id)
-                              .join(', ')}
-                          </span>
-                        )}
-                        {coupon.note && (
-                          <span className="mt-0.5 block text-[11px] italic text-gray-400">
-                            {coupon.note}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-gray-700">
-                        {coupon.kind === 'percent'
-                          ? `${coupon.value}%`
-                          : formatIdr(coupon.value)}
-                        {coupon.min_subtotal > 0 && (
-                          <span className="mt-0.5 block text-[11px] text-gray-500">
-                            min. {formatIdr(coupon.min_subtotal)}
-                          </span>
-                        )}
-                        {coupon.max_discount !== null && (
-                          <span className="mt-0.5 block text-[11px] text-gray-500">
-                            maks. {formatIdr(coupon.max_discount)}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-gray-700">
-                        {coupon.redeemed_count}
-                        {coupon.max_redemptions !== null ? ` / ${coupon.max_redemptions}` : ' / ∞'}
-                        <span className="mt-0.5 block text-[11px] text-gray-500">
-                          potongan {formatIdr(coupon.discount_total)}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-[11px] leading-relaxed text-gray-600">
-                        <span className="block">Mulai: {formatWib(coupon.starts_at)}</span>
-                        <span className="block">Akhir: {formatWib(coupon.ends_at)}</span>
-                      </td>
-                      <td className="px-4 py-3">
+          <div className="grid gap-3">
+            {coupons.map((coupon) => {
+              const badge = couponStatusLabel(coupon);
+              const templates = parseAppliesTo(coupon.applies_to);
+              const discountLabel =
+                coupon.kind === 'percent' ? `${coupon.value}%` : formatIdr(coupon.value);
+              return (
+                <article
+                  key={coupon.id}
+                  className="flex overflow-hidden rounded-xl border border-[#0D0D10]/15 bg-white"
+                >
+                  <div className="flex w-[5.5rem] shrink-0 flex-col items-center justify-center border-r border-dashed border-[#0D0D10]/20 bg-[#F8F8F6] px-2 py-4 text-center">
+                    <TicketPercent className="mb-1 h-4 w-4 text-[#0D0D10]" aria-hidden="true" />
+                    <span className="text-sm font-bold tracking-tight text-[#0D0D10]">
+                      {discountLabel}
+                    </span>
+                    <span className="text-[10px] font-semibold uppercase tracking-wide text-[#64646E]">
+                      Potongan
+                    </span>
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-2 p-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-mono text-sm font-semibold text-[#0D0D10]">{coupon.code}</p>
+                        <p className="text-[11px] text-[#64646E]">
+                          Terpakai {coupon.redeemed_count}
+                          {coupon.max_redemptions !== null ? ` / ${coupon.max_redemptions}` : ''}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
                         <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${badge.tone}`}>
                           {badge.label}
                         </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {!coupon.archived_at && (
-                            <button
-                              type="button"
-                              onClick={() => openEdit(coupon)}
-                              className="rounded-lg border border-gray-200 bg-white p-1.5 text-gray-600 hover:bg-gray-50"
-                              title="Ubah kupon"
-                              aria-label={`Ubah kupon ${coupon.code}`}
-                            >
-                              <Pencil size={14} aria-hidden="true" />
-                            </button>
-                          )}
-                          {!coupon.archived_at && (
-                            <button
-                              type="button"
-                              onClick={() => void archive(coupon)}
-                              disabled={busyId === coupon.id}
-                              className="rounded-lg border border-gray-200 bg-white p-1.5 text-rose-600 hover:bg-rose-50 disabled:opacity-50"
-                              title="Arsipkan kupon"
-                              aria-label={`Arsipkan kupon ${coupon.code}`}
-                            >
-                              <Archive size={14} aria-hidden="true" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        {!coupon.archived_at && (
+                          <button
+                            type="button"
+                            onClick={() => openEdit(coupon)}
+                            className="rounded-lg border-0 bg-transparent p-1.5 text-[#0D0D10] hover:text-[#1E45FB]"
+                            title="Ubah kupon"
+                            aria-label={`Ubah kupon ${coupon.code}`}
+                          >
+                            <Pencil size={14} aria-hidden="true" />
+                          </button>
+                        )}
+                        {!coupon.archived_at && (
+                          <button
+                            type="button"
+                            onClick={() => void archive(coupon)}
+                            disabled={busyId === coupon.id}
+                            className="rounded-lg border-0 bg-transparent p-1.5 text-[#DC2626] hover:text-[#991B1B] disabled:opacity-50"
+                            title="Arsipkan kupon"
+                            aria-label={`Arsipkan kupon ${coupon.code}`}
+                          >
+                            <Archive size={14} aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <QuietDisclosure summary="Detail kupon">
+                      <div className="space-y-1">
+                        {templates.length > 0 ? (
+                          <p>
+                            Template:{' '}
+                            {templates
+                              .map((id) => TEMPLATES.find((t) => t.id === id)?.name || id)
+                              .join(', ')}
+                          </p>
+                        ) : (
+                          <p>Berlaku untuk semua template.</p>
+                        )}
+                        {coupon.min_subtotal > 0 && <p>Minimal belanja {formatIdr(coupon.min_subtotal)}</p>}
+                        {coupon.max_discount !== null && (
+                          <p>Maksimal potongan {formatIdr(coupon.max_discount)}</p>
+                        )}
+                        <p>Total potongan terpakai {formatIdr(coupon.discount_total)}</p>
+                        <p>Mulai: {formatWib(coupon.starts_at)}</p>
+                        <p>Akhir: {formatWib(coupon.ends_at)}</p>
+                        {coupon.note && <p>{coupon.note}</p>}
+                      </div>
+                    </QuietDisclosure>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
 
-        <div className="rounded-xl border border-gray-100 bg-gray-50/70 p-4 text-xs leading-relaxed text-gray-500">
-          <p className="mb-1 font-semibold text-gray-600">Cara kerja</p>
+        <QuietDisclosure summary="Cara kerja kupon">
           <ul className="list-disc space-y-1 pl-4">
             <li>Potongan dihitung server dari subtotal template yang memenuhi syarat.</li>
             <li>
@@ -724,7 +716,7 @@ export default function CouponsPanel() {
             <li>Kuota direservasi saat order dibuat dan dilepas saat order batal/kedaluwarsa.</li>
             <li>Arsip = nonaktif permanen, bukan hapus: riwayat pemakaian tetap utuh.</li>
           </ul>
-        </div>
+        </QuietDisclosure>
       </div>
     </div>
   );

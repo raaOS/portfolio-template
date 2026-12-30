@@ -37,7 +37,10 @@ const {
   updateCouponMock: vi.fn(),
 }));
 
-vi.mock('@/lib/cloudflareD1', () => ({ queryD1: queryD1Mock }));
+vi.mock('@/lib/cloudflareD1', () => ({
+  queryD1: queryD1Mock,
+  bootstrapD1Schema: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock('@/lib/services/orderService', async () => {
   const actual = await vi.importActual<typeof import('@/lib/services/orderService')>(
     '@/lib/services/orderService'
@@ -152,9 +155,18 @@ describe('POST /api/telegram/webhook', () => {
 
     const cancelRes = await POST(makeWebhookRequest('confirm_cancel_ORD-1'));
     expect(cancelRes.status).toBe(200);
+    expect(cancelOrderMock).toHaveBeenCalledWith(
+      'ORD-1',
+      'Dibatalkan oleh Admin via Telegram. Jika pembayaran sudah masuk, pengembalian dana dilakukan manual.'
+    );
     const editCancel = fetchMock.mock.calls.find(([url]) => String(url).includes('editMessageText'));
     expect(editCancel).toBeDefined();
-    expect(String((editCancel?.[1] as RequestInit).body)).toContain('https://wa.me/6281234567890');
+    const cancelBody = String((editCancel?.[1] as RequestInit).body);
+    expect(cancelBody).toContain('https://wa.me/6281234567890');
+    expect(decodeURIComponent(cancelBody)).toContain('ORD-1');
+    expect(cancelBody).toContain('STATUS: CANCELED');
+    expect(cancelBody).toContain('Uang tidak dikembalikan otomatis');
+    expect(cancelBody).not.toContain('REFUNDED');
 
     fetchMock.mockClear();
     reopenOrderMock.mockResolvedValue({
@@ -168,6 +180,24 @@ describe('POST /api/telegram/webhook', () => {
     const editReopen = fetchMock.mock.calls.find(([url]) => String(url).includes('editMessageText'));
     expect(editReopen).toBeDefined();
     expect(String((editReopen?.[1] as RequestInit).body)).toContain('https://wa.me/628123456789');
+  });
+
+  it('tap Batalkan Order hanya minta konfirmasi dan tidak menyebut refund otomatis', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await POST(makeWebhookRequest('cancel_ORD-1'));
+    expect(res.status).toBe(200);
+    expect(cancelOrderMock).not.toHaveBeenCalled();
+
+    const confirmMsg = fetchMock.mock.calls.find(([url]) => String(url).includes('sendMessage'));
+    expect(confirmMsg).toBeDefined();
+    const body = String((confirmMsg?.[1] as RequestInit).body);
+    expect(body).toContain('Konfirmasi PEMBATALAN');
+    expect(body).toContain('Uang tidak dikembalikan otomatis');
+    expect(body).toContain('Ya, Batalkan Order');
+    expect(body).not.toContain('Batalkan/Refund');
+    expect(body).not.toContain('PEMBATALAN/REFUND');
   });
 
   it('mengaktifkan & mematikan Mode Cuti lewat perintah /cuti on dan /cuti off dari admin chat', async () => {

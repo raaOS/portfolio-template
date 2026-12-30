@@ -79,9 +79,10 @@ describe('SaveActionBar & useSaveBar', () => {
     expect(screen.getByText('Ada perubahan belum disimpan')).toBeInTheDocument();
     expect(screen.getByText('Batal')).toBeInTheDocument();
 
-    // Klik Simpan → status saving + cegah double submit
+    // Klik Simpan → tombol berubah jadi Menyimpan, tanpa persen palsu
     fireEvent.click(screen.getByText('Simpan Perubahan'));
-    expect(screen.getByText('Menyimpan perubahan…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Menyimpan perubahan…' })).toBeDisabled();
+    expect(screen.queryByText(/%/)).toBeNull();
     expect(onSaveImpl).toHaveBeenCalledTimes(1);
 
     // Selesai simpan → muncul animasi ceklis & Berhasil tersimpan
@@ -133,11 +134,11 @@ describe('SaveActionBar & useSaveBar', () => {
 
     fireEvent.click(screen.getByText('Ubah Data'));
     fireEvent.click(screen.getByText('Simpan Perubahan'));
-    expect(screen.getByText('Menyimpan perubahan…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Menyimpan perubahan…' })).toBeInTheDocument();
 
     // User mengetik lagi sebelum request pertama selesai — tetap 'saving' (tidak muncul tombol Batal/Simpan mati)
     fireEvent.click(screen.getByText('Ubah Data'));
-    expect(screen.getByText('Menyimpan perubahan…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Menyimpan perubahan…' })).toBeInTheDocument();
     expect(screen.queryByText('Batal')).toBeNull();
 
     await act(async () => {

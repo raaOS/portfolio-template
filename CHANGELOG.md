@@ -3,15 +3,142 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.6.41] - 2026-12-30
+
+### Hero Spiral: kartu dinding 16:9 + tombol per instance (merge cabang)
+
+- Setiap instance kartu yang terlihat di dinding kiri dan kanan punya tombol sendiri (pool 32). Dinding kanan tidak lagi bisu untuk keyboard/pembaca layar; klik pointer tetap memilih gambar yang diketuk lewat raycast.
+- Label, `aria-label`, dan `title` tombol mengikuti nama template. Kartu yang terlalu kecil (<36×28 px) tidak dibuat tab-stop. Tombol yang diaktifkan dari keyboard mengangkat instance yang benar (sisi + indeks pool), bukan hanya salinan terbesar.
+- Perilaku buka/tutup tetap mengikuti 1.6.34–1.6.40: gambar dinding terlepas, miring, maju, mendarat di kotak demo Live Web, Live Web langsung tampil, pratinjau crossfade setelah siap. Video dinding dan pengaturan lorong tidak berubah. Animasi kupas lama ke pusat layar tidak dipakai karena bertentangan dengan pendaratan di kotak demo.
+- Verifikasi: `npx tsc --noEmit` 0 error; `eslint` file hero bersih; `npm test` 256 file / 1999 tes PASS. Belum deploy.
+
+## [1.6.40] - 2026-12-28
+
+### Spiral Museum Ramp: video dinding dan klik Live Web
+
+- Kartu dinding memutar rekaman Video Hero di desktop. HP, layar pendek, hemat data, dan reduced-motion tetap poster.
+- Satu video per template, dipakai bersama oleh semua kartu template itu.
+- Klik di dalam Live Web tidak lagi mengenai kartu dinding di belakangnya.
+
+## [1.6.39] - 2026-12-28
+
+### Spiral Museum Ramp: jarak dinding di halaman utama
+
+- Halaman utama memakai sudut pandang yang sama dengan pratinjau Video Hero.
+- Dinding kiri dan kanan tidak lagi melebar saat layar lebih lebar dari panggung pratinjau.
+
+## [1.6.38] - 2026-12-28
+
+### Warp Speed: tahan untuk terbang cepat
+
+- Saat ditahan, gambar ditarik jadi garis warna ke titik lenyap, seperti variasi 4.
+- Slider streak dan streak delay mengatur panjang garis dan jeda sebelum garis muncul.
+
+## [1.6.37] - 2026-12-28
+
+### Setting Warp Speed Picture Tunnel di Video Hero
+
+- Slider panel demo variasi 4 ada di CRUD Video Hero dan langsung mengubah pratinjau.
+- Nilai tersimpan bersama gaya hero. Homepage memakai setting itu setelah Simpan.
+- Blur meredupkan gambar di luar fokus. Streak memanjangkan gambar saat terbang.
+
+## [1.6.36] - 2026-12-28
+
+### Hero halaman utama: Warp Speed Picture Tunnel
+
+- Pilihan ketiga di Video Hero, di samping Tumpukan Demo dan Spiral Museum Ramp.
+- Variasi 4 Depth Scroll: lorong gambar yang belok ke kursor. Tahan untuk terbang cepat.
+- Gambar memakai 5 aset demo template yang sama (poster Video Hero, atau tangkapan template). Foto asli demo Codrops tidak dipakai.
+- Klik gambar membuka Live Web. Layar sempit, hemat data, reduced-motion, atau WebGL gagal jatuh ke grid kartu yang sama.
+
+## [1.6.35] - 2026-12-28
+
+### Copot lorong langsung lanjut ke Live Web
+
+- Setelah gambar dinding mendarat, jendela Live Web langsung tampil. Tidak ada jeda diam menunggu iframe.
+- Gambar yang sudah di kotak demo tetap terlihat sampai pratinjau siap, lalu crossfade 280 ms. Iframe tetap baru dimuat setelah animasi copot selesai, supaya angkat tidak tersendat.
+- Jika WebGL gagal atau gerak dikurangi, indikator memuat tetap tampil seperti sebelumnya.
+
+## [1.6.34] - 2026-12-27
+
+### Kartu lorong 16:9, Live Web bentuk sama
+
+- Kartu di dinding lorong memakai rasio 16:9, sama dengan bingkai demo desktop.
+- Klik kartu: hanya gambar dinding yang terlepas, miring, maju, lalu membesar. Gambar yang sudah di depan mendarat di kotak demo 16:9 Live Web, ukuran dan posisi sama. Header muncul di atas kotak itu. Live Web muncul dengan Info tertutup. Tombol Info membuka panel secara halus tanpa mengubah ukuran demo. Tutup: gambar mengecil, mundur, miring, menempel lagi.
+- Saat gambar copot dan membesar, lorong diam dan pratinjau Live Web baru dimuat setelah gambar selesai bergerak, supaya animasi tidak tersendat.
+- Setelah gambar diam dan pratinjau siap, Live Web muncul dengan crossfade 280 ms di atas gambar dinding. Lorong dan dinding tetap tampil di belakang jendela Live Web. Gambar template yang dibuka disembunyikan supaya tidak dobel.
+
+### Struk pembeli keluar per tahap
+
+- Struk memakai 4 langkah: Pesanan, Bayar, Dicek, Siap. Batal dan refund memakai jalur terpisah.
+- Setelah pembayaran terdeteksi, QR disembunyikan supaya pembeli tidak bayar ulang. Unggah bukti cadangan tetap ada.
+- Printer mencetak ulang hanya saat tahap berubah. Langkah bisa diketuk untuk membaca artinya.
+- Printer metalik tetap. Kertas struk memakai susunan baru: judul, stepper dalam kotak, dan aksen warna mengikuti tahap. Bayar dan Dicek amber, Siap hijau, batal atau refund merah.
+- Isi struk mengikuti tahap: Bayar menampilkan QR dan nominal; Dicek hanya status, tunggu, dan chat; Siap menampilkan alamat situs. Dicek tidak diklaim lunas atau online.
+- Peta Bisnis mencatat deteksi QRIS, larangan auto-aktivasi, dan cabang batal/refund. Panah bergerak; kotak bisa difilter per pelaku.
+
+## [1.6.33] - 2026-12-27
+
+### Batal order dan refund dicatat terpisah
+
+- Batalkan order hanya menutup pesanan. Uang tidak dikembalikan otomatis.
+- Jika ada jejak bayar, bukti pembayaran ditahan sampai owner mengunggah bukti transfer balik. File disimpan sebagai `pembayaran_ORD-...` dan `refund_ORD-...`.
+- Struk batal menampilkan Chat Admin dengan Order ID dan nominal. Dashboard dan Telegram memakai template WA yang sama, tanpa mengklaim refund sudah terkirim.
+- Refund ditandai selesai hanya setelah bukti transfer balik diunggah. Order yang sudah refund selesai tidak bisa dibuka kembali.
+
+## [1.6.32] - 2026-12-27
+
+### Teks batal Telegram tidak lagi mengaku refund otomatis
+
+- Tombol Telegram menjadi **Batalkan Order**. Konfirmasi dan status menjelaskan bahwa uang tidak dikembalikan otomatis; transfer balik tetap manual.
+- Batal dari Telegram menulis alasan jelas ke struk pembeli: dibatalkan admin via Telegram, dan jika sudah bayar pengembalian dana dilakukan manual.
+- Alasan default batal tanpa teks tidak lagi menuduh bukti atau mutasi tidak valid.
+
+## [1.6.31] - 2026-12-26
+
+### Order tes deteksi QRIS
+
+- Owner bisa membuat order tes dari panel Order & Pembayaran dengan nominal dasar Rp1.000–Rp10.000. Server menambah kode unik seperti order biasa.
+- Order tes tidak memakai harga jual publik dan tidak mengubah lantai Rp50.000.
+- Order tes tidak bisa diaktifkan jadi situs. Setelah deteksi cocok, owner cek mutasi lalu membatalkan order tes.
+
+## [1.6.30] - 2026-12-25
+
+### Deteksi QRIS otomatis dari notifikasi Shopee Partner
+
+- HP owner membaca notifikasi Shopee Partner, lalu webhook `/api/billing/qris-detect` mencocokkan nominal unik ke tepat satu order aktif.
+- Order yang cocok pindah ke menunggu verifikasi. Owner tetap cek mutasi, baru menekan Aktifkan. Tidak ada auto-aktivasi dan tidak ada auto-deploy.
+- Jika nominal tidak ketemu, bentrok dengan order kedaluwarsa, atau notifikasi tidak terbaca, status order tidak diubah dan Telegram meminta cek manual.
+- Aktivasi boleh tanpa unggah bukti jika `qris_detected_at` terisi. Kode unik tetap dipakai sebagai kunci pencocokan.
+- Aplikasi Android sumber ada di `android/qris-detect`. APK belum disusun di mesin ini karena JDK/Android SDK belum terpasang.
+
+### Bilah pratinjau device tidak tertutup dock macOS
+
+- **Gejala:** saat live demo `/preview/os-desktop` dibuka langsung di tab baru, bilah Desktop/Tablet/HP di bawah tertutup dock macOS.
+- **Perbaikan:** z-index bilah dinaikkan di atas seluruh lapisan OS/template; pada template dengan dock bawah-tengah dan tampilan fullscreen, bilah dipindah ke atas di bawah menu bar. Mode Tablet/HP dan template lain tetap di bawah.
+- **Verifikasi:** tes `PreviewDeviceFrame` 3/3 PASS, `tsc` 0 error, `eslint` bersih, cek Playwright lokal 1280×800 bilah di `y=48` dan dock di `y=716` (tidak bertumpuk).
+
+## [1.6.29] - 2026-12-25
+
+### CRUD Video Hero: pratinjau langsung + setting lorong
+
+- **Panel Video Hero** disusun ulang seperti Tata Letak Desktop: pratinjau hero langsung, kontrol di samping, rekaman tumpukan di bawah.
+- **Setting lorong Spiral Museum Ramp:** kunci posisi kursor (gulir tetap jalan), belokan/naik-turun ikut kursor, tinggi gambar, jarak, kedalaman. Tombol kembalikan nilai sekarang.
+- **Kunci lorong menikung:** saat kunci nyala, slider belokan terkunci dan naik-turun terkunci menahan pose. Nilai 0 = lurus. Homepage memakai pose tersimpan setelah Simpan.
+- **Nilai slider lorong bisa diketik:** klik kolom angka di samping slider, ketik nilai (misalnya 0), lalu Enter atau klik di luar.
+- **Simpan setelah ketik nilai:** angka yang baru diketik langsung masuk draft, jadi tombol Simpan tidak tetap nonaktif.
+- **Simpan** menulis gaya + setting lorong ke `platform_settings.hero_style`. Homepage membaca setting itu. Nilai rusak jatuh ke default.
+- **Tombol simpan berubah status:** biru **Simpan**, saat proses isi hijau bergerak di dalam tombol tanpa persen, lalu hijau **Tersimpan** atau merah **Coba Lagi** plus alasan gagal. Dipakai di bilah simpan Workspace, Video Hero, dan simpan testimoni.
+- **Workspace lebih tenang:** menu Sistem Owner dikelompokkan **Operasi / Jualan / Toko**; Komunikasi dikelompokkan **Pesan**. Kartu order menampilkan id, status, nama, dan nominal; rincian lain masuk accordion **Detail pesanan**. Peringatan batas verifikasi dan bukti bayar kosong tetap tampil. Kupon tampil seperti tiket. Teks bantuan panel lain pindah ke tooltip. Panel Video Hero tidak diubah di pekerjaan ini.
+
 ## [1.6.28] - 2026-12-25
 
-### Hero Spiral: Kartu Dinding 16:9, Klik Kanan, Animasi Kupas
+### Homepage Single-Page + Fix Kilatan 5 Kartu Cold Load
 
-- **Kartu 16:9:** demo template di dinding kiri dan kanan `SpiralHero` memakai rasio 16:9 (sebelumnya potret 3:4). Tinggi kartu disesuaikan agar bingkai landscape muat di lorong.
-- **Klik dinding kanan:** setiap instance kartu yang terlihat punya tombol sendiri. Dulu satu tombol per template hanya menempel di instance terbesar, sehingga kartu yang sama di dinding seberang (sering dinding kanan) tidak merespons klik.
-- **Animasi buka/tutup:** ketuk kartu tidak langsung membuka overlay. Kartu terkelupas dari dinding ke tengah (~0,85 dtk), baru live preview tampil. Tutup mengembalikan kartu ke dinding (~1,25 dtk), mengikuti konsep angkat/kembali lembaran `MagazineShowcase`. `prefers-reduced-motion` tetap memakai grid fallback tanpa animasi WebGL.
-- **Pusat layar dinding kanan:** pose kupas memakai unproject titik NDC (0,0), bukan koordinat lokal kamera. Kamera off-axis + yaw pointer saat klik kanan dulu mendaratkan kartu besar di tepi kanan. Selama kupas, pointer diabaikan dan kamera kembali ke tengah; pose pusat dihitung ulang tiap frame. Tutup mulai dari pose sekarang (`t = 0`) lalu kembali ke dinding.
-- **Verifikasi:** `tsc` 0 error, `npm run lint` PASS. `npm test`: 1928 tes PASS; 1 suite gagal (`site.test.ts`, bundel `node:sqlite`) di luar area hero ini. Browser lokal 1440×900 dan 900×700: kartu 16:9 dengan preview terlihat (kartu abu-abu kanan = artwork Infinite Canvas), klik kanan mengupas ke tengah, overlay di pusat viewport, tutup mengembalikan kartu ke dinding.
+- **Gejala:** saat mode Spiral Museum Ramp, refresh / tab baru / cold browser sempat menampilkan 5 kartu demo berderet sebelum lorong WebGL muncul.
+- **Akar masalah:** `SpiralHero` mulai dari mode `fallback`, sehingga `TemplateFallbackGrid` ikut HTML awal dan cat pertama. Grid itu cadangan sah untuk reduced-motion / hemat data / WebGL gagal, tetapi salah dipakai sebagai layar loading.
+- **Perbaikan:** mode awal `pending` (panggung kosong, tanpa grid). Grid hanya muncul jika gerak dikurangi, hemat data, atau WebGL gagal. Panel section jadi lapisan penuh tanpa bingkai/radius, berhenti di atas pil bawah; buka/ganti ikon memakai efek mengecil lalu melebar; pil tetap bisa diklik untuk ganti isi.
+- **Verifikasi:** cold reload lokal tidak lagi menampilkan 5 kartu; panel Jaminan/Performa/FAQ dicek di browser.
 
 ## [1.6.27] - 2026-12-24
 

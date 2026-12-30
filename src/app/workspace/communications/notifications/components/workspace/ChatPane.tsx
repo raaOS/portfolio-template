@@ -5,12 +5,11 @@ import {
   ChevronLeft,
   Copy,
   Eye,
-  Loader2,
   MoreHorizontal,
-  Save,
   Trash2,
   X,
 } from 'lucide-react';
+import { SaveMorphButton } from '@/components/admin/SaveActionBar';
 import type { ChatHistoryMessage } from '@/types/testimonial';
 import type { Project } from '@/types/projects';
 import type { SaveBarStatus } from '@/lib/admin/saveFeedback';
@@ -278,21 +277,22 @@ export default function ChatPane({
               <span className="wsw-dirty-message">Buka Info kontak untuk melengkapi.</span>
             ) : null}
           </div>
-          {status === 'saved' && !validationError ? null : status === 'saving' ? (
-            <button type="button" className="wsw-dirty-save" disabled>
-              <Loader2 size={14} className="wsw-spin" aria-hidden="true" />
-              Menyimpan…
-            </button>
-          ) : status === 'error' && !validationError ? (
-            <button type="button" className="wsw-dirty-save" onClick={onSave}>
-              Coba Lagi
-            </button>
-          ) : (
-            <button type="button" className="wsw-dirty-save" onClick={onSave}>
-              <Save size={14} aria-hidden="true" />
-              Simpan
-            </button>
-          )}
+          <SaveMorphButton
+            phase={
+              status === 'saving'
+                ? 'saving'
+                : status === 'saved' && !validationError
+                  ? 'saved'
+                  : status === 'error' && !validationError
+                    ? 'error'
+                    : 'idle'
+            }
+            idleLabel="Simpan"
+            savingLabel="Menyimpan…"
+            savedLabel="Tersimpan"
+            disabled={Boolean(validationError)}
+            onClick={onSave}
+          />
         </div>
       ) : null}
 

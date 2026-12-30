@@ -50,8 +50,17 @@ export default function ProfilePanel({
     <div className="ws-modal-root mx-auto max-w-4xl space-y-6 p-4 md:p-6">
       {/* Header Halaman + Konteks Lokasi Tampil */}
       <header className="space-y-1">
-        <h2 className="text-xl font-bold tracking-tight text-[#0D0D10]">Bio &amp; Status</h2>
-        <p className="text-xs text-[#64646E]">
+        <h2
+          className="text-xl font-bold tracking-tight text-[#0D0D10]"
+          title={
+            variant === 'canvas'
+              ? 'Kelola identitas, foto/video profil, status ketersediaan, motto, dan bio yang tampil di struk tengah, drawer, dan pop-up About Infinite Canvas.'
+              : 'Kelola status ketersediaan, motto, dan bio yang tampil di tab About Me pada situs portofoliomu.'
+          }
+        >
+          Bio &amp; Status
+        </h2>
+        <p className="sr-only">
           {variant === 'canvas'
             ? 'Kelola identitas, foto/video profil, status ketersediaan, motto, dan bio yang tampil di struk tengah, drawer, dan pop-up About Infinite Canvas.'
             : 'Kelola status ketersediaan, motto, dan bio yang tampil di tab About Me pada situs portofoliomu.'}

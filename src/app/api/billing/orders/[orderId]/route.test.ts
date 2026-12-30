@@ -73,6 +73,7 @@ describe('/api/billing/orders/[orderId]', () => {
 
     expect(res.status).toBe(200);
     expect(String(queryD1Mock.mock.calls[0][0])).toContain('cancel_reason');
+    expect(String(queryD1Mock.mock.calls[0][0])).toContain('refund_required');
     expect(String(queryD1Mock.mock.calls[0][0])).toContain('terms_accepted_at');
     expect(body.order.cancel_reason).toBe('Nominal transfer tidak cocok.');
     expect(body.order.terms_accepted_at).toBeNull();

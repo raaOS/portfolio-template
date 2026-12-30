@@ -7,6 +7,7 @@ import {
   activateOrder,
   cancelOrder,
   createOrder,
+  createQrisTestOrder,
   generateSlugFromName,
   getAdminOrders,
   reopenOrder,
@@ -79,6 +80,35 @@ export async function POST(request: NextRequest) {
     // WhatsApp, lalu menyalin link checkout ke pembeli. Jalur admin ini sengaja
     // TIDAK lewat rate-limit publik `billing_checkout` (5/menit per IP) karena
     // pemanggilnya owner sendiri — anti-spam publik tidak relevan di sini.
+    if (action === 'create_test') {
+      const rawAmount = body.amount;
+      const parsedAmount =
+        typeof rawAmount === 'number'
+          ? rawAmount
+          : typeof rawAmount === 'string' && /^-?\d+$/.test(rawAmount.trim())
+            ? Number(rawAmount.trim())
+            : Number.NaN;
+
+      const result = await createQrisTestOrder(parsedAmount);
+      if (!result.success || !result.order) {
+        return NextResponse.json(
+          { success: false, error: result.error || 'Gagal membuat order tes' },
+          { status: 400 }
+        );
+      }
+
+      const checkoutUrl = result.accessToken
+        ? `${getPublicBaseUrl()}/orders/${result.order.id}?token=${result.accessToken}`
+        : '';
+
+      return NextResponse.json({
+        success: true,
+        message: `Order tes ${result.order.id} dibuat. Bayar tepat ${result.order.amount}, cek deteksi, lalu batalkan. Jangan aktifkan.`,
+        order: result.order,
+        checkoutUrl,
+      });
+    }
+
     if (action === 'create') {
       const { buyerName, buyerEmail, buyerWhatsapp, desiredSlug, templateId, templateIds, couponCode } = body;
 

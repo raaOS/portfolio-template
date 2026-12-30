@@ -543,8 +543,10 @@ export default function DockConfigForm({
         </p>
       )}
 
-      {/* Petunjuk Singkat */}
-      <p className="text-xs text-[#64646E]">
+      <p
+        className="sr-only"
+        title="Klik salah satu ikon di Dock untuk mengedit nama, mengganti gambar ikon, memindahkan urutan, atau menyembunyikannya. Ikon yang disembunyikan tampil pudar agar mudah diaktifkan kembali."
+      >
         Klik salah satu ikon di Dock untuk mengedit nama, mengganti gambar ikon, memindahkan urutan,
         atau menyembunyikannya. Ikon yang disembunyikan tampil pudar agar mudah diaktifkan kembali.
       </p>

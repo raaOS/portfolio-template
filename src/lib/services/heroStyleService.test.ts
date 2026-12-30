@@ -17,6 +17,13 @@ import {
   isHeroStyle,
   updateHeroStyle,
   validateHeroStyle,
+  DEFAULT_HERO_SPIRAL,
+  DEFAULT_HERO_TUNNEL,
+  normalizeHeroSpiral,
+  normalizeHeroTunnel,
+  validateHeroSpiral,
+  validateHeroTunnel,
+  updateHeroAppearance,
 } from './heroStyleService';
 
 const queryMock = vi.mocked(queryD1);
@@ -27,10 +34,11 @@ beforeEach(() => {
 });
 
 describe('validateHeroStyle / isHeroStyle', () => {
-  it('hanya menerima stack & spiral', () => {
-    expect(HERO_STYLES).toEqual(['stack', 'spiral']);
+  it('hanya menerima stack, spiral, dan tunnel', () => {
+    expect(HERO_STYLES).toEqual(['stack', 'spiral', 'tunnel']);
     expect(isHeroStyle('stack')).toBe(true);
     expect(isHeroStyle('spiral')).toBe(true);
+    expect(isHeroStyle('tunnel')).toBe(true);
     expect(isHeroStyle('grid')).toBe(false);
     expect(isHeroStyle('')).toBe(false);
     expect(isHeroStyle(undefined)).toBe(false);
@@ -94,6 +102,7 @@ describe('updateHeroStyle', () => {
     queryMock.mockResolvedValueOnce([{ value: JSON.stringify({ style: 'stack' }) }]);
     await getHeroStyle();
 
+    queryMock.mockResolvedValueOnce([{ value: JSON.stringify({ style: 'stack' }) }]);
     queryMock.mockResolvedValueOnce([]);
     const res = await updateHeroStyle('spiral');
     expect(res).toEqual({ success: true, style: 'spiral' });
@@ -114,5 +123,60 @@ describe('updateHeroStyle', () => {
     expect(res.success).toBe(false);
     expect(res.error).toBe('Gagal menyimpan gaya hero.');
     expect(res.error).not.toContain('d1 down');
+  });
+});
+
+describe('hero spiral settings', () => {
+  it('nilai rusak jatuh ke default lorong', () => {
+    expect(normalizeHeroSpiral(null)).toEqual(DEFAULT_HERO_SPIRAL);
+    expect(normalizeHeroSpiral({ height: 999, lockPointer: true }).height).toBe(90);
+    expect(normalizeHeroSpiral({ lockPointer: true }).lockPointer).toBe(true);
+    expect(normalizeHeroSpiral({ poseX: -4 }).poseX).toBe(-1);
+    expect(normalizeHeroSpiral({ lockPointer: true }).poseX).toBe(0);
+  });
+
+  it('PUT menolak setting di luar batas', () => {
+    expect(validateHeroSpiral({ ...DEFAULT_HERO_SPIRAL, steer: 2 }).valid).toBe(
+      false
+    );
+    expect(validateHeroSpiral({ ...DEFAULT_HERO_SPIRAL, poseX: 2 }).valid).toBe(
+      false
+    );
+    expect(validateHeroSpiral(DEFAULT_HERO_SPIRAL).valid).toBe(true);
+  });
+
+  it('menyimpan setting lorong tanpa mengubah gaya', async () => {
+    queryMock.mockResolvedValueOnce([
+      { value: JSON.stringify({ style: 'spiral' }) },
+    ]);
+    queryMock.mockResolvedValueOnce([]);
+    const res = await updateHeroAppearance({
+      spiral: {
+        ...DEFAULT_HERO_SPIRAL,
+        lockPointer: true,
+        height: 60,
+        poseX: -0.8,
+        poseY: 0.2,
+      },
+    });
+    expect(res.success).toBe(true);
+    expect(res.style).toBe('spiral');
+    expect(res.spiral?.lockPointer).toBe(true);
+    expect(res.spiral?.height).toBe(60);
+    expect(res.spiral?.poseX).toBe(-0.8);
+    expect(res.spiral?.poseY).toBe(0.2);
+  });
+});
+
+describe('hero tunnel settings', () => {
+  it('mengembalikan nilai demo, ukuran 20, dan menolak di luar batas', () => {
+    expect(normalizeHeroTunnel(null)).toEqual(DEFAULT_HERO_TUNNEL);
+    expect(DEFAULT_HERO_TUNNEL.size).toBe(20);
+    expect(normalizeHeroTunnel({ size: 999, depth: 1 }).size).toBe(80);
+    expect(normalizeHeroTunnel({ depth: 1 }).depth).toBe(20);
+    expect(validateHeroTunnel({ ...DEFAULT_HERO_TUNNEL, boost: 2000 }).valid).toBe(
+      false
+    );
+    expect(validateHeroTunnel(DEFAULT_HERO_TUNNEL).valid).toBe(true);
   });
 });

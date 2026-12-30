@@ -54,6 +54,7 @@ describe('checkCSRF middleware', () => {
       '/api/translate',
       '/api/auth/login',
       '/api/setup',
+      '/api/billing/qris-detect',
     ])('allows %s POST without csrf_token cookie (visitor fresh)', (pathname) => {
       const result = checkCSRF(buildRequest(pathname, 'POST'));
       expect(result.isValid).toBe(true);

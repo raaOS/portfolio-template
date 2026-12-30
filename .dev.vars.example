@@ -26,6 +26,8 @@ ADMIN_PASSWORD_SCRYPT=""
 ADMIN_PIN=""
 REVALIDATION_TOKEN=""
 CRON_SECRET=""
+# Secret webhook deteksi QRIS. Kosong = /api/billing/qris-detect menolak (503).
+QRIS_DETECT_SECRET=""
 
 FEATURE_AI="false"
 FEATURE_NOTIFICATIONS="false"

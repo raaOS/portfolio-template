@@ -10,8 +10,8 @@ vi.mock('@/lib/auth', () => ({
   checkAdminAuth: vi.fn(() => false),
 }));
 
-const getHeroStyle = vi.fn();
-const updateHeroStyle = vi.fn();
+const getHeroAppearance = vi.fn();
+const updateHeroAppearance = vi.fn();
 
 vi.mock('@/lib/services/heroStyleService', async () => {
   const actual =
@@ -20,8 +20,8 @@ vi.mock('@/lib/services/heroStyleService', async () => {
     );
   return {
     ...actual,
-    getHeroStyle: (...args: unknown[]) => getHeroStyle(...args),
-    updateHeroStyle: (...args: unknown[]) => updateHeroStyle(...args),
+    getHeroAppearance: (...args: unknown[]) => getHeroAppearance(...args),
+    updateHeroAppearance: (...args: unknown[]) => updateHeroAppearance(...args),
   };
 });
 
@@ -45,8 +45,33 @@ describe('/api/admin/hero-style (owner)', () => {
     vi.clearAllMocks();
     vi.stubEnv('OWNER_MODE', 'true');
     authMock.mockResolvedValue(true);
-    getHeroStyle.mockResolvedValue('stack');
-    updateHeroStyle.mockResolvedValue({ success: true, style: 'spiral' });
+    getHeroAppearance.mockResolvedValue({
+      style: 'stack',
+      spiral: {
+        lockPointer: false,
+        steer: 0.5,
+        lift: 180,
+        poseX: 0,
+        poseY: 0,
+        height: 75,
+        gap: 20,
+        depth: 16,
+      },
+    });
+    updateHeroAppearance.mockResolvedValue({
+      success: true,
+      style: 'spiral',
+      spiral: {
+        lockPointer: false,
+        steer: 0.5,
+        lift: 180,
+        poseX: 0,
+        poseY: 0,
+        height: 75,
+        gap: 20,
+        depth: 16,
+      },
+    });
   });
 
   afterEach(() => {
@@ -57,18 +82,31 @@ describe('/api/admin/hero-style (owner)', () => {
     authMock.mockResolvedValue(false);
     const res = await GET(buildRequest('GET'));
     expect(res.status).toBe(401);
-    expect(getHeroStyle).not.toHaveBeenCalled();
+    expect(getHeroAppearance).not.toHaveBeenCalled();
   });
 
   it('GET mengembalikan gaya hero (default stack)', async () => {
     const res = await GET(buildRequest('GET'));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ success: true, style: 'stack' });
+    expect(await res.json()).toEqual({
+      success: true,
+      style: 'stack',
+      spiral: {
+        lockPointer: false,
+        steer: 0.5,
+        lift: 180,
+        poseX: 0,
+        poseY: 0,
+        height: 75,
+        gap: 20,
+        depth: 16,
+      },
+    });
     expect(authMock).toHaveBeenCalledWith(expect.anything(), { checkCsrf: false });
   });
 
   it('GET 500 saat service melempar', async () => {
-    getHeroStyle.mockRejectedValueOnce(new Error('boom'));
+    getHeroAppearance.mockRejectedValueOnce(new Error('boom'));
     const res = await GET(buildRequest('GET'));
     expect(res.status).toBe(500);
   });
@@ -77,25 +115,42 @@ describe('/api/admin/hero-style (owner)', () => {
     authMock.mockResolvedValue(false);
     const res = await PUT(buildRequest('PUT', { style: 'spiral' }));
     expect(res.status).toBe(401);
-    expect(updateHeroStyle).not.toHaveBeenCalled();
+    expect(updateHeroAppearance).not.toHaveBeenCalled();
   });
 
   it('PUT menolak body invalid tanpa memanggil service (400)', async () => {
     const res = await PUT(buildRequest('PUT', { style: 'bogus' }));
     expect(res.status).toBe(400);
-    expect(updateHeroStyle).not.toHaveBeenCalled();
+    expect(updateHeroAppearance).not.toHaveBeenCalled();
   });
 
   it('PUT menyimpan spiral lalu revalidate homepage', async () => {
     const res = await PUT(buildRequest('PUT', { style: 'spiral' }));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ success: true, style: 'spiral' });
-    expect(updateHeroStyle).toHaveBeenCalledWith('spiral');
+    expect(await res.json()).toEqual({
+      success: true,
+      style: 'spiral',
+      spiral: {
+        lockPointer: false,
+        steer: 0.5,
+        lift: 180,
+        poseX: 0,
+        poseY: 0,
+        height: 75,
+        gap: 20,
+        depth: 16,
+      },
+    });
+    expect(updateHeroAppearance).toHaveBeenCalledWith({
+      style: 'spiral',
+      spiral: undefined,
+      tunnel: undefined,
+    });
     expect(revalidatePath).toHaveBeenCalledWith('/');
   });
 
   it('PUT 500 saat service gagal menyimpan', async () => {
-    updateHeroStyle.mockResolvedValueOnce({ success: false, error: 'Gagal menyimpan gaya hero.' });
+    updateHeroAppearance.mockResolvedValueOnce({ success: false, error: 'Gagal menyimpan gaya hero.' });
     const res = await PUT(buildRequest('PUT', { style: 'spiral' }));
     expect(res.status).toBe(500);
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -119,8 +174,8 @@ describe('Owner Mode guard /api/admin/hero-style', () => {
     const putRes = await PUT(buildRequest('PUT', { style: 'spiral' }));
     expect(putRes.status).toBe(404);
     expect(authMock).not.toHaveBeenCalled();
-    expect(getHeroStyle).not.toHaveBeenCalled();
-    expect(updateHeroStyle).not.toHaveBeenCalled();
+    expect(getHeroAppearance).not.toHaveBeenCalled();
+    expect(updateHeroAppearance).not.toHaveBeenCalled();
   });
 
   it('OWNER_MODE tidak diset tetap 404 (fail-closed)', async () => {

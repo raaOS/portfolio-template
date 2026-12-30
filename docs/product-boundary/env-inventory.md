@@ -64,6 +64,7 @@ These are platform-owned product integrations, not personal portfolio integratio
 - `TELEGRAM_BOT_TOKEN` (optional owner Telegram admin bot token for order notifications & 1-click actions)
 - `TELEGRAM_ADMIN_CHAT_ID` (optional owner Telegram chat ID for billing/order notifications)
 - `TELEGRAM_BOT_SECRET` (optional webhook secret header validation for Telegram bot webhook)
+- `QRIS_DETECT_SECRET` (optional webhook secret for Android QRIS notification detector; empty = `/api/billing/qris-detect` returns 503; owner storefront only)
 - `ADMIN_WHATSAPP` (optional owner WhatsApp number `628xx` used by onboarding portal to seed `platform_settings.owner_whatsapp` into client D1)
 - Additional notification-specific variables if another provider is added later.
 - `CLOUDFLARE_R2_BINDING` (default `MEDIA_BUCKET`; only needed if the Worker binding name differs from `wrangler.jsonc`)

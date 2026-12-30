@@ -46,8 +46,13 @@ export default function SkillsPanel() {
   return (
     <div className="ws-modal-root mx-auto max-w-4xl space-y-10 p-4 md:p-6">
       <header className="space-y-1">
-        <h2 className="text-xl font-bold tracking-tight text-[#0D0D10]">Keahlian</h2>
-        <p className="text-xs text-[#64646E]">
+        <h2
+          className="text-xl font-bold tracking-tight text-[#0D0D10]"
+          title="Kelola keahlian teknis (Hard Skills) dan interpersonal (Soft Skills) yang tampil di tab Skillset pada jendela About Me serta panel Keahlian situs portofoliomu."
+        >
+          Keahlian
+        </h2>
+        <p className="sr-only">
           Kelola keahlian teknis (Hard Skills) dan interpersonal (Soft Skills) yang tampil di tab
           Skillset pada jendela About Me serta panel Keahlian situs portofoliomu.
         </p>

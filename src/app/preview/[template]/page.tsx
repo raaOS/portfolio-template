@@ -179,7 +179,7 @@ export default async function PreviewPage({
         '@/components/templates/os-desktop/OSDesktopRenderer'
       );
       return (
-        <PreviewDeviceFrame templateTitle={previewTitle}>
+        <PreviewDeviceFrame templateTitle={previewTitle} hasBottomDock>
           {loaderGate}
           <OSDesktopRenderer data={templateData} suppressIntro={suppressBoot} />
         </PreviewDeviceFrame>

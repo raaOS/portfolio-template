@@ -45,8 +45,13 @@ export default function ArchivePanel() {
   return (
     <div className="ws-modal-root mx-auto max-w-5xl space-y-6 p-4 md:p-6">
       <header className="space-y-1">
-        <h2 className="text-xl font-bold tracking-tight text-[#0D0D10]">Galeri Foto</h2>
-        <p className="text-xs text-[#64646E]">
+        <h2
+          className="text-xl font-bold tracking-tight text-[#0D0D10]"
+          title="Pamerkan foto pribadi, candid, atau momen keseharianmu di tab Galeri Foto pada jendela About Me dan panel About seluruh template."
+        >
+          Galeri Foto
+        </h2>
+        <p className="sr-only">
           Pamerkan foto pribadi, candid, atau momen keseharianmu di tab Galeri Foto pada jendela
           About Me dan panel About seluruh template.
         </p>

@@ -69,8 +69,17 @@ export default function LoaderPanel() {
   return (
     <div className="ws-modal-root mx-auto max-w-5xl space-y-6 p-4 md:p-6">
       <header className="space-y-1">
-        <h2 className="text-xl font-bold tracking-tight text-[#0D0D10]">Loader Animasi</h2>
-        <p className="text-xs text-[#64646E]">
+        <h2
+          className="text-xl font-bold tracking-tight text-[#0D0D10]"
+          title={`Atur animasi pembuka yang tampil di halaman utama sebelum konten portofolio muncul.${
+            availableTemplates.length > 1
+              ? ' Pilih template di bawah untuk menyetel gaya dan urutan aset masing-masing.'
+              : ''
+          }`}
+        >
+          Loader Animasi
+        </h2>
+        <p className="sr-only">
           Atur animasi pembuka yang tampil di halaman utama sebelum konten portofolio muncul.
           {availableTemplates.length > 1
             ? ' Pilih template di bawah untuk menyetel gaya dan urutan aset masing-masing.'

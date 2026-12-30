@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
+import { bootstrapD1Schema } from '@/lib/cloudflareD1';
 import { activateOrder, cancelOrder, escapeTelegramHtml, reopenOrder } from '@/lib/services/orderService';
 import { getVacationMode } from '@/lib/services/vacationModeService';
 import {
@@ -199,13 +200,13 @@ export async function POST(request: NextRequest) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             chat_id: chatId,
-            text: `⚠️ <b>Konfirmasi ${isActivateTap ? 'AKTIVASI' : 'PEMBATALAN/REFUND'}</b> order <code>${escapeTelegramHtml(orderId)}</code>\n\nTindakan ini langsung mengubah status order. ${isActivateTap ? 'Pastikan bukti bayar sudah benar.' : 'Pastikan refund ke pembeli sudah diatur.'}`,
+            text: `⚠️ <b>Konfirmasi ${isActivateTap ? 'AKTIVASI' : 'PEMBATALAN'}</b> order <code>${escapeTelegramHtml(orderId)}</code>\n\n${isActivateTap ? 'Tindakan ini langsung mengubah status order. Pastikan mutasi pembayaran sudah dicek.' : 'Tindakan ini hanya membatalkan order. Uang tidak dikembalikan otomatis. Jika pembeli sudah bayar, transfer balik dilakukan manual.'}`,
             parse_mode: 'HTML',
             reply_markup: {
               inline_keyboard: [
                 [
                   {
-                    text: isActivateTap ? '✅ Ya, Aktifkan' : '❌ Ya, Batalkan/Refund',
+                    text: isActivateTap ? '✅ Ya, Aktifkan' : '❌ Ya, Batalkan Order',
                     callback_data: `confirm_${action}_${orderId}`,
                   },
                   { text: '↩️ Tidak jadi', callback_data: 'noop' },
@@ -234,6 +235,7 @@ export async function POST(request: NextRequest) {
       if (callbackData.startsWith('confirm_activate_')) {
         const orderId = callbackData.replace('confirm_activate_', '');
 
+        await bootstrapD1Schema();
         const result = await activateOrder(orderId);
 
         if (botToken && callbackQuery.id) {
@@ -262,10 +264,14 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      // Handle Cancel / Refund Order Button (setelah konfirmasi dua langkah)
+      // Handle Cancel Order Button (setelah konfirmasi dua langkah).
+      // Batal tidak mengembalikan uang otomatis.
       if (callbackData.startsWith('confirm_cancel_')) {
         const orderId = callbackData.replace('confirm_cancel_', '');
-        const result = await cancelOrder(orderId);
+        const result = await cancelOrder(
+          orderId,
+          'Dibatalkan oleh Admin via Telegram. Jika pembayaran sudah masuk, pengembalian dana dilakukan manual.'
+        );
 
         if (botToken && callbackQuery.id) {
           await fetch(`https://api.telegram.org/bot${botToken}/answerCallbackQuery`, {
@@ -273,16 +279,27 @@ export async function POST(request: NextRequest) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               callback_query_id: callbackQuery.id,
-              text: result.success ? 'Order berhasil dibatalkan/direfund.' : result.message,
+              text: result.success
+                ? 'Order dibatalkan. Uang tidak dikembalikan otomatis.'
+                : result.message,
               show_alert: true,
             }),
           });
         }
 
         if (botToken && callbackQuery.message && chatId && messageId && result.success) {
-          const waUrl = buildWhatsAppLink(result.order?.buyer_whatsapp);
+          const amountLabel =
+            typeof result.order?.amount === 'number'
+              ? `Rp${result.order.amount.toLocaleString('id-ID')}`
+              : '';
+          const waText = result.order?.id
+            ? Number(result.order.refund_required) === 1
+              ? `Halo, pesanan ${result.order.id} telah dibatalkan.${amountLabel ? ` Nominal ${amountLabel}.` : ''} Jika Anda sudah membayar, kita bahas pengembalian dana.`
+              : `Halo, pesanan ${result.order.id} telah dibatalkan.${amountLabel ? ` Nominal ${amountLabel}.` : ''}`
+            : undefined;
+          const waUrl = buildWhatsAppLink(result.order?.buyer_whatsapp, waText);
           const waLink = waUrl
-            ? `\n\n💬 <b>Chat WA Pembeli untuk Transfer Balik:</b> ${waUrl}`
+            ? `\n\n💬 <b>Chat WA Pembeli jika perlu transfer balik:</b> ${waUrl}`
             : '';
 
           await fetch(`https://api.telegram.org/bot${botToken}/editMessageText`, {
@@ -291,7 +308,7 @@ export async function POST(request: NextRequest) {
             body: JSON.stringify({
               chat_id: chatId,
               message_id: messageId,
-              text: `${escapeTelegramHtml(callbackQuery.message.text)}\n\n❌ <b>STATUS: CANCELED / REFUNDED</b>\n<i>${escapeTelegramHtml(result.message)}</i>${waLink}`,
+              text: `${escapeTelegramHtml(callbackQuery.message.text)}\n\n❌ <b>STATUS: CANCELED</b>\nUang tidak dikembalikan otomatis.\n<i>${escapeTelegramHtml(result.message)}</i>${waLink}`,
               parse_mode: 'HTML',
             }),
           });

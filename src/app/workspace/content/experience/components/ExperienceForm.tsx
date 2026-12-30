@@ -178,7 +178,10 @@ export default function ExperienceForm({
           <h3 className="text-sm font-bold text-[#0D0D10]">
             {work?.id ? 'Edit Pengalaman Kerja' : 'Tambah Pengalaman Baru'}
           </h3>
-          <p className="mt-0.5 text-xs text-[#64646E]">
+          <p
+            className="sr-only"
+            title="Data ini langsung tampil di tab CV pada jendela About Me dan halaman CV portofoliomu."
+          >
             Data ini langsung tampil di tab CV pada jendela About Me dan halaman CV portofoliomu.
           </p>
         </div>

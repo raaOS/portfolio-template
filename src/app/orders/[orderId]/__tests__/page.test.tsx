@@ -27,6 +27,11 @@ vi.mock('motion/react', () => ({
         {children}
       </div>
     ),
+    span: ({ children, className, style, ...rest }: React.HTMLAttributes<HTMLSpanElement>) => (
+      <span className={className} style={style} data-aria-hidden={rest['aria-hidden']}>
+        {children}
+      </span>
+    ),
   },
   useReducedMotion: useReducedMotionMock,
 }));
@@ -119,6 +124,11 @@ describe('OrderDetailsPage', () => {
     expect(screen.getByRole('button', { name: 'Salin nominal tagihan' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Salin nomor rekening' })).toBeInTheDocument();
 
+    expect(screen.getByText('Jalur pesanan')).toBeInTheDocument();
+    expect(screen.getByText('Pesanan')).toBeInTheDocument();
+    expect(screen.getByText('Dicek')).toBeInTheDocument();
+    expect(screen.getByText('Siap')).toBeInTheDocument();
+
     // T-052: link WA memakai format 6281234567890
     const waLink = screen.getByRole('link', { name: /Chat Admin/i });
     expect(waLink.getAttribute('href')).toContain('https://wa.me/6281234567890');
@@ -126,7 +136,7 @@ describe('OrderDetailsPage', () => {
     // T-113: proof error tampil merah + role="alert" (bukan hijau emerald)
     const urlInput = screen.getByLabelText('URL bukti transfer');
     fireEvent.change(urlInput, { target: { value: 'https://example.com/bukti.png' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Kirim URL' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kirim' }));
 
     const alertEl = await screen.findByRole('alert');
     expect(alertEl).toHaveTextContent('Bukti ditolak server');
@@ -138,7 +148,13 @@ describe('OrderDetailsPage', () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('/api/billing/payment-info')) {
-        return { ok: true, json: async () => ({ success: false }) } as Response;
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            adminWhatsapp: '0812-3456-7890',
+          }),
+        } as Response;
       }
       if (url.includes('/qris')) {
         return { ok: true, json: async () => ({ success: false }) } as Response;
@@ -156,6 +172,7 @@ describe('OrderDetailsPage', () => {
             amount: 199001,
             payment_method: 'manual_qris',
             cancel_reason: 'Dibatalkan sesuai permintaan pembeli.',
+            refund_required: 1,
             status: 'canceled',
             expires_at: new Date().toISOString(),
             created_at: new Date().toISOString(),
@@ -177,6 +194,13 @@ describe('OrderDetailsPage', () => {
     await waitFor(() => {
       expect(screen.getByText(/Dibatalkan sesuai permintaan pembeli\./)).toBeInTheDocument();
     });
+    expect(screen.getAllByText(/Chat admin dengan Order ID dan nominal/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Refund diproses').length).toBeGreaterThan(0);
+    expect(screen.getByText('Jalur pembatalan')).toBeInTheDocument();
+    const waLink = screen.getByRole('link', { name: /Chat Admin/i });
+    expect(waLink.getAttribute('href')).toContain('https://wa.me/6281234567890');
+    expect(decodeURIComponent(waLink.getAttribute('href') || '')).toContain('ORD-20261216-CANCEL');
+    expect(decodeURIComponent(waLink.getAttribute('href') || '')).toContain('199.001');
   });
 
   it('menampilkan checkbox S&K wajib saat terms_accepted_at masih null dan mengirim termsAccepted: true (T-096)', async () => {
@@ -227,7 +251,7 @@ describe('OrderDetailsPage', () => {
     });
 
     const checkbox = screen.getByRole('checkbox');
-    const urlSubmitBtn = screen.getByRole('button', { name: 'Kirim URL' });
+    const urlSubmitBtn = screen.getByRole('button', { name: 'Kirim' });
     expect(checkbox).not.toBeChecked();
     expect(urlSubmitBtn).toBeDisabled();
 

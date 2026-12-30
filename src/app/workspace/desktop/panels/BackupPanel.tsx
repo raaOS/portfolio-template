@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { RefreshCw, DatabaseBackup, Download, HardDrive, Clock, Play } from 'lucide-react';
 import { getWritableCsrfToken } from '@/lib/security/client-csrf';
+import QuietDisclosure from '@/components/admin/QuietDisclosure';
 
 interface BackupEntry {
   key: string;
@@ -138,9 +139,11 @@ export default function BackupPanel() {
 
       {/* Content */}
       <div className="min-h-0 flex-1 overflow-y-auto p-6">
-        <div className="mb-4 rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-xs text-zinc-600">
-          Cadangan otomatis dibuat setiap hari pukul 01:00 WIB — 7 salinan terakhir disimpan aman
-          di penyimpanan cloud.
+        <div className="mb-4">
+          <QuietDisclosure summary="Tentang cadangan">
+            Cadangan otomatis dibuat setiap hari pukul 01:00 WIB — 7 salinan terakhir disimpan aman
+            di penyimpanan cloud.
+          </QuietDisclosure>
         </div>
 
         {envWarning && (

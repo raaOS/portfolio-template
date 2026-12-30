@@ -386,6 +386,26 @@ export async function bootstrapD1Schema() {
         if (!hasTermsAcceptedAt) {
           await queryD1('ALTER TABLE orders ADD COLUMN terms_accepted_at TEXT');
         }
+        const hasQrisDetectedAt = ordersInfo.some((col) => col.name === 'qris_detected_at');
+        if (!hasQrisDetectedAt) {
+          await queryD1('ALTER TABLE orders ADD COLUMN qris_detected_at TEXT');
+        }
+        const hasIsTest = ordersInfo.some((col) => col.name === 'is_test');
+        if (!hasIsTest) {
+          await queryD1('ALTER TABLE orders ADD COLUMN is_test INTEGER NOT NULL DEFAULT 0');
+        }
+        const hasRefundRequired = ordersInfo.some((col) => col.name === 'refund_required');
+        if (!hasRefundRequired) {
+          await queryD1('ALTER TABLE orders ADD COLUMN refund_required INTEGER NOT NULL DEFAULT 0');
+        }
+        const hasRefundProofUrl = ordersInfo.some((col) => col.name === 'refund_proof_url');
+        if (!hasRefundProofUrl) {
+          await queryD1('ALTER TABLE orders ADD COLUMN refund_proof_url TEXT');
+        }
+        const hasRefundedAt = ordersInfo.some((col) => col.name === 'refunded_at');
+        if (!hasRefundedAt) {
+          await queryD1('ALTER TABLE orders ADD COLUMN refunded_at TEXT');
+        }
 
         // Migrate: replace plain desired_slug index with partial unique index.
         // Status aktif saja — perlindungan slug yang sudah `activated` ada di

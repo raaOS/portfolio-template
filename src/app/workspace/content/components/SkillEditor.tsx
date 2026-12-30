@@ -161,7 +161,10 @@ export default function SkillEditor({
           <h4 className="text-sm font-bold text-[#0D0D10]">
             {isAdding ? 'Tambah Keahlian Teknis' : 'Edit Keahlian Teknis'}
           </h4>
-          <p className="mt-0.5 text-xs text-[#64646E]">
+          <p
+            className="sr-only"
+            title="Tampil di bagian Technical Stack pada tab Skillset portofoliomu."
+          >
             Tampil di bagian Technical Stack pada tab Skillset portofoliomu.
           </p>
         </div>

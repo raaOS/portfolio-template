@@ -170,7 +170,10 @@ export default function SoftSkillsSectionForm({ data, onUpdate }: SoftSkillsSect
               {items.length} total · {publicCount} publik
             </span>
           </div>
-          <p className="mt-0.5 text-xs text-[#64646E]">
+          <p
+            className="sr-only"
+            title="Cara kerja, komunikasi, atau kepemimpinan — klik Simpan Perubahan setelah selesai mengubah."
+          >
             Cara kerja, komunikasi, atau kepemimpinan — klik Simpan Perubahan setelah selesai
             mengubah.
           </p>

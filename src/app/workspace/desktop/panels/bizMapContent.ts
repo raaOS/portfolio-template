@@ -18,6 +18,11 @@ export interface BizNode {
   lines: string[];
 }
 
+export interface BizBranch {
+  label: string;
+  nodes: BizNode[];
+}
+
 export interface BizPhase {
   id: string;
   title: string;
@@ -26,6 +31,8 @@ export interface BizPhase {
   bg: string;
   border: string;
   nodes: BizNode[];
+  /** Jalur samping, bukan langkah berikutnya. */
+  branch?: BizBranch;
 }
 
 export interface AsetGroup {
@@ -60,12 +67,12 @@ export const ALUR_FASE: BizPhase[] = [
       {
         actor: 'pembeli',
         head: 'PEMBELI · 2',
-        lines: ['Bayar QRIS/transfer nominal', 'unik (24 jam) + upload', 'bukti dari halaman order'],
+        lines: ['Bayar QRIS nominal unik.', 'Struk tahap Bayar tampil;', 'bukti cadangan boleh diunggah'],
       },
       {
         actor: 'sistem',
         head: 'SISTEM · 2',
-        lines: ['Verifikasi bukti — notifikasi', 'Telegram, guard late-', 'payment aktif'],
+        lines: ['Deteksi QRIS cocok → Dicek.', 'Tidak auto-aktifkan.', 'Struk pembeli tercetak ulang'],
       },
     ],
   },
@@ -87,6 +94,26 @@ export const ALUR_FASE: BizPhase[] = [
         lines: ['Aktivasi order — email', 'Pembayaran Terverifikasi +', 'tiket kerja onboarding'],
       },
     ],
+    branch: {
+      label: 'Jika dibatalkan — bukan langkah aktivasi',
+      nodes: [
+        {
+          actor: 'owner',
+          head: 'OWNER · BATAL',
+          lines: ['Batalkan order jika perlu.', 'Uang tidak kembali otomatis.', 'Jika sudah bayar: refund manual'],
+        },
+        {
+          actor: 'sistem',
+          head: 'SISTEM · TAHAN',
+          lines: ['Tahan bukti bayar sampai', 'owner unggah bukti transfer', 'balik. Struk ke jalur refund'],
+        },
+        {
+          actor: 'owner',
+          head: 'OWNER · REFUND',
+          lines: ['Transfer balik manual.', 'Unggah bukti refund.', 'Baru tandai selesai'],
+        },
+      ],
+    },
   },
   {
     id: 'F3',
@@ -156,7 +183,7 @@ export const ALUR_FASE: BizPhase[] = [
       {
         actor: 'sistem',
         head: 'SISTEM · 6',
-        lines: ['Wizard & finalisasi —', 'media_pending=false,', 'wizard_completed=true'],
+        lines: ['Wizard selesai.', 'media_pending dimatikan.', 'Konten klien bisa diisi'],
       },
       {
         actor: 'pembeli',
@@ -193,7 +220,7 @@ export const PETA_ASET: AsetGroup[] = [
     items: [
       'WhatsApp — jualan, link wizard, kabari owner',
       'Email — struk order, verifikasi, "Website Sudah Online"',
-      'Halaman order — bukti bayar + status',
+      'Halaman order — struk per tahap: Pesanan, Bayar, Dicek, Siap; batal/refund jalur terpisah',
     ],
   },
   {
@@ -231,4 +258,6 @@ export const CATATAN_SOP: string[] = [
   'Selama media pending: backup harian D1 klien otomatis skip (butuh R2) — menyala sendiri setelah finalisasi; jangan dianggap rusak.',
   'Klien tanpa token wizard tidak melihat apa pun baru di situsnya — overlay wizard hanya muncul lewat ?onboard=<token>.',
   'Resource klien (D1/Worker/R2/domain) tidak pernah dihapus owner tanpa permintaan tegas klien.',
+  'Deteksi QRIS hanya memindah order ke Dicek. Jangan aktifkan sebelum cek mutasi. Order tes tidak boleh diaktifkan.',
+  'Batal tidak mengembalikan uang. Jika ada jejak bayar, tahan bukti, transfer balik manual, unggah bukti refund, baru tandai selesai.',
 ];

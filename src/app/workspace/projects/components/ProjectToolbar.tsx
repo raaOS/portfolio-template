@@ -80,12 +80,17 @@ export const ProjectToolbar = ({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 className="text-xl font-bold tracking-tight text-[#0D0D10]">Showcase</h2>
+            <h2
+              className="text-xl font-bold tracking-tight text-[#0D0D10]"
+              title="Kelola daftar proyek yang tampil di halaman Projects dan galeri portofoliomu."
+            >
+              Showcase
+            </h2>
             <p className="text-xs font-medium text-[#64646E]">
               {totalCount} total · {publishedCount} publik · {draftCount} draf
             </p>
           </div>
-          <p className="mt-0.5 text-xs text-[#64646E]">
+          <p className="sr-only">
             Kelola daftar proyek yang tampil di halaman Projects dan galeri portofoliomu.
           </p>
         </div>

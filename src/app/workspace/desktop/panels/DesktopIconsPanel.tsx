@@ -47,8 +47,13 @@ export default function DesktopIconsPanel() {
   return (
     <div className="ws-modal-root mx-auto max-w-6xl space-y-5 p-4 md:p-6">
       <header className="space-y-1">
-        <h2 className="text-xl font-bold tracking-tight text-[#0D0D10]">Tata Letak Desktop</h2>
-        <p className="text-xs text-[#64646E]">
+        <h2
+          className="text-xl font-bold tracking-tight text-[#0D0D10]"
+          title="Atur posisi, ukuran, dan tumpukan ikon Showcase, catatan tempel, serta jendela About Me langsung di pratinjau desktop macOS. Halaman publik berjalan murni sebagai tampilan pengunjung."
+        >
+          Tata Letak Desktop
+        </h2>
+        <p className="sr-only">
           Atur posisi, ukuran, dan tumpukan ikon Showcase, catatan tempel, serta jendela About Me
           langsung di pratinjau desktop macOS. Halaman publik berjalan murni sebagai tampilan
           pengunjung.
