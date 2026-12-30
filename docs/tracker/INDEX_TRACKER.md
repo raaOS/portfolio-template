@@ -65,13 +65,13 @@ Kalau token hampir habis di tengah kerja: isi `HANDOFF.md` dulu (status `tertund
 Satu baris per item. Detail ada di log, bukan di sini.
 
 1. 2026-12-30 — Merge cabang `cursor/spiral-wall-demos-16x9-c6e3`: kartu dinding 16:9 + tombol per instance kiri/kanan; konflik 7 file selesai, logika 1.6.40 tetap. Log: [`logs/merge_cabang_spiral_dinding_16x9_2026_12_30.md`](logs/merge_cabang_spiral_dinding_16x9_2026_12_30.md)
-2. 2026-12-28 — Analisis video di dinding spiral: belum dipasang, risiko HP. Log: [`logs/analisis_video_dinding_spiral_2026_12_28.md`](logs/analisis_video_dinding_spiral_2026_12_28.md)
-3. 2026-12-28 — Spiral Museum Ramp: dinding halaman utama dirapatkan agar sama dengan pratinjau. Log: [`logs/bugfix_jarak_dinding_spiral_homepage_2026_12_28.md`](logs/bugfix_jarak_dinding_spiral_homepage_2026_12_28.md)
-4. 2026-12-28 — Tahan Warp Speed jadi garis ke titik lenyap, seperti variasi 4. Log: [`logs/bugfix_streak_warp_tunnel_tahan_2026_12_28.md`](logs/bugfix_streak_warp_tunnel_tahan_2026_12_28.md)
-5. 2026-12-28 — Setting Warp Speed Picture Tunnel di Video Hero, slider mengubah pratinjau. Log: [`logs/fitur_setting_warp_tunnel_video_hero_2026_12_28.md`](logs/fitur_setting_warp_tunnel_video_hero_2026_12_28.md)
-6. 2026-12-28 — Hero variasi 4 Warp Speed Picture Tunnel jadi pilihan Video Hero, gambar 5 demo template. Log: [`logs/fitur_hero_warp_tunnel_variasi_4_2026_12_28.md`](logs/fitur_hero_warp_tunnel_variasi_4_2026_12_28.md)
-7. 2026-12-28 — Recheck copot lorong: belum paling baik; Spatial Gallery bisa hitam setelah `onLoad`. Log: [`logs/analisis_recheck_copot_lorong_live_web_2026_12_28.md`](logs/analisis_recheck_copot_lorong_live_web_2026_12_28.md)
-8. 2026-12-28 — Copot lorong: jendela Live Web langsung tampil setelah gambar mendarat. Log: [`logs/bugfix_jendela_live_web_langsung_setelah_mendarat_2026_12_28.md`](logs/bugfix_jendela_live_web_langsung_setelah_mendarat_2026_12_28.md)
+2. 2026-12-29 — Analisis founder-skill: paket utuh tidak cocok untuk bisnis template yang sudah live. Log: [`logs/analisis_founder_skill_untuk_bisnis_template_2026_12_29.md`](logs/analisis_founder_skill_untuk_bisnis_template_2026_12_29.md)
+3. 2026-12-28 — Analisis video di dinding spiral: belum dipasang, risiko HP. Log: [`logs/analisis_video_dinding_spiral_2026_12_28.md`](logs/analisis_video_dinding_spiral_2026_12_28.md)
+4. 2026-12-28 — Spiral Museum Ramp: dinding halaman utama dirapatkan agar sama dengan pratinjau. Log: [`logs/bugfix_jarak_dinding_spiral_homepage_2026_12_28.md`](logs/bugfix_jarak_dinding_spiral_homepage_2026_12_28.md)
+5. 2026-12-28 — Tahan Warp Speed jadi garis ke titik lenyap, seperti variasi 4. Log: [`logs/bugfix_streak_warp_tunnel_tahan_2026_12_28.md`](logs/bugfix_streak_warp_tunnel_tahan_2026_12_28.md)
+6. 2026-12-28 — Setting Warp Speed Picture Tunnel di Video Hero, slider mengubah pratinjau. Log: [`logs/fitur_setting_warp_tunnel_video_hero_2026_12_28.md`](logs/fitur_setting_warp_tunnel_video_hero_2026_12_28.md)
+7. 2026-12-28 — Hero variasi 4 Warp Speed Picture Tunnel jadi pilihan Video Hero, gambar 5 demo template. Log: [`logs/fitur_hero_warp_tunnel_variasi_4_2026_12_28.md`](logs/fitur_hero_warp_tunnel_variasi_4_2026_12_28.md)
+8. 2026-12-28 — Recheck copot lorong: belum paling baik; Spatial Gallery bisa hitam setelah `onLoad`. Log: [`logs/analisis_recheck_copot_lorong_live_web_2026_12_28.md`](logs/analisis_recheck_copot_lorong_live_web_2026_12_28.md)
 
 Cari kerja lebih lama: grep judul di `docs/tracker/logs/` atau buka `ARSIP_INDEX.md` hanya jika perlu.
 

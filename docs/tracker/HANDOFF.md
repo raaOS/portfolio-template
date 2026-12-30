@@ -25,6 +25,8 @@ Order tes `ORD-20261226-92AFAF` Rp1.843 masih `waiting_verification`. Jangan akt
 
 Tunggu owner. Jangan deploy kecuali owner minta. Perbaikan konflik ada di cabang `cursor/spiral-wall-demos-16x9-c6e3`; main belum diubah. Jika owner setuju, tahan gambar mendarat sampai syarat siap `MagazineShowcase` terpenuhi, baru crossfade. Jangan muat iframe di tengah angkat.
 
+Analisis founder-skill 2026-12-29: jangan pasang paket itu ke repo ini. Detail: [`logs/analisis_founder_skill_untuk_bisnis_template_2026_12_29.md`](logs/analisis_founder_skill_untuk_bisnis_template_2026_12_29.md).
+
 ## Jangan diulang
 
 - Jangan kembalikan rasio kartu dinding ke 3:4.

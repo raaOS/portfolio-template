@@ -1,250 +1,250 @@
 {
   "version": 1,
   "targets": [
-    "src/components/landing/LandingPage.tsx",
-    "src/components/landing/LandingSections.tsx",
-    "src/components/storefront/StorefrontMotion.tsx"
+    "src/app/orders/[orderId]/page.tsx",
+    "src/app/orders/[orderId]/ReceiptStageBar.tsx",
+    "src/lib/billing/orderReceiptStage.ts"
   ],
   "items": [
     {
       "kind": "file",
-      "value": "src/components/landing/LandingPage.tsx",
-      "file": "src/components/landing/LandingPage.tsx",
+      "value": "src/app/orders/[orderId]/page.tsx",
+      "file": "src/app/orders/[orderId]/page.tsx",
       "line": 1
     },
     {
       "kind": "link",
-      "value": "/",
-      "line": 78,
-      "file": "src/components/landing/LandingPage.tsx"
+      "value": "/checkout",
+      "line": 418,
+      "file": "src/app/orders/[orderId]/page.tsx"
     },
     {
       "kind": "link",
       "value": "/checkout",
-      "line": 132,
-      "file": "src/components/landing/LandingPage.tsx"
-    },
-    {
-      "kind": "link",
-      "value": "/checkout",
-      "line": 164,
-      "file": "src/components/landing/LandingPage.tsx"
-    },
-    {
-      "kind": "link",
-      "value": "/checkout",
-      "line": 189,
-      "file": "src/components/landing/LandingPage.tsx"
-    },
-    {
-      "kind": "link",
-      "value": "#demos",
-      "line": 193,
-      "file": "src/components/landing/LandingPage.tsx"
-    },
-    {
-      "kind": "link",
-      "value": "#demos",
-      "line": 212,
-      "file": "src/components/landing/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick setTabIndex",
-      "line": 94,
-      "file": "src/components/landing/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick setBgPattern",
-      "line": 113,
-      "file": "src/components/landing/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick setBgPattern",
-      "line": 122,
-      "file": "src/components/landing/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick setMenuOpen",
-      "line": 140,
-      "file": "src/components/landing/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick setMenuOpen",
-      "line": 158,
-      "file": "src/components/landing/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick setMenuOpen",
-      "line": 166,
-      "file": "src/components/landing/LandingPage.tsx"
-    },
-    {
-      "kind": "id",
-      "value": "main-content",
-      "line": 73,
-      "file": "src/components/landing/LandingPage.tsx"
-    },
-    {
-      "kind": "id",
-      "value": "wave-nav-sheet",
-      "line": 152,
-      "file": "src/components/landing/LandingPage.tsx"
-    },
-    {
-      "kind": "file",
-      "value": "src/components/landing/LandingSections.tsx",
-      "file": "src/components/landing/LandingSections.tsx",
-      "line": 1
-    },
-    {
-      "kind": "link",
-      "value": "/cara-pesan",
-      "line": 689,
-      "file": "src/components/landing/LandingSections.tsx"
-    },
-    {
-      "kind": "link",
-      "value": "/fitur",
-      "line": 692,
-      "file": "src/components/landing/LandingSections.tsx"
-    },
-    {
-      "kind": "link",
-      "value": "/checkout",
-      "line": 751,
-      "file": "src/components/landing/LandingSections.tsx"
-    },
-    {
-      "kind": "link",
-      "value": "/harga",
-      "line": 755,
-      "file": "src/components/landing/LandingSections.tsx"
-    },
-    {
-      "kind": "link",
-      "value": "/fitur",
-      "line": 778,
-      "file": "src/components/landing/LandingSections.tsx"
-    },
-    {
-      "kind": "link",
-      "value": "/harga",
-      "line": 779,
-      "file": "src/components/landing/LandingSections.tsx"
-    },
-    {
-      "kind": "link",
-      "value": "/cara-pesan",
-      "line": 780,
-      "file": "src/components/landing/LandingSections.tsx"
+      "line": 768,
+      "file": "src/app/orders/[orderId]/page.tsx"
     },
     {
       "kind": "link",
       "value": "/panduan",
-      "line": 781,
-      "file": "src/components/landing/LandingSections.tsx"
+      "line": 938,
+      "file": "src/app/orders/[orderId]/page.tsx"
     },
     {
       "kind": "link",
       "value": "/syarat-ketentuan",
-      "line": 787,
-      "file": "src/components/landing/LandingSections.tsx"
+      "line": 968,
+      "file": "src/app/orders/[orderId]/page.tsx"
     },
     {
       "kind": "link",
       "value": "/kebijakan-privasi",
-      "line": 788,
-      "file": "src/components/landing/LandingSections.tsx"
+      "line": 972,
+      "file": "src/app/orders/[orderId]/page.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/syarat-ketentuan",
+      "line": 1059,
+      "file": "src/app/orders/[orderId]/page.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/kebijakan-privasi",
+      "line": 1068,
+      "file": "src/app/orders/[orderId]/page.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/syarat-ketentuan",
+      "line": 1176,
+      "file": "src/app/orders/[orderId]/page.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/kebijakan-privasi",
+      "line": 1180,
+      "file": "src/app/orders/[orderId]/page.tsx"
     },
     {
       "kind": "handler",
-      "value": "onClick setSelectedTemplateId",
-      "line": 302,
-      "file": "src/components/landing/LandingSections.tsx"
+      "value": "onClick handleCopyLink",
+      "line": 478,
+      "file": "src/app/orders/[orderId]/page.tsx"
     },
     {
       "kind": "handler",
-      "value": "onClick setActivePipe",
-      "line": 439,
-      "file": "src/components/landing/LandingSections.tsx"
+      "value": "onClick setReceiptAnimationRun",
+      "line": 488,
+      "file": "src/app/orders/[orderId]/page.tsx"
     },
     {
       "kind": "handler",
-      "value": "onClick setWorkspaceTab",
-      "line": 543,
-      "file": "src/components/landing/LandingSections.tsx"
+      "value": "onClick handlePrintReceipt",
+      "line": 498,
+      "file": "src/app/orders/[orderId]/page.tsx"
     },
     {
       "kind": "handler",
-      "value": "onClick setWorkspaceTab",
-      "line": 553,
-      "file": "src/components/landing/LandingSections.tsx"
+      "value": "onClick handleCopyId",
+      "line": 578,
+      "file": "src/app/orders/[orderId]/page.tsx"
     },
     {
       "kind": "handler",
-      "value": "onClick setWorkspaceTab",
-      "line": 563,
-      "file": "src/components/landing/LandingSections.tsx"
+      "value": "onClick handleCopyAmount",
+      "line": 687,
+      "file": "src/app/orders/[orderId]/page.tsx"
     },
     {
       "kind": "handler",
-      "value": "onClick setOpenFaqIdx",
-      "line": 708,
-      "file": "src/components/landing/LandingSections.tsx"
+      "value": "onClick setSelectedAccountId",
+      "line": 817,
+      "file": "src/app/orders/[orderId]/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleCopyBank",
+      "line": 884,
+      "file": "src/app/orders/[orderId]/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setTermsAccepted",
+      "line": 960,
+      "file": "src/app/orders/[orderId]/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange handleProofFileChange",
+      "line": 981,
+      "file": "src/app/orders/[orderId]/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleUploadProofFile",
+      "line": 991,
+      "file": "src/app/orders/[orderId]/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit handleSubmitProof",
+      "line": 998,
+      "file": "src/app/orders/[orderId]/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setProofUrl",
+      "line": 1004,
+      "file": "src/app/orders/[orderId]/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setTermsAccepted",
+      "line": 1050,
+      "file": "src/app/orders/[orderId]/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange handleProofFileChange",
+      "line": 1086,
+      "file": "src/app/orders/[orderId]/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleUploadProofFile",
+      "line": 1102,
+      "file": "src/app/orders/[orderId]/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit handleSubmitProof",
+      "line": 1116,
+      "file": "src/app/orders/[orderId]/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setProofUrl",
+      "line": 1121,
+      "file": "src/app/orders/[orderId]/page.tsx"
     },
     {
       "kind": "id",
-      "value": "hm-guarantees-heading",
-      "line": 203,
-      "file": "src/components/landing/LandingSections.tsx"
+      "value": "proof-file-input-backup",
+      "line": 981,
+      "file": "src/app/orders/[orderId]/page.tsx"
     },
     {
       "kind": "id",
-      "value": "demos",
-      "line": 269,
-      "file": "src/components/landing/LandingSections.tsx"
-    },
-    {
-      "kind": "id",
-      "value": "hm-demos-heading",
-      "line": 275,
-      "file": "src/components/landing/LandingSections.tsx"
-    },
-    {
-      "kind": "id",
-      "value": "performa",
-      "line": 402,
-      "file": "src/components/landing/LandingSections.tsx"
-    },
-    {
-      "kind": "id",
-      "value": "hm-performance-heading",
-      "line": 413,
-      "file": "src/components/landing/LandingSections.tsx"
-    },
-    {
-      "kind": "id",
-      "value": "hm-workspace-heading",
-      "line": 506,
-      "file": "src/components/landing/LandingSections.tsx"
-    },
-    {
-      "kind": "id",
-      "value": "hm-faq-heading",
-      "line": 681,
-      "file": "src/components/landing/LandingSections.tsx"
+      "value": "proof-file-input",
+      "line": 1088,
+      "file": "src/app/orders/[orderId]/page.tsx"
     },
     {
       "kind": "file",
-      "value": "src/components/storefront/StorefrontMotion.tsx",
-      "file": "src/components/storefront/StorefrontMotion.tsx",
+      "value": "src/app/orders/[orderId]/ReceiptStageBar.tsx",
+      "file": "src/app/orders/[orderId]/ReceiptStageBar.tsx",
       "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setPeek",
+      "line": 82,
+      "file": "src/app/orders/[orderId]/ReceiptStageBar.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/billing/orderReceiptStage.ts",
+      "file": "src/lib/billing/orderReceiptStage.ts",
+      "line": 1
+    },
+    {
+      "kind": "route",
+      "value": "refund",
+      "line": 44,
+      "file": "src/lib/billing/orderReceiptStage.ts"
+    },
+    {
+      "kind": "route",
+      "value": "refund",
+      "line": 56,
+      "file": "src/lib/billing/orderReceiptStage.ts"
+    },
+    {
+      "kind": "route",
+      "value": "refund",
+      "line": 67,
+      "file": "src/lib/billing/orderReceiptStage.ts"
+    },
+    {
+      "kind": "route",
+      "value": "bayar",
+      "line": 79,
+      "file": "src/lib/billing/orderReceiptStage.ts"
+    },
+    {
+      "kind": "route",
+      "value": "bayar",
+      "line": 92,
+      "file": "src/lib/billing/orderReceiptStage.ts"
+    },
+    {
+      "kind": "route",
+      "value": "bayar",
+      "line": 104,
+      "file": "src/lib/billing/orderReceiptStage.ts"
+    },
+    {
+      "kind": "route",
+      "value": "bayar",
+      "line": 118,
+      "file": "src/lib/billing/orderReceiptStage.ts"
+    },
+    {
+      "kind": "route",
+      "value": "bayar",
+      "line": 131,
+      "file": "src/lib/billing/orderReceiptStage.ts"
     }
   ]
 }
