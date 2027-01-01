@@ -31,6 +31,13 @@ export interface CfApiResult {
     success?: boolean;
     errors?: Array<{ message: string; code?: number }>;
     result?: unknown;
+    result_info?: {
+      page?: number;
+      per_page?: number;
+      count?: number;
+      total_count?: number;
+      total_pages?: number;
+    };
   };
 }
 

@@ -1140,9 +1140,9 @@
           </div>
 
           <div class="form-group">
-            <label for="adminEmail">Email Login Klien</label>
-            <input type="email" id="adminEmail" placeholder="budi@domain.com" required>
-            <div class="input-hint">Digunakan klien untuk login ke Workspace di <code>/workspace</code>.</div>
+            <label for="adminEmail">Email Login Klien (alias domain owner)</label>
+            <input type="email" id="adminEmail" placeholder="cf-budi-pratama@makeitbetter.my.id" required>
+            <div class="input-hint">Terisi otomatis dari slug: <code>cf-&lt;slug&gt;@makeitbetter.my.id</code> (Cloudflare Email Routing -&gt; Gmail owner; tanpa membuat Gmail baru). Dipakai klien untuk login ke Workspace di <code>/workspace</code>.</div>
           </div>
 
           <!-- Section 2: Kredensial Cloudflare Klien -->
@@ -1150,6 +1150,7 @@
 
           <div class="help-box">
             <strong>Panduan Pengambilan Kredensial:</strong>
+            <br><strong>Langkah awal:</strong> daftarkan akun Cloudflare klien memakai alias email di atas (email verifikasi masuk ke Gmail owner lewat Email Routing).
             <br>1. Buka <strong>dash.cloudflare.com</strong> di akun Cloudflare klien.
             <br>2. <strong>Account ID:</strong> Buka Workers &amp; Pages atau menu apa saja, salin Account ID di panel
             samping kanan.
@@ -1758,6 +1759,17 @@
     const nameInput = document.getElementById('clientName');
     const slugInput = document.getElementById('clientSlug');
     const slugPreview = document.getElementById('slug-preview');
+    const adminEmailInput = document.getElementById('adminEmail');
+    const CLIENT_ALIAS_DOMAIN = 'makeitbetter.my.id';
+
+    function syncAliasEmail(slug) {
+      if (adminEmailInput.dataset.manual === 'true') return;
+      adminEmailInput.value = slug ? `cf-${slug}@${CLIENT_ALIAS_DOMAIN}` : '';
+    }
+
+    adminEmailInput.addEventListener('input', () => {
+      adminEmailInput.dataset.manual = adminEmailInput.value.trim() !== '' ? 'true' : 'false';
+    });
 
     nameInput.addEventListener('input', (e) => {
       // Jangan timpa slug jika kotak slug sudah diisi manual atau dipilih dari saran order!
@@ -1769,11 +1781,13 @@
         .replace(/^-+|-+$/g, '');
       slugInput.value = slug;
       slugPreview.textContent = `https://${slug || 'nama-klien'}.workers.dev`;
+      syncAliasEmail(slug);
     });
 
     slugInput.addEventListener('input', (e) => {
       slugInput.dataset.manual = e.target.value.trim() !== '' ? 'true' : 'false';
       slugPreview.textContent = `https://${e.target.value || 'nama-klien'}.workers.dev`;
+      syncAliasEmail(e.target.value.trim());
     });
 
     // PK2 — saran slug dari orders pembeli (datalist, tetap bisa ketik manual).
@@ -1804,7 +1818,7 @@
 
       const clientName = nameInput.value.trim();
       const clientSlug = slugInput.value.trim();
-      const adminEmail = document.getElementById('adminEmail').value.trim();
+      const adminEmail = adminEmailInput.value.trim();
       const accountId = document.getElementById('accountId').value.trim();
       const apiToken = document.getElementById('apiToken').value.trim();
 

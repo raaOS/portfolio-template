@@ -125,7 +125,7 @@ export const ALUR_FASE: BizPhase[] = [
       {
         actor: 'owner',
         head: 'OWNER · 2',
-        lines: ['Bengkel onboarding — portal', 'PENGELOLA_KLIEN: Gmail +', 'akun Cloudflare, deploy'],
+        lines: ['Bengkel onboarding — portal', 'PENGELOLA_KLIEN: alias email +', 'akun Cloudflare, deploy'],
       },
       {
         actor: 'sistem',

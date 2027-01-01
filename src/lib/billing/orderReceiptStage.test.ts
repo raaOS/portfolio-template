@@ -8,6 +8,7 @@ describe('resolveReceiptStage', () => {
     expect(stage.stepIndex).toBe(1);
     expect(stage.steps).toEqual(['Pesanan', 'Bayar', 'Dicek', 'Siap']);
     expect(stage.showPayTools).toBe(true);
+    expect(stage.detail).toContain('Tidak perlu unggah dulu');
   });
 
   it('menyembunyikan QR setelah deteksi dan pindah ke Dicek', () => {

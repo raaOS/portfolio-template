@@ -8,7 +8,7 @@ Satu produk, satu kali beli lewat percakapan WhatsApp dengan owner (tanpa langga
 
 - Pembeli melihat demo template di website, lalu chat owner via WhatsApp. Deal: harga, template, slug.
 - Owner **membuat order dari panel Pesanan** (`/admin/system/orders` → Buat Pesanan) lalu mengirim **link checkout** ke pembeli. (Form checkout publik `/checkout` juga masih terbuka untuk pembeli yang mengisi sendiri — dua jalur ini memakai mesin order yang sama.)
-- Sistem membuat order dengan nominal unik + QRIS/transfer, berlaku 24 jam. Pembeli membuka linknya, lalu upload bukti bayar di halaman order.
+- Sistem membuat order dengan nominal unik + QRIS/transfer, berlaku 12 jam. Pembeli membuka linknya, lalu upload bukti bayar di halaman order.
 - Owner **cek mutasi rekening**, baru mengaktifkan order. Setelah verifikasi, email "✅ Pembayaran Terverifikasi — Website Sedang Disiapkan" (ringkasan order + janji online maksimal 1×24 jam, TANPA link) dikirim ke email pembeli; kabar "🎉 Website Sudah Online" berikut URL `https://<slug>.workers.dev` dikirim otomatis oleh portal setelah deploy. Akses login diserahkan owner lewat WhatsApp saat serah terima (lihat support-playbook).
 - Tidak ada tagihan bulanan/tahunan. Upgrade quota dijual sebagai add-on, bukan langganan.
 
@@ -51,7 +51,7 @@ Baseline paling praktis untuk awal:
 
 - Pembayaran manual invoice (QRIS/transfer) lewat halaman order; tidak ada payment gateway otomatis.
 - Status order: `pending_payment` -> `waiting_verification` -> `activated` (atau `expired`/`canceled`).
-- Order yang tidak dibayar dalam 24 jam kedaluwarsa otomatis dan nominal dilepas.
+- Order yang tidak dibayar dalam 12 jam kedaluwarsa otomatis dan nominal dilepas.
 - Site bisa di-suspend oleh admin jika ada masalah pembayaran.
 - Source code tetap milik penjual kecuali kontrak menyatakan transfer ownership.
 - Client mendapat akses dashboard dan public URL, bukan akses ke Cloudflare credential.

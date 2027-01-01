@@ -21,7 +21,43 @@
  */
 import { DEFAULT_SUPPORT_EMAIL, getPublicBaseUrl } from '../../src/lib/constants';
 import { loadProductEnv } from '../cloudflare/product-env';
-import { getCurrentD1DatabaseId, queryD1ForDatabase } from '../cloudflare/backup-common';
+import {
+  getCurrentD1DatabaseId,
+  queryD1ForDatabase,
+  type D1ConfigOverride,
+  type D1Param,
+} from '../cloudflare/backup-common';
+
+/**
+ * Resolusi D1 OWNER terpisah dari env klien (Opsi A / GitHub Actions).
+ * Saat `OWNER_CLOUDFLARE_*` diset, query D1 owner selalu mengarah ke akun
+ * owner walau `CLOUDFLARE_ACCOUNT_ID`/`CLOUDFLARE_API_TOKEN` milik klien ikut
+ * berada di proses yang sama. Di portal lokal jatuh mulus ke `CLOUDFLARE_*`.
+ */
+export function getOwnerD1DatabaseId(): string {
+  return process.env.OWNER_CLOUDFLARE_D1_DATABASE_ID?.trim() || getCurrentD1DatabaseId();
+}
+
+export function getOwnerD1Override(): D1ConfigOverride | undefined {
+  const accountId = process.env.OWNER_CLOUDFLARE_ACCOUNT_ID?.trim();
+  const apiToken = process.env.OWNER_CLOUDFLARE_D1_API_TOKEN?.trim();
+  if (!accountId && !apiToken) return undefined;
+  return {
+    ...(accountId ? { accountId } : {}),
+    ...(apiToken ? { apiToken } : {}),
+  };
+}
+
+function queryOwnerD1<T = Record<string, unknown>>(
+  databaseId: string,
+  sql: string,
+  params: D1Param[] = []
+): Promise<T[]> {
+  const override = getOwnerD1Override();
+  return override
+    ? queryD1ForDatabase<T>(databaseId, sql, params, override)
+    : queryD1ForDatabase<T>(databaseId, sql, params);
+}
 
 export interface OnlineEmailResult {
   sent: boolean;
@@ -33,6 +69,7 @@ interface OrderRow {
   id: string;
   buyer_email: string | null;
   buyer_name: string | null;
+  template_id?: string | null;
 }
 
 function escapeHtml(value: string): string {
@@ -49,12 +86,12 @@ function escapeHtml(value: string): string {
  * alasan ke pemanggil).
  */
 export async function findOrderBySlug(slug: string): Promise<OrderRow | null> {
-  const databaseId = getCurrentD1DatabaseId();
+  const databaseId = getOwnerD1DatabaseId();
   if (!databaseId) return null;
 
-  const rows = await queryD1ForDatabase<OrderRow>(
+  const rows = await queryOwnerD1<OrderRow>(
     databaseId,
-    `SELECT id, buyer_email, buyer_name FROM orders
+    `SELECT id, buyer_email, buyer_name, template_id FROM orders
       WHERE desired_slug = ?
       ORDER BY CASE WHEN status = 'activated' THEN 0 ELSE 1 END, created_at DESC
       LIMIT 1`,
@@ -64,16 +101,40 @@ export async function findOrderBySlug(slug: string): Promise<OrderRow | null> {
 }
 
 /**
+ * Ambil data order `activated` terbaru untuk slug (best-effort untuk auto-fill
+ * `buyer_email` sebagai email login `/workspace` dan template utama saat
+ * deploy dari GitHub Actions).
+ */
+export async function findActivatedOrderForProvision(slug: string): Promise<OrderRow | null> {
+  loadProductEnv();
+  try {
+    const databaseId = getOwnerD1DatabaseId();
+    if (!databaseId) return null;
+    const rows = await queryOwnerD1<OrderRow>(
+      databaseId,
+      `SELECT id, buyer_email, buyer_name, template_id FROM orders
+        WHERE LOWER(desired_slug) = LOWER(?) AND status = 'activated'
+        ORDER BY created_at DESC
+        LIMIT 1`,
+      [slug]
+    );
+    return rows[0] || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Daftar slug dari orders hidup (`pending_payment` / `waiting_verification` /
  * `activated`) untuk dropdown saran di portal. Best-effort: error → [].
  */
 export async function listOrderSlugs(): Promise<string[]> {
   loadProductEnv();
   try {
-    const databaseId = getCurrentD1DatabaseId();
+    const databaseId = getOwnerD1DatabaseId();
     if (!databaseId) return [];
 
-    const rows = await queryD1ForDatabase<{ desired_slug: string }>(
+    const rows = await queryOwnerD1<{ desired_slug: string }>(
       databaseId,
       `SELECT DISTINCT desired_slug FROM orders
         WHERE status IN ('pending_payment', 'waiting_verification', 'activated')
@@ -100,23 +161,60 @@ export async function listOrderSlugs(): Promise<string[]> {
  *
  * `price` = harga efektif per template (`order_items.final_price`, sudah
  * dipotong diskon). `null` = order lama tanpa rincian item → pemanggil
- * memakai harga default. Best-effort: query gagal → [].
+ * memakai harga default. Query gagal dilempar — jangan dianggap "tidak ada
+ * order", karena pemanggil akan grant template form seperti deploy demo.
  */
 export interface PurchasedTemplate {
   templateId: string;
   price: number | null;
 }
 
+const UNPAID_LIVE_STATUSES = ['pending_payment', 'waiting_verification', 'activating'] as const;
+
+/**
+ * Tolak provision jika slug masih punya order hidup yang belum lunas.
+ * Deploy demo/manual hanya boleh jika slug tidak punya order sama sekali,
+ * atau order-nya sudah `activated`.
+ */
+export async function assertSlugReadyForProvision(slug: string): Promise<void> {
+  loadProductEnv();
+  const databaseId = getOwnerD1DatabaseId();
+  if (!databaseId) {
+    throw new Error(
+      'D1 owner belum dikonfigurasi. Provisioning ditolak agar order yang belum lunas tidak dianggap deploy demo.'
+    );
+  }
+
+  const unpaidRows = await queryOwnerD1<{ id: string; status: string }>(
+    databaseId,
+    `SELECT id, status FROM orders
+      WHERE LOWER(desired_slug) = LOWER(?)
+        AND status IN (?, ?, ?)
+      LIMIT 1`,
+    [slug, ...UNPAID_LIVE_STATUSES]
+  );
+  const unpaid = unpaidRows[0];
+  if (unpaid?.id) {
+    throw new Error(
+      `Slug "${slug}" masih punya order ${unpaid.id} berstatus ${unpaid.status}. Cek mutasi, aktifkan order, baru deploy.`
+    );
+  }
+}
+
 export async function listPurchasedTemplates(slug: string): Promise<PurchasedTemplate[]> {
   loadProductEnv();
   try {
-    const databaseId = getCurrentD1DatabaseId();
-    if (!databaseId) return [];
+    const databaseId = getOwnerD1DatabaseId();
+    if (!databaseId) {
+      throw new Error(
+        'D1 owner belum dikonfigurasi saat membaca template yang dibeli.'
+      );
+    }
 
     const byTemplate = new Map<string, number | null>();
     const orderIdsWithItems = new Set<string>();
     try {
-      const itemRows = await queryD1ForDatabase<{
+      const itemRows = await queryOwnerD1<{
         order_id: string;
         template_id: string;
         final_price: number;
@@ -140,7 +238,7 @@ export async function listPurchasedTemplates(slug: string): Promise<PurchasedTem
       // Tabel `order_items` belum ada di database owner lama — pakai fallback `orders`.
     }
 
-    const legacyOrders = await queryD1ForDatabase<{ id: string; template_id: string | null }>(
+    const legacyOrders = await queryOwnerD1<{ id: string; template_id: string | null }>(
       databaseId,
       `SELECT id, template_id FROM orders
         WHERE desired_slug = ?
@@ -155,8 +253,9 @@ export async function listPurchasedTemplates(slug: string): Promise<PurchasedTem
     }
 
     return Array.from(byTemplate, ([templateId, price]) => ({ templateId, price }));
-  } catch {
-    return [];
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : 'kesalahan tidak diketahui';
+    throw new Error(`Gagal membaca template yang dibeli untuk slug "${slug}": ${detail}`);
   }
 }
 
@@ -172,12 +271,12 @@ export async function recordProvisionedSite(
 ): Promise<OnlineEmailResult> {
   loadProductEnv();
   try {
-    const databaseId = getCurrentD1DatabaseId();
+    const databaseId = getOwnerD1DatabaseId();
     if (!databaseId) {
       return { sent: false, reason: 'Pencatatan site_url dilewati: database D1 owner tidak ditemukan di env.' };
     }
     const now = new Date().toISOString();
-    await queryD1ForDatabase(
+    await queryOwnerD1(
       databaseId,
       `UPDATE orders
          SET site_url = ?, provisioned_at = ?, updated_at = ?

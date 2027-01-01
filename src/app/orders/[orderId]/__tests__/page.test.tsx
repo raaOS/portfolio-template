@@ -133,7 +133,11 @@ describe('OrderDetailsPage', () => {
     const waLink = screen.getByRole('link', { name: /Chat Admin/i });
     expect(waLink.getAttribute('href')).toContain('https://wa.me/6281234567890');
 
+    expect(screen.queryByLabelText('URL bukti transfer')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sudah bayar, status belum berubah' }));
+
     // T-113: proof error tampil merah + role="alert" (bukan hijau emerald)
+    fireEvent.click(screen.getByText('Pakai tautan gambar'));
     const urlInput = screen.getByLabelText('URL bukti transfer');
     fireEvent.change(urlInput, { target: { value: 'https://example.com/bukti.png' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kirim' }));
@@ -250,6 +254,8 @@ describe('OrderDetailsPage', () => {
       expect(screen.getByText('ORD-20261216-NO-TERMS')).toBeInTheDocument();
     });
 
+    fireEvent.click(screen.getByRole('button', { name: 'Sudah bayar, status belum berubah' }));
+    fireEvent.click(screen.getByText('Pakai tautan gambar'));
     const checkbox = screen.getByRole('checkbox');
     const urlSubmitBtn = screen.getByRole('button', { name: 'Kirim' });
     expect(checkbox).not.toBeChecked();
@@ -271,5 +277,104 @@ describe('OrderDetailsPage', () => {
       const payload = JSON.parse(String((postCall?.[1] as RequestInit)?.body || '{}'));
       expect(payload.termsAccepted).toBe(true);
     });
+  });
+
+  it('banner kedaluwarsa menyebut batas bayar 12 jam, bukan 24 jam', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/billing/payment-info')) {
+        return { ok: true, json: async () => ({ success: false }) } as Response;
+      }
+      if (url.includes('/qris')) {
+        return { ok: true, json: async () => ({ success: false }) } as Response;
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          success: true,
+          order: {
+            id: 'ORD-20261231-EXPIRED',
+            desired_slug: 'budi-site',
+            buyer_name: 'Budi',
+            buyer_email: 'b***@mail.com',
+            buyer_whatsapp: '0812****',
+            amount: 199001,
+            payment_method: 'manual_qris',
+            status: 'expired',
+            expires_at: new Date(Date.now() - 3600_000).toISOString(),
+            created_at: new Date().toISOString(),
+          },
+          items: [],
+        }),
+      } as Response;
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await act(async () => {
+      render(
+        <Suspense fallback={null}>
+          <OrderDetailsPage params={resolvedParamsPromise('ORD-20261231-EXPIRED')} />
+        </Suspense>
+      );
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText(/Batas waktu pembayaran 12 jam telah lewat/)).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/Batas waktu pembayaran 24 jam/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Batas waktu pembayaran 4 jam/)).not.toBeInTheDocument();
+    expect(screen.getByText('Pilih foto dari galeri')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sudah bayar, status belum berubah' })).not.toBeInTheDocument();
+  });
+
+  it('menyembunyikan unggah saat menunggu bayar sampai pembeli menekan cadangan', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/billing/payment-info')) {
+        return { ok: true, json: async () => ({ success: false }) } as Response;
+      }
+      if (url.includes('/qris')) {
+        return { ok: true, json: async () => ({ success: false }) } as Response;
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          success: true,
+          order: {
+            id: 'ORD-20261231-PENDING',
+            desired_slug: 'budi-site',
+            buyer_name: 'Budi',
+            buyer_email: 'b***@mail.com',
+            buyer_whatsapp: '0812****',
+            amount: 199001,
+            payment_method: 'manual_qris',
+            terms_accepted_at: '2026-12-31T00:00:00.000Z',
+            status: 'pending_payment',
+            expires_at: new Date(Date.now() + 3600_000).toISOString(),
+            created_at: new Date().toISOString(),
+          },
+          items: [],
+        }),
+      } as Response;
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await act(async () => {
+      render(
+        <Suspense fallback={null}>
+          <OrderDetailsPage params={resolvedParamsPromise('ORD-20261231-PENDING')} />
+        </Suspense>
+      );
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('ORD-20261231-PENDING')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Pilih foto dari galeri')).not.toBeInTheDocument();
+    expect(screen.getByText(/Tidak perlu unggah dulu/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sudah bayar, status belum berubah' }));
+    expect(screen.getByText('Pilih foto dari galeri')).toBeInTheDocument();
+    expect(screen.getByText('Pakai tautan gambar')).toBeInTheDocument();
   });
 });

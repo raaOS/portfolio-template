@@ -273,9 +273,36 @@ export function readOwnerEnvKeys(rootDir: string): string[] {
   return [...keys];
 }
 
-/** Kunci `.env.local` owner yang harus di-reset saat build klien. */
+/** Kunci rahasia owner di `process.env` (mis. GitHub Actions tanpa `.env.local`) yang wajib di-reset saat build klien. */
+const CI_OWNER_SECRET_KEYS = [
+  'OWNER_CLOUDFLARE_ACCOUNT_ID',
+  'OWNER_CLOUDFLARE_D1_DATABASE_ID',
+  'OWNER_CLOUDFLARE_D1_API_TOKEN',
+  'OWNER_CLOUDFLARE_R2_BUCKET',
+  'OWNER_CLOUDFLARE_R2_API_TOKEN',
+  'CLIENT_VAULT_MASTER_KEY',
+  'DEPLOY_CALLBACK_URL',
+  'DEPLOY_CALLBACK_SECRET',
+  'GITHUB_DEPLOY_TOKEN',
+  'GITHUB_DEPLOY_REPO',
+  'NOTIFICATION_PROVIDER',
+  'NOTIFICATION_API_KEY',
+  'NOTIFICATION_DEFAULT_FROM',
+  'TELEGRAM_BOT_TOKEN',
+  'TELEGRAM_BOT_SECRET',
+  'TELEGRAM_ADMIN_CHAT_ID',
+  'QRIS_DETECT_SECRET',
+  'ADMIN_PIN',
+  'CLOUDFLARE_EMAIL_ROUTING_API_TOKEN',
+] as const;
+
+/** Kunci `.env.local` / `process.env` owner yang harus di-reset saat build klien. */
 export function collectOwnerBlankKeys(rootDir: string, overrides: EnvMap): string[] {
-  return readOwnerEnvKeys(rootDir).filter(
+  const keys = new Set(readOwnerEnvKeys(rootDir));
+  for (const key of CI_OWNER_SECRET_KEYS) {
+    if (process.env[key]) keys.add(key);
+  }
+  return [...keys].filter(
     (key) => !(key in overrides) && !INHERITED_OWNER_KEYS.has(key) && !NEVER_BLANK_KEYS.has(key)
   );
 }

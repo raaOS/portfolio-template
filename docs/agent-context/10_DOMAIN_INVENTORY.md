@@ -24,6 +24,7 @@ makeitbatter.my.id   ← "a" → domain uji (Worker gladi-2026-10-24)
 ## 2. Detail `makeitbetter.my.id` (jangan disentuh)
 
 - Situs produksi owner. Satu-satunya zona di akun utama.
+- Dapat dipakai untuk alias email klien `cf-<slug>@makeitbetter.my.id` lewat Cloudflare Email Routing (diteruskan ke Gmail owner). Satu custom address per slug; jangan aktifkan catch-all terbuka. Ini tidak mengubah aturan nameserver/zona di bawah.
 - **DILARANG**: mengubah nameserver, memindahkan zona, mengganti nama, atau menghapus.
 - Semua pekerjaan yang menyebut "domain utama", "produksi", atau "website owner" merujuk ke domain ini.
 

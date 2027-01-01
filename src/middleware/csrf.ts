@@ -21,7 +21,13 @@ import { CSRF_TOKEN_COOKIE, CSRF_TOKEN_HEADER } from '@/lib/security/constants';
  * curl/no-JS client) supaya tidak break integrasi lama — proteksi utama
  * endpoint ini adalah rate-limit + token akses per-order.
  */
-const PUBLIC_SAME_ORIGIN_PATHS = ['/api/billing/checkout', '/api/billing/orders', '/api/billing/quote'];
+const PUBLIC_SAME_ORIGIN_PATHS = [
+  '/api/billing/checkout',
+  '/api/billing/orders',
+  '/api/billing/quote',
+  '/api/owner/client-deploy/submit',
+  '/api/owner/client-deploy/handover',
+];
 
 function hasSameOriginHeader(request: NextRequest): boolean {
   const host = request.headers.get('host');
@@ -92,6 +98,9 @@ export function checkCSRF(request: NextRequest) {
       // POST /api/cron/daily lewat service binding) — diproteksi header
       // `x-cron-secret` (CRON_SECRET) di handler, bukan cookie CSRF.
       '/api/cron',
+      // Callback progress GitHub Actions deploy klien — diproteksi
+      // `x-deploy-callback-secret` (DEPLOY_CALLBACK_SECRET) + `requireOwnerMode()`.
+      '/api/owner/client-deploy/callback',
     ];
     // SECURITY FIX (audit 2026-09-29): pencocokan per-segmen — `startsWith`
     // mentah mengizinkan path baru yang kebetulan berawalan sama (mis.

@@ -8,7 +8,7 @@ import { D1_SCHEMA_QUERIES } from '../../src/lib/d1-schema';
 import { hashPasswordScrypt } from '../../src/crud/shared/auth/password';
 import { clientUrls, deployClient, ensureR2Bucket, resolveWorkersSubdomain, upsertConfigEnv, workersDevUrl } from './client-deploy';
 import { probeClientHealth } from './portal-status';
-import { sendWebsiteOnlineEmail, listOrderSlugs, listPurchasedTemplates } from './notify-online';
+import { sendWebsiteOnlineEmail, listOrderSlugs, listPurchasedTemplates, assertSlugReadyForProvision } from './notify-online';
 import {
   attachWorkerDomain,
   findWorkerDomain,
@@ -410,6 +410,10 @@ async function provisionClient(
   // resource yang dibuat, supaya gagal cepat dan jelas.
   const existingArchive = findArchiveForSlug(ARCHIVE_DIR, clientSlug);
   guardCrossClientSlug(existingArchive, accountId);
+
+  // Urutan operasional: cek mutasi → aktifkan → deploy. Order hidup yang belum
+  // `activated` tidak boleh diperlakukan seperti deploy demo.
+  await assertSlugReadyForProvision(clientSlug);
 
   // STEP 1: Verifikasi Kredensial
   onProgress(1, 'Memverifikasi kredensial Cloudflare...', 'Menghubungkan ke Cloudflare API v4');

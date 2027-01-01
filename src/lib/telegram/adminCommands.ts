@@ -18,7 +18,9 @@ import {
 import { createCoupon, listCoupons, updateCoupon } from '@/lib/services/couponService';
 import { getPaymentConfig, updatePaymentConfig } from '@/lib/services/paymentConfigService';
 import { buildWhatsAppLink } from '@/utils/whatsappLink';
+import { TG_BTN_DEPLOY_QUEUE } from './deployFlow';
 
+export { TG_BTN_DEPLOY_QUEUE };
 export const TG_BTN_PENDING = '📦 Order Pending';
 export const TG_BTN_REVENUE = '📊 Ringkasan Omzet';
 export const TG_BTN_PRICING = '💰 Harga & Kupon';
@@ -31,6 +33,7 @@ export const ADMIN_REPLY_KEYBOARD = {
     [{ text: TG_BTN_PENDING }, { text: TG_BTN_REVENUE }],
     [{ text: TG_BTN_PRICING }, { text: TG_BTN_STATUS }],
     [{ text: TG_BTN_VACATION }, { text: TG_BTN_PAYMENT }],
+    [{ text: TG_BTN_DEPLOY_QUEUE }],
   ],
   resize_keyboard: true,
   is_persistent: true,

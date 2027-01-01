@@ -57,8 +57,9 @@ export default function SyaratKetentuanPage() {
             bank sesuai nominal tersebut.
           </li>
           <li>
-            Pesanan yang tidak dibayar atau bukti bayar tidak diunggah dalam 7 hari akan
-            dibatalkan otomatis.
+            Pesanan yang tidak dibayar dalam 12 jam akan kedaluwarsa. Jika pembayaran sudah
+            terdeteksi atau bukti sudah masuk, pesanan yang belum selesai diverifikasi dalam
+            7 hari akan dibatalkan otomatis.
           </li>
         </ul>
 
@@ -72,7 +73,7 @@ export default function SyaratKetentuanPage() {
           <li>Akses login Workspace diserahkan lewat WhatsApp setelah website online.</li>
           <li>
             Simpan setiap email dari kami — email yang berisi link halaman pesanan Anda
-            adalah akses untuk melihat status dan mengunggah bukti bayar kapan saja.
+            adalah akses untuk melihat status kapan saja. Unggah foto bukti hanya jika status belum berubah setelah bayar.
           </li>
         </ul>
 
@@ -111,9 +112,10 @@ export default function SyaratKetentuanPage() {
         <h2>5. Akses &amp; tanggung jawab</h2>
         <ul>
           <li>
-            Setup awal kami urus sepenuhnya: akun email dan akun Cloudflare untuk website
-            Anda kami buatkan sendiri, dan pemasangan serta perawatan website kami jalankan
-            di akun tersebut — Anda tidak perlu membuat akun Cloudflare sendiri. Setelah serah
+            Setup awal kami urus sepenuhnya: alamat email (alias domain kami yang diteruskan
+            ke email owner) dan akun Cloudflare untuk website Anda kami siapkan sendiri, dan
+            pemasangan serta perawatan website kami jalankan di akun tersebut — Anda tidak
+            perlu membuat akun Cloudflare sendiri. Setelah serah
             terima, Anda memegang kendali penuh atas akses panel admin (kata sandi dapat diganti
             kapan saja), sedangkan akses deploy teknis hanya dipakai untuk pembaruan/perbaikan
             dan dapat Anda cabut kapan saja dari dashboard Cloudflare bila ingin mengelola

@@ -71,13 +71,27 @@ describe('checkoutAntiSpam', () => {
 
     it('meloloskan request manusia normal', () => {
       expect(validateAntiSpamFields({ mib_hp_code: '', formElapsedMs: 4500 })).toEqual({ ok: true });
-      expect(validateAntiSpamFields({})).toEqual({ ok: true });
+    });
+
+    it('menolak request tanpa formElapsedMs', () => {
+      expect(validateAntiSpamFields({})).toMatchObject({
+        ok: false,
+        status: 429,
+      });
     });
   });
 
   describe('verifyTurnstileToken', () => {
     it('meloloskan otomatis bila TURNSTILE_SECRET_KEY belum dikonfigurasi', async () => {
+      delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
       expect(await verifyTurnstileToken('')).toEqual({ ok: true });
+    });
+
+    it('menolak checkout bila site key ada tetapi secret kosong', async () => {
+      process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = 'site-test';
+      const res = await verifyTurnstileToken('tok');
+      expect(res.ok).toBe(false);
+      delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
     });
 
     it('menolak token kosong atau melebihi batas 2048 karakter tanpa memanggil fetch', async () => {

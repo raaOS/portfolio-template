@@ -87,7 +87,7 @@ export async function POST(request: NextRequest) {
     }
 
     // SECURITY FIX (audit 2026-09-29): pool nominal unik hanya 999 slot yang
-    // dikunci sampai kedaluwarsa (4 jam) — limit diperketat (5/menit, block 10 menit)
+    // dikunci sampai kedaluwarsa (12 jam) — limit diperketat (5/menit, block 10 menit)
     // dan key-nya sudah IP-only sejak perbaikan rate limiter.
     const rateLimit = await enforceRequestRateLimit(request, 'billing_checkout', 5, 60_000, 600_000);
     if (!rateLimit.allowed) {

@@ -55,5 +55,5 @@ Dokumen ini melengkapi proteksi anti-spam di kode (`v1.6.8`) dengan pengaturan s
 | Cloudflare Turnstile (`Managed`) | `/checkout` + `/api/billing/checkout` | Memastikan pengirim adalah browser manusia nyata |
 | Honeypot + Min Fill Time (`2 dtk`) | `CheckoutForm` + `checkoutAntiSpam.ts` | Menolak script isi-langsung tanpa biaya D1 |
 | Rate Limit IP + Email + WhatsApp | `checkout/route.ts` | Maks 5/menit IP; 5 sukses/jam per Email & per WA |
-| Batas Pending Aktif (maks `2`) + Expire `4 jam` | `checkout/route.ts` + `orderService.ts` | Mencegah penimbunan slug, kode unik QRIS, & kupon |
+| Batas Pending Aktif (maks `2`) + Expire `12 jam` | `checkout/route.ts` + `orderService.ts` | Mencegah penimbunan slug, kode unik QRIS, & kupon |
 | Telegram tunda ke konfirmasi bayar | `orderService.ts` | Telegram hanya berbunyi saat pembeli mengunggah bukti bayar |

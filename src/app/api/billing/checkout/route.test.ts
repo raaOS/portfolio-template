@@ -119,6 +119,14 @@ describe('POST /api/billing/checkout anti-spam guards', () => {
     expect(createOrderMock).not.toHaveBeenCalled();
   });
 
+  it('menolak submit tanpa formElapsedMs dengan status 429', async () => {
+    const withoutElapsed = { ...VALID_PAYLOAD };
+    delete (withoutElapsed as { formElapsedMs?: number }).formElapsedMs;
+    const res = await POST(makeCheckoutRequest(withoutElapsed));
+    expect(res.status).toBe(429);
+    expect(createOrderMock).not.toHaveBeenCalled();
+  });
+
   it('menolak saat TURNSTILE_SECRET_KEY aktif tapi token tidak valid', async () => {
     process.env.TURNSTILE_SECRET_KEY = 'secret-live';
     vi.stubGlobal(

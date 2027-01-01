@@ -23,16 +23,25 @@ Pesan itu pengingat, bukan sistem kerja — pekerjaan tetap dijalankan kamu.
 - Tunggu tiket kerja masuk di Telegram. Catat slug dan nominalnya.
 - Kalau tiket tidak masuk, order tetap aktif — tiket hanya pengingat.
 
-### 2. Buat Gmail untuk klien
+### 2. Siapkan alias email klien
 
-- Buat satu akun email klien (dipakai untuk komunikasi, notifikasi, dan keperluan
-  akun cloud milik klien).
-- Simpan kredensialnya di catatan klien kamu. **Jangan** tempelkan password ke chat
-  atau ke dokumen publik.
+- **Jangan buat akun Gmail baru untuk klien.** Aktifkan Cloudflare Email Routing di
+  zona `makeitbetter.my.id` (sekali saja) dan pastikan destination address Gmail
+  owner sudah terverifikasi.
+- Buat custom address `cf-<slug>@makeitbetter.my.id` yang diteruskan ke Gmail owner:
+  `npm run client:alias -- <slug>` (butuh `CLOUDFLARE_EMAIL_ROUTING_API_TOKEN` di
+  `.env.local`) atau manual di Email -> Email Routing -> Routing rules -> Create
+  address. Pakai satu custom address per slug, bukan catch-all terbuka.
+- Alias ini dipakai untuk mendaftarkan akun Cloudflare klien dan sebagai Email Login
+  Klien di portal (kolom terisi otomatis dari slug; boleh diganti manual bila perlu).
+- Simpan password akun Cloudflare + catatan alias di arsip klien
+  (`arsip-klien/<slug>/config.env`, kunci manual dipertahankan saat re-provision).
+  **Jangan** tempelkan password ke chat atau ke dokumen publik.
 
 ### 3. Buat akun Cloudflare klien
 
-- **Owner sendiri** yang mendaftarkan akun Cloudflare klien (klien tidak membuat akun Cloudflare dan tidak menyerahkan Account ID/API Token; satu-satunya langkah wajib klien adalah mengaktifkan R2 sendiri via wizard `?onboard=<token>`).
+- **Owner sendiri** yang mendaftarkan akun Cloudflare klien memakai alias email di
+  atas (klien tidak membuat akun Cloudflare dan tidak menyerahkan Account ID/API Token; satu-satunya langkah wajib klien adalah mengaktifkan R2 sendiri via wizard `?onboard=<token>`). Pendaftaran akun tetap manual (Turnstile/CAPTCHA).
 - Ambil **Account ID** dan buat **API Token** dengan izin **D1, R2, dan Workers (Edit)**.
   (Sejak v1.3.78 deferred R2: kalau R2 belum diaktifkan di akun klien — butuh
   kartu/PayPal — onboarding **tetap jalan tanpa media**; R2 menyusul setelah klien

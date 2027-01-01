@@ -23,6 +23,11 @@ import {
   reserveCouponRedemption,
 } from './couponService';
 import { computeQuote, type QuoteResult } from './checkoutPricing';
+import { notifyBuyer } from './buyerNotificationService';
+import {
+  PENDING_PAYMENT_EXPIRY_HOURS,
+  UNIQUE_POOL_RELEASE_AGE_HOURS,
+} from '@/lib/billing/pendingPaymentExpiry';
 
 export interface OrderItemRecord {
   id: string;
@@ -113,12 +118,10 @@ function hashAccessToken(token: string): string {
 
 const ACTIVE_PAYMENT_STATUSES = ['pending_payment', 'waiting_verification', 'activating'] as const;
 const DEFAULT_UNIQUE_AMOUNT_MAX_OFFSET = 999;
-// Masa tunggu pesanan belum dibayar (v1.6.8): dipersingkat 24 jam -> 4 jam agar
-// fake order/orang iseng tidak menahan slug bagus, kode unik QRIS, atau kuota
-// kupon terlalu lama. Saat kolam kode unik penuh, sapuan darurat membebaskan
-// pesanan pending tua (> 2 jam).
-const PENDING_PAYMENT_EXPIRY_HOURS = 4;
-const UNIQUE_POOL_RELEASE_AGE_HOURS = 2;
+// Masa tunggu pesanan belum dibayar: 12 jam (keputusan owner 2026-12-31).
+// Cukup untuk transfer malam/pagi, tetap menahan fake order agar tidak
+// mengunci slug, kode unik QRIS, atau kuota kupon seharian. Saat kolam kode
+// unik penuh, sapuan darurat membebaskan pesanan pending tua (> 6 jam).
 
 // ---------------------------------------------------------------------------
 // Expiry Window & Sweeper
@@ -166,6 +169,7 @@ async function expireStalePendingOrders(nowIso: string, pendingCutoffIso?: strin
      SET status = 'canceled',
          cancel_reason = ?,
          refund_required = 1,
+         qris_detected_at = NULL,
          updated_at = ?
      WHERE status = 'waiting_verification'
        AND datetime(updated_at) <= datetime(?, '-7 days')
@@ -597,7 +601,7 @@ async function sendOrderEmail({
           'Simpan link ini untuk cek status pesanan Anda kapan saja:',
           orderUrl,
           '',
-          'Setelah membayar, upload bukti pembayaran di halaman tersebut.',
+          'Setelah membayar, tunggu halaman pesanan berubah. Unggah foto bukti hanya jika status belum berubah.',
           '',
           `Syarat & Ketentuan: ${new URL(orderUrl).origin}/syarat-ketentuan`,
           `Kebijakan Privasi: ${new URL(orderUrl).origin}/kebijakan-privasi`,
@@ -616,7 +620,7 @@ async function sendOrderEmail({
           `<hr style="border:none;border-top:1px solid #e2e8f0;margin:16px 0">`,
           `<p style="font-size:13px;margin:0 0 12px">Selesaikan pembayaran melalui <strong>QRIS</strong> atau <strong>Transfer Bank</strong> sesuai nominal di atas.</p>`,
           `<a href="${orderUrl}" style="display:inline-block;background:#1e40af;color:#fff;padding:10px 24px;border-radius:8px;font-size:13px;font-weight:700;text-decoration:none">Lihat Pesanan & Bayar</a>`,
-          `<p style="font-size:11px;color:#94a3b8;margin:16px 0 0">Simpan email ini. Link di atas adalah akses Anda ke halaman pesanan untuk upload bukti bayar dan cek status kapan saja.</p>`,
+          `<p style="font-size:11px;color:#94a3b8;margin:16px 0 0">Simpan email ini. Link di atas adalah akses Anda ke halaman pesanan untuk cek status kapan saja. Unggah foto bukti hanya jika status belum berubah.</p>`,
           `<p style="font-size:11px;color:#94a3b8;margin:12px 0 0">Make it Better Studio — <a href="${new URL(orderUrl).origin}/syarat-ketentuan" style="color:#64748b;text-decoration:underline">Syarat &amp; Ketentuan</a> · <a href="${new URL(orderUrl).origin}/kebijakan-privasi" style="color:#64748b;text-decoration:underline">Kebijakan Privasi</a></p>`,
           `</div>`,
         ].join(''),
@@ -1134,7 +1138,7 @@ export async function createOrder(
       if (err instanceof Error && err.message.includes('Kode unik nominal')) {
         // Kolam kode unik penuh (audit MEDIUM 2026-10-10 / keputusan owner):
         // sekali saja per order, bebaskan slot dari pesanan pending_payment
-        // tua (usia > 2 jam; expires_at = created+4h -> cutoff now+2h) lewat
+        // tua (usia > 6 jam; expires_at = created+12h -> cutoff now+6h) lewat
         // sapuan darurat, lalu alokasi ulang pada attempt berikutnya. Sapuan
         // ini HANYA menyentuh pending_payment — aktivasi macet & batal-7-hari
         // tetap memakai waktu sebenarnya (lihat signature expireStalePendingOrders).
@@ -1817,6 +1821,17 @@ export async function uploadPaymentProof(
     await sendTelegramMessage(env, tgMsg, replyMarkup);
   }
 
+  // Email "sedang dicek" juga harus terkirim jika pembeli hanya unggah bukti
+  // (tanpa deteksi QRIS). Skip jika QRIS sudah mengabari, atau ini unggah ulang.
+  const alreadyNotifiedByQris = Boolean(
+    typeof order.qris_detected_at === 'string' && order.qris_detected_at.trim()
+  );
+  if (!wasWaitingVerification && !alreadyNotifiedByQris) {
+    await notifyBuyer('waiting_verification', order, { qrisDetected: false }).catch((err) =>
+      console.error(`[uploadPaymentProof] Buyer notification failed for ${orderId}:`, err)
+    );
+  }
+
   return { success: true };
 }
 
@@ -1824,16 +1839,17 @@ export async function uploadPaymentProof(
  * Tiket kerja "kasir → bengkel".
  *
  * Order sudah `activated` berarti pembayaran sudah masuk, jadi pekerjaan
- * berikutnya di tangan owner (di luar sistem): siapkan Gmail klien, akun
- * Cloudflare, provisioning lewat PENGELOLA_KLIEN.bat, deploy, lalu
- * serah-terima. Tiket ini dikirim ke chat Telegram admin sebagai pengingat
- * langkah kerja. Best-effort: kegagalan kirim tidak boleh memengaruhi
- * hasil aktivasi.
+ * berikutnya di tangan owner (di luar sistem): siapkan alias email klien
+ * (`cf-<slug>@makeitbetter.my.id` via Cloudflare Email Routing, tanpa Gmail
+ * baru), akun Cloudflare, provisioning lewat PENGELOLA_KLIEN.bat, deploy,
+ * lalu serah-terima. Tiket ini dikirim ke chat Telegram admin sebagai
+ * pengingat langkah kerja. Best-effort: kegagalan kirim tidak boleh
+ * memengaruhi hasil aktivasi.
  */
 async function sendWorkshopTicket(order: OrderRecord): Promise<void> {
   const steps = [
-    '1. Buat Gmail untuk klien.',
-    '2. Buat akun Cloudflare klien (Account ID + API Token izin D1, R2, Workers (Edit)).',
+    '1. Siapkan alias email klien cf-<slug>@makeitbetter.my.id via Cloudflare Email Routing (tanpa Gmail baru).',
+    '2. Buat akun Cloudflare klien memakai alias itu (Account ID + API Token izin D1, R2, Workers (Edit)).',
     '3. Jalankan PENGELOLA_KLIEN.bat → menu [1] Pendaftaran Klien Baru.',
     '4. Deploy lewat portal yang sama → alamat asli (https://<slug>.<subdomain-akun>.workers.dev) tercatat otomatis ke order.',
     '5. Kirim akses ke klien (URL + login /workspace).',
@@ -2093,7 +2109,6 @@ export async function activateOrder(
   } catch (err) {
     console.error(`[activateOrder] Activation email failed for order ${orderId}:`, err);
   }
-
   // Tiket kerja kasir → bengkel (lihat sendWorkshopTicket).
   await sendWorkshopTicket(order);
 
@@ -2191,6 +2206,7 @@ export async function cancelOrder(
            cancel_reason = ?,
            payment_proof_url = CASE WHEN ? = 1 THEN payment_proof_url ELSE NULL END,
            refund_required = ?,
+           qris_detected_at = NULL,
            updated_at = ?
        WHERE id = ?
          AND status NOT IN ('activated', 'activating', 'canceled')
@@ -2236,16 +2252,22 @@ export async function cancelOrder(
     await cleanupOrderProofObjects(orderId);
   }
 
-  if (holdProof && Number(order.is_test) !== 1 && order.buyer_email) {
-    const checkoutUrl = `${getPublicBaseUrl()}/checkout`;
-    sendOrderCanceledEmail({
-      to: order.buyer_email,
-      orderId,
-      buyerName: order.buyer_name,
-      desiredSlug: order.desired_slug,
-      checkoutUrl,
-      refundPending: true,
-    }).catch((err) => console.error(`[cancelOrder] Canceled email failed for ${orderId}:`, err));
+  if (holdProof) {
+    if (Number(order.is_test) !== 1 && order.buyer_email) {
+      const checkoutUrl = `${getPublicBaseUrl()}/checkout`;
+      sendOrderCanceledEmail({
+        to: order.buyer_email,
+        orderId,
+        buyerName: order.buyer_name,
+        desiredSlug: order.desired_slug,
+        checkoutUrl,
+        refundPending: true,
+      }).catch((err) => console.error(`[cancelOrder] Canceled email failed for ${orderId}:`, err));
+    }
+  } else {
+    notifyBuyer('canceled', order).catch((err) =>
+      console.error(`[cancelOrder] Canceled notification failed for ${orderId}:`, err)
+    );
   }
 
   // Lepas reservasi kupon agar kuota bisa dipakai pembeli lain (v1.3.93).
@@ -2285,8 +2307,9 @@ export async function saveRefundProof(
   if (Number(order.refund_required) !== 1) {
     return { success: false, message: 'Order ini tidak memerlukan refund.', order };
   }
-
-  const updated = await queryD1<OrderRecord>(
+  // Klaim atomik refund pertama: dua request bersamaan tidak boleh sama-sama
+  // menganggap dirinya yang pertama lalu mengirim email dobel.
+  const firstRefund = await queryD1<OrderRecord>(
     `UPDATE orders
      SET refund_proof_url = ?,
          refunded_at = ?,
@@ -2294,9 +2317,25 @@ export async function saveRefundProof(
      WHERE id = ?
        AND status = 'canceled'
        AND COALESCE(refund_required, 0) = 1
+       AND (refunded_at IS NULL OR TRIM(refunded_at) = '')
      RETURNING *`,
     [proofUrl, now, now, orderId]
   );
+
+  let updated = firstRefund;
+  const isFirstRefund = firstRefund.length > 0;
+  if (!isFirstRefund) {
+    updated = await queryD1<OrderRecord>(
+      `UPDATE orders
+       SET refund_proof_url = ?,
+           updated_at = ?
+       WHERE id = ?
+         AND status = 'canceled'
+         AND COALESCE(refund_required, 0) = 1
+       RETURNING *`,
+      [proofUrl, now, orderId]
+    );
+  }
 
   if (!updated[0]) {
     return { success: false, message: 'Gagal menyimpan bukti refund.', order };
@@ -2317,10 +2356,17 @@ export async function saveRefundProof(
     orderId,
   });
 
+  const refundedOrder = cleaned[0] || updated[0];
+  if (isFirstRefund) {
+    await notifyBuyer('refunded', refundedOrder).catch((err) =>
+      console.error(`[saveRefundProof] Refund notification failed for ${orderId}:`, err)
+    );
+  }
+
   return {
     success: true,
     message: `Bukti refund ${orderId} tersimpan.`,
-    order: cleaned[0] || updated[0],
+    order: refundedOrder,
   };
 }
 
@@ -2421,6 +2467,7 @@ export async function reopenOrder(
        SET status = 'waiting_verification',
            cancel_reason = NULL,
            refund_required = 0,
+           qris_detected_at = NULL,
            updated_at = ?
        WHERE id = ? AND status IN ('canceled', 'failed')
          AND (refunded_at IS NULL OR refunded_at = '')
@@ -2477,6 +2524,9 @@ export async function reopenOrder(
   });
 
   const needsNewProof = !order.payment_proof_url?.trim();
+  await notifyBuyer('reopened', reopened, { needsNewProof }).catch((err) =>
+    console.error(`[reopenOrder] Reopen notification failed for ${orderId}:`, err)
+  );
   return {
     success: true,
     message: needsNewProof

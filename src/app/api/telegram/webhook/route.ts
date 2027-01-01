@@ -29,6 +29,15 @@ import {
   toggleCouponActiveFromTelegram,
   togglePaymentFromTelegram,
 } from '@/lib/telegram/adminCommands';
+import {
+  buildDeployQueuePayload,
+  buildPostActivationDeployCard,
+  handleDeployStatusCallback,
+  handleDeployTicketCallback,
+  handleFinishR2Callback,
+  handleReissueHandoverCallback,
+  TG_BTN_DEPLOY_QUEUE,
+} from '@/lib/telegram/deployFlow';
 import { enforceRequestRateLimit } from '@/lib/security/request';
 import { buildWhatsAppLink } from '@/utils/whatsappLink';
 
@@ -169,19 +178,34 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ ok: true });
       }
 
-      // Dua langkah (audit alur bisnis 2026-11-13): tap pertama pada
-      // activate_/cancel_ TIDAK langsung mengeksekusi — kirim pesan konfirmasi
-      // dengan tombol kedua (confirm_*). Salah tap di notifikasi Telegram tidak
-      // lagi langsung mengubah status order. reopen_ sengaja tetap satu tap
-      // (dampaknya rendah: kembali ke antrean verifikasi).
+      // Dua langkah (audit alur bisnis 2026-11-13, reopen 2026-12-31): tap
+      // pertama pada activate_/cancel_/reopen_ TIDAK langsung mengeksekusi —
+      // kirim pesan konfirmasi dengan tombol kedua (confirm_*). Salah tap di
+      // notifikasi Telegram tidak lagi langsung mengubah status order.
       const isActivateTap =
         !callbackData.startsWith('confirm_') && callbackData.startsWith('activate_');
       const isCancelTap =
         !callbackData.startsWith('confirm_') && callbackData.startsWith('cancel_');
+      const isReopenTap =
+        !callbackData.startsWith('confirm_') && callbackData.startsWith('reopen_');
 
-      if ((isActivateTap || isCancelTap) && botToken && chatId) {
-        const action = isActivateTap ? 'activate' : 'cancel';
+      if ((isActivateTap || isCancelTap || isReopenTap) && botToken && chatId) {
+        const action = isActivateTap ? 'activate' : isCancelTap ? 'cancel' : 'reopen';
         const orderId = callbackData.slice(action.length + 1);
+        const confirmTitle =
+          action === 'activate' ? 'AKTIVASI' : action === 'cancel' ? 'PEMBATALAN' : 'BUKA KEMBALI';
+        const confirmBody =
+          action === 'activate'
+            ? 'Tindakan ini langsung mengubah status order. Pastikan mutasi pembayaran sudah dicek.'
+            : action === 'cancel'
+              ? 'Tindakan ini hanya membatalkan order. Uang tidak dikembalikan otomatis. Jika pembeli sudah bayar, transfer balik dilakukan manual.'
+              : 'Tindakan ini mengembalikan order ke antrean verifikasi. Pembeli mungkin diminta unggah ulang bukti.';
+        const confirmButton =
+          action === 'activate'
+            ? '✅ Ya, Aktifkan'
+            : action === 'cancel'
+              ? '❌ Ya, Batalkan Order'
+              : '♻️ Ya, Buka Kembali';
 
         if (botToken && callbackQuery.id) {
           await fetch(`https://api.telegram.org/bot${botToken}/answerCallbackQuery`, {
@@ -200,13 +224,13 @@ export async function POST(request: NextRequest) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             chat_id: chatId,
-            text: `⚠️ <b>Konfirmasi ${isActivateTap ? 'AKTIVASI' : 'PEMBATALAN'}</b> order <code>${escapeTelegramHtml(orderId)}</code>\n\n${isActivateTap ? 'Tindakan ini langsung mengubah status order. Pastikan mutasi pembayaran sudah dicek.' : 'Tindakan ini hanya membatalkan order. Uang tidak dikembalikan otomatis. Jika pembeli sudah bayar, transfer balik dilakukan manual.'}`,
+            text: `⚠️ <b>Konfirmasi ${confirmTitle}</b> order <code>${escapeTelegramHtml(orderId)}</code>\n\n${confirmBody}`,
             parse_mode: 'HTML',
             reply_markup: {
               inline_keyboard: [
                 [
                   {
-                    text: isActivateTap ? '✅ Ya, Aktifkan' : '❌ Ya, Batalkan Order',
+                    text: confirmButton,
                     callback_data: `confirm_${action}_${orderId}`,
                   },
                   { text: '↩️ Tidak jadi', callback_data: 'noop' },
@@ -261,6 +285,106 @@ export async function POST(request: NextRequest) {
               parse_mode: 'HTML',
             }),
           });
+
+          // Kirim kartu deploy mandiri per order (Langkah 1: alias + daftar CF).
+          // Non-fatal: kegagalan cek alias tidak boleh menggagalkan aktivasi order.
+          try {
+            const deployCard = await buildPostActivationDeployCard(orderId);
+            if (deployCard) {
+              await tgSendMessage(botToken, chatId, deployCard.text, deployCard.reply_markup);
+            }
+          } catch (cardErr) {
+            console.warn('[TelegramWebhook] Post-activation deploy card skipped:', cardErr);
+          }
+        }
+      }
+
+      // Handle Deploy Klien inline buttons (kartu mandiri per orderId — aman paralel)
+      if (callbackData.startsWith('deploy_') && botToken && chatId) {
+        const siteOrigin = (
+          process.env.NEXT_PUBLIC_SITE_URL || request.nextUrl.origin || 'https://makeitbetter.my.id'
+        ).replace(/\/$/, '');
+
+        if (callbackData.startsWith('deploy_card_')) {
+          const orderId = callbackData.slice('deploy_card_'.length);
+          const card = await buildPostActivationDeployCard(orderId);
+          if (callbackQuery.id) {
+            await tgAnswerCallback(
+              botToken,
+              callbackQuery.id,
+              card ? 'Kartu deploy dimuat.' : 'Order belum siap atau bukan order aktif.',
+              !card
+            );
+          }
+          if (card) {
+            await tgSendMessage(botToken, chatId, card.text, card.reply_markup);
+          }
+          return NextResponse.json({ ok: true });
+        }
+
+        if (callbackData.startsWith('deploy_ticket_')) {
+          const orderId = callbackData.slice('deploy_ticket_'.length);
+          const res = await handleDeployTicketCallback({
+            orderId,
+            chatId,
+            messageId: messageId ?? null,
+            siteOrigin,
+          });
+          if (callbackQuery.id) {
+            await tgAnswerCallback(botToken, callbackQuery.id, res.alert, !res.ok);
+          }
+          if (res.card) {
+            if (messageId) {
+              await tgEditMessage(botToken, chatId, messageId, res.card.text, res.card.reply_markup);
+            } else {
+              await tgSendMessage(botToken, chatId, res.card.text, res.card.reply_markup);
+            }
+          }
+          return NextResponse.json({ ok: true });
+        }
+
+        if (callbackData.startsWith('deploy_status_')) {
+          const orderId = callbackData.slice('deploy_status_'.length);
+          const res = await handleDeployStatusCallback(orderId);
+          if (callbackQuery.id) {
+            await tgAnswerCallback(botToken, callbackQuery.id, res.alert, !res.ok);
+          }
+          if (res.card) {
+            if (messageId) {
+              await tgEditMessage(botToken, chatId, messageId, res.card.text, res.card.reply_markup);
+            } else {
+              await tgSendMessage(botToken, chatId, res.card.text, res.card.reply_markup);
+            }
+          }
+          return NextResponse.json({ ok: true });
+        }
+
+        if (callbackData.startsWith('deploy_r2_finish_')) {
+          const orderId = callbackData.slice('deploy_r2_finish_'.length);
+          const res = await handleFinishR2Callback({
+            orderId,
+            chatId,
+            messageId: messageId ?? null,
+          });
+          if (callbackQuery.id) {
+            await tgAnswerCallback(botToken, callbackQuery.id, res.alert, true);
+          }
+          if (res.card && messageId) {
+            await tgEditMessage(botToken, chatId, messageId, res.card.text, res.card.reply_markup);
+          }
+          return NextResponse.json({ ok: true });
+        }
+
+        if (callbackData.startsWith('deploy_handover_')) {
+          const orderId = callbackData.slice('deploy_handover_'.length);
+          const res = await handleReissueHandoverCallback(orderId, siteOrigin);
+          if (callbackQuery.id) {
+            await tgAnswerCallback(botToken, callbackQuery.id, res.alert, !res.ok);
+          }
+          if (res.card && messageId) {
+            await tgEditMessage(botToken, chatId, messageId, res.card.text, res.card.reply_markup);
+          }
+          return NextResponse.json({ ok: true });
         }
       }
 
@@ -512,9 +636,9 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ ok: true });
       }
 
-      // Handle Reopen Order Button (pembatalan otomatis 7 hari / aktivasi gagal)
-      if (callbackData.startsWith('reopen_')) {
-        const orderId = callbackData.replace('reopen_', '');
+      // Handle Reopen Order Button setelah konfirmasi dua langkah
+      if (callbackData.startsWith('confirm_reopen_')) {
+        const orderId = callbackData.replace('confirm_reopen_', '');
         const result = await reopenOrder(orderId);
 
         if (botToken && callbackQuery.id) {
@@ -622,6 +746,13 @@ export async function POST(request: NextRequest) {
         await setAdminPendingAction(null);
         const payPayload = await buildPaymentControlPayload();
         await tgSendMessage(botToken, chatId, payPayload.text, payPayload.reply_markup);
+        return NextResponse.json({ ok: true });
+      }
+
+      if (trimmed === TG_BTN_DEPLOY_QUEUE || /^\/deploy(?:@[A-Za-z0-9_]+)?$/i.test(trimmed)) {
+        await setAdminPendingAction(null);
+        const queue = await buildDeployQueuePayload();
+        await tgSendMessage(botToken, chatId, queue.text, queue.reply_markup ?? ADMIN_REPLY_KEYBOARD);
         return NextResponse.json({ ok: true });
       }
 

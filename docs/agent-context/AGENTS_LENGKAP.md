@@ -117,7 +117,7 @@ Sistem dokumentasi pelacakan pekerjaan (Tracker) telah diaktifkan untuk menghema
 - Target arsitektur adalah **full Cloudflare**, bukan Vercel: Cloudflare Pages/Workers untuk aplikasi/API, Cloudflare D1 untuk data relasional, dan Cloudflare R2 untuk media.
 - Jangan merancang fitur baru dengan asumsi Vercel project, Vercel Functions, atau quota Vercel. Referensi Vercel yang masih ada di repo adalah legacy/migration debt sampai dibersihkan.
 - Model produk adalah **managed service**: 1 customer = 1 Cloudflare account, bukan multi-tenant single platform.
-- **Siapa membuat akun (keputusan owner 2026-11-14, JANGAN tanyakan ulang):** **owner sendiri** yang membuat akun Gmail dan akun Cloudflare klien, dan **owner sendiri** yang menjalankan deploy. Klien TIDAK membuat akun Cloudflare dan TIDAK menyerahkan Account ID/API Token — teks T&C §5 dan `/cara-pesan` sudah diselaraskan dengan kenyataan ini. Satu-satunya langkah wajib dari klien: **aktivasi R2 sendiri** lewat wizard `?onboard=<token>` (alasan: verifikasi R2 Cloudflare butuh kartu/PayPal atas nama klien dan owner melarang kartu owner dipakai di akun klien — lihat "Deferred R2 Mode"). Situs tetap online tanpa R2; unggah media tertunda sampai klien aktivasi.
+- **Siapa membuat akun (keputusan owner 2026-11-14, diperbarui 2026-12-31, JANGAN tanyakan ulang):** **owner sendiri** yang menyiapkan alias email klien di domain owner (`cf-<slug>@makeitbetter.my.id` lewat Cloudflare Email Routing, diteruskan ke Gmail owner) dan akun Cloudflare klien, dan **owner sendiri** yang menjalankan deploy. Jangan buat akun Gmail baru untuk klien. Klien TIDAK membuat akun Cloudflare dan TIDAK menyerahkan Account ID/API Token — teks T&C §5 dan `/cara-pesan` sudah diselaraskan dengan kenyataan ini. Satu-satunya langkah wajib dari klien: **aktivasi R2 sendiri** lewat wizard `?onboard=<token>` (alasan: verifikasi R2 Cloudflare butuh kartu/PayPal atas nama klien dan owner melarang kartu owner dipakai di akun klien — lihat "Deferred R2 Mode"). Situs tetap online tanpa R2; unggah media tertunda sampai klien aktivasi.
 - **Nomor WhatsApp owner** diatur via `platform_settings.owner_whatsapp` (JSON `{number}`) — ganti dengan `npx tsx scripts/cloudflare/set-owner-whatsapp.ts <nomor>` (tanpa deploy; dibaca runtime oleh tombol WA halaman order + wizard R2). Nomor bisa berubah sewaktu-waktu; jangan hardcode di mana pun.
 - Customer self-service admin panel untuk kelola konten (projects, profile, experience, skills, contact, testimonials).
 - **Resource klien tidak pernah dihapus oleh kita.** Worker/D1/R2/KV/zona milik klien berada di akun Cloudflare klien; menghapusnya = menghancurkan situs & datanya. Pembersihan hanya boleh atas permintaan tegas klien, setelah cadangan, dan dengan konfirmasi per item. "Membersihkan resource uji" hanya berlaku untuk akun uji milik owner (mis. gladi), bukan untuk klien nyata.
@@ -564,8 +564,10 @@ Konten legacy disimpan sebagai JSON string di tabel `app_kv`:
 **Alur normal tidak memakai `/setup`.** Onboarding lewat portal `PENGELOLA_KLIEN.bat` → `localhost:4567` (`npm run client:new` → `scripts/onboarding/server.ts`):
 
 ```
-1. Owner daftarkan klien baru di portal: Gmail klien + Account ID & API Token
-   dari akun Cloudflare MILIK KLIEN (disimpan di arsip-klien/<slug>/config.env)
+1. Owner daftarkan klien baru di portal: alias email klien
+   (`cf-<slug>@makeitbetter.my.id` via Cloudflare Email Routing → Gmail owner;
+   tanpa membuat Gmail baru) + Account ID & API Token dari akun Cloudflare
+   MILIK KLIEN (disimpan di arsip-klien/<slug>/config.env)
 2. STEP 1-3: verifikasi kredensial → buat database D1 + bucket R2 di akun klien
    (sejak v1.3.78 deferred R2: R2 belum aktif → onboarding LANJUT tanpa media —
    lihat subseksi "Deferred R2 Mode" di bawah)

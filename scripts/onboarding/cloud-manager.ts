@@ -18,7 +18,17 @@ import { SHARED_SCHEMA_QUERIES } from '../../src/crud/shared/db/schema';
 import { D1_SCHEMA_QUERIES } from '../../src/lib/d1-schema';
 import { hashPasswordScrypt } from '../../src/crud/shared/auth/password';
 import { deployClient, ensureR2Bucket, resolveWorkersSubdomain, upsertConfigEnv } from './client-deploy';
-import { sendWebsiteOnlineEmail, listPurchasedTemplates } from './notify-online';
+import {
+  sendWebsiteOnlineEmail,
+  listPurchasedTemplates,
+  assertSlugReadyForProvision,
+  findActivatedOrderForProvision,
+} from './notify-online';
+import {
+  readClientVaultFromR2,
+  writeClientVaultToR2,
+  type OwnerR2VaultConfig,
+} from '../../src/lib/security/clientVault';
 import {
   ensureTemplateCatalog,
   DEFAULT_TEMPLATE_PRICE,
@@ -125,9 +135,9 @@ async function resolveCliOwnerWhatsapp(): Promise<string> {
     return '';
   };
 
-  const accountId = pick('CLOUDFLARE_ACCOUNT_ID');
-  const apiToken = pick('CLOUDFLARE_D1_API_TOKEN', 'CLOUDFLARE_API_TOKEN');
-  const databaseId = pick('CLOUDFLARE_D1_DATABASE_ID');
+  const accountId = pick('OWNER_CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_ACCOUNT_ID');
+  const apiToken = pick('OWNER_CLOUDFLARE_D1_API_TOKEN', 'CLOUDFLARE_D1_API_TOKEN', 'CLOUDFLARE_API_TOKEN');
+  const databaseId = pick('OWNER_CLOUDFLARE_D1_DATABASE_ID', 'CLOUDFLARE_D1_DATABASE_ID');
   if (accountId && apiToken && databaseId) {
     try {
       const rows = await d1Query(
@@ -168,6 +178,96 @@ function getParam(flag: string, envName: string, defaultValue = ''): string {
   return (process.env[envName] || defaultValue).trim();
 }
 
+function getOwnerVaultConfig(): OwnerR2VaultConfig | null {
+  const masterKey = (process.env.CLIENT_VAULT_MASTER_KEY || '').trim();
+  if (!masterKey) return null;
+  const accountId = (process.env.OWNER_CLOUDFLARE_ACCOUNT_ID || '').trim();
+  const apiToken = (
+    process.env.OWNER_CLOUDFLARE_R2_API_TOKEN ||
+    process.env.OWNER_CLOUDFLARE_D1_API_TOKEN ||
+    ''
+  ).trim();
+  const bucketName = (process.env.OWNER_CLOUDFLARE_R2_BUCKET || 'portfolio-template-media').trim();
+  if (!accountId || !apiToken) {
+    throw new Error(
+      'CLIENT_VAULT_MASTER_KEY aktif, tetapi OWNER_CLOUDFLARE_ACCOUNT_ID / OWNER_CLOUDFLARE_D1_API_TOKEN belum diset.'
+    );
+  }
+  return { accountId, bucketName, apiToken, masterKey };
+}
+
+/** Muat arsip klien dari Brankas R2 terenkripsi ke `arsip-klien/<slug>/config.env` bila tersedia. */
+async function hydrateArchiveFromVault(slug: string): Promise<void> {
+  const cfg = getOwnerVaultConfig();
+  if (!cfg || !slug) return;
+  const record = await readClientVaultFromR2(cfg, slug);
+  if (!record) return;
+  const existing = findArchiveForSlug(ARCHIVE_DIR, slug);
+  const targetDir = existing?.dirPath ?? path.join(ARCHIVE_DIR, slug);
+  fs.mkdirSync(targetDir, { recursive: true });
+  const envLines = Object.entries(record.configEnv)
+    .filter(([, value]) => typeof value === 'string')
+    .map(([key, value]) => `${key}="${value.replace(/"/g, '\\"')}"`);
+  fs.writeFileSync(path.join(targetDir, 'config.env'), `${envLines.join('\n')}\n`, 'utf-8');
+  console.log(`🔐 Arsip klien "${slug}" dimuat dari Brankas R2 terenkripsi.`);
+}
+
+/** Enkripsi ulang `config.env` terbaru ke Brankas R2 owner. */
+async function persistArchiveToVault(slug: string): Promise<void> {
+  const cfg = getOwnerVaultConfig();
+  if (!cfg || !slug) return;
+  const archive = findArchiveForSlug(ARCHIVE_DIR, slug);
+  if (!archive) return;
+  const envPath = path.join(archive.dirPath, 'config.env');
+  if (!fs.existsSync(envPath)) return;
+  const parsed = parseEnv(fs.readFileSync(envPath, 'utf-8'));
+  await writeClientVaultToR2(cfg, slug, parsed);
+  console.log(`🔐 Arsip klien "${slug}" disimpan terenkripsi ke Brankas R2.`);
+}
+
+/** Kirim progress deploy ke situs owner (non-blocking, gagal tidak menghentikan deploy). */
+async function sendDeployCallback(payload: {
+  slug: string;
+  status: 'building' | 'online' | 'failed';
+  stage?: string;
+  siteUrl?: string;
+  r2Pending?: boolean;
+  error?: string;
+}): Promise<void> {
+  const url = (process.env.DEPLOY_CALLBACK_URL || '').trim();
+  const secret = (process.env.DEPLOY_CALLBACK_SECRET || '').trim();
+  if (!url || !secret || !payload.slug) return;
+  const appVersion = readAppVersionFromConstants();
+  try {
+    await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-deploy-callback-secret': secret,
+      },
+      body: JSON.stringify({
+        ...payload,
+        orderId: (process.env.ORDER_ID || '').trim() || undefined,
+        commitSha: (process.env.GITHUB_SHA || '').trim() || undefined,
+        appVersion: appVersion || undefined,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch {
+    // Non-fatal: deploy utama tetap lanjut.
+  }
+}
+
+function readAppVersionFromConstants(): string {
+  try {
+    const raw = fs.readFileSync(path.join(ROOT_DIR, 'src', 'lib', 'constants.ts'), 'utf-8');
+    const m = raw.match(/APP_VERSION\s*=\s*['"]([^'"]+)['"]/);
+    return m ? m[1] : '';
+  } catch {
+    return '';
+  }
+}
+
 // =========================================================================
 // ACTION 1: ONBOARD NEW CLIENT (PROVISION + BUILD + DEPLOY)
 // =========================================================================
@@ -176,20 +276,72 @@ async function handleOnboard() {
   console.log('🚀 [CLOUD MASTER] MEMULAI ONBOARDING KLIEN BARU');
   console.log('========================================================\n');
 
+  const rawNameInput = getParam('--name', 'CLIENT_NAME');
+  const rawSlugInput = getParam('--slug', 'CLIENT_SLUG').toLowerCase();
+  const initialSlug =
+    rawSlugInput ||
+    rawNameInput
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+
+  if (initialSlug) {
+    await hydrateArchiveFromVault(initialSlug);
+  }
+  const hydratedArchive = initialSlug ? findArchiveForSlug(ARCHIVE_DIR, initialSlug) : null;
+  const activatedOrder = initialSlug ? await findActivatedOrderForProvision(initialSlug) : null;
+
+  const resolvedName =
+    rawNameInput || hydratedArchive?.env.CUSTOMER_NAME || activatedOrder?.buyer_name || '';
+  const resolvedTemplate =
+    getParam('--template', 'TEMPLATE_KEY') ||
+    activatedOrder?.template_id ||
+    hydratedArchive?.env.ACTIVE_TEMPLATE_KEY ||
+    'os-desktop';
+  const resolvedAdminEmail =
+    getParam('--email', 'ADMIN_EMAIL') ||
+    activatedOrder?.buyer_email ||
+    hydratedArchive?.env.ADMIN_EMAIL ||
+    (initialSlug ? `cf-${initialSlug}@makeitbetter.my.id` : '');
+  const resolvedAccountId =
+    getParam('--account-id', 'CLIENT_CLOUDFLARE_ACCOUNT_ID') ||
+    getParam('--account-id', 'CLOUDFLARE_ACCOUNT_ID') ||
+    hydratedArchive?.env.CLOUDFLARE_ACCOUNT_ID ||
+    '';
+  const resolvedApiToken =
+    getParam('--api-token', 'CLIENT_CLOUDFLARE_API_TOKEN') ||
+    getParam('--api-token', 'CLOUDFLARE_API_TOKEN') ||
+    hydratedArchive?.env.CLOUDFLARE_API_TOKEN ||
+    '';
+
   const validated = validateOnboardInput(
     {
-      clientName: getParam('--name', 'CLIENT_NAME'),
-      clientSlug: getParam('--slug', 'CLIENT_SLUG'),
-      templateKey: getParam('--template', 'TEMPLATE_KEY', 'os-desktop'),
-      adminEmail: getParam('--email', 'ADMIN_EMAIL'),
-      accountId: getParam('--account-id', 'CLOUDFLARE_ACCOUNT_ID'),
-      apiToken: getParam('--api-token', 'CLOUDFLARE_API_TOKEN'),
+      clientName: resolvedName,
+      clientSlug: rawSlugInput,
+      templateKey: resolvedTemplate,
+      adminEmail: resolvedAdminEmail,
+      accountId: resolvedAccountId,
+      apiToken: resolvedApiToken,
       adminPassword: getParam('--password', 'ADMIN_PASSWORD'),
     },
     { allowAutoSlugFromName: true }
   );
   const { clientName, clientSlug, templateKey, adminEmail, accountId, apiToken } = validated;
   let adminPassword = validated.adminPassword;
+
+  // Pagar human error #1: larang keras memakai akun Cloudflare produksi owner untuk klien.
+  const ownerAccountId = (process.env.OWNER_CLOUDFLARE_ACCOUNT_ID || '').trim();
+  if (ownerAccountId && accountId === ownerAccountId) {
+    throw new Error(
+      'DITOLAK: Cloudflare Account ID yang dimasukkan sama dengan akun produksi owner! Gunakan akun Cloudflare milik klien.'
+    );
+  }
+
+  await sendDeployCallback({
+    slug: clientSlug,
+    status: 'building',
+    stage: 'Menyiapkan D1, R2, dan membangun Worker klien...',
+  });
 
   // Password admin BELUM diputuskan di sini: kalau re-provision slug lama, password
   // lama dipertahankan (lihat resolveProvisionedAdminPassword — audit MEDIUM M4).
@@ -203,6 +355,10 @@ async function handleOnboard() {
   // adalah klien berbeda; ditolak SEBELUM ada resource (D1/R2/Worker) dibuat.
   const existingArchive = findArchiveForSlug(ARCHIVE_DIR, clientSlug);
   guardCrossClientSlug(existingArchive, accountId);
+
+  // Urutan operasional: cek mutasi → aktifkan → deploy. Order hidup yang belum
+  // `activated` tidak boleh diperlakukan seperti deploy demo.
+  await assertSlugReadyForProvision(clientSlug);
 
   console.log(`👤 Klien: ${clientName} (${clientSlug})`);
   console.log(`🎨 Template: ${templateKey}`);
@@ -561,6 +717,7 @@ async function handleOnboard() {
     CLOUDFLARE_API_TOKEN: apiToken,
     JWT_SECRET: jwtSecret,
     PASSWORD_SALT: passwordSalt,
+    CF_ACCOUNT_EMAIL: prevEnv.CF_ACCOUNT_EMAIL || `cf-${clientSlug}@makeitbetter.my.id`,
     ADMIN_EMAIL: adminEmail,
     ADMIN_PASSWORD: adminPassword,
     WEBSITE_URL: websiteUrl,
@@ -663,11 +820,21 @@ async function handleOnboard() {
     );
   }
 
+  await persistArchiveToVault(clientSlug);
+
   // Deploy bisa memperbarui WEBSITE_URL (subdomain workers.dev terbaca).
   websiteUrl = outcome.websiteUrl || websiteUrl;
   adminUrl = `${websiteUrl}/workspace`;
   const deployR2Pending = outcome.r2Pending ?? r2Pending;
   const wizardUrl = deployR2Pending && wizardToken ? `${websiteUrl.replace(/\/+$/, '')}/?onboard=${wizardToken}` : '';
+
+  await sendDeployCallback({
+    slug: clientSlug,
+    status: 'online',
+    stage: 'Selesai — website klien sudah live',
+    siteUrl: websiteUrl,
+    r2Pending: deployR2Pending,
+  });
 
   // PK2 — kabar jujur ke pembeli HANYA setelah deploy sukses. Mode update
   // batch (di bawah) sengaja TIDAK mengirim email: site itu sudah online.
@@ -721,7 +888,7 @@ async function handleOnboard() {
 | **Alamat Website** | [${websiteUrl}](${websiteUrl}) |
 | **Ruang Admin** | [${adminUrl}](${adminUrl}) |
 | **Email Login** | \`${adminEmail}\` |
-| **Password Admin** | ⚠️ sengaja tidak ditampilkan di sini (audit keamanan #7) — ambil dari \`arsip-klien/${folderName}/SURAT_SERAH_TERIMA.txt\` (atau download artifact \`arsip-klien\` di run ini) |
+| **Password Admin** | ⚠️ sengaja tidak ditampilkan di sini (audit keamanan #7) — ambil dari Brankas R2 terenkripsi / \`arsip-klien/${folderName}/SURAT_SERAH_TERIMA.txt\` |
 | **Database D1** | \`${dbName}\` (\`${databaseId}\`) |
 | **Storage R2** | \`${r2BucketName}\` |
 | **Lokasi Arsip** | \`arsip-klien/${folderName}\` |
@@ -802,7 +969,12 @@ async function handleUpdate() {
   console.log('========================================================\n');
 
   const target = getParam('--target', 'UPDATE_TARGET', 'all');
-  const specificSlug = getParam('--slug', 'CLIENT_SLUG');
+  const specificSlug = getParam('--slug', 'CLIENT_SLUG').toLowerCase();
+
+  // Muat arsip dari Brankas R2 jika dijalankan di GitHub Actions untuk 1 klien.
+  if (specificSlug) {
+    await hydrateArchiveFromVault(specificSlug);
+  }
 
   // Build tidak lagi dipakai bersama: tiap klien dibangun ulang dengan env
   // miliknya sendiri (lihat deployClient).
@@ -837,6 +1009,14 @@ async function handleUpdate() {
     const cfg = parseEnv(fs.readFileSync(t.configPath, 'utf-8'));
     const wasR2Pending = cfg.R2_PENDING === 'true';
 
+    await sendDeployCallback({
+      slug: t.slug,
+      status: 'building',
+      stage: wasR2Pending
+        ? 'Memeriksa aktivasi R2 & memperbarui Worker klien...'
+        : 'Memperbarui template Worker klien...',
+    });
+
     const outcome = await deployClient({
       rootDir: ROOT_DIR,
       configPath: t.configPath,
@@ -869,8 +1049,31 @@ async function handleUpdate() {
       }
 
       results.push({ name: t.name, slug: t.slug, success: true, url });
+      await persistArchiveToVault(t.slug);
+      const latestCfg = parseEnv(fs.readFileSync(t.configPath, 'utf-8'));
+      const effectiveR2Pending = latestCfg.R2_PENDING === 'true';
+      await sendDeployCallback({
+        slug: t.slug,
+        status: 'online',
+        stage:
+          wasR2Pending && !effectiveR2Pending
+            ? 'Setup R2 selesai & Worker diperbarui'
+            : wasR2Pending && effectiveR2Pending
+              ? 'Deploy selesai, tetapi R2 klien belum diaktifkan di Cloudflare'
+              : 'Update template selesai',
+        siteUrl: outcome.websiteUrl || latestCfg.WEBSITE_URL || undefined,
+        r2Pending: effectiveR2Pending,
+      });
     } else {
       console.log(`✗ GAGAL: Deploy ke ${t.name} gagal — ${outcome.error || 'kesalahan tidak diketahui'}.`);
+      await sendDeployCallback({
+        slug: t.slug,
+        status: 'failed',
+        stage: 'Pembaruan / Setup R2 gagal',
+        error: (outcome.error || 'kesalahan tidak diketahui')
+          .replace(/Bearer\s+\S+/gi, 'Bearer [REDACTED]')
+          .slice(0, 350),
+      });
       results.push({
         name: t.name,
         slug: t.slug,
@@ -928,10 +1131,15 @@ async function handleCustomDomain() {
   console.log('🌐 [CLOUD MASTER] MENGHUBUNGKAN CUSTOM DOMAIN');
   console.log('========================================================\n');
 
-  const clientSlug = getParam('--slug', 'CLIENT_SLUG');
+  const clientSlug = getParam('--slug', 'CLIENT_SLUG').toLowerCase();
   let domain = getParam('--domain', 'CUSTOM_DOMAIN');
-  let accountId = getParam('--account-id', 'CLOUDFLARE_ACCOUNT_ID');
-  let apiToken = getParam('--api-token', 'CLOUDFLARE_API_TOKEN');
+  if (clientSlug) await hydrateArchiveFromVault(clientSlug);
+  let accountId =
+    getParam('--account-id', 'CLIENT_CLOUDFLARE_ACCOUNT_ID') ||
+    getParam('--account-id', 'CLOUDFLARE_ACCOUNT_ID');
+  let apiToken =
+    getParam('--api-token', 'CLIENT_CLOUDFLARE_API_TOKEN') ||
+    getParam('--api-token', 'CLOUDFLARE_API_TOKEN');
 
   if (!clientSlug || !domain) {
     throw new Error('Slug Klien dan Nama Domain wajib disertakan.');
@@ -977,6 +1185,16 @@ async function handleCustomDomain() {
 
   const whatsappMsg = buildDomainHandoverMessage({ clientName, domain });
 
+  const archive = findArchiveForSlug(ARCHIVE_DIR, clientSlug);
+  if (archive) {
+    upsertConfigEnv(path.join(archive.dirPath, 'config.env'), {
+      CUSTOM_DOMAIN: domain,
+      WEBSITE_URL: `https://${domain}`,
+      ADMIN_URL: `https://${domain}/workspace`,
+    });
+    await persistArchiveToVault(clientSlug);
+  }
+
   const summaryMarkdown = `
 # 🌐 Custom Domain Berhasil Didaftarkan!
 
@@ -1006,10 +1224,15 @@ async function handleDetachDomain() {
   console.log('✂️ [CLOUD MASTER] MELEPAS CUSTOM DOMAIN DARI WORKER');
   console.log('========================================================\n');
 
-  const clientSlug = getParam('--slug', 'CLIENT_SLUG');
+  const clientSlug = getParam('--slug', 'CLIENT_SLUG').toLowerCase();
   let domain = getParam('--domain', 'CUSTOM_DOMAIN');
-  let accountId = getParam('--account-id', 'CLOUDFLARE_ACCOUNT_ID');
-  let apiToken = getParam('--api-token', 'CLOUDFLARE_API_TOKEN');
+  if (clientSlug) await hydrateArchiveFromVault(clientSlug);
+  let accountId =
+    getParam('--account-id', 'CLIENT_CLOUDFLARE_ACCOUNT_ID') ||
+    getParam('--account-id', 'CLOUDFLARE_ACCOUNT_ID');
+  let apiToken =
+    getParam('--api-token', 'CLIENT_CLOUDFLARE_API_TOKEN') ||
+    getParam('--api-token', 'CLOUDFLARE_API_TOKEN');
 
   if (!clientSlug || !domain) {
     throw new Error('Slug Klien dan Nama Domain wajib disertakan.');
@@ -1047,6 +1270,7 @@ async function handleDetachDomain() {
       console.log(`✓ Catatan CUSTOM_DOMAIN dihapus dari arsip/${archive.folderName}/config.env`);
     }
   }
+  await persistArchiveToVault(clientSlug);
 
   console.log('\nCatatan: URL workers.dev klien tetap berfungsi; zona DNS domain tidak dihapus.');
   appendToGitHubSummary(
@@ -1086,6 +1310,15 @@ async function main() {
   } catch (err) {
     const errMsg = (err as Error).message;
     console.error('\n❌ [ERROR]:', errMsg);
+    const failedSlug = getParam('--slug', 'CLIENT_SLUG').toLowerCase();
+    if (failedSlug) {
+      await sendDeployCallback({
+        slug: failedSlug,
+        status: 'failed',
+        stage: `Gagal pada aksi ${action}`,
+        error: errMsg.replace(/Bearer\s+\S+/gi, 'Bearer [REDACTED]').slice(0, 350),
+      });
+    }
     appendToGitHubSummary(`\n### ❌ Gagal Menjalankan Aksi: ${action}\n> **Error:** ${errMsg}\n`);
     process.exitCode = 1;
   }

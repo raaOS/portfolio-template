@@ -11,6 +11,7 @@ import {
   parseQrisNotificationAmount,
 } from '@/lib/billing/qrisDetect';
 import { escapeTelegramHtml, type OrderRecord } from '@/lib/services/orderService';
+import { notifyBuyer } from '@/lib/services/buyerNotificationService';
 
 export type QrisDetectResultCode =
   | 'matched'
@@ -226,8 +227,12 @@ export async function detectQrisPayment(input: QrisDetectInput): Promise<QrisDet
 
   const order = activeOrders[0];
   const now = new Date().toISOString();
+  const justDetected = order.status === 'pending_payment';
+  const alreadyQrisDetected = Boolean(
+    typeof order.qris_detected_at === 'string' && order.qris_detected_at.trim()
+  );
 
-  if (order.status === 'pending_payment') {
+  if (justDetected) {
     const updated = await queryD1<{ id: string }>(
       `UPDATE orders
        SET status = 'waiting_verification',
@@ -283,23 +288,38 @@ export async function detectQrisPayment(input: QrisDetectInput): Promise<QrisDet
     };
   }
 
-  await sendTelegram(
-    `✅ <b>Pembayaran QRIS terdeteksi</b>\n\n` +
-      `ID: <code>${escapeTelegramHtml(order.id)}</code>\n` +
-      `Slug: <code>${escapeTelegramHtml(order.desired_slug)}</code>\n` +
-      `Pembeli: ${escapeTelegramHtml(order.buyer_name)}\n` +
-      `Nominal: <b>Rp ${amount.toLocaleString('id-ID')}</b>\n\n` +
-      `⚠️ Cek mutasi Shopee Partner / rekening dulu. Deteksi ini bukan aktivasi.\n` +
-      `Jika mutasi cocok, aktifkan order dari panel atau tombol di bawah.`,
-    {
-      inline_keyboard: [
-        [
-          { text: '✅ Verifikasi & Aktifkan', callback_data: `activate_${order.id}` },
-          { text: '❌ Batalkan Order', callback_data: `cancel_${order.id}` },
+  // Notifikasi ulang Shopee (fingerprint baru) pada order yang sudah tercatat
+  // qris_detected_at tidak boleh spam Telegram. Deteksi pertama pada order
+  // yang sudah waiting_verification (bukti diunggah lebih dulu) tetap dikirim.
+  if (justDetected || !alreadyQrisDetected) {
+    await sendTelegram(
+      `✅ <b>Pembayaran QRIS terdeteksi</b>\n\n` +
+        `ID: <code>${escapeTelegramHtml(order.id)}</code>\n` +
+        `Slug: <code>${escapeTelegramHtml(order.desired_slug)}</code>\n` +
+        `Pembeli: ${escapeTelegramHtml(order.buyer_name)}\n` +
+        `Nominal: <b>Rp ${amount.toLocaleString('id-ID')}</b>\n\n` +
+        `⚠️ Cek mutasi Shopee Partner / rekening dulu. Deteksi ini bukan aktivasi.\n` +
+        `Jika mutasi cocok, aktifkan order dari panel atau tombol di bawah.`,
+      {
+        inline_keyboard: [
+          [
+            { text: '✅ Verifikasi & Aktifkan', callback_data: `activate_${order.id}` },
+            { text: '❌ Batalkan Order', callback_data: `cancel_${order.id}` },
+          ],
         ],
-      ],
+      }
+    );
+  }
+
+  // Kabari pembeli sekali saat transisi pending_payment → waiting_verification.
+  // Best-effort: kegagalan notifikasi tidak mengubah hasil deteksi.
+  if (justDetected) {
+    try {
+      await notifyBuyer('waiting_verification', order, { qrisDetected: true });
+    } catch (err) {
+      console.error('[qrisDetect] Notifikasi pembeli gagal:', err);
     }
-  );
+  }
 
   return {
     result: 'matched',

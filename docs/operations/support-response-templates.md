@@ -138,7 +138,7 @@ Salam,
 ## Billing / Payment
 
 Alur order utama = chat-first (v1.3.40): deal di WhatsApp → owner buat order di panel
-Pesanan → kirim link checkout → pembeli bayar & upload bukti → owner cek mutasi →
+Pesanan → kirim link checkout → pembeli bayar (unggah bukti hanya jika status belum berubah) → owner cek mutasi →
 aktivasi. Template di bawah disusun mengikuti alur itu.
 
 ### A. Kirim Link Checkout (setelah deal, sebelum bayar)
@@ -146,12 +146,11 @@ aktivasi. Template di bawah disusun mengikuti alur itu.
 ```
 Halo [nama buyer],
 
-Siap ya, pesanan kakak sudah kami buat. Berikut link checkout-nya (berlaku 24 jam):
+Siap ya, pesanan kakak sudah kami buat. Berikut link checkout-nya (berlaku 12 jam):
 
 [link checkout]
 
-Mohon transfer sesuai nominal unik yang tertera supaya otomatis tercatat, lalu
-upload bukti bayarnya di halaman yang sama. Kalau ada kendala, balas pesan ini aja.
+Mohon transfer sesuai nominal unik yang tertera supaya otomatis tercatat. Setelah bayar, tunggu halaman pesanan berubah. Unggah foto bukti hanya jika status belum berubah. Kalau ada kendala, balas pesan ini aja.
 
 Salam,
 [nama operator]
@@ -177,7 +176,7 @@ Salam,
 ```
 Halo [nama buyer],
 
-Terima kasih infonya. Pesanan kakak kebetulan sudah lewat masa 24 jam sehingga
+Terima kasih infonya. Pesanan kakak kebetulan sudah lewat masa 12 jam sehingga
 statusnya kedaluwarsa, tapi tenang — kami sudah mengecek dan pembayaran kakak
 masuk. Kami buka kembali pesanannya, ya.
 

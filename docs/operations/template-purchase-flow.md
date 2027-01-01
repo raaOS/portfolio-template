@@ -99,6 +99,10 @@ Saat portal melakukan provisioning (`scripts/onboarding/server.ts`, STEP 4):
     tidak ada di order → provisioning **ditolak** (mencegah template gratis).
   - Order `waiting_verification` (bukti belum diverifikasi) **tidak** dihitung
     sebagai lunas.
+  - Provisioning **ditolak** jika slug masih punya order hidup
+    (`pending_payment` / `waiting_verification` / `activating`). Urutan wajib:
+    cek mutasi → aktifkan → deploy. Query D1 owner yang gagal juga menolak
+    provision, tidak dianggap deploy demo.
 - Re-provision **tidak** menimpa `active_template_key` (dulu ditimpa; sekarang
   `COALESCE(active_template_key, excluded.active_template_key)`). Entitlement baru
   hanya diberikan bila site **belum punya satu pun entitlement** (jendela crash:

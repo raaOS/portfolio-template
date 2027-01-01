@@ -16,7 +16,14 @@ vi.mock('../cloudflare/backup-common', () => ({
 }));
 
 import { getCurrentD1DatabaseId, queryD1ForDatabase } from '../cloudflare/backup-common';
-import { listOrderSlugs, recordProvisionedSite, sendWebsiteOnlineEmail } from './notify-online';
+import {
+  assertSlugReadyForProvision,
+  findActivatedOrderForProvision,
+  listOrderSlugs,
+  listPurchasedTemplates,
+  recordProvisionedSite,
+  sendWebsiteOnlineEmail,
+} from './notify-online';
 
 const dbIdMock = vi.mocked(getCurrentD1DatabaseId);
 const queryMock = vi.mocked(queryD1ForDatabase);
@@ -28,6 +35,9 @@ const ENV_KEYS = [
   'NEXT_PUBLIC_APP_URL',
   'NEXT_PUBLIC_SITE_URL',
   'NEXT_PUBLIC_SUPPORT_EMAIL',
+  'OWNER_CLOUDFLARE_ACCOUNT_ID',
+  'OWNER_CLOUDFLARE_D1_DATABASE_ID',
+  'OWNER_CLOUDFLARE_D1_API_TOKEN',
 ] as const;
 
 const savedEnv: Record<string, string | undefined> = {};
@@ -252,5 +262,55 @@ describe('listOrderSlugs', () => {
     queryMock.mockRejectedValueOnce(new Error('D1 down'));
 
     await expect(listOrderSlugs()).resolves.toEqual([]);
+  });
+});
+
+describe('assertSlugReadyForProvision', () => {
+  it('menolak slug yang masih punya order waiting_verification', async () => {
+    queryMock.mockResolvedValueOnce([{ id: 'ORD-WAIT', status: 'waiting_verification' }]);
+
+    await expect(assertSlugReadyForProvision('budi-site')).rejects.toThrow(/ORD-WAIT/);
+  });
+
+  it('meloloskan slug tanpa order hidup yang belum lunas', async () => {
+    queryMock.mockResolvedValueOnce([]);
+
+    await expect(assertSlugReadyForProvision('demo-site')).resolves.toBeUndefined();
+  });
+
+  it('menolak jika D1 owner belum dikonfigurasi', async () => {
+    dbIdMock.mockReturnValue('');
+
+    await expect(assertSlugReadyForProvision('budi-site')).rejects.toThrow(/D1 owner/);
+    expect(queryMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('listPurchasedTemplates', () => {
+  it('melempar error saat query D1 gagal, bukan mengembalikan []', async () => {
+    queryMock.mockRejectedValue(new Error('D1 down'));
+
+    await expect(listPurchasedTemplates('budi-site')).rejects.toThrow(/Gagal membaca template/);
+  });
+});
+
+describe('isolasi env OWNER_CLOUDFLARE_* dan findActivatedOrderForProvision', () => {
+  it('memakai OWNER_CLOUDFLARE_* saat diset agar tidak tertukar dengan akun klien', async () => {
+    process.env.OWNER_CLOUDFLARE_ACCOUNT_ID = 'owner-acc-1';
+    process.env.OWNER_CLOUDFLARE_D1_DATABASE_ID = 'owner-db-1';
+    process.env.OWNER_CLOUDFLARE_D1_API_TOKEN = 'owner-tok-1';
+    queryMock.mockResolvedValueOnce([
+      { id: 'ORD-ACT', buyer_email: 'budi@gmail.com', buyer_name: 'Budi', template_id: 'leafthrough' },
+    ]);
+
+    const order = await findActivatedOrderForProvision('budi-site');
+    expect(order?.buyer_email).toBe('budi@gmail.com');
+    expect(order?.template_id).toBe('leafthrough');
+    expect(queryMock).toHaveBeenCalledWith(
+      'owner-db-1',
+      expect.stringContaining("status = 'activated'"),
+      ['budi-site'],
+      { accountId: 'owner-acc-1', apiToken: 'owner-tok-1' }
+    );
   });
 });

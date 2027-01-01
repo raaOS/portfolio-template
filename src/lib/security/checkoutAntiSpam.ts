@@ -72,20 +72,18 @@ export function validateAntiSpamFields(body: Record<string, unknown>): {
     }
   }
 
-  // Cek kecepatan isi form (jika dikirim): tolak tipe tidak valid atau < 2 detik.
+  // formElapsedMs wajib: bot yang menghilangkan field ini tidak boleh lolos.
   const elapsed = body.formElapsedMs;
-  if (elapsed !== undefined && elapsed !== null) {
-    if (
-      typeof elapsed !== 'number' ||
-      !Number.isFinite(elapsed) ||
-      elapsed < MIN_CHECKOUT_FILL_MS
-    ) {
-      return {
-        ok: false,
-        status: 429,
-        error: 'Pengisian terlalu cepat. Mohon periksa kembali data Anda lalu kirim ulang.',
-      };
-    }
+  if (
+    typeof elapsed !== 'number' ||
+    !Number.isFinite(elapsed) ||
+    elapsed < MIN_CHECKOUT_FILL_MS
+  ) {
+    return {
+      ok: false,
+      status: 429,
+      error: 'Pengisian terlalu cepat. Mohon periksa kembali data Anda lalu kirim ulang.',
+    };
   }
 
   return { ok: true };
@@ -106,11 +104,16 @@ export async function verifyTurnstileToken(
   expectedHost?: string | null
 ): Promise<{ ok: boolean; error?: string }> {
   const secret = process.env.TURNSTILE_SECRET_KEY?.trim();
+  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
   if (!secret) {
-    if (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()) {
-      console.warn(
-        '[Turnstile] NEXT_PUBLIC_TURNSTILE_SITE_KEY terpasang, tetapi TURNSTILE_SECRET_KEY kosong — verifikasi server dilewati!'
-      );
+    // Satu kunci tanpa pasangannya = konfigurasi rusak. Jangan fail-open.
+    // Kedua kunci kosong tetap dilewati supaya checkout lokal/produksi yang
+    // belum memasang Turnstile tidak mati total; pasang keduanya di storefront.
+    if (siteKey) {
+      return {
+        ok: false,
+        error: 'Verifikasi keamanan belum dikonfigurasi lengkap. Hubungi admin.',
+      };
     }
     return { ok: true };
   }

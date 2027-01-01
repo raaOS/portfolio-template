@@ -1,5 +1,6 @@
 package id.makeitbetter.qrisdetect
 
+import android.content.ComponentName
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import org.json.JSONObject
@@ -8,6 +9,15 @@ import java.util.concurrent.Executors
 
 class QrisNotificationListener : NotificationListenerService() {
     private val executor = Executors.newSingleThreadExecutor()
+
+    override fun onListenerConnected() {
+        QrisGuardService.startIfReady(this)
+        executor.execute { QrisDispatcher.drain(this) }
+    }
+
+    override fun onListenerDisconnected() {
+        requestRebind(ComponentName(this, QrisNotificationListener::class.java))
+    }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (sbn.packageName != SHOPEE_PARTNER_PACKAGE) return
@@ -46,14 +56,11 @@ class QrisNotificationListener : NotificationListenerService() {
             .put("title", title)
             .put("text", combinedText)
             .put("postedAt", Instant.ofEpochMilli(sbn.postTime).toString())
+            .toString()
 
         executor.execute {
-            val result = QrisDetectStore.postJson(webhookUrl, secret, payload.toString())
-            QrisDetectStore.writeLast(
-                prefs,
-                QrisDetectStore.KIND_SHOPEE,
-                "$preview\n${result.summary()}",
-            )
+            QrisDispatcher.enqueueShopee(this, payload, preview)
+            QrisDispatcher.drain(this)
         }
     }
 

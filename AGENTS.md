@@ -31,7 +31,7 @@ Standar kode: D1 parameterized (`?`), no `innerHTML`/`eval` tanpa sanitasi, no s
 
 - Managed service: 1 klien = 1 akun Cloudflare = 1 D1 + 1 R2 + 1 Worker. Bukan multi-tenant.
 - Target full Cloudflare. Jangan desain fitur baru di atas Vercel.
-- Owner membuat akun Gmail/Cloudflare klien dan menjalankan deploy. Klien tidak menyerahkan Account ID/token. Satu-satunya langkah klien: aktivasi R2 (`?onboard=<token>`). Kartu owner dilarang di akun klien.
+- Owner menyiapkan alias email klien (`cf-<slug>@makeitbetter.my.id` via Cloudflare Email Routing → Gmail owner; jangan buat akun Gmail baru; `npm run client:alias -- <slug>` bila `CLOUDFLARE_EMAIL_ROUTING_API_TOKEN` ada) + akun Cloudflare klien, lalu deploy. Klien tidak menyerahkan Account ID/token. Satu-satunya langkah klien: aktivasi R2 (`?onboard=<token>`). Kartu owner dilarang di akun klien.
 - Resource klien (Worker/D1/R2/KV/zona) tidak dihapus kecuali permintaan tegas klien, setelah cadangan, konfirmasi per item. Bersihkan resource uji hanya di akun uji owner.
 - Nomor WA owner: `platform_settings.owner_whatsapp` JSON `{number}`. Ganti via `npx tsx scripts/cloudflare/set-owner-whatsapp.ts`. Jangan hardcode.
 - Login klien: `/workspace/login`. `/admin/*` redirect ke `/workspace/*`. Kredensial ada di `arsip-klien/<slug>/config.env`. Jangan commit folder itu.

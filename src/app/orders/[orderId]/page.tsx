@@ -27,6 +27,7 @@ import {
   resolveReceiptTone,
 } from '@/lib/billing/orderReceiptStage';
 import ReceiptStageBar from './ReceiptStageBar';
+import { PENDING_PAYMENT_EXPIRY_HOURS } from '@/lib/billing/pendingPaymentExpiry';
 
 interface OrderData {
   id: string;
@@ -92,6 +93,139 @@ interface DynamicQRISAccountItem {
   qrisPayload?: string;
 }
 
+function OrderProofForm({
+  inputId,
+  urlAriaLabel,
+  needsTermsConsent,
+  termsAccepted,
+  onTermsChange,
+  proofFile,
+  proofPreviewUrl,
+  onFileChange,
+  uploadingProofFile,
+  onUploadFile,
+  proofUrl,
+  onProofUrlChange,
+  submittingProof,
+  onSubmitUrl,
+  proofFeedback,
+}: {
+  inputId: string;
+  urlAriaLabel: string;
+  needsTermsConsent: boolean;
+  termsAccepted: boolean;
+  onTermsChange: (checked: boolean) => void;
+  proofFile: File | null;
+  proofPreviewUrl: string;
+  onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  uploadingProofFile: boolean;
+  onUploadFile: () => void;
+  proofUrl: string;
+  onProofUrlChange: (value: string) => void;
+  submittingProof: boolean;
+  onSubmitUrl: (e: React.FormEvent) => void;
+  proofFeedback: { type: 'success' | 'error'; text: string } | null;
+}) {
+  const uploadDisabled = !proofFile || uploadingProofFile || (needsTermsConsent && !termsAccepted);
+  const urlDisabled = submittingProof || (needsTermsConsent && !termsAccepted);
+
+  return (
+    <div className="space-y-3">
+      {needsTermsConsent && (
+        <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-white p-2.5 text-[11px] leading-relaxed text-slate-700">
+          <input
+            type="checkbox"
+            checked={termsAccepted}
+            onChange={(e) => onTermsChange(e.target.checked)}
+            className="mt-0.5 h-3.5 w-3.5 shrink-0 cursor-pointer accent-blue-600"
+          />
+          <span>
+            Saya menyetujui{' '}
+            <a href="/syarat-ketentuan" target="_blank" rel="noreferrer noopener" className="font-semibold text-blue-700 underline underline-offset-2">
+              Syarat &amp; Ketentuan
+            </a>{' '}
+            dan{' '}
+            <a href="/kebijakan-privasi" target="_blank" rel="noreferrer noopener" className="font-semibold text-blue-700 underline underline-offset-2">
+              Kebijakan Privasi
+            </a>
+            .
+          </span>
+        </label>
+      )}
+
+      <input
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={onFileChange}
+        className="sr-only"
+        id={inputId}
+      />
+      <label
+        htmlFor={inputId}
+        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-slate-900 px-3.5 py-2.5 text-xs font-bold text-white focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-slate-900"
+      >
+        <UploadCloud className="h-3.5 w-3.5" />
+        Pilih foto dari galeri
+      </label>
+
+      {proofPreviewUrl && proofFile && (
+        <div className="space-y-2">
+          <img
+            src={proofPreviewUrl}
+            alt="Cuplikan foto bukti yang dipilih"
+            className="max-h-48 w-full rounded-lg border border-slate-200 object-contain bg-white"
+          />
+          <p className="truncate text-[11px] font-medium text-slate-600">{proofFile.name}</p>
+          <button
+            type="button"
+            disabled={uploadDisabled}
+            onClick={onUploadFile}
+            className="w-full rounded-lg bg-slate-900 px-3.5 py-2.5 text-xs font-bold text-white disabled:opacity-40"
+          >
+            {uploadingProofFile ? 'Mengunggah...' : 'Kirim foto bukti'}
+          </button>
+        </div>
+      )}
+
+      <details className="rounded-lg border border-slate-200 bg-white p-2.5">
+        <summary className="cursor-pointer text-[11px] font-semibold text-slate-600">
+          Pakai tautan gambar
+        </summary>
+        <form onSubmit={onSubmitUrl} className="mt-2 flex flex-col gap-2 sm:flex-row">
+          <input
+            type="url"
+            placeholder="URL bukti transfer (mis. link gambar)"
+            value={proofUrl}
+            aria-label={urlAriaLabel}
+            onChange={(e) => onProofUrlChange(e.target.value)}
+            className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={urlDisabled}
+            className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-900 disabled:opacity-50"
+          >
+            {submittingProof ? 'Mengirim...' : 'Kirim'}
+          </button>
+        </form>
+      </details>
+
+      {proofFeedback && (
+        <p
+          role={proofFeedback.type === 'error' ? 'alert' : 'status'}
+          className={
+            proofFeedback.type === 'error'
+              ? 'rounded-lg border border-rose-200 bg-rose-50 p-2 text-[11px] font-medium text-rose-700'
+              : 'rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-[11px] font-medium text-emerald-700'
+          }
+        >
+          {proofFeedback.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function OrderDetailsPage({ params }: { params: Promise<{ orderId: string }> }) {
   const resolvedParams = use(params);
   const orderId = resolvedParams.orderId;
@@ -115,7 +249,9 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
   const [submittingProof, setSubmittingProof] = useState(false);
   const [proofFeedback, setProofFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [proofFile, setProofFile] = useState<File | null>(null);
+  const [proofPreviewUrl, setProofPreviewUrl] = useState('');
   const [uploadingProofFile, setUploadingProofFile] = useState(false);
+  const [showProofFallback, setShowProofFallback] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const prefersReducedMotion = useReducedMotion();
@@ -270,11 +406,25 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
     }
   };
 
+  const replaceProofPreview = (file: File | null) => {
+    setProofPreviewUrl((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return file ? URL.createObjectURL(file) : '';
+    });
+  };
+
   const handleProofFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] || null;
     setProofFile(file);
+    replaceProofPreview(file);
     if (file) setProofFeedback(null);
   };
+
+  useEffect(() => {
+    return () => {
+      if (proofPreviewUrl) URL.revokeObjectURL(proofPreviewUrl);
+    };
+  }, [proofPreviewUrl]);
 
   const needsTermsConsent = Boolean(
     order &&
@@ -313,6 +463,8 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
         throw new Error(data.error || 'Gagal mengunggah bukti pembayaran');
       }
       setProofFile(null);
+      replaceProofPreview(null);
+      setShowProofFallback(false);
       setProofUrl(data.proofUrl || '');
       setProofFeedback({
         type: 'success',
@@ -332,7 +484,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
   // padahal aturan server untuk `waiting_verification` adalah auto-cancel 7 hari dihitung dari
   // `updated_at` (saat bukti diunggah) — akibatnya countdown menunjuk 0 jauh sebelum order
   // benar-benar dibatalkan (bisa nyangkut nol selama ±6 hari). Kini:
-  // - pending_payment → `expires_at` (batas bayar 24 jam) — sama dengan sapuan server;
+  // - pending_payment → `expires_at` (batas bayar PENDING_PAYMENT_EXPIRY_HOURS) — sama dengan sapuan server;
   // - waiting_verification → `updated_at + 7 hari` — sama dengan aturan auto-cancel di
   //   orderService (sweep `updated_at <= -7 days`).
   const autoCancelMs = 7 * 24 * 60 * 60 * 1000;
@@ -789,8 +941,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
                 <h3 className="text-sm font-bold text-rose-950">Pesanan Kedaluwarsa</h3>
               </div>
               <p className="text-[11px] font-medium text-amber-900">
-                Batas waktu pembayaran 24 jam telah lewat. Jika sudah terlanjur membayar, silakan unggah bukti di
-                bagian "Bukti Pembayaran" di bawah untuk verifikasi manual. Jika belum membayar, buat pesanan baru
+                Batas waktu pembayaran {PENDING_PAYMENT_EXPIRY_HOURS} jam telah lewat. Jika sudah terlanjur membayar, unggah foto bukti di bawah untuk dicek manual. Jika belum membayar, buat pesanan baru
                 untuk mendapatkan QRIS dan nominal pembayaran baru.
               </p>
               <div className="flex flex-wrap gap-2 pt-1">
@@ -979,204 +1130,81 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ orderId
             </div>
           )}
 
-          {/* Form Upload Bukti Bayar — hidden when activated or canceled (H3: expired tetap bisa upload) */}
+          {/* Unggah bukti: jalur bahagia menunggu deteksi QRIS. Cadangan hanya jika pembeli minta, atau order sudah expired. */}
           {order.status !== 'activated' && order.status !== 'canceled' && (
             order.status === 'waiting_verification' ? (
               <details className="rounded-lg border border-slate-200 bg-slate-50 p-3">
                 <summary className="cursor-pointer text-xs font-bold text-slate-700">
                   Unggah bukti cadangan
                 </summary>
-                <div className="mt-3 space-y-2">
-              {needsTermsConsent && (
-                <label className="flex items-start gap-2 rounded-lg border border-slate-200 bg-white p-2.5 text-[11px] leading-relaxed text-slate-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={termsAccepted}
-                    onChange={(e) => {
-                      setTermsAccepted(e.target.checked);
-                      if (e.target.checked) setProofFeedback(null);
+                <div className="mt-3">
+                  <OrderProofForm
+                    inputId="proof-file-input-backup"
+                    urlAriaLabel="URL bukti transfer cadangan"
+                    needsTermsConsent={needsTermsConsent}
+                    termsAccepted={termsAccepted}
+                    onTermsChange={(checked) => {
+                      setTermsAccepted(checked);
+                      if (checked) setProofFeedback(null);
                     }}
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-blue-600 cursor-pointer"
+                    proofFile={proofFile}
+                    proofPreviewUrl={proofPreviewUrl}
+                    onFileChange={handleProofFileChange}
+                    uploadingProofFile={uploadingProofFile}
+                    onUploadFile={() => void handleUploadProofFile()}
+                    proofUrl={proofUrl}
+                    onProofUrlChange={setProofUrl}
+                    submittingProof={submittingProof}
+                    onSubmitUrl={handleSubmitProof}
+                    proofFeedback={proofFeedback}
                   />
-                  <span>
-                    Saya menyetujui{' '}
-                    <a href="/syarat-ketentuan" target="_blank" rel="noreferrer noopener" className="font-semibold text-blue-700 underline underline-offset-2">
-                      Syarat &amp; Ketentuan
-                    </a>{' '}
-                    dan{' '}
-                    <a href="/kebijakan-privasi" target="_blank" rel="noreferrer noopener" className="font-semibold text-blue-700 underline underline-offset-2">
-                      Kebijakan Privasi
-                    </a>
-                    .
-                  </span>
-                </label>
-              )}
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
-                <div className="flex flex-1 items-center gap-2 rounded-lg border border-dashed border-blue-300 bg-blue-50/50 px-3 py-2">
-                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleProofFileChange} className="hidden" id="proof-file-input-backup" />
-                  <label htmlFor="proof-file-input-backup" className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800">
-                    <UploadCloud className="h-3.5 w-3.5" /> Pilih File
-                  </label>
-                  <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-slate-600">
-                    {proofFile ? proofFile.name : 'JPG/PNG/WebP, maks 5MB'}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={!proofFile || uploadingProofFile || (needsTermsConsent && !termsAccepted)}
-                    onClick={() => void handleUploadProofFile()}
-                    className="shrink-0 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white disabled:opacity-40"
-                  >
-                    {uploadingProofFile ? 'Mengunggah...' : 'Unggah'}
-                  </button>
-                </div>
-              </div>
-              <form onSubmit={handleSubmitProof} className="flex flex-col gap-2 sm:flex-row">
-                <input
-                  type="url"
-                  placeholder="URL bukti transfer (mis. link gambar)"
-                  value={proofUrl}
-                  aria-label="URL bukti transfer cadangan"
-                  onChange={(e) => setProofUrl(e.target.value)}
-                  className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={submittingProof || (needsTermsConsent && !termsAccepted)}
-                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-900 disabled:opacity-50"
-                >
-                  {submittingProof ? 'Mengirim...' : 'Kirim'}
-                </button>
-              </form>
-              {proofFeedback && (
-                <p
-                  role={proofFeedback.type === 'error' ? 'alert' : 'status'}
-                  className={
-                    proofFeedback.type === 'error'
-                      ? 'rounded-lg border border-rose-200 bg-rose-50 p-2 text-[11px] font-medium text-rose-700'
-                      : 'rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-[11px] font-medium text-emerald-700'
-                  }
-                >
-                  {proofFeedback.text}
-                </p>
-              )}
                 </div>
               </details>
-            ) : (
-            <div className="space-y-2 pt-1">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">Konfirmasi Bukti Bayar</h3>
-
-              {order.status === 'expired' && (
-                <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-[10px] text-amber-800">
-                  <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-                  <span>
-                    <strong>Order Anda telah kedaluwarsa.</strong> Jika sudah terlanjur membayar, silakan upload
-                    bukti sekarang — admin akan tetap membantu verifikasi manual.
-                  </span>
-                </div>
-              )}
-
-              {needsTermsConsent && (
-                <label className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-[11px] leading-relaxed text-slate-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={termsAccepted}
-                    onChange={(e) => {
-                      setTermsAccepted(e.target.checked);
-                      if (e.target.checked) setProofFeedback(null);
-                    }}
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-blue-600 cursor-pointer"
-                  />
-                  <span>
-                    Saya menyetujui{' '}
-                    <a
-                      href="/syarat-ketentuan"
-                      target="_blank"
-                      rel="noreferrer noopener"
-                      className="font-semibold text-blue-700 underline underline-offset-2"
-                    >
-                      Syarat &amp; Ketentuan
-                    </a>{' '}
-                    dan{' '}
-                    <a
-                      href="/kebijakan-privasi"
-                      target="_blank"
-                      rel="noreferrer noopener"
-                      className="font-semibold text-blue-700 underline underline-offset-2"
-                    >
-                      Kebijakan Privasi
-                    </a>{' '}
-                    Make it Better Studio.
-                  </span>
-                </label>
-              )}
-
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
-                {/* Upload file dari galeri/HP */}
-                <div className="flex flex-1 items-center gap-2 rounded-lg border border-dashed border-blue-300 bg-blue-50/50 px-3 py-2">
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={handleProofFileChange}
-                    className="hidden"
-                    id="proof-file-input"
-                  />
-                  <label
-                    htmlFor="proof-file-input"
-                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50"
-                  >
-                    <UploadCloud className="h-3.5 w-3.5" /> Pilih File
-                  </label>
-                  <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-slate-600">
-                    {proofFile ? proofFile.name : 'JPG/PNG/WebP, maks 5MB'}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={!proofFile || uploadingProofFile || (needsTermsConsent && !termsAccepted)}
-                    onClick={() => void handleUploadProofFile()}
-                    className="shrink-0 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white transition hover:bg-slate-800 disabled:opacity-40"
-                  >
-                    {uploadingProofFile ? 'Mengunggah...' : 'Unggah'}
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 text-[10px] font-medium text-slate-400">
-                <span className="h-px flex-1 bg-slate-200" />
-                <span>atau tempel link bukti</span>
-                <span className="h-px flex-1 bg-slate-200" />
-              </div>
-
-              <form onSubmit={handleSubmitProof} className="flex flex-col gap-2 sm:flex-row">
-                <input
-                  type="url"
-                  placeholder="URL bukti transfer (mis. link gambar)"
-                  value={proofUrl} aria-label="URL bukti transfer"
-                  onChange={(e) => setProofUrl(e.target.value)}
-                  className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={submittingProof || (needsTermsConsent && !termsAccepted)}
-                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-50 disabled:opacity-50"
-                >
-                  {submittingProof ? 'Mengirim...' : 'Kirim'}
-                </button>
-              </form>
-
-              {proofFeedback && (
-                <p
-                  role={proofFeedback.type === 'error' ? 'alert' : 'status'}
-                  className={
-                    proofFeedback.type === 'error'
-                      ? 'rounded-lg border border-rose-200 bg-rose-50 p-2 text-[11px] font-medium text-rose-700'
-                      : 'rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-[11px] font-medium text-emerald-700'
-                  }
-                >
-                  {proofFeedback.text}
+            ) : order.status === 'pending_payment' && !showProofFallback ? (
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <p className="text-xs leading-relaxed text-slate-700">
+                  Setelah scan QRIS, halaman ini berubah sendiri jika pembayaran terdeteksi. Tidak perlu unggah dulu. Jangan bayar ulang.
                 </p>
-              )}
-
-            </div>
+                <button
+                  type="button"
+                  onClick={() => setShowProofFallback(true)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-900"
+                >
+                  Sudah bayar, status belum berubah
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2 pt-1">
+                <h3 className="text-xs font-bold text-slate-900">Unggah foto bukti</h3>
+                {order.status === 'expired' && (
+                  <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-[10px] text-amber-800">
+                    <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                    <span>
+                      <strong>Order Anda telah kedaluwarsa.</strong> Jika sudah terlanjur membayar, unggah foto bukti sekarang. Admin tetap membantu cek manual.
+                    </span>
+                  </div>
+                )}
+                <OrderProofForm
+                  inputId="proof-file-input"
+                  urlAriaLabel="URL bukti transfer"
+                  needsTermsConsent={needsTermsConsent}
+                  termsAccepted={termsAccepted}
+                  onTermsChange={(checked) => {
+                    setTermsAccepted(checked);
+                    if (checked) setProofFeedback(null);
+                  }}
+                  proofFile={proofFile}
+                  proofPreviewUrl={proofPreviewUrl}
+                  onFileChange={handleProofFileChange}
+                  uploadingProofFile={uploadingProofFile}
+                  onUploadFile={() => void handleUploadProofFile()}
+                  proofUrl={proofUrl}
+                  onProofUrlChange={setProofUrl}
+                  submittingProof={submittingProof}
+                  onSubmitUrl={handleSubmitProof}
+                  proofFeedback={proofFeedback}
+                />
+              </div>
             )
           )}
 

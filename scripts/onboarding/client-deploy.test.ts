@@ -73,6 +73,25 @@ describe('collectOwnerBlankKeys (STOREFRONT fail-closed)', () => {
     expect(blanks).not.toContain('NEXT_PUBLIC_PRODUCT_NAME');
     expect(blanks).not.toContain('NODE_ENV');
   });
+
+  it('mereset rahasia owner di process.env (GitHub Actions) walau tidak ada .env.local', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'client-deploy-test-'));
+    tempDirs.push(root);
+    const prevVault = process.env.CLIENT_VAULT_MASTER_KEY;
+    const prevOwnerTok = process.env.OWNER_CLOUDFLARE_D1_API_TOKEN;
+    process.env.CLIENT_VAULT_MASTER_KEY = 'secret-master';
+    process.env.OWNER_CLOUDFLARE_D1_API_TOKEN = 'secret-owner-d1';
+    try {
+      const blanks = collectOwnerBlankKeys(root, {});
+      expect(blanks).toContain('CLIENT_VAULT_MASTER_KEY');
+      expect(blanks).toContain('OWNER_CLOUDFLARE_D1_API_TOKEN');
+    } finally {
+      if (prevVault === undefined) delete process.env.CLIENT_VAULT_MASTER_KEY;
+      else process.env.CLIENT_VAULT_MASTER_KEY = prevVault;
+      if (prevOwnerTok === undefined) delete process.env.OWNER_CLOUDFLARE_D1_API_TOKEN;
+      else process.env.OWNER_CLOUDFLARE_D1_API_TOKEN = prevOwnerTok;
+    }
+  });
 });
 
 describe('buildClientEnvPlan (Owner Mode fail-closed)', () => {

@@ -3,6 +3,65 @@
 Semua pembaruan fitur, optimasi, dan perbaikan bug template dicatat di file ini.
 Format catatan ini otomatis dibaca oleh portal `PENGELOLA_KLIEN.bat` di menu **Update Versi Template**.
 
+## [1.6.47] - 2026-12-31
+
+### API Mode Cuti untuk QRIS Detect
+
+- Route owner `GET/PUT /api/admin/vacation` membaca dan mengubah Mode Cuti. Guard `requireOwnerMode()` membalas 404 di situs klien. Mutasi wajib login owner + CSRF.
+- Aplikasi Android QRIS Detect 1.8.0 memakai route ini setelah situs di-deploy. Telegram tetap cadangan. Token bot tidak ditanam di APK.
+
+## [1.6.46] - 2026-12-31
+
+### Halaman order menunggu deteksi QRIS + bahasa QRIS Detect
+
+- Halaman order `pending_payment` tidak lagi membuka form unggah. Pembeli menunggu deteksi; cadangan muncul setelah tombol **Sudah bayar, status belum berubah**, lalu satu tombol pilih foto dari galeri. Order `expired` tetap menampilkan unggah langsung. Tempel URL disembunyikan di **Pakai tautan gambar**.
+- Aplikasi Android QRIS Detect 1.3.0 menampilkan hasil deteksi dalam bahasa Indonesia. Kode internal `matched` / `unmatched` di server tidak diubah. Layout aplikasi memakai kartu membulat dan warna yang sama, tanpa bingkai neubrutalisme. File APK keluaran Gradle dikunci ke `qris-detect.apk` setiap build.
+- Email struk, template WhatsApp, playbook, dan syarat ketentuan diselaraskan: unggah bukti adalah cadangan.
+- Bukti: tes terkait PASS; `npx tsc --noEmit` 0 error; eslint file tersentuh bersih; `npm test` 2043/2044 PASS dengan 1 kegagalan lama/tidak terkait di `spiral-hero.test.tsx`; `/api/health` lokal 1.6.46; Gradle `assembleDebug` SUCCESS. HP tidak terhubung, APK belum dipasang. Belum commit/deploy.
+
+## [1.6.45] - 2026-12-31
+
+### Gerbang deploy order lunas + pengerasan checkout
+
+- Provisioning portal dan CLI menolak slug yang masih punya order `pending_payment`, `waiting_verification`, atau `activating`. Deploy demo/manual hanya jika slug tidak punya order hidup. Query D1 owner yang gagal tidak lagi dianggap “tidak ada order”.
+- Checkout menolak request tanpa `formElapsedMs`. Jika site key Turnstile terpasang tetapi secret kosong, verifikasi server fail-closed.
+- Batal order, auto-cancel 7 hari, dan buka kembali mengosongkan `qris_detected_at` supaya deteksi lama tidak cukup untuk aktivasi setelah reopen.
+- Widget Turnstile produksi tetap perlu dipasang owner (site key + secret). Kedua kunci kosong masih melewati verifikasi agar checkout tidak mati sebelum kunci itu ada.
+- Bukti: tes terkait 5 file / 111 tes PASS; `npx tsc --noEmit` 0 error; eslint file tersentuh bersih; `npm test` 2041/2043 PASS. `MagazineEditor.test.tsx` timeout di suite penuh lalu lulus 6/6 saat diulang. `spiral-hero.test.tsx` masih gagal lama/tidak terkait. Belum commit/deploy.
+
+## [1.6.44] - 2026-12-31
+
+### Batas bayar 12 jam + perbaikan notifikasi order
+
+- Batas bayar order `pending_payment` dikunci **12 jam** lewat satu konstanta `PENDING_PAYMENT_EXPIRY_HOURS` di `src/lib/billing/pendingPaymentExpiry.ts`. Server, email kedaluwarsa, dan banner halaman order memakai angka yang sama. Sapuan darurat kolam kode unik penuh melepas pesanan pending tua setelah **6 jam** (setengah jendela, rasio sama dengan aturan 4/2 jam sebelumnya).
+- Dokumen hidup yang masih menulis 24 jam atau 4 jam untuk batas bayar diselaraskan: sales pricing, support playbook, template balasan, panduan owner, dan catatan anti-spam checkout. Janji online **1×24 jam kerja**, auto-cancel verifikasi **7 hari**, jendela late-payment **24 jam**, blokir rate-limit **24 jam**, serta RPO/monitoring **24 jam** tidak diubah.
+- Email "pembayaran sedang dicek" kini juga terkirim saat pembeli pertama kali unggah bukti, kecuali deteksi QRIS sudah mengabari lebih dulu. Unggah ulang tidak mengirim email lagi.
+- Deteksi QRIS ulang pada order yang sudah punya `qris_detected_at` tidak lagi spam Telegram. Deteksi pertama pada order yang sudah `waiting_verification` (bukti diunggah lebih dulu) tetap memberi tahu owner.
+- Pencatatan refund pertama diklaim atomik di SQL (`refunded_at` masih kosong) supaya dua request bersamaan tidak mengirim email refund dobel.
+- Tombol Telegram **Buka Kembali Order** sekarang dua langkah, sama seperti aktivasi dan pembatalan.
+- Script alias email klien membaca seluruh halaman daftar destination dan routing rules Cloudflare, bukan hanya 100 rule pertama.
+- Bukti: `npx tsc --noEmit` 0 error; eslint file `src` tersentuh bersih; tes terkait 7 file / 115 tes PASS; `npm test` 2035/2036 PASS dengan 1 kegagalan lama/tidak terkait di `spiral-hero.test.tsx`; `/api/health` lokal 1.6.44. Banner 12 jam dicek di tes komponen halaman order. Belum commit/deploy.
+
+## [1.6.43] - 2026-12-31
+
+### Onboarding klien pakai alias email domain owner
+
+- Langkah "buat Gmail klien" diganti alias Cloudflare Email Routing `cf-<slug>@makeitbetter.my.id` yang diteruskan ke Gmail owner; tidak perlu membuat akun Gmail baru untuk tiap klien. Pakai custom address per slug, bukan catch-all terbuka.
+- Portal `PENGELOLA_KLIEN.bat` mengisi otomatis **Email Login Klien** dengan alias dari slug (tetap bisa diedit manual) dan menampilkan panduan pendaftaran akun Cloudflare memakai alias. Tiket kerja Telegram, dokumen operasi, aturan produk, serta halaman legal/privacy diperbarui.
+- Tidak ada perubahan pada verifikasi pembayaran, izin Cloudflare, atau batas akun: pendaftaran akun Cloudflare klien tetap manual (Turnstile/CAPTCHA) dan API token awal tetap dibuat manual sekali.
+- Alias per slug bisa dibuat otomatis lewat `npm run client:alias -- <slug>` bila `CLOUDFLARE_EMAIL_ROUTING_API_TOKEN` ada di `.env.local` (izin Account > Email Routing Addresses: Read, Zone > Email Routing Rules: Edit, Zone > Zone: Read). Script idempoten, menolak destination yang belum Verified, dan tidak menyentuh catch-all. Tanpa token, aturan tetap dibuat manual di dashboard Cloudflare.
+- Bukti sesi lanjutan 2026-12-31: `npx tsc --noEmit` 0 error; eslint file `src` pembayaran/notifikasi bersih; tes terkait 5 file / 99 tes PASS; `npm run client:alias -- --help` jalan; `npm test` 2026/2027 PASS dengan 1 kegagalan lama/tidak terkait di `spiral-hero.test.tsx` (ekspektasi format CSS multiline, file tidak disentuh). Token Email Routing belum ada di `.env.local`, jadi pembuatan alias live belum diuji.
+
+## [1.6.42] - 2026-12-31
+
+### Notifikasi status order ke pembeli (email)
+
+- Pembeli dikabari lewat email saat status order berubah: pembayaran QRIS terdeteksi (`waiting_verification`), pesanan dibatalkan manual, dibuka kembali, refund dicatat. Deteksi QRIS mengirim email sekali saat transisi `pending_payment` → `waiting_verification`; order yang sudah `waiting_verification` tidak dikirimi ulang.
+- Email memakai Resend yang sudah ada (`NOTIFICATION_PROVIDER`, `NOTIFICATION_API_KEY`, `NOTIFICATION_DEFAULT_FROM`). Event yang sudah punya email lama (aktivasi/terverifikasi, kedaluwarsa, batal otomatis, batal dengan refund, website online) tetap memakai email lama tersebut.
+- Tidak ada integrasi WhatsApp otomatis/gateway pihak ketiga. Kontak WhatsApp tetap manual lewat tautan `wa.me` yang sudah ada.
+- Pengiriman best-effort: kegagalan Resend tidak pernah melempar ke pemanggil dan tidak membatalkan perubahan status order yang sudah tersimpan. Order tes (`is_test = 1`) tidak dikirimi notifikasi pembeli. Refund yang sudah pernah dicatat tidak mengirim notifikasi ulang.
+- Bukti: `npx tsc --noEmit` 0 error; eslint file tersentuh bersih; tes terkait 92/92 PASS (termasuk `buyerNotificationService.test.ts` baru); `npm test` 2011/2012 PASS dengan 1 kegagalan lama/tidak terkait di `spiral-hero.test.tsx` (ekspektasi format CSS multiline, file tidak disentuh).
+
 ## [1.6.41] - 2026-12-30
 
 ### Hero Spiral: kartu dinding 16:9 + tombol per instance (merge cabang)

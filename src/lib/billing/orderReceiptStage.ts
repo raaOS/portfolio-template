@@ -160,7 +160,8 @@ export function resolveReceiptStage(order: ReceiptStageInput): ReceiptStage {
     stepIndex: 1,
     steps: PAY_STEPS,
     title: 'Menunggu bayar',
-    detail: 'Transfer tepat sesuai nominal, termasuk 3 digit terakhir. Setelah itu tunggu struk tahap berikutnya.',
+    detail:
+      'Transfer tepat sesuai nominal, termasuk 3 digit terakhir. Setelah bayar, tunggu struk tahap berikutnya. Tidak perlu unggah dulu.',
     showPayTools: true,
   };
 }

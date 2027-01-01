@@ -12,63 +12,66 @@ on:
           - 'onboard_client'
           - 'update_template'
           - 'custom_domain'
+          - 'detach_domain'
 
-      client_name:
-        description: 'Nama Lengkap Klien (misal: Budi Pratama)'
+      client_slug:
+        description: 'Slug Website Klien (wajib untuk aksi per klien, misal: budi-pratama)'
+        required: true
+        type: string
+        default: ''
+
+      order_id:
+        description: 'ID Order (opsional — diisi otomatis saat dipicu dari sistem owner)'
         required: false
         type: string
         default: ''
 
-      client_slug:
-        description: 'Slug Website (misal: budi-pratama - kosongkan untuk otomatis)'
+      client_name:
+        description: 'Nama Lengkap Klien (opsional — otomatis dibaca dari order / brankas)'
         required: false
         type: string
         default: ''
 
       template_key:
-        description: 'Pilihan Gaya Template'
+        description: 'Gaya Template (kosong = otomatis dari order lunas di D1 owner)'
         required: false
         type: choice
-        default: 'os-desktop'
+        default: ''
         options:
+          - ''
           - 'os-desktop'
           - 'infinite-canvas'
+          - 'spatial-gallery'
+          - 'leafthrough'
 
       admin_email:
-        description: 'Email Login Admin Klien'
-        required: false
-        type: string
-        default: ''
-
-      # PERHATIAN — Keamanan (audit Temuan 7a, 2026-10-08):
-      # Input `admin_password` & `cloudflare_api_token` DIHAPUS dari sini karena
-      # nilai workflow_dispatch input tampil di UI & log GitHub Actions (bukan
-      # ter-encrypt). Kedua rahasia itu kini dibaca dari repository Secrets:
-      #   - ADMIN_PASSWORD        <- secrets.CLIENT_ADMIN_PASSWORD
-      #   - CLOUDFLARE_API_TOKEN  <- secrets.CF_API_TOKEN
-      # Owner WAJIB membuat kedua Secret tersebut terlebih dahulu di:
-      #   Settings -> Secrets and variables -> Actions -> New repository secret
-
-      cloudflare_account_id:
-        description: 'Cloudflare Account ID Klien'
+        description: 'Email Login /workspace Klien (kosong = otomatis dari buyer_email order)'
         required: false
         type: string
         default: ''
 
       custom_domain:
-        description: 'Nama Custom Domain (khusus aksi Pasang Custom Domain, misal: budipratama.com)'
+        description: 'Nama Custom Domain (khusus custom_domain / detach_domain, misal: budipratama.com)'
         required: false
         type: string
         default: ''
 
       update_target:
-        description: 'Target Pembaruan (khusus aksi Update Versi Template)'
+        description: 'Target Pembaruan (khusus update_template)'
         required: false
         type: choice
         default: 'selected_client'
         options:
           - 'selected_client'
-          - 'all'
+
+permissions:
+  contents: read
+
+# Kunci per slug: dua klien berbeda boleh jalan paralel, tetapi double-tap
+# pada slug yang sama menunggu giliran agar D1/Worker/Brankas R2 tidak bentrok.
+concurrency:
+  group: client-deploy-${{ inputs.client_slug || 'default' }}
+  cancel-in-progress: false
 
 jobs:
   manage_client:
@@ -77,41 +80,75 @@ jobs:
     timeout-minutes: 25
 
     steps:
-      - name: 📥 Checkout Repository
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: ⚙️ Setup Node.js (v20)
+      - name: Setup Node.js (v24)
         uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: 'npm'
+          node-version: 24
+          cache: npm
 
-      - name: 📦 Install Dependencies
-        run: npm ci --prefer-offline
+      - name: Install Dependencies
+        run: npm ci --no-audit --no-fund
 
-      - name: 🚀 Jalankan Cloud Manager Engine
+      # Kredensial klien TIDAK pernah lewat input form & TIDAK diunggah jadi
+      # GitHub Artifact. Semua arsip klien disimpan terenkripsi AES-256-GCM di
+      # R2 privat owner (`client-vault/<slug>.enc`) memakai CLIENT_VAULT_MASTER_KEY.
+      # Kredensial D1 owner dipisah dengan prefix OWNER_CLOUDFLARE_* agar tidak
+      # pernah bentrok dengan akun Cloudflare milik klien.
+      - name: Jalankan Cloud Manager Engine
         run: npx tsx scripts/onboarding/cloud-manager.ts
         env:
           ACTION_TYPE: ${{ inputs.action_type }}
-          CLIENT_NAME: ${{ inputs.client_name }}
           CLIENT_SLUG: ${{ inputs.client_slug }}
+          ORDER_ID: ${{ inputs.order_id }}
+          CLIENT_NAME: ${{ inputs.client_name }}
           TEMPLATE_KEY: ${{ inputs.template_key }}
           ADMIN_EMAIL: ${{ inputs.admin_email }}
-          # Rahasia dari repository Secrets (bukan input — lihat komentar di atas).
-          ADMIN_PASSWORD: ${{ secrets.CLIENT_ADMIN_PASSWORD }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ inputs.cloudflare_account_id }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CUSTOM_DOMAIN: ${{ inputs.custom_domain }}
           UPDATE_TARGET: ${{ inputs.update_target }}
           FORCE_BUILD: 'true'
+          OWNER_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.OWNER_CLOUDFLARE_ACCOUNT_ID }}
+          OWNER_CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.OWNER_CLOUDFLARE_D1_DATABASE_ID }}
+          OWNER_CLOUDFLARE_D1_API_TOKEN: ${{ secrets.OWNER_CLOUDFLARE_D1_API_TOKEN }}
+          OWNER_CLOUDFLARE_R2_BUCKET: ${{ secrets.OWNER_CLOUDFLARE_R2_BUCKET }}
+          OWNER_CLOUDFLARE_R2_API_TOKEN: ${{ secrets.OWNER_CLOUDFLARE_R2_API_TOKEN }}
+          CLIENT_VAULT_MASTER_KEY: ${{ secrets.CLIENT_VAULT_MASTER_KEY }}
+          DEPLOY_CALLBACK_URL: ${{ secrets.DEPLOY_CALLBACK_URL }}
+          DEPLOY_CALLBACK_SECRET: ${{ secrets.DEPLOY_CALLBACK_SECRET }}
+          NOTIFICATION_PROVIDER: 'resend'
+          NOTIFICATION_API_KEY: ${{ secrets.NOTIFICATION_API_KEY }}
+          NOTIFICATION_DEFAULT_FROM: ${{ secrets.NOTIFICATION_DEFAULT_FROM }}
 
-      # Retensi 7 hari (bukan 90): arsip berisi kredensial klien (config.env +
-      # password admin). Cukup untuk jaring pengaman singkat; salinan utama
-      # tetap ada di arsip-klien/ laptop owner. (Audit business flow 2026-10-06, C4.)
-      - name: 💾 Simpan Arsip Klien (GitHub Artifact 7 Hari)
+      - name: Lapor Gagal ke Owner (Fallback jika step sebelumnya crash)
+        if: failure()
+        env:
+          CLIENT_SLUG: ${{ inputs.client_slug }}
+          ORDER_ID: ${{ inputs.order_id }}
+          DEPLOY_CALLBACK_URL: ${{ secrets.DEPLOY_CALLBACK_URL }}
+          DEPLOY_CALLBACK_SECRET: ${{ secrets.DEPLOY_CALLBACK_SECRET }}
+        run: |
+          node -e '
+            if (!process.env.DEPLOY_CALLBACK_URL || !process.env.DEPLOY_CALLBACK_SECRET) process.exit(0);
+            const body = JSON.stringify({
+              slug: process.env.CLIENT_SLUG || "",
+              orderId: process.env.ORDER_ID || undefined,
+              status: "failed",
+              stage: "Workflow GitHub Actions berhenti sebelum selesai",
+              commitSha: process.env.GITHUB_SHA || undefined,
+              error: "Job GitHub Actions gagal. Periksa log pada tab Actions."
+            });
+            fetch(process.env.DEPLOY_CALLBACK_URL, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-deploy-callback-secret": process.env.DEPLOY_CALLBACK_SECRET
+              },
+              body
+            }).catch(() => {});
+          '
+
+      - name: Bersihkan Arsip Sementara Runner
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: arsip-klien-run-${{ github.run_number }}
-          path: arsip-klien/
-          retention-days: 7
+        run: rm -rf arsip-klien

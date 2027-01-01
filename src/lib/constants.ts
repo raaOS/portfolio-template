@@ -136,7 +136,7 @@ export const TRANSITIONS = {
  * WAJIB sama dengan entri teratas CHANGELOG.md — dijaga test
  * `src/lib/constants.test.ts` supaya tidak pernah melenceng.
  */
-export const APP_VERSION = '1.6.41';
+export const APP_VERSION = '1.6.47';
 
 /**
  * Canonical site URL — used as fallback when NEXT_PUBLIC_SITE_URL is not set.

@@ -20,11 +20,11 @@ Kalau token hampir habis di tengah kerja: isi `HANDOFF.md` dulu (status `tertund
 ## Status sekarang
 
 - Produk: managed service, 1 klien = 1 akun Cloudflare = 1 D1 + 1 R2 + 1 Worker.
-- Versi kode: `APP_VERSION` = **1.6.41** (`src/lib/constants.ts`). Judul teratas `CHANGELOG.md` harus sama.
+- Versi kode: `APP_VERSION` = **1.6.47** (`src/lib/constants.ts`). Judul teratas `CHANGELOG.md` harus sama. APK QRIS Detect di HP: **1.8.1**.
 - HEAD: `72c034f` (docs rilis 1.6.40) + merge cabang `cursor/spiral-wall-demos-16x9-c6e3` (2026-12-30, konflik selesai). Empat commit lokal belum di-push.
 - Cabang spiral-wall: tombol kartu dinding 16:9 per instance (kiri+kanan), label/aria dinamis; logika 1.6.40 tetap. Belum deploy 1.6.41. Log: [`logs/merge_cabang_spiral_dinding_16x9_2026_12_30.md`](logs/merge_cabang_spiral_dinding_16x9_2026_12_30.md).
 - Working tree: `next-env.d.ts` noise Next.js, jangan ikut commit kecuali memang bagian tugas.
-- Produksi dicek 2026-12-29 setelah deploy: `/api/health` = **1.6.40**. Worker `063c1f63-472a-4314-95cc-d184ed1ac002`. Homepage spiral dan checkout 200. Log: [`logs/deploy_1640_commit_dan_produksi_2026_12_29.md`](logs/deploy_1640_commit_dan_produksi_2026_12_29.md).
+- Produksi dicek 2026-12-31 setelah deploy: `/api/health` = **1.6.47**. Homepage 200, checkout 200. Mode cuti nonaktif. Widget Turnstile produksi masih perlu dicek owner. Log: [`logs/deploy_situs_1_6_47_2026_12_31.md`](logs/deploy_situs_1_6_47_2026_12_31.md).
 - Video dinding spiral + klik Live Web: 3 rekaman berputar di desktop; klik ikon di dalam OS Desktop tetap di OS Desktop. Log: [`logs/fitur_video_dinding_spiral_dan_klik_live_web_2026_12_28.md`](logs/fitur_video_dinding_spiral_dan_klik_live_web_2026_12_28.md). Desktop + HP dicek. Sudah commit dan deploy.
 - Recheck copot lorong: jendela sudah tampil setelah mendarat, tetapi Spatial Gallery masih bisa hitam karena siap dihitung di `onLoad`. Log: [`logs/analisis_recheck_copot_lorong_live_web_2026_12_28.md`](logs/analisis_recheck_copot_lorong_live_web_2026_12_28.md). Kode tidak diubah. Belum commit/deploy.
 - Copot lorong: setelah gambar mendarat, jendela Live Web langsung tampil; iframe crossfade setelah siap. Log: [`logs/bugfix_jendela_live_web_langsung_setelah_mendarat_2026_12_28.md`](logs/bugfix_jendela_live_web_langsung_setelah_mendarat_2026_12_28.md). Desktop + HP dicek. Belum commit/deploy.
@@ -36,7 +36,7 @@ Kalau token hampir habis di tengah kerja: isi `HANDOFF.md` dulu (status `tertund
 
 ## Tugas aktif
 
-- Produksi sudah 1.6.40. Order tes `ORD-20261226-92AFAF` masih `waiting_verification`. Jangan aktifkan. Jangan batalkan kecuali owner minta. Commit lokal belum di-push.
+- Produksi sudah 1.6.47. Order tes `ORD-20261226-92AFAF` terlihat di filter Dibatalkan pada QRIS Detect. Jangan aktifkan. Jangan batalkan kecuali owner minta. Commit lokal belum di-push.
 - Deteksi QRIS sudah `matched` pada order tes, lalu order dibatalkan. Pembeli sungguhan tidak wajib unggah bukti jika deteksi cocok.
 - UI Workspace tenang sudah dipasang lokal. Belum commit/deploy. Cek visual panel setelah login masih tertunda.
 - Utang dokumentasi (bukan blocker kode): selaraskan tracker/changelog/versi untuk homepage single-page **hanya jika** owner minta rilis atau pencatatan.
@@ -64,14 +64,14 @@ Kalau token hampir habis di tengah kerja: isi `HANDOFF.md` dulu (status `tertund
 
 Satu baris per item. Detail ada di log, bukan di sini.
 
-1. 2026-12-30 — Merge cabang `cursor/spiral-wall-demos-16x9-c6e3`: kartu dinding 16:9 + tombol per instance kiri/kanan; konflik 7 file selesai, logika 1.6.40 tetap. Log: [`logs/merge_cabang_spiral_dinding_16x9_2026_12_30.md`](logs/merge_cabang_spiral_dinding_16x9_2026_12_30.md)
-2. 2026-12-29 — Analisis founder-skill: paket utuh tidak cocok untuk bisnis template yang sudah live. Log: [`logs/analisis_founder_skill_untuk_bisnis_template_2026_12_29.md`](logs/analisis_founder_skill_untuk_bisnis_template_2026_12_29.md)
-3. 2026-12-28 — Analisis video di dinding spiral: belum dipasang, risiko HP. Log: [`logs/analisis_video_dinding_spiral_2026_12_28.md`](logs/analisis_video_dinding_spiral_2026_12_28.md)
-4. 2026-12-28 — Spiral Museum Ramp: dinding halaman utama dirapatkan agar sama dengan pratinjau. Log: [`logs/bugfix_jarak_dinding_spiral_homepage_2026_12_28.md`](logs/bugfix_jarak_dinding_spiral_homepage_2026_12_28.md)
-5. 2026-12-28 — Tahan Warp Speed jadi garis ke titik lenyap, seperti variasi 4. Log: [`logs/bugfix_streak_warp_tunnel_tahan_2026_12_28.md`](logs/bugfix_streak_warp_tunnel_tahan_2026_12_28.md)
-6. 2026-12-28 — Setting Warp Speed Picture Tunnel di Video Hero, slider mengubah pratinjau. Log: [`logs/fitur_setting_warp_tunnel_video_hero_2026_12_28.md`](logs/fitur_setting_warp_tunnel_video_hero_2026_12_28.md)
-7. 2026-12-28 — Hero variasi 4 Warp Speed Picture Tunnel jadi pilihan Video Hero, gambar 5 demo template. Log: [`logs/fitur_hero_warp_tunnel_variasi_4_2026_12_28.md`](logs/fitur_hero_warp_tunnel_variasi_4_2026_12_28.md)
-8. 2026-12-28 — Recheck copot lorong: belum paling baik; Spatial Gallery bisa hitam setelah `onLoad`. Log: [`logs/analisis_recheck_copot_lorong_live_web_2026_12_28.md`](logs/analisis_recheck_copot_lorong_live_web_2026_12_28.md)
+1. 2027-01-01 — Tahap 3 Opsi A selesai & terverifikasi: integrasi Bot Telegram (`deployFlow.ts`, alias otomatis + fallback manual, kartu 2 tombol per order, papan `Antrean Deploy`, lock dobel-deploy, tombol Selesaikan Setup R2, callback `handleUpdate`, update `put-worker-secrets.ts`). `tsc` 0 error, ESLint 0 error, 128/128 tes lulus (9 file). Belum commit/deploy. Log: [`logs/tahap3_telegram_deploy_flow_2027_01_01.md`](logs/tahap3_telegram_deploy_flow_2027_01_01.md)
+2. 2027-01-01 — Tahap 2 Opsi A selesai & terverifikasi: tabel `client_deploy_jobs`, layanan pre-flight 5 izin (terima R2 10042) + pagar akun owner/duplikat + trigger GitHub Actions + callback progress + 3 API owner-only + 2 halaman UI (`/deploy-klien` & `/deploy-klien/serah-terima`). `tsc` 0 error, ESLint 0 error, 111/111 tes lulus. Belum commit/deploy. Log: [`logs/tahap2_form_pin_preflight_callback_serah_terima_2027_01_01.md`](logs/tahap2_form_pin_preflight_callback_serah_terima_2027_01_01.md)
+3. 2027-01-01 — Tahap 1 Opsi A selesai & terverifikasi: modul Brankas AES-256-GCM R2 (`clientVault.ts`), isolasi env `OWNER_CLOUDFLARE_*`, blanking rahasia CI di `client-deploy.ts`, pagar anti-akun-owner + hydrate/persist Brankas di `cloud-manager.ts`, upgrade `pengelola-klien.yml` (Node 24, concurrency, tanpa artifact). `tsc` 0 error, ESLint 0 error, 95/95 tes lulus. Belum commit/deploy. Log: [`logs/tahap1_brankas_r2_github_actions_2027_01_01.md`](logs/tahap1_brankas_r2_github_actions_2027_01_01.md)
+4. 2027-01-01 — Audit penuh kode Opsi A (GitHub Actions + Vault R2 + Telegram): cek usang YAML (Node 20→24, concurrency, Resend), tabrakan env `CLOUDFLARE_ACCOUNT_ID`, proxy R2 allowlist aman, 8 pagar human error fatal, rencana 3 tahap. Kode tidak diubah. Log: [`logs/audit_penuh_opsi_a_github_actions_vault_2027_01_01.md`](logs/audit_penuh_opsi_a_github_actions_vault_2027_01_01.md)
+5. 2027-01-01 — Audit alur Telegram + GitHub Actions: 3 cacat fatal (arsip `config.env` hilang, limit 100 GitHub secrets + nama `-`, password/wizard di URL `wa.me`), state bot 1 slot, UX form disatukan. Kode tidak diubah. Log: [`logs/audit_alur_telegram_github_actions_deploy_2027_01_01.md`](logs/audit_alur_telegram_github_actions_deploy_2027_01_01.md)
+6. 2027-01-01 — Diskusi detail alur Telegram onboarding: bayangan owner hampir pas; tautan token harus setelah akun Cloudflare jadi; aktivasi tetap dua langkah + cek mutasi. Kode tidak diubah. Log: [`logs/diskusi_alur_telegram_onboarding_langkah_2027_01_01.md`](logs/diskusi_alur_telegram_onboarding_langkah_2027_01_01.md)
+7. 2027-01-01 — Diskusi Telegram memicu GitHub Actions: bisa sebagai remote deploy; token tidak boleh di chat/input workflow. Workflow belum siap. Kode tidak diubah. Log: [`logs/diskusi_telegram_picu_github_actions_deploy_2027_01_01.md`](logs/diskusi_telegram_picu_github_actions_deploy_2027_01_01.md)
+8. 2027-01-01 — Diskusi alur deploy klien: kasir dan bengkel terpisah; portal hanya progress 6 langkah tengah; template token Edit Cloudflare Workers tanpa D1. Otomatis penuh tanpa owner ditolak. Kode tidak diubah. Log: [`logs/diskusi_alur_deploy_klien_terpusat_2027_01_01.md`](logs/diskusi_alur_deploy_klien_terpusat_2027_01_01.md)
 
 Cari kerja lebih lama: grep judul di `docs/tracker/logs/` atau buka `ARSIP_INDEX.md` hanya jika perlu.
 

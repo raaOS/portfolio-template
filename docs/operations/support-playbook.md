@@ -53,7 +53,7 @@ Alur owner (ringkas):
    Kotak itu juga menampilkan **nominal yang harus masuk** (sudah termasuk diskon + kode unik).
    ⚠️ Link hanya tampil **sekali** saat pembuatan (token tidak disimpan mentah di server).
    Pembeli yang kehilangan link bisa dibantu lewat email struk (ada tautan yang sama).
-4. Pembeli bayar + upload bukti → notifikasi Telegram masuk.
+4. Pembeli bayar. Jika deteksi QRIS cocok, order masuk antrean cek tanpa unggah. Jika status belum berubah, pembeli bisa unggah foto bukti cadangan dari halaman order. Telegram masuk setelah deteksi atau unggah.
 5. **Cek mutasi rekening → baru klik Aktifkan** (lihat kotak peringatan di bawah).
 6. Lanjut ke Bengkel 6 langkah (deploy) → serah terima.
 
@@ -88,7 +88,7 @@ Tiga langkah ini **berurutan dan tidak boleh dilompati**:
 ### Pembeli bayar telat (order sudah kedaluwarsa)
 
 Gejala: pembeli bilang "sudah saya transfer" padahal ordernya `expired`/`canceled`, atau
-link checkout sudah mati (24 jam).
+link checkout sudah mati (12 jam).
 
 1. **Jangan minta transfer ulang.** Minta ID ordernya, lalu cek mutasi Anda sendiri —
    nominal unik menunjuk ordernya mana.
@@ -96,7 +96,7 @@ link checkout sudah mati (24 jam).
    "Buka Kembali Order"). Dari `canceled` bukti lama sudah dibersihkan → pembeli diminta
    upload ulang bukti.
 3. Kalau order sudah `expired` dan buktinya jelas → **Aktifkan** (aktivasi telat).
-4. Orderan kedaluwarsa memang sengaja dilepas otomatis 24 jam supaya nominal unik tidak
+4. Orderan kedaluwarsa memang sengaja dilepas otomatis 12 jam supaya nominal unik tidak
    terkunci — ini perilaku normal, bukan gangguan.
 
 ### Jangan ubah langsung database

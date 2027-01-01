@@ -3,6 +3,32 @@
  * Berisi DDL SQL statis untuk migrasi tabel V6 (Cloudflare-only).
  */
 
+export const CLIENT_DEPLOY_JOBS_SCHEMA_STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS client_deploy_jobs (
+    order_id TEXT PRIMARY KEY,
+    slug TEXT NOT NULL UNIQUE,
+    cf_account_id TEXT,
+    status TEXT NOT NULL DEFAULT 'pending_token',
+    stage TEXT,
+    token_hash TEXT,
+    token_expires_at TEXT,
+    handover_token_hash TEXT,
+    handover_expires_at TEXT,
+    handover_viewed_at TEXT,
+    site_url TEXT,
+    commit_sha TEXT,
+    app_version TEXT,
+    r2_pending INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT,
+    telegram_chat_id TEXT,
+    telegram_message_id INTEGER,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  ) STRICT;`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_client_deploy_jobs_cf_account ON client_deploy_jobs(cf_account_id) WHERE cf_account_id IS NOT NULL AND cf_account_id != '';`,
+  `CREATE INDEX IF NOT EXISTS idx_client_deploy_jobs_status ON client_deploy_jobs(status);`,
+];
+
 export const SITE_QUOTA_OVERRIDES_TABLE_SQL = `CREATE TABLE IF NOT EXISTS site_quota_overrides (
     id TEXT PRIMARY KEY,
     site_id TEXT NOT NULL UNIQUE,
@@ -257,4 +283,5 @@ export const D1_SCHEMA_QUERIES = [
   `CREATE INDEX IF NOT EXISTS idx_coupon_redemptions_coupon ON coupon_redemptions(coupon_id);`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_site_custom_domains_hostname ON site_custom_domains(hostname);`,
   `CREATE INDEX IF NOT EXISTS idx_site_analytics_site ON site_analytics(site_id);`,
+  ...CLIENT_DEPLOY_JOBS_SCHEMA_STATEMENTS,
 ];

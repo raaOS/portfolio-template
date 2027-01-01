@@ -95,7 +95,7 @@ npm run release:smoke    # Smoke-test a deployed production URL
 
 ## Access Model
 
-- Owner provisions every new client through the `PENGELOLA_KLIEN.bat` portal (`localhost:4567`): the client's Gmail is registered, the client's Cloudflare Account ID + API Token are entered, and the portal provisions D1 + R2 inside the client's own Cloudflare account, seeds the admin user, and deploys the site there.
+- Owner provisions every new client through the `PENGELOLA_KLIEN.bat` portal (`localhost:4567`): the client's email is an alias on the owner's domain (`cf-<slug>@makeitbetter.my.id` via Cloudflare Email Routing → owner's Gmail; no new Gmail account is created) and is used to register the client's Cloudflare account. The client's Cloudflare Account ID + API Token are entered, and the portal provisions D1 + R2 inside the client's own Cloudflare account, seeds the admin user, and deploys the site there.
 - Each client manages their own site content by signing in to `/admin` on their own site. The credentials are stored in `arsip-klien/<slug>/config.env` on the owner's machine.
 - There is no master dashboard for managing many clients from inside the admin panel: sites are not bought, created, or managed from `/admin`, and there is one Cloudflare account per buyer.
 

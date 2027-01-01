@@ -175,11 +175,27 @@ describe('POST /api/telegram/webhook', () => {
       order: { id: 'ORD-1', buyer_whatsapp: '0812 3456 789' },
     });
 
-    const reopenRes = await POST(makeWebhookRequest('reopen_ORD-1'));
+    const reopenRes = await POST(makeWebhookRequest('confirm_reopen_ORD-1'));
     expect(reopenRes.status).toBe(200);
     const editReopen = fetchMock.mock.calls.find(([url]) => String(url).includes('editMessageText'));
     expect(editReopen).toBeDefined();
     expect(String((editReopen?.[1] as RequestInit).body)).toContain('https://wa.me/628123456789');
+  });
+
+  it('tap Buka Kembali hanya minta konfirmasi dan tidak langsung reopen', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await POST(makeWebhookRequest('reopen_ORD-1'));
+    expect(res.status).toBe(200);
+    expect(reopenOrderMock).not.toHaveBeenCalled();
+
+    const confirmMsg = fetchMock.mock.calls.find(([url]) => String(url).includes('sendMessage'));
+    expect(confirmMsg).toBeDefined();
+    const body = String((confirmMsg?.[1] as RequestInit).body);
+    expect(body).toContain('Konfirmasi BUKA KEMBALI');
+    expect(body).toContain('confirm_reopen_ORD-1');
+    expect(body).toContain('Ya, Buka Kembali');
   });
 
   it('tap Batalkan Order hanya minta konfirmasi dan tidak menyebut refund otomatis', async () => {

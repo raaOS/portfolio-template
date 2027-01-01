@@ -17,7 +17,14 @@ import { isStorefrontDeployment } from './lib/storefront';
 // order yang masuk ke D1 klien dan tidak ada halaman jualan yang tampil.
 // Custom domain klien tidak butuh rewrite lagi: halaman `/` deployment klien
 // sudah merender portofolio miliknya sendiri (lihat src/app/page.tsx).
-const STOREFRONT_ONLY_PREFIXES = ['/checkout', '/orders', '/api/billing', '/api/telegram'];
+const STOREFRONT_ONLY_PREFIXES = [
+  '/checkout',
+  '/orders',
+  '/deploy-klien',
+  '/api/billing',
+  '/api/telegram',
+  '/api/owner/client-deploy',
+];
 
 function isStorefrontOnlyPath(pathname: string) {
   return STOREFRONT_ONLY_PREFIXES.some(

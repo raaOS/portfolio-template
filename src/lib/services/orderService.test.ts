@@ -889,6 +889,8 @@ describe('orderService', () => {
       expect(payload.parse_mode).toBe('HTML');
       expect(payload.text).toContain('TIKET KERJA');
       expect(payload.text).toContain('PENGELOLA_KLIEN.bat');
+      expect(payload.text).toContain('Email Routing');
+      expect(payload.text).not.toContain('Buat Gmail');
       // Tiket TIDAK memuat alamat situs: alamat asli (slug.subdomain-akun
       // .workers.dev) baru diketahui portal setelah deploy — jangan menebak.
       expect(payload.text).toContain('tercatat otomatis setelah deploy');
@@ -986,6 +988,7 @@ describe('orderService', () => {
       expect(res.message).toContain('ditahan');
       const updateSql = String(vi.mocked(cloudflareD1.queryD1).mock.calls[1][0]);
       expect(updateSql).toContain('refund_required');
+      expect(updateSql).toContain('qris_detected_at = NULL');
       expect(updateSql).toContain('CASE WHEN ? = 1 THEN payment_proof_url ELSE NULL END');
     });
   });
@@ -1050,6 +1053,7 @@ describe('orderService', () => {
 
       const sqls = vi.mocked(cloudflareD1.queryD1).mock.calls.map(([sql]) => String(sql));
       expect(sqls[1]).toContain("SET status = 'waiting_verification'");
+      expect(sqls[1]).toContain('qris_detected_at = NULL');
       expect(sqls[1]).toContain("'canceled', 'failed'");
     });
 
@@ -1612,6 +1616,7 @@ describe('orderService', () => {
       expect(expiredEmailCall).toBeDefined();
       const bodyStr = String((expiredEmailCall?.[1] as RequestInit)?.body || '');
       expect(bodyStr).not.toContain('24 jam');
+      expect(bodyStr).not.toContain('4 jam');
       expect(bodyStr).toContain('kode unik pembayaran sedang penuh');
 
       vi.unstubAllGlobals();
@@ -1882,6 +1887,223 @@ describe('orderService', () => {
         String(sql).includes('COALESCE(terms_accepted_at, ?)')
       );
       expect(updateCall?.[1]).toContain(acceptedAt);
+    });
+  });
+
+  describe('notifikasi pembeli saat status berubah', () => {
+    const ENV_KEYS = [
+      'NOTIFICATION_PROVIDER',
+      'NOTIFICATION_API_KEY',
+      'NOTIFICATION_DEFAULT_FROM',
+    ] as const;
+    const savedEnv: Record<string, string | undefined> = {};
+
+    beforeEach(() => {
+      for (const key of ENV_KEYS) savedEnv[key] = process.env[key];
+      process.env.NOTIFICATION_PROVIDER = 'resend';
+      process.env.NOTIFICATION_API_KEY = 're_test_key';
+      process.env.NOTIFICATION_DEFAULT_FROM = 'halo@example.com';
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      for (const key of ENV_KEYS) {
+        if (savedEnv[key] === undefined) {
+          delete (process.env as Record<string, string | undefined>)[key];
+        } else {
+          process.env[key] = savedEnv[key];
+        }
+      }
+    });
+
+    const buyerOrder = {
+      id: 'ORD-NOTIF',
+      status: 'pending_payment',
+      desired_slug: 'notif-site',
+      buyer_name: 'Nanda',
+      buyer_email: 'nanda@test.com',
+      amount: 199247,
+      is_test: 0,
+    };
+
+    it('cancelOrder tanpa jejak bayar mengirim email pembatalan ke pembeli', async () => {
+      const query = vi.mocked(cloudflareD1.queryD1);
+      query
+        .mockResolvedValueOnce([buyerOrder])
+        .mockResolvedValueOnce([{ ...buyerOrder, status: 'canceled' }])
+        .mockResolvedValue([]);
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: true }) });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const res = await cancelOrder('ORD-NOTIF', 'batal manual');
+      expect(res.success).toBe(true);
+
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      expect(fetchMock.mock.calls[0][0]).toBe('https://api.resend.com/emails');
+      const payload = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
+      expect(payload.subject).toContain('Dibatalkan');
+    });
+
+    it('cancelOrder dengan jejak bayar tetap kirim email refund manual', async () => {
+      const query = vi.mocked(cloudflareD1.queryD1);
+      query
+        .mockResolvedValueOnce([
+          {
+            ...buyerOrder,
+            status: 'waiting_verification',
+            payment_proof_url: '/r2/orders/ORD-NOTIF/pembayaran.jpg',
+          },
+        ])
+        .mockResolvedValueOnce([
+          {
+            ...buyerOrder,
+            status: 'canceled',
+            payment_proof_url: '/r2/orders/ORD-NOTIF/pembayaran.jpg',
+            refund_required: 1,
+          },
+        ])
+        .mockResolvedValue([]);
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: true }) });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const res = await cancelOrder('ORD-NOTIF', 'batal dengan refund');
+      expect(res.success).toBe(true);
+
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      const payload = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
+      expect(payload.text).toContain('pengembalian dana');
+    });
+
+    it('uploadPaymentProof pertama mengirim email sedang dicek ke pembeli', async () => {
+      const query = vi.mocked(cloudflareD1.queryD1);
+      query
+        .mockResolvedValueOnce([
+          {
+            ...buyerOrder,
+            buyer_whatsapp: '62812345',
+            qris_detected_at: null,
+          },
+        ])
+        .mockResolvedValueOnce([{ status: 'waiting_verification' }]);
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: true }) });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const res = await uploadPaymentProof('ORD-NOTIF', 'https://proof.png');
+      expect(res.success).toBe(true);
+
+      await vi.waitFor(() =>
+        expect(fetchMock.mock.calls.some(([url]) => String(url).includes('resend'))).toBe(true)
+      );
+      const emailCall = fetchMock.mock.calls.find(([url]) => String(url).includes('resend'));
+      const payload = JSON.parse(String(emailCall?.[1]?.body));
+      expect(payload.to).toBe('nanda@test.com');
+      expect(payload.subject).toContain('Pembayaran Sedang Dicek');
+      expect(payload.text).toContain('Bukti pembayaran Anda sudah kami terima');
+    });
+
+    it('uploadPaymentProof tidak kirim email lagi jika QRIS sudah mengabari pembeli', async () => {
+      const query = vi.mocked(cloudflareD1.queryD1);
+      query
+        .mockResolvedValueOnce([
+          {
+            ...buyerOrder,
+            status: 'waiting_verification',
+            buyer_whatsapp: '62812345',
+            qris_detected_at: '2026-12-31T00:00:00.000Z',
+            payment_proof_url: null,
+          },
+        ])
+        .mockResolvedValueOnce([{ status: 'waiting_verification' }]);
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: true }) });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const res = await uploadPaymentProof('ORD-NOTIF', 'https://proof.png');
+      expect(res.success).toBe(true);
+      expect(fetchMock.mock.calls.some(([url]) => String(url).includes('resend'))).toBe(false);
+    });
+
+    it('saveRefundProof mengabari pembeli sekali saat refund pertama dicatat', async () => {
+      const query = vi.mocked(cloudflareD1.queryD1);
+      query
+        .mockResolvedValueOnce([{ ...buyerOrder, status: 'canceled', refund_required: 1, refunded_at: null }])
+        .mockResolvedValueOnce([
+          { ...buyerOrder, status: 'canceled', refund_required: 1, refunded_at: '2026-12-31T00:00:00.000Z' },
+        ])
+        .mockResolvedValueOnce([
+          { ...buyerOrder, status: 'canceled', refund_required: 1, payment_proof_url: null, refunded_at: '2026-12-31T00:00:00.000Z' },
+        ])
+        .mockResolvedValue([]);
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: true }) });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const res = await saveRefundProof('ORD-NOTIF', '/r2/orders/ORD-NOTIF/refund.jpg');
+      expect(res.success).toBe(true);
+
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      expect(fetchMock.mock.calls[0][0]).toBe('https://api.resend.com/emails');
+      const payload = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
+      expect(payload.subject).toContain('Pengembalian Dana');
+      const firstUpdateSql = String(query.mock.calls[1]?.[0] || '');
+      expect(firstUpdateSql).toContain("refunded_at IS NULL OR TRIM(refunded_at) = ''");
+    });
+
+    it('saveRefundProof tidak kirim email ulang jika refund sudah pernah dicatat', async () => {
+      const query = vi.mocked(cloudflareD1.queryD1);
+      query
+        .mockResolvedValueOnce([
+          {
+            ...buyerOrder,
+            status: 'canceled',
+            refund_required: 1,
+            refunded_at: '2026-12-30T00:00:00.000Z',
+          },
+        ])
+        .mockResolvedValueOnce([]) // klaim refund pertama gagal
+        .mockResolvedValueOnce([
+          {
+            ...buyerOrder,
+            status: 'canceled',
+            refund_required: 1,
+            refunded_at: '2026-12-30T00:00:00.000Z',
+          },
+        ])
+        .mockResolvedValueOnce([
+          {
+            ...buyerOrder,
+            status: 'canceled',
+            refund_required: 1,
+            payment_proof_url: null,
+            refunded_at: '2026-12-30T00:00:00.000Z',
+          },
+        ])
+        .mockResolvedValue([]);
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: true }) });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const res = await saveRefundProof('ORD-NOTIF', '/r2/orders/ORD-NOTIF/refund.jpg');
+      expect(res.success).toBe(true);
+      expect(fetchMock.mock.calls.some(([url]) => String(url).includes('resend'))).toBe(false);
+    });
+
+    it('reopenOrder mengirim email berisi ajakan unggah ulang bukti', async () => {
+      const query = vi.mocked(cloudflareD1.queryD1);
+      query
+        .mockResolvedValueOnce([{ ...buyerOrder, status: 'canceled', payment_proof_url: null }])
+        .mockResolvedValueOnce([]) // guard slug: tidak ada konflik
+        .mockResolvedValueOnce([]) // guard amount: tidak ada konflik
+        .mockResolvedValueOnce([{ ...buyerOrder, status: 'waiting_verification', payment_proof_url: null }])
+        .mockResolvedValue([]);
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: true }) });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const res = await reopenOrder('ORD-NOTIF');
+      expect(res.success).toBe(true);
+
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      const emailCall = fetchMock.mock.calls.find(([url]) => String(url).includes('resend'));
+      const payload = JSON.parse(String(emailCall?.[1]?.body));
+      expect(payload.to).toBe('nanda@test.com');
+      expect(payload.text).toContain('unggah ulang bukti');
     });
   });
 });

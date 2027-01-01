@@ -239,10 +239,9 @@ describe('SpiralHero (v1.6.25)', () => {
   });
 
   it('kanvas lorong spiral tetap tampil saat Live Web terbuka', () => {
-    const css = fs.readFileSync(
-      path.join(process.cwd(), 'src/components/landing/landing.css'),
-      'utf-8'
-    );
+    const css = fs
+      .readFileSync(path.join(process.cwd(), 'src/components/landing/landing.css'), 'utf-8')
+      .replace(/\r\n/g, '\n');
     expect(css).toContain('body.mag-live-active .mag-stage .spiral-hero-stage canvas');
     expect(css).toContain('visibility: visible;');
     expect(css).not.toContain(

@@ -88,7 +88,7 @@ Kamu tinggal copy-paste pesan WhatsApp di bawah ini:
 ```text
 Halo kak [Nama Klien]! Siap ya kita buatkan website portofolionya. 🚀
 
-Berikut link pesanan kakak (berlaku 24 jam):
+Berikut link pesanan kakak (berlaku 12 jam):
 [link checkout dari panel Pesanan]
 
 Di dalamnya ada QRIS + nominal unik — mohon transfer sesuai angka pas ya, biar

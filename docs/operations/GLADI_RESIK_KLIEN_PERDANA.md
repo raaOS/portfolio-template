@@ -154,19 +154,31 @@ Baru** — detail langkah ada di `docs/release/CLIENT_OPERATIONS.md`:
 
 ### 9a. Siapa mendaftarkan akun Cloudflare klien
 
-**Keputusan owner (terkunci 2026-11-14):** **owner sendiri** yang membuatkan akun Gmail dan akun Cloudflare baru untuk tiap klien (target awal 50–100 klien, semuanya tier gratis — 1 klien = 1 akun) serta menjalankan deploy. Klien **tidak** membuat akun Cloudflare sendiri dan **tidak** menyerahkan Account ID/API Token; satu-satunya langkah wajib dari klien adalah **aktivasi R2 sendiri** lewat wizard `?onboard=<token>`.
+**Keputusan owner (diperbarui 2026-12-31):** **owner sendiri** yang menyiapkan alias email klien di domain owner dan akun Cloudflare baru untuk tiap klien (target awal 50–100 klien, semuanya tier gratis — 1 klien = 1 akun) serta menjalankan deploy. Klien **tidak** membuat akun Cloudflare sendiri dan **tidak** menyerahkan Account ID/API Token; satu-satunya langkah wajib dari klien adalah **aktivasi R2 sendiri** lewat wizard `?onboard=<token>`.
+
+Alias email memakai **Cloudflare Email Routing** (gratis): custom address `cf-<slug>@makeitbetter.my.id` diteruskan ke Gmail owner — **tanpa membuat akun Gmail baru**. Jangan pakai catch-all terbuka; satu custom address per slug.
 
 Prosedur per klien:
 
-1. Siapkan akun email klien — akun legal milik klien sejak awal dan bisa
-   diserahkan kelak bila klien memintanya.
-2. Daftar lewat jendela **Incognito / profil browser terpisah**, tutup setelah selesai.
-3. **Jeda wajar: 1–2 akun per hari.** Yang diblokir Cloudflare adalah pola massal
+1. Aktifkan Cloudflare Email Routing di zona `makeitbetter.my.id` (sekali saja) dan
+   pastikan destination address Gmail owner sudah terverifikasi.
+2. Buat custom address `cf-<slug>@makeitbetter.my.id` yang diteruskan ke Gmail owner:
+   `npm run client:alias -- <slug>` (butuh `CLOUDFLARE_EMAIL_ROUTING_API_TOKEN` di
+   `.env.local`) atau manual di Email -> Email Routing -> Routing rules -> Create
+   address.
+3. Daftarkan akun Cloudflare klien memakai alias tersebut lewat jendela
+   **Incognito / profil browser terpisah**, lalu tutup setelah selesai. Email
+   verifikasi masuk ke Gmail owner. Pendaftaran akun tetap manual (Turnstile/CAPTCHA).
+4. **Jeda wajar: 1–2 akun per hari.** Yang diblokir Cloudflare adalah pola massal
    (puluhan akun beruntun dari 1 IP) — bukan pembuatan akun satu per satu saat ada order.
-4. Setelah akun jadi, owner membuat **API Token** (template *Edit Cloudflare Workers*:
+5. Setelah akun jadi, owner membuat **API Token** (template *Edit Cloudflare Workers*:
    D1 Edit + R2 Edit + Workers Edit) + mencatat **Account ID** → langsung dipakai di
-   portal STEP 1–3 seperti gladi resik.
-5. Saat serah terima, kirimkan link wizard R2 `?onboard=<token>` (dan **akses login akun Cloudflare** bila klien memerlukannya untuk aktivasi R2 / serah terima akun) — kredensial website `/admin` tetap dibahas terpisah seperti biasa.
+   portal STEP 1–3 seperti gladi resik. Isi **Email Login Klien** di portal dengan
+   alias `cf-<slug>@makeitbetter.my.id` (terisi otomatis dari slug).
+6. Simpan password akun Cloudflare + catatan alias di arsip klien
+   `arsip-klien/<slug>/config.env` (tambahkan baris manual; kunci lain dipertahankan
+   saat re-provision). Jangan commit folder arsip.
+7. Saat serah terima, kirimkan link wizard R2 `?onboard=<token>` (dan **akses login akun Cloudflare** bila klien memerlukannya untuk aktivasi R2 / serah terima akun) — kredensial website `/admin` tetap dibahas terpisah seperti biasa.
 
 ### 9b. Checklist verifikasi pembayaran manual (anti struk palsu)
 

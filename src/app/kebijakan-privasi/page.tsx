@@ -51,11 +51,13 @@ export default function KebijakanPrivasiPage() {
             disimpan sebagai dokumen pendukung verifikasi.
           </li>
           <li>
-            <strong>Setup akun Cloudflare &amp; aktivasi R2:</strong> akun Gmail dan akun
+            <strong>Setup akun Cloudflare &amp; aktivasi R2:</strong> alamat email dan akun
             Cloudflare untuk website Anda dibuatkan oleh owner kami (Anda tidak menyerahkan
-            Account ID maupun API token). Anda hanya mengaktifkan penyimpanan media (R2)
-            sendiri lewat wizard <code>?onboard=</code> karena Cloudflare mewajibkan
-            verifikasi kartu/PayPal atas nama pemilik akun.
+            Account ID maupun API token). Alamat email klien memakai alias domain kami
+            (<code>cf-&lt;slug&gt;@makeitbetter.my.id</code>) yang diteruskan ke email owner.
+            Anda hanya mengaktifkan penyimpanan media (R2) sendiri lewat wizard{' '}
+            <code>?onboard=</code> karena Cloudflare mewajibkan verifikasi kartu/PayPal atas
+            nama pemilik akun.
           </li>
           <li>
             <strong>Konten website Anda</strong> (teks, gambar, video, chat/komentar) yang

@@ -20,8 +20,11 @@ satu deployment sudah dikhususkan untuk satu klien. Semua login lewat `/admin/lo
 1. Order masuk lewat `/checkout` -> diverifikasi -> diaktifkan (tiket kerja masuk ke
    Telegram admin; lihat `docs/operations/BENGKEL_HANDOFF.md`).
 2. Onboarding lewat portal `PENGELOLA_KLIEN.bat` (Tab "Pendaftaran Klien Baru"):
-   owner membuatkan akun Cloudflare klien (klien hanya mengaktifkan R2 sendiri via
-   wizard `?onboard=<token>` bila R2 belum aktif) -> provisioning D1 `db-<slug>` dan
+   owner menyiapkan alias email klien `cf-<slug>@makeitbetter.my.id` (Cloudflare
+   Email Routing -> Gmail owner; tidak membuat Gmail baru; otomatis dengan
+   `npm run client:alias -- <slug>` bila `CLOUDFLARE_EMAIL_ROUTING_API_TOKEN` ada),
+   mendaftarkan akun Cloudflare klien memakai alias itu (klien hanya mengaktifkan
+   R2 sendiri via wizard `?onboard=<token>` bila R2 belum aktif) -> provisioning D1 `db-<slug>` dan
    R2 `media-<slug>` (atau mode deferred R2) -> seed row site + admin user -> deploy.
 3. Kirim ke klien:
    - link public site
