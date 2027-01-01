@@ -13,7 +13,9 @@ Isi ulang file ini di akhir setiap tugas, dan **segera** jika token hampir habis
 
 Tidak ada tugas terputus.
 
-Tahap 3 Opsi A selesai & terverifikasi 2027-01-01 (seluruh Tahap 1–3 rampung lokal): integrasi Bot Telegram (`src/lib/telegram/deployFlow.ts`, alias otomatis + fallback manual, kartu 2 tombol per order, papan `🚀 Antrean Deploy`, lock anti-dobel-deploy, tombol Selesaikan Setup R2, callback di `handleUpdate`, `orders.provisioned_at` otomatis terisi pada callback online, update `put-worker-secrets.ts`). Verifikasi penuh: `tsc --noEmit` 0 error, ESLint 0 error, 128/128 tes Vitest lulus di 9 file (termasuk `telegram/webhook/route.test.ts`). Belum commit/push/deploy; siap masuk pemasangan secrets + deploy produksi + 1× uji live bila owner perintahkan. Log: [`logs/tahap3_telegram_deploy_flow_2027_01_01.md`](logs/tahap3_telegram_deploy_flow_2027_01_01.md).
+Uji live Opsi A selesai 2027-01-02: `ADMIN_PIN` dipasang ke Worker produksi; form submit akun gladi lolos 5 izin; GitHub Actions #1 Success 3m 43s; callback `online`; situs `https://uji-bot-deploy.anaak-setaan.workers.dev` 200 versi 1.6.47; serah terima sekali baca 200 lalu 410. Gladi `makeitbatter.my.id` tetap 200. Order `ORD-20270102-UJIBOT` ditandai `is_test=1`. Resource uji tidak dihapus. Log: [`logs/uji_live_opsi_a_uji_bot_deploy_2027_01_02.md`](logs/uji_live_opsi_a_uji_bot_deploy_2027_01_02.md).
+
+Go-live Opsi A (Tahap 1–3) selesai & terverifikasi live 2027-01-01/02. Log: [`logs/tahap3_telegram_deploy_flow_2027_01_01.md`](logs/tahap3_telegram_deploy_flow_2027_01_01.md).
 
 Tahap 2 Opsi A selesai & terverifikasi 2027-01-01. Log: [`logs/tahap2_form_pin_preflight_callback_serah_terima_2027_01_01.md`](logs/tahap2_form_pin_preflight_callback_serah_terima_2027_01_01.md).
 
