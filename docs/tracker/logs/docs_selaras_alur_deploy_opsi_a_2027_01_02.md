@@ -18,4 +18,4 @@ Diperbarui: `BENGKEL_HANDOFF.md`, `PANDUAN_UNTUK_KAMU_OWNER.md`, `PANDUAN_KELOLA
 - `npx tsc --noEmit` 0 error.
 - ESLint file tersentuh 0 error.
 - Browser lokal setelah owner login: Peta Bisnis FASE 2 SISTEM · 3 menulis “kartu deploy Telegram”; FASE 3 menulis Telegram + form PIN + GitHub Actions; Peta Aset Owner menulis Antrean Deploy. Panel Order filter Aktif: order yang sudah online menampilkan URL; order aktif tanpa `site_url` menampilkan “Menunggu deploy dari Telegram — website belum online.”
-- Perubahan kode/docs belum commit, belum deploy produksi. Tiket Telegram live masih teks lama sampai deploy situs owner.
+- Commit `cfa1dc8` dan deploy situs owner dicatat di [`deploy_selaras_opsi_a_2027_01_02.md`](deploy_selaras_opsi_a_2027_01_02.md).

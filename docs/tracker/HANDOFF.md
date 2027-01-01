@@ -13,7 +13,9 @@ Isi ulang file ini di akhir setiap tugas, dan **segera** jika token hampir habis
 
 Tidak ada tugas terputus.
 
-Selaras alur Opsi A 2027-01-02: tiket aktivasi kirim kartu Telegram Langkah 1; SOP/panduan/AGENTS diperbarui. Tes 102/102, tsc 0, eslint 0. Peta Bisnis + panel Order dicek lokal setelah login. Belum commit/deploy. Log: [`logs/docs_selaras_alur_deploy_opsi_a_2027_01_02.md`](logs/docs_selaras_alur_deploy_opsi_a_2027_01_02.md).
+Deploy selaras Opsi A 2027-01-02: commit `cfa1dc8` di-push, `npm run deploy` sukses. Health produksi 1.6.47. Chunk produksi memuat copy Telegram baru. Order tidak diaktifkan. Log: [`logs/deploy_selaras_opsi_a_2027_01_02.md`](logs/deploy_selaras_opsi_a_2027_01_02.md).
+
+Selaras alur Opsi A 2027-01-02: tiket aktivasi kirim kartu Telegram Langkah 1; SOP/panduan/AGENTS diperbarui. Tes 102/102, tsc 0, eslint 0. Peta Bisnis + panel Order dicek lokal setelah login. Log: [`logs/docs_selaras_alur_deploy_opsi_a_2027_01_02.md`](logs/docs_selaras_alur_deploy_opsi_a_2027_01_02.md).
 
 Uji live Opsi A selesai 2027-01-02: `ADMIN_PIN` dipasang ke Worker produksi; form submit akun gladi lolos 5 izin; GitHub Actions #1 Success 3m 43s; callback `online`; situs `https://uji-bot-deploy.anaak-setaan.workers.dev` 200 versi 1.6.47; serah terima sekali baca 200 lalu 410. Gladi `makeitbatter.my.id` tetap 200. Order `ORD-20270102-UJIBOT` ditandai `is_test=1`. Resource uji tidak dihapus. Log: [`logs/uji_live_opsi_a_uji_bot_deploy_2027_01_02.md`](logs/uji_live_opsi_a_uji_bot_deploy_2027_01_02.md).
 
