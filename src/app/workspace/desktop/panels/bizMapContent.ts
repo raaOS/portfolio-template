@@ -2,9 +2,9 @@
  * Sumber tunggal Peta Bisnis (sejak v1.3.79).
  *
  * Sebelumnya peta hidup di `docs/diagrams/*.mmd` yang dirender mermaid oleh
- * portal PENGELOLA_KLIEN. Flow berubah di v1.3.78 (deferred R2: deploy hari-1
- * tanpa R2 → klien aktivasi via wizard `?onboard=` → owner "Selesaikan Setup")
- * dan peta PINDAH PENUH ke desktop admin (app `petaBisnis`, zona Sistem Owner).
+ * portal. Flow deploy klien baru: Telegram → form PIN → GitHub Actions.
+ * Deferred R2 tetap: deploy hari-1 tanpa R2 → klien aktivasi via wizard
+ * `?onboard=` → owner selesaikan setup dari Telegram.
  * Kedua berkas .mmd dihapus — jangan hidupkan lagi; ubah alur di sini saja.
  */
 
@@ -91,7 +91,7 @@ export const ALUR_FASE: BizPhase[] = [
       {
         actor: 'sistem',
         head: 'SISTEM · 3',
-        lines: ['Aktivasi order — email', 'Pembayaran Terverifikasi +', 'tiket kerja onboarding'],
+        lines: ['Aktivasi order — email', 'Pembayaran Terverifikasi +', 'kartu deploy Telegram'],
       },
     ],
     branch: {
@@ -125,7 +125,7 @@ export const ALUR_FASE: BizPhase[] = [
       {
         actor: 'owner',
         head: 'OWNER · 2',
-        lines: ['Bengkel onboarding — portal', 'PENGELOLA_KLIEN: alias email +', 'akun Cloudflare, deploy'],
+        lines: ['Bengkel onboarding — Telegram', 'alias email + akun Cloudflare,', 'form PIN lalu GitHub Actions'],
       },
       {
         actor: 'sistem',
@@ -173,12 +173,12 @@ export const ALUR_FASE: BizPhase[] = [
       {
         actor: 'owner',
         head: 'OWNER · 4',
-        lines: ['Harian: Cek Pending R2 —', 'deteksi sendiri klien yang', 'sudah aktivasi (read-only)'],
+        lines: ['Harian: pantau Antrean Deploy', 'klien yang sudah aktivasi R2', 'muncul menunggu setup'],
       },
       {
         actor: 'owner',
         head: 'OWNER · 5',
-        lines: ['Selesaikan Setup maks 1×24', 'jam — deploy ulang: bucket', 'dibuat, binding media ditulis'],
+        lines: ['Tombol Selesaikan Setup R2', 'maks 1×24 jam — GitHub Actions', 'buat bucket + binding media'],
       },
       {
         actor: 'sistem',
@@ -227,7 +227,7 @@ export const PETA_ASET: AsetGroup[] = [
     label: 'Owner',
     hint: 'Ruang kerja owner',
     items: [
-      'Laptop — arsip-klien/<slug>/config.env + portal localhost:4567',
+      'Telegram — Antrean Deploy, form PIN, serah terima sekali baca',
       'HP / browser mana pun — desktop Workspace (Pesanan, Harga Jual, Peta Bisnis ini)',
       'GitHub — repositori template (CI kualitas, sumber deploy)',
     ],
@@ -247,7 +247,7 @@ export const PETA_ASET: AsetGroup[] = [
     hint: 'Berjalan sendiri',
     items: [
       'Cron 01:00 WIB — backup D1 harian klien (SKIP selama media pending)',
-      'Probe kesehatan worker (32 request render) — kolom Kesehatan Cache di portal',
+      'Probe kesehatan worker (32 request render) — kolom Kesehatan Cache',
       'Sweep order kadaluarsa + email notifikasi',
     ],
   },

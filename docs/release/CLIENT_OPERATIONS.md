@@ -7,29 +7,30 @@ Panduan ini menjelaskan flow operasional setelah produk dijual ke client.
 Setiap klien = 1 deployment sendiri di akun Cloudflare milik klien (contoh slug `urgent`):
 
 - Public site: `https://<slug>.workers.dev` (atau custom domain klien)
-- Panel kelola konten: `https://<slug>.workers.dev/admin/login`
+- Panel kelola konten: `https://<slug>.workers.dev/workspace/login`
 
 Tidak ada halaman login per-site, dan tidak ada path `/<slug>` di depan halaman —
-satu deployment sudah dikhususkan untuk satu klien. Semua login lewat `/admin/login`
-(email + password admin sudah di-seed portal onboarding, tercatat di
-`arsip-klien/<slug>/config.env` dan di API portal `/api/clients`).
+satu deployment sudah dikhususkan untuk satu klien. Semua login lewat `/workspace/login`
+(`/admin/*` mengarah ke `/workspace/*`). Email + password admin di-seed saat deploy
+dan diserahkan sekali lewat `/deploy-klien/serah-terima`.
 `/setup` bukan bagian alur normal: `POST /api/setup` membalas 400 kalau admin sudah ada.
 
 ## Membuat Client Baru
 
 1. Order masuk lewat `/checkout` -> diverifikasi -> diaktifkan (tiket kerja masuk ke
    Telegram admin; lihat `docs/operations/BENGKEL_HANDOFF.md`).
-2. Onboarding lewat portal `PENGELOLA_KLIEN.bat` (Tab "Pendaftaran Klien Baru"):
+2. Onboarding lewat Telegram (lihat `docs/operations/BENGKEL_HANDOFF.md`):
    owner menyiapkan alias email klien `cf-<slug>@makeitbetter.my.id` (Cloudflare
-   Email Routing -> Gmail owner; tidak membuat Gmail baru; otomatis dengan
-   `npm run client:alias -- <slug>` bila `CLOUDFLARE_EMAIL_ROUTING_API_TOKEN` ada),
-   mendaftarkan akun Cloudflare klien memakai alias itu (klien hanya mengaktifkan
-   R2 sendiri via wizard `?onboard=<token>` bila R2 belum aktif) -> provisioning D1 `db-<slug>` dan
+   Email Routing -> Gmail owner; tidak membuat Gmail baru; otomatis bila
+   `CLOUDFLARE_EMAIL_ROUTING_API_TOKEN` ada), mendaftarkan akun Cloudflare klien
+   memakai alias itu, membuat token 5 izin, lalu mengirim token hanya lewat form
+   `/deploy-klien` + PIN. GitHub Actions provisioning D1 `db-<slug>` dan
    R2 `media-<slug>` (atau mode deferred R2) -> seed row site + admin user -> deploy.
+   Portal `PENGELOLA_KLIEN.bat` tetap untuk beli/grant template, status, domain, cadangan.
 3. Kirim ke klien:
    - link public site
-   - link panel `/admin/login`
-   - email + password admin dari `arsip-klien/<slug>/config.env` (kirim lewat jalur privat)
+   - link panel `/workspace/login`
+   - email + password admin dari halaman serah terima sekali baca (kirim lewat jalur privat)
    - pengingat: kalau lupa password, jalur utama adalah reset owner-assisted
      (`npx tsx scripts/cloudflare/reset-customer-password.ts`), kecuali fitur reset
      lewat email (`/api/auth/forgot-password`) diaktifkan di situs klien.

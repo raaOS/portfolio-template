@@ -85,7 +85,7 @@ Sistem dokumentasi pelacakan pekerjaan (Tracker) telah diaktifkan untuk menghema
 ┌─────────────────────────────────────────────────┐
 │  OWNER (kita)                                   │
 │  - Deploy template ke akun Cloudflare customer  │
-│  - Setup awal: portal PENGELOLA_KLIEN.bat       │
+│  - Setup awal: Telegram + form PIN + Actions   │
 │  - Maintenance: Wrangler CLI                    │
 └─────────────────────────────────────────────────┘
                       │
@@ -98,7 +98,7 @@ Sistem dokumentasi pelacakan pekerjaan (Tracker) telah diaktifkan untuk menghema
 │  └──────────┘  └──────────┘  └──────────┘      │
 │                                                  │
 │  Admin Panel: /admin (macOS desktop style)       │
-│  Onboarding: portal PENGELOLA_KLIEN.bat          │
+│  Onboarding: Telegram → /deploy-klien → Actions │
 └─────────────────────────────────────────────────┘
 ```
 
@@ -108,8 +108,8 @@ Sistem dokumentasi pelacakan pekerjaan (Tracker) telah diaktifkan untuk menghema
 - Tidak ada multi-site resolution — setiap D1 hanya berisi data 1 customer
 - Auth pakai `jose` (Edge-compatible), cookie `site_user_token`
 - Konten legacy (about, skills, dll) disimpan di tabel `app_kv` (key-value JSON)
-- Customer login: `/admin/login` → email + password (kredensial ada di `arsip-klien/<slug>/config.env`)
-- Onboarding: portal `PENGELOLA_KLIEN.bat` (`localhost:4567`) men-seed row `site` + admin user di D1 klien, lalu klien isi konten sendiri lewat `/admin`
+- Customer login: `/workspace/login` → email + password (diserahkan sekali lewat `/deploy-klien/serah-terima`)
+- Onboarding klien baru: Telegram → form `/deploy-klien` + PIN → GitHub Actions men-seed row `site` + admin user di D1 klien, lalu klien isi konten sendiri lewat `/workspace`. Portal `PENGELOLA_KLIEN.bat` tetap untuk grant template, status, domain, cadangan.
 - `/setup` hanya jalur manual lama — bukan bagian alur normal; `POST /api/setup` membalas **400** kalau admin sudah ada
 
 ### Keputusan Produk Terkunci (Wajib Diikuti)
@@ -561,31 +561,24 @@ Konten legacy disimpan sebagai JSON string di tabel `app_kv`:
 
 ### Setup Flow
 
-**Alur normal tidak memakai `/setup`.** Onboarding lewat portal `PENGELOLA_KLIEN.bat` → `localhost:4567` (`npm run client:new` → `scripts/onboarding/server.ts`):
+**Alur normal tidak memakai `/setup`.** Onboarding klien baru lewat Telegram + form PIN + GitHub Actions (`docs/operations/BENGKEL_HANDOFF.md`):
 
 ```
-1. Owner daftarkan klien baru di portal: alias email klien
-   (`cf-<slug>@makeitbetter.my.id` via Cloudflare Email Routing → Gmail owner;
-   tanpa membuat Gmail baru) + Account ID & API Token dari akun Cloudflare
-   MILIK KLIEN (disimpan di arsip-klien/<slug>/config.env)
-2. STEP 1-3: verifikasi kredensial → buat database D1 + bucket R2 di akun klien
-   (sejak v1.3.78 deferred R2: R2 belum aktif → onboarding LANJUT tanpa media —
-   lihat subseksi "Deferred R2 Mode" di bawah)
-3. STEP 4: pasang skema tabel (`SHARED_SCHEMA_QUERIES` **lalu**
-   `D1_SCHEMA_QUERIES`) → seed row `site` (active_template_key sesuai pilihan
-   template) dan admin user (scrypt), semua lewat binding parameter — lalu
-   **verifikasi** tabel & baris benar-benar tersimpan sebelum lanjut
-   (audit 2026-10-08, temuan #1/#2/#5)
-4. STEP 5: arsipkan kredensial & dokumen ke arsip-klien/<slug>/ (config.env
-   berisi ADMIN_EMAIL + ADMIN_PASSWORD)
-5. Build + deploy per klien lewat `deployClient()`
-   (`scripts/onboarding/client-deploy.ts`, dipanggil portal STEP 5):
-   env build di-inject dari config.env (override 13 kunci, reset kunci owner,
-   generate JWT_SECRET/PASSWORD_SALT per klien), lalu `npx wrangler deploy
-   --config .open-next/wrangler.client.<slug>.jsonc` ke akun klien
-6. Klien login https://<slug>.workers.dev/admin/login (atau custom domain)
-   lalu mengisi isi situsnya sendiri lewat /admin (kredensial dari config.env)
+1. Setelah order activated, bot mengirim kartu Langkah 1: alias
+   `cf-<slug>@makeitbetter.my.id` + daftar akun Cloudflare klien
+2. Owner buat Custom Token 5 izin di akun klien, lalu kirim Account ID +
+   token HANYA di `/deploy-klien` + PIN (sekali pakai, 30 menit)
+3. Form menolak akun owner / Account ID duplikat, uji 5 izin, simpan
+   brankas terenkripsi `client-vault/<slug>.enc` di R2 owner
+4. GitHub Actions menjalankan `cloud-manager` / `deployClient()`:
+   D1 + R2 (atau deferred R2), skema SHARED lalu D1, seed site + admin,
+   build, `wrangler deploy` ke akun klien
+5. Callback online mengisi `orders.site_url` + `provisioned_at`
+6. Serah terima sekali baca di `/deploy-klien/serah-terima`; klien login
+   `/workspace/login`
 ```
+
+Portal `PENGELOLA_KLIEN.bat` (`localhost:4567`) tetap untuk grant template, status klien, custom domain, dan cadangan — bukan jalur deploy klien baru.
 
 **Jalur manual lama `/setup`** (bukan bagian alur normal):
 
@@ -640,7 +633,7 @@ Konten legacy disimpan sebagai JSON string di tabel `app_kv`:
 
 ### Deploy Pipeline
 
-Deploy per klien ditangani `deployClient()` di `scripts/onboarding/client-deploy.ts` (dipanggil portal `server.ts` STEP 5 dan CLI `cloud-manager.ts`), **bukan** `wrangler pages deploy` lagi:
+Deploy per klien ditangani `deployClient()` di `scripts/onboarding/client-deploy.ts` (dipanggil GitHub Actions lewat `cloud-manager.ts`; portal laptop hanya cadangan/operasi lanjutan), **bukan** `wrangler pages deploy` lagi:
 
 ```bash
 # 1. Build dengan env klien (arsip-klien/<slug>/config.env) — 3 lapis:

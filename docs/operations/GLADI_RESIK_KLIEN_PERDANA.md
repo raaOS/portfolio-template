@@ -1,9 +1,10 @@
 # Gladi Resik Klien Perdana
 
-> **Tujuan:** menguji SELURUH alur (order → verifikasi → portal → deploy → serah terima)
-> SEBELUM ada klien pertama yang membayar. Gladi memakai data TEST — order buatan sendiri,
-> slug test, dan akun Cloudflare latihan (akun Anda sendiri, tier gratis). Hari-H klien
-> pertama tinggal mengulang urutan yang sama dengan data asli.
+> **Tujuan:** menguji SELURUH alur (order → verifikasi → Telegram → form PIN →
+> GitHub Actions → serah terima) SEBELUM ada klien pertama yang membayar.
+> Gladi memakai data latihan — order buatan sendiri, slug latihan, dan akun
+> Cloudflare latihan yang **bukan** akun produksi owner. Hari-H klien pertama
+> tinggal mengulang urutan yang sama dengan data asli.
 >
 > Dibuat untuk v1.3.27 (rencana PK7). Prinsip: **nol biaya tambahan** — semua alat sudah
 > ada di repo ini. Rincian teknis tidak diduplikasi di sini; tiap tahap menunjuk dokumen
@@ -15,17 +16,17 @@
 
 - [ ] `npm ci` selesai dan gerbang dasar hijau: `npm run pre-deploy`
       (lint + types + audit dependensi).
-- [ ] Portal onboarding jalan: `npm run client:new` → buka **http://localhost:4567**
-      (port sibuk → `npx kill-port 4567` lalu ulangi).
-- [ ] Data test disiapkan:
-      - slug test, misalnya `gladi-resik-okt` (cek ketersediaan lewat form portal),
+- [ ] Bot Telegram owner hidup, `ADMIN_PIN` terpasang di Worker produksi, dan
+      `/deploy-klien` terbuka di situs owner.
+- [ ] Data latihan disiapkan:
+      - slug latihan yang belum dipakai,
       - email Anda sendiri (untuk menerima semua email alur),
-      - gambar apa pun (untuk diunggah sebagai "bukti bayar" order test).
-- [ ] Akun Cloudflare **latihan** siap (akun Anda sendiri): catat **Account ID** +
-      **API Token** dengan cakupan **D1 Edit + R2 Edit + Workers Edit** (ikuti
-      panduan portal STEP 2 — template *Edit Cloudflare Workers*) — dipakai portal
-      STEP 1-3. Ini akun palsu-klien, bukan milik klien.
-- [ ] Harga jual sudah sesuai: login `/admin` → panel **Harga Jual** (zona
+      - order latihan **jangan** ditandai `is_test=1` sebelum deploy — order tes
+        ditolak alur deploy. Setelah uji selesai, tandai `is_test=1`.
+- [ ] Akun Cloudflare **latihan** siap, terpisah dari akun produksi owner.
+      Form menolak Account ID owner. Token latihan wajib 5 izin: Account Settings
+      Read, D1 Edit, Workers Scripts Edit, KV Edit, R2 Edit.
+- [ ] Harga jual sudah sesuai: login `/workspace` → panel **Harga Jual** (zona
       Sistem) → pastikan angkanya benar, karena nominal order dihitung dari
       sana.
 - [ ] Baca ulang `docs/operations/support-playbook.md` §8 (refund) — daftar janji yang
@@ -71,29 +72,27 @@ berbeda (sejak v1.3.40 alur utama = chat-first):
          disengaja; link baru muncul di email tahap online).
    - [ ] Status order di halaman order berubah sesuai.
 
-## 3. Tahap B — Uji alur portal (provisioning → deploy)
+## 3. Tahap B — Uji alur Telegram (form PIN → GitHub Actions → online)
 
-Ikuti portal `PENGELOLA_KLIEN.bat` / `http://localhost:4567`, Tab **Pendaftaran Klien
-Baru** — detail langkah ada di `docs/release/CLIENT_OPERATIONS.md`:
+Ikuti `docs/operations/BENGKEL_HANDOFF.md`:
 
-1. STEP 1-3: masukkan Account ID + API Token akun latihan → verifikasi → D1
-   `db-<slug>` dan R2 `media-<slug>` terbentuk di akun latihan.
-2. STEP 4: skema tabel terpasang, row site + admin user ter-seed — **catat email &
-   password admin** (tersimpan di `arsip-klien/<slug>/config.env`).
-3. STEP 5: build + deploy berjalan sampai selesai.
+1. Aktifkan order latihan setelah cek mutasi. Kartu **Siap Deploy Klien** masuk
+   ke Telegram.
+2. Daftar akun Cloudflare latihan memakai alias, buat token 5 izin, kirim lewat
+   form `/deploy-klien` + PIN. Jangan tempel token di chat.
+3. Tunggu GitHub Actions selesai dan status job `online`.
 4. Centang:
-   - [ ] `https://<slug>.workers.dev` terbuka dan menampilkan desktop portfolio.
-   - [ ] Email **"Website Sudah Online"** masuk berisi URL live yang benar
-         (kirim otomatis setelah deploy pertama sukses; kalau deploy sempat gagal lalu
-         di-retry dari kartu sukses, email menyusul lewat retry itu).
-   - [ ] Dropdown saran slug di form portal menampilkan order test Anda
-         (tetap bisa ketik manual).
+   - [ ] URL situs latihan terbuka.
+   - [ ] Email **"Website Sudah Online"** masuk berisi URL live yang benar.
+   - [ ] Papan **🚀 Antrean Deploy** tidak lagi menahan order itu sebagai belum
+         deploy.
+   - [ ] Domain uji `makeitbatter.my.id` dan situs owner tidak berubah.
 
 ## 4. Tahap C — Verifikasi isi & data (deployment hasil gladi)
 
-- [ ] Login `https://<slug>.workers.dev/admin/login` memakai kredensial dari
-      `config.env` — berhasil.
-- [ ] Ubah Info Profil di `/admin` → simpan → buka situs di jendela incognito →
+- [ ] Login `https://<slug>.workers.dev/workspace/login` memakai kredensial
+      serah terima — berhasil.
+- [ ] Ubah Info Profil di `/workspace` → simpan → buka situs di jendela incognito →
       perubahan tampil (bukti tulis-baca D1 jalan).
 - [ ] Ganti wallpaper / unggah media → file masuk R2 dan tampil (pipeline upload +
       kompresi jalan).
@@ -104,10 +103,9 @@ Baru** — detail langkah ada di `docs/release/CLIENT_OPERATIONS.md`:
 
 ## 5. Tahap D — Simulasi serah terima ke klien
 
-- [ ] `CATATAN_SERAH_TERIMA.md` terbentuk otomatis di folder hasil deploy (dibuat
-      `deployClient()` — v1.3.27) dan isinya sesuai klien itu.
+- [ ] Tautan `/deploy-klien/serah-terima` terbuka sekali, lalu pembacaan kedua ditolak.
 - [ ] Paket kirim ke "klien" (diri sendiri dulu, lewat jalur privat seperti aslinya):
-      link site, link `/admin/login`, email + password admin, dan pengingat singkat
+      link site, link `/workspace`, email + password admin, dan pengingat singkat
       cara ganti konten (ringkasan `docs/release/CLIENT_OPERATIONS.md`).
 - [ ] Uji jalur lupa password: `npx tsx scripts/cloudflare/reset-customer-password.ts`
       (lihat `--help`/komentar skrip untuk argumen).
@@ -143,9 +141,9 @@ Baru** — detail langkah ada di `docs/release/CLIENT_OPERATIONS.md`:
 
 | Gejala | Tindakan cepat |
 |---|---|
-| Port 4567/3000 sibuk | `npx kill-port 4567` / `npx kill-port 3000` |
-| Build error aneh / cache | `npm run clear-cache` lalu `npm run fix-webpack` |
-| Deploy STEP 5 gagal | Baca log di portal, perbaiki penyebabnya, ulangi; email "Sudah Online" mengikuti status deploy |
+| Form PIN menolak token | Cek 5 izin; Account ID harus akun latihan, bukan owner |
+| Build GitHub Actions gagal | Buka run Actions, perbaiki penyebabnya, tekan Coba Deploy Ulang |
+| Kartu deploy tidak masuk | `/menu` → **🚀 Antrean Deploy**; pastikan order `activated` dan bukan `is_test` |
 | Email tidak masuk | Cek `NOTIFICATION_PROVIDER` + `NOTIFICATION_API_KEY` di env portal; kartu hasil deploy menampilkan catatan status email |
 | Login admin gagal | Cek `arsip-klien/<slug>/config.env`; lupa password → `reset-customer-password.ts` |
 | Ada yang belum tahu harus ke mana | `docs/operations/support-playbook.md` §9 (Daftar Eskalasi) |
@@ -171,10 +169,9 @@ Prosedur per klien:
    verifikasi masuk ke Gmail owner. Pendaftaran akun tetap manual (Turnstile/CAPTCHA).
 4. **Jeda wajar: 1–2 akun per hari.** Yang diblokir Cloudflare adalah pola massal
    (puluhan akun beruntun dari 1 IP) — bukan pembuatan akun satu per satu saat ada order.
-5. Setelah akun jadi, owner membuat **API Token** (template *Edit Cloudflare Workers*:
-   D1 Edit + R2 Edit + Workers Edit) + mencatat **Account ID** → langsung dipakai di
-   portal STEP 1–3 seperti gladi resik. Isi **Email Login Klien** di portal dengan
-   alias `cf-<slug>@makeitbetter.my.id` (terisi otomatis dari slug).
+5. Setelah akun jadi, owner membuat **API Token** kustom dengan 5 izin:
+   Account Settings Read, D1 Edit, Workers Scripts Edit, KV Edit, R2 Edit.
+   Token + Account ID hanya diketik di form `/deploy-klien`, bukan di Telegram.
 6. Simpan password akun Cloudflare + catatan alias di arsip klien
    `arsip-klien/<slug>/config.env` (tambahkan baris manual; kunci lain dipertahankan
    saat re-provision). Jangan commit folder arsip.
@@ -197,7 +194,7 @@ sumber kebenaran.** Sebelum menekan "Verifikasi & Aktifkan":
 > Keputusan owner (2026-11-08): R2 menuntut verifikasi kartu/PayPal di akun Cloudflare
 > klien (CF error 10042), dan owner **menolak** memakai 1 kartu untuk puluhan akun.
 > Solusi: **deploy hari-1 tanpa R2** — situs tetap online — klien mengaktifkan R2
-> sendiri lewat **wizard handover**, lalu owner klik **"Selesaikan Setup"** di portal.
+> sendiri lewat **wizard handover**, lalu owner tekan **"Selesaikan Setup R2"** di Telegram.
 > Arsitektur "1 klien = 1 R2" TIDAK berubah. Detail teknis:
 > `docs/tracker/logs/fitur_deferred_r2_onboarding_2026_11_09.md`.
 
@@ -210,16 +207,15 @@ sumber kebenaran.** Sebelum menekan "Verifikasi & Aktifkan":
    `https://<slug>.workers.dev/?onboard=<token>` + kredensial Cloudflare.
 3. Klien buka link → wizard 3 langkah (login dashboard Cloudflare → R2 → Enable →
    verifikasi PayPal/debit **GRATIS**) → tombol **"Kabari via WhatsApp"**.
-4. Owner klik **Selesaikan Setup** = tombol deploy/update klien di portal
-   (deployClient re-run): bucket dibuat otomatis, binding ditulis, build ulang,
-   deploy. Flag `media_pending=false` + `wizard_completed=true` ditulis ke D1 klien.
+4. Owner tekan **Selesaikan Setup R2** di Telegram (GitHub Actions `update_template`):
+   bucket dibuat otomatis, binding ditulis, build ulang, deploy. Flag
+   `media_pending=false` + `wizard_completed=true` ditulis ke D1 klien.
 5. Klien upload media normal. Wizard lama menampilkan "✅ Media aktif".
 
 ### 10b. Kewajiban owner (SOP harian)
 
-- [ ] Klien pending didata; jalankan tombol **"Cek Pending R2"** portal (cek
-      read-only) — jangan hanya menunggu WA klien.
-- [ ] Klien yang sudah bayar tapi belum final → **Selesaikan Setup** hari itu
+- [ ] Klien pending dipantau dari **🚀 Antrean Deploy** — jangan hanya menunggu WA klien.
+- [ ] Klien yang sudah aktivasi R2 → **Selesaikan Setup R2** hari itu
       juga (janji ke klien: maks 1×24 jam).
 - [ ] Selama pending: **backup harian D1 klien otomatis skip** (butuh R2) —
       normal, menyala otomatis setelah finalisasi.

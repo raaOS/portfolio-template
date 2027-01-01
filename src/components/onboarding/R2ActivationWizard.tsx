@@ -14,7 +14,7 @@ import { useEffect, useState } from 'react';
  * Alur yang dipandu (klien):
  *  1. Login dash.cloudflare.com pakai akun yang dibuatkan owner (cek WA).
  *  2. Buka R2 → Enable → verifikasi pembayaran PayPal/kartu debit (GRATIS).
- *  3. Kabari owner via WhatsApp → owner klik "Selesaikan Setup" di portal.
+ *  3. Kabari owner via WhatsApp → owner tekan "Selesaikan Setup R2" di Telegram.
  *
  * Kredensial TIDAK PERNAH dirender di situs — hanya lewat WhatsApp owner.
  */

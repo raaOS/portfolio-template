@@ -20,4 +20,4 @@ Firebase **SUDAH TIDAK DIPAKAI**. Sistem database sepenuhnya bergantung pada Clo
 Semua *leftover* atau *legacy codebase* terkait Firebase harus diabaikan atau dihapus.
 
 ## Status Produk Managed Service
-Konsep terkunci: **1 klien = 1 akun Cloudflare milik klien = 1 deployment** (onboarding lewat portal `PENGELOLA_KLIEN.bat`). `site_id` dan `siteSlug` tetap dipakai sebagai penanda scope data di D1/R2. Klien self-service lewat `/admin` di situsnya sendiri; kapasitas dibedakan lewat quota site dan feature flags. Tidak ada platform multi-site di satu akun dan tidak ada Master Dashboard multi-klien.
+Konsep terkunci: **1 klien = 1 akun Cloudflare milik klien = 1 deployment** (onboarding klien baru lewat Telegram + form `/deploy-klien` + GitHub Actions). `site_id` dan `siteSlug` tetap dipakai sebagai penanda scope data di D1/R2. Klien self-service lewat `/workspace` di situsnya sendiri; kapasitas dibedakan lewat quota site dan feature flags. Tidak ada platform multi-site di satu akun dan tidak ada Master Dashboard multi-klien. Portal lokal tetap untuk grant template, status, domain, dan cadangan.

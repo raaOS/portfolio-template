@@ -15,6 +15,7 @@ import {
 } from './orderService';
 import * as cloudflareD1 from '@/lib/cloudflareD1';
 import * as slugService from './slugService';
+import { buildPostActivationDeployCard } from '@/lib/telegram/deployFlow';
 import { clearBasePriceCache, clearBundleTiersCache, updateBasePrice } from './pricingConfigService';
 
 /**
@@ -39,6 +40,10 @@ vi.mock('@/lib/cloudflareD1', () => ({
 
 vi.mock('./slugService', () => ({
   isSlugAvailable: vi.fn()
+}));
+
+vi.mock('@/lib/telegram/deployFlow', () => ({
+  buildPostActivationDeployCard: vi.fn(),
 }));
 
 const activePaymentConfigRows = [
@@ -852,13 +857,19 @@ describe('orderService', () => {
       }
     });
 
-    it('sends a workshop ticket to Telegram after activation', async () => {
+    it('sends the Opsi A deploy card to Telegram after activation', async () => {
       process.env.TELEGRAM_BOT_TOKEN = 'tg_test_token';
       process.env.TELEGRAM_ADMIN_CHAT_ID = '12345';
       unsetEnv('NOTIFICATION_PROVIDER');
 
       const fetchMock = vi.fn().mockResolvedValue({ ok: true });
       vi.stubGlobal('fetch', fetchMock);
+      vi.mocked(buildPostActivationDeployCard).mockResolvedValue({
+        text: 'Siap Deploy Klien — tiket-site\nLogin /workspace: nanda@test.com',
+        reply_markup: {
+          inline_keyboard: [[{ text: 'Sudah Daftar CF', callback_data: 'deploy_ticket_ORD-TKT' }]],
+        },
+      });
 
       const order = {
         id: 'ORD-TKT',
@@ -879,6 +890,8 @@ describe('orderService', () => {
       const res = await activateOrder('ORD-TKT');
 
       expect(res.success).toBe(true);
+      expect(res.message).toContain('Lanjut deploy dari Telegram');
+      expect(buildPostActivationDeployCard).toHaveBeenCalledWith('ORD-TKT');
       expect(fetchMock).toHaveBeenCalledTimes(1);
 
       const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -887,15 +900,11 @@ describe('orderService', () => {
       const payload = JSON.parse(String(init.body));
       expect(payload.chat_id).toBe('12345');
       expect(payload.parse_mode).toBe('HTML');
-      expect(payload.text).toContain('TIKET KERJA');
-      expect(payload.text).toContain('PENGELOLA_KLIEN.bat');
-      expect(payload.text).toContain('Email Routing');
-      expect(payload.text).not.toContain('Buat Gmail');
-      // Tiket TIDAK memuat alamat situs: alamat asli (slug.subdomain-akun
-      // .workers.dev) baru diketahui portal setelah deploy — jangan menebak.
-      expect(payload.text).toContain('tercatat otomatis setelah deploy');
+      expect(payload.text).toContain('Siap Deploy Klien');
+      expect(payload.text).not.toContain('PENGELOLA_KLIEN.bat');
       expect(payload.text).not.toContain('tiket-site.workers.dev');
       expect(payload.text).toContain('nanda@test.com');
+      expect(payload.reply_markup.inline_keyboard[0][0].callback_data).toBe('deploy_ticket_ORD-TKT');
     });
 
     it('still succeeds when Telegram is not configured', async () => {

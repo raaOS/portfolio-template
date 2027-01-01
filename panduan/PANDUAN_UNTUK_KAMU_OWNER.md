@@ -56,24 +56,22 @@ Cukup tanyakan / sepakati 3 hal ini di WhatsApp:
 
 ---
 
-### Langkah 3: Pasang Website Klien Secara Otomatis (1-Klik Tanpa Terminal!)
-*Kamu TIDAK PERLU mengetik perintah terminal atau pusing membuka file kode:*
+### Langkah 3: Pasang Website Klien dari Telegram
+*Bisa dari HP. Jangan tempel API Token, PIN, atau file env ke chat Telegram.*
 
-1. Buatkan akun Cloudflare gratis untuk klien (cukup daftar di `dash.cloudflare.com`).
-2. Di folder proyek ini (atau Desktop laptop kamu), cukup **Double-Click (Klik Dua Kali)** file:
-   👉 **`PENGELOLA_KLIEN.bat`**
-3. Browser Google Chrome akan otomatis terbuka menampilkan portal kontrol visual yang ramah:
-   - Masukkan **Nama Klien** (misal: *Budi Pratama*).
-   - Pilih gaya template: **macOS Desktop OS** atau **Infinite Canvas**.
-   - Masukkan **Account ID** & **API Token** Cloudflare klien (ada panduan bergambarnya di layar).
-4. Klik tombol: **`🚀 PROSES OTOMATIS SEKARANG`**.
-5. Sistem otomatis membuat database D1, migrasi tabel, dan mengarsipkan file ke folder `arsip-klien/` di laptop kamu (± 30 detik), **lalu otomatis build & deploy sampai website benar-benar online** (proses build ± beberapa menit — log tampil di layar, jangan tutup halamannya). **Sejak v1.3.78:** kalau R2 belum diaktifkan di akun Cloudflare klien (butuh kartu/PayPal), deploy tetap sukses **tanpa media** — klien mengaktifkannya sendiri via link wizard di pesan WhatsApp, lalu kamu klik "Selesaikan Setup" di portal agar upload foto/video menyala.
-6. Kalau semua sukses, kartu sukses menampilkan alamat website asli dan tombol **"📋 Salin Pesan WhatsApp untuk Klien"** aktif. Kalau deploy gagal, muncul kotak peringatan **"Website BELUM online"** — tekan tombol **"Coba Deploy Ulang Sekarang"** dulu, jangan kirim pesan ke klien sebelum peringatan hilang.
+1. Setelah order aktif, bot Telegram mengirim kartu **Siap Deploy Klien**. Kalau kartunya hilang: `/menu` → **🚀 Antrean Deploy**.
+2. Alias email klien (`cf-<slug>@makeitbetter.my.id`) biasanya sudah dibuat otomatis. Daftarkan akun Cloudflare baru memakai alias itu, bukan akun tokomu.
+3. Tekan **Sudah Daftar CF**. Di akun Cloudflare klien, buat token dengan 5 izin: Account Settings Read, D1 Edit, Workers Scripts Edit, KV Edit, R2 Edit.
+4. Tekan **Masukkan Token & Mulai Deploy**. Isi PIN owner di form. Token hanya diketik di form itu.
+5. Tunggu status online (biasanya beberapa menit). Kalau R2 klien belum aktif, situs tetap tayang tanpa foto/video. Setelah klien selesai wizard, tekan **Selesaikan Setup R2**.
+6. Kalau deploy gagal, tekan **Coba Deploy Ulang**. Jangan kirim akses ke klien sebelum status online.
+
+Portal `PENGELOLA_KLIEN.bat` tetap dipakai belakangan untuk beli template tambahan, custom domain, status klien, dan cadangan — bukan untuk deploy klien baru.
 
 ---
 
 ### Langkah 4: Serahkan Website ke Klien
-Setelah websitenya online, tugas teknis kamu sudah selesai! Sekarang tinggal berikan link website, link ruang admin, dan kredensial login (email + password yang tercetak di `arsip-klien/<slug>/SURAT_SERAH_TERIMA.txt` / `config.env`) ke klien.
+Setelah websitenya online, buka tautan serah terima sekali baca dari Telegram. Salin pesan WhatsApp dari halaman itu. Login klien ada di `/workspace`.
 
 Kamu tinggal copy-paste pesan WhatsApp di bawah ini:
 
@@ -113,7 +111,7 @@ Website portofolio interaktif kamu sudah resmi aktif dan siap dipakai! 🚀
 https://[slug-klien].workers.dev
 
 🔐 Ruang Admin Pribadi (untuk kelola karya, foto, & profil):
-https://[slug-klien].workers.dev/admin
+https://[slug-klien].workers.dev/workspace
 Email    : [email login]
 Password : [password admin]
 

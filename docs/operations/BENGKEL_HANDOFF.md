@@ -1,92 +1,67 @@
 # Bengkel Handoff — Dari Kasir ke Kerjaan
 
-Status: v1.3.16.
+Status: alur Opsi A (Telegram + form PIN + GitHub Actions), 2027-01-02.
 
 Panduan ini untuk owner. Isinya urutan kerja setelah **pembeli sudah bayar**, sampai
-website klien tayang dan akses diserahkan. Ini adalah "otot" yang menyambungkan kasir
-(`/checkout` → order → verifikasi) ke bengkel (provisioning + deploy).
+website klien tayang dan akses diserahkan. Ini menyambungkan kasir
+(`/checkout` → order → verifikasi) ke bengkel (akun Cloudflare + deploy).
+
+Portal `PENGELOLA_KLIEN.bat` tetap dipakai untuk beli/grant template, status klien,
+custom domain, dan cadangan. Deploy klien baru tidak lagi lewat portal.
 
 ## Pemicu
 
 Order berstatus `activated` (kamu menekan **✅ Verifikasi & Aktifkan** di Telegram
-setelah cek mutasi) akan otomatis mengirim **tiket kerja** ke chat Telegram admin.
-Isi tiket: ID order, slug, nama/WA/email pembeli, URL website, dan daftar 6 langkah
-di bawah ini.
+atau **Aktifkan** di panel, setelah cek mutasi) mengirim **kartu deploy** ke chat
+Telegram admin. Kartu itu pengingat kerja per order, lengkap tombol langkah.
 
-Pesan itu pengingat, bukan sistem kerja — pekerjaan tetap dijalankan kamu.
+Kalau kartu tidak masuk, buka `/menu` → **🚀 Antrean Deploy**.
 
-## 6 Langkah
+## Langkah
 
-### 1. Order aktif → tiket masuk
+### 1. Cek mutasi → aktifkan
 
 - Cek mutasi m-Banking / QRIS dulu, **baru** tekan tombol aktivasi.
-- Tunggu tiket kerja masuk di Telegram. Catat slug dan nominalnya.
-- Kalau tiket tidak masuk, order tetap aktif — tiket hanya pengingat.
+- Jangan paste API Token, PIN, atau isi `.env.local` ke chat Telegram.
 
-### 2. Siapkan alias email klien
+### 2. Alias email + akun Cloudflare klien
 
-- **Jangan buat akun Gmail baru untuk klien.** Aktifkan Cloudflare Email Routing di
-  zona `makeitbetter.my.id` (sekali saja) dan pastikan destination address Gmail
-  owner sudah terverifikasi.
-- Buat custom address `cf-<slug>@makeitbetter.my.id` yang diteruskan ke Gmail owner:
-  `npm run client:alias -- <slug>` (butuh `CLOUDFLARE_EMAIL_ROUTING_API_TOKEN` di
-  `.env.local`) atau manual di Email -> Email Routing -> Routing rules -> Create
-  address. Pakai satu custom address per slug, bukan catch-all terbuka.
-- Alias ini dipakai untuk mendaftarkan akun Cloudflare klien dan sebagai Email Login
-  Klien di portal (kolom terisi otomatis dari slug; boleh diganti manual bila perlu).
-- Simpan password akun Cloudflare + catatan alias di arsip klien
-  (`arsip-klien/<slug>/config.env`, kunci manual dipertahankan saat re-provision).
-  **Jangan** tempelkan password ke chat atau ke dokumen publik.
+- Kartu Langkah 1 menampilkan alias `cf-<slug>@makeitbetter.my.id`. Kalau status
+  alias masih perlu dibuat manual: `npm run client:alias -- <slug>` atau Email
+  Routing di zona `makeitbetter.my.id`.
+- **Jangan buat akun Gmail baru.** Destination Gmail owner harus sudah terverifikasi.
+- Daftarkan akun Cloudflare klien memakai alias itu (Incognito). Pendaftaran tetap
+  manual karena Turnstile/CAPTCHA. Klien tidak membuat akun dan tidak menyerahkan
+  Account ID/token. Satu-satunya langkah wajib klien: aktivasi R2 via `?onboard=<token>`.
+- Jeda wajar 1–2 akun per hari.
 
-### 3. Buat akun Cloudflare klien
+### 3. Token 5 izin + form PIN
 
-- **Owner sendiri** yang mendaftarkan akun Cloudflare klien memakai alias email di
-  atas (klien tidak membuat akun Cloudflare dan tidak menyerahkan Account ID/API Token; satu-satunya langkah wajib klien adalah mengaktifkan R2 sendiri via wizard `?onboard=<token>`). Pendaftaran akun tetap manual (Turnstile/CAPTCHA).
-- Ambil **Account ID** dan buat **API Token** dengan izin **D1, R2, dan Workers (Edit)**.
-  (Sejak v1.3.78 deferred R2: kalau R2 belum diaktifkan di akun klien — butuh
-  kartu/PayPal — onboarding **tetap jalan tanpa media**; R2 menyusul setelah klien
-  aktivasi via wizard dan kamu klik "Selesaikan Setup". Izin R2 di token tetap
-  dibutuhkan untuk finalisasi + "Cek Pending R2".)
-- (Izin **Pages** tidak lagi dipakai — deploy & custom domain klien sudah pindah ke Worker; izin Workers dibutuhkan untuk deploy dan penyambungan custom domain.)
-- Token inilah yang dipakai portal di langkah berikutnya; portal akan menolak token
-  yang tidak valid atau tidak cocok dengan Account ID.
+- Setelah akun aktif, tekan **Sudah Daftar CF** di kartu. Bot memberi tautan form
+  sekali pakai (30 menit). Tautan daftar akun dan tautan token sengaja dipisah.
+- Di akun Cloudflare **klien** (bukan owner), buat Custom Token dengan 5 izin:
+  Account Settings Read, D1 Edit, Workers Scripts Edit, Workers KV Storage Edit,
+  Workers R2 Storage Edit.
+- Buka form `/deploy-klien`, masukkan PIN owner + Account ID + token. Jangan tempel
+  token di Telegram.
+- Form menolak akun owner dan Account ID yang sudah dipakai klien lain.
 
-### 4. Jalankan `PENGELOLA_KLIEN.bat`
+### 4. GitHub Actions men-deploy
 
-Dari folder repo, jalankan `PENGELOLA_KLIEN.bat` (portal terbuka di
-`http://localhost:4567`). Menu yang dipakai:
+- Setelah 5 izin lolos, sistem memicu workflow **Pengelola Klien**. Pantau dari
+  tombol **Status Deploy** atau papan **🚀 Antrean Deploy**.
+- Hasil: situs `https://<slug>.<subdomain-akun>.workers.dev`. `orders.site_url` dan
+  `orders.provisioned_at` terisi otomatis saat status `online`.
+- Kalau R2 belum aktif (error 10042), deploy tetap jalan tanpa media. Klien aktivasi
+  R2 sendiri, lalu kamu tekan **Selesaikan Setup R2** di Telegram.
 
-| Menu | Fungsi |
-|---|---|
-| `[1]` Pendaftaran Klien Baru | Verifikasi Account ID + API Token, lalu provisioning **D1** (+ **R2** kalau akun klien sudah aktifkan R2; kalau belum → mode deferred, media menyusul) dan file konfigurasi klien |
-| `[2]` Status Klien | Pantau online/offline, versi template, dan domain semua klien |
-| `[3]` Kelola Custom Domain Klien | Pasang domain sendiri untuk klien |
-| `[4]` Update Versi Template ke Klien | Terapkan bugfix/fitur baru ke klien yang sudah jalan |
+### 5. Serah terima sekali baca
 
-Jangan tutup jendela terminal selama portal dipakai.
-
-### 5. Deploy ke akun klien
-
-- Selesaikan provisioning lewat portal (menu `[1]`), lalu deploy.
-- Di balik layar portal memanggil `deployClient()` (`scripts/onboarding/client-deploy.ts`):
-  build dengan env klien dari `arsip-klien/<slug>/config.env`, lalu
-  `npx wrangler deploy --config .open-next/wrangler.client.<slug>.jsonc`
-  ke akun klien. (Script lama `scripts/deploy/deploy-customer.sh` sudah dihapus
-  pada audit 2026-10-08 — memang tidak pernah dipanggil portal.)
-- Hasil akhir: `https://<slug>.workers.dev` (atau custom domain klien).
-- **Deferred R2 (v1.3.78):** deploy tetap sukses walau R2 belum aktif — klien
-  aktivasi media sendiri via wizard `?onboard=<token>` (link ada di pesan WA
-  siap-copy), lalu klik **"Selesaikan Setup"** (= deploy ulang) dan pantau via
-  "Cek Pending R2". SOP lengkap: `GLADI_RESIK_KLIEN_PERDANA.md` §10.
-
-### 6. Serah terima + tandai selesai
-
-- Kirim ke klien: URL website, cara login panel (`/admin` → `/admin/login`), dan
-  kredensial yang sudah kamu siapkan.
-- Simpan semua data klien di folder `arsip-klien/<folder-arsip>/`
-  (`config.env` berisi kredensial Cloudflare milik klien — file ini tidak boleh
-  masuk git).
-- Bukti serah terima (`site_url` + `provisioned_at`) dicatat otomatis oleh portal ke order terkait setelah deploy sukses; pantau status order melalui panel **Pesanan** (`/admin/system/orders`) di deployment owner.
+- Dari kartu/status, buka tautan `/deploy-klien/serah-terima`. PIN wajib. Halaman
+  hanya bisa dibaca sekali.
+- Kirim ke klien lewat WhatsApp: URL website, login `/workspace`, email + password.
+  Jangan taruh password di URL `wa.me`.
+- Login klien: `/workspace/login`. `/admin/*` mengarah ke `/workspace/*`.
 
 ## Kalau Klien Lupa Password
 
@@ -98,8 +73,12 @@ npx tsx scripts/cloudflare/reset-customer-password.ts <folder-arsip> --email adm
 
 `--generate` membuat password baru yang tinggal kamu kirimkan ke klien.
 
+Reset password dan update template klien yang sudah live masih membutuhkan arsip
+kredensial. Cadangan brankas terenkripsi ada di R2 owner (`client-vault/<slug>.enc`).
+
 ## Referensi
 
 - [support-playbook.md](./support-playbook.md) — penanganan tiket support.
 - [backup-restore-runbook.md](./backup-restore-runbook.md) — backup & restore D1/R2.
-- `docs/release/PRODUCTION_DEPLOY_RUNBOOK.md` — checklist rilis ke produksi.
+- [GLADI_RESIK_KLIEN_PERDANA.md](./GLADI_RESIK_KLIEN_PERDANA.md) — gladi sebelum klien pertama.
+- `docs/release/PRODUCTION_DEPLOY_RUNBOOK.md` — checklist rilis situs owner.

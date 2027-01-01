@@ -61,7 +61,7 @@ interface OrderItem {
   refund_required?: number | null;
   refund_proof_url?: string | null;
   refunded_at?: string | null;
-  /** Diisi portal onboarding setelah deploy sukses; `activated` tanpa ini = belum online. */
+  /** Diisi setelah deploy sukses; `activated` tanpa ini = belum online. */
   site_url?: string | null;
   provisioned_at?: string | null;
   expires_at: string;
@@ -895,7 +895,7 @@ export default function OrdersPanel() {
                       {order.status === 'activated' && !order.site_url && (
                         <p className="flex items-center gap-1.5 text-xs text-amber-700">
                           <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          <span>Menunggu deploy lewat portal — website belum online.</span>
+                          <span>Menunggu deploy dari Telegram — website belum online.</span>
                         </p>
                       )}
 

@@ -6,7 +6,7 @@ Endpoint adalah kontrak baku. Frontend tidak boleh "menebak" shape data.
 - **Dihapus (2026-10-07):** `GET /public/sites/:siteSlug*` (profil, projects, detail project, config) — rute tenant `/{slug}` dan konsep multi-tenant sudah dihapus. Halaman public kini membaca D1 langsung per deployment (`/projects`, `/projects/:slug`, `/` mode klien).
 
 ## Admin API (Auth Required)
-- `POST /admin/sites` -> Buat site baru di D1 (route masih ada, `validateAdminRequest`). Dalam alur jualan normal, row `site` dibuat oleh portal onboarding (`PENGELOLA_KLIEN.bat`) — **tidak ada pembuatan/pembelian site dari dalam panel admin**.
+- `POST /admin/sites` -> Buat site baru di D1 (route masih ada, `validateAdminRequest`). Dalam alur jualan normal, row `site` dibuat oleh GitHub Actions saat deploy klien baru — **tidak ada pembuatan/pembelian site dari dalam panel admin**.
 - `PUT /admin/sites/:id` -> Edit data site, status, dan custom quota add-on (bukan pembelian site).
 - `PUT /admin/sites/:id/quota` -> Legacy contract; quota custom sekarang masuk payload `PUT /admin/sites` sebagai `quotaOverride`.
 - `POST /admin/projects` -> Buat project scoped `site_id` (satu deployment = satu site milik satu klien).

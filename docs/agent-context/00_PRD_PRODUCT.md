@@ -6,7 +6,7 @@ Produk yang dibangun adalah **Portfolio OS Template**: template portfolio dengan
 ## Keputusan Arsitektur Terkunci
 - Target hosting dan backend adalah **Cloudflare-only**: Cloudflare Pages/Workers untuk aplikasi/API, Cloudflare D1 untuk data relasional, dan Cloudflare R2 untuk media.
 - Jangan merancang fitur baru dengan asumsi Vercel sebagai deployment target. Referensi Vercel yang masih ada di repo adalah legacy/migration debt sampai dibersihkan.
-- Model produk adalah **managed service: 1 klien = 1 akun Cloudflare milik klien**. Owner menyiapkan alias email klien di domain owner (`cf-<slug>@makeitbetter.my.id` via Cloudflare Email Routing → Gmail owner, tanpa membuat Gmail baru), mendaftarkan akun Cloudflare klien memakai alias itu, mengambil Account ID & API Token dari akun Cloudflare klien, lalu menginputnya di portal `PENGELOLA_KLIEN.bat` (`localhost:4567`) — portal itu yang melakukan provisioning D1 + R2 **di akun klien** dan deploy ke akun klien.
+- Model produk adalah **managed service: 1 klien = 1 akun Cloudflare milik klien**. Owner menyiapkan alias email klien di domain owner (`cf-<slug>@makeitbetter.my.id` via Cloudflare Email Routing → Gmail owner, tanpa membuat Gmail baru), mendaftarkan akun Cloudflare klien memakai alias itu, lalu mengirim Account ID & API Token 5 izin hanya lewat form `/deploy-klien` + PIN. GitHub Actions melakukan provisioning D1 + R2 **di akun klien** dan deploy ke akun klien. Portal lokal tetap untuk grant template, status, domain, dan cadangan.
 - Bukan platform multi-site di satu akun, dan bukan "satu dashboard untuk banyak pembeli": **tidak ada Master Dashboard multi-klien**, dan **tidak ada pembelian/pengelolaan site dari dalam panel admin**.
 - Pengelolaan isi situs dilakukan klien sendiri dengan login `/admin` di situs miliknya; kredensial disimpan owner di `arsip-klien/<slug>/config.env`.
 - Tooling onboarding owner memakai akun Cloudflare milik owner (untuk bootstrap/monitoring), terpisah dari akun Cloudflare per klien.
@@ -18,13 +18,13 @@ Produk yang dibangun adalah **Portfolio OS Template**: template portfolio dengan
 - Biaya operasional harus bisa dikontrol; Firebase dieliminasi karena potensi biaya yang tak terduga.
 
 ## Target User
-- **Owner (penjual):** Onboarding klien baru lewat portal `PENGELOLA_KLIEN.bat`, maintenance lewat Wrangler CLI, dan reset password klien via `scripts/cloudflare/reset-customer-password.ts`.
-- **Klien (pembeli):** Self-service lewat panel `/admin` (login `/admin/login` di situsnya sendiri, kredensial dari `arsip-klien/<slug>/config.env`). Bisa mengedit profil/site, membuat/mengedit/menghapus project sendiri dalam batas quota, upload/ganti media, reorder project, dan publish/draft project miliknya. Fitur opsional (custom domain, AI, analytics, testimonial manager) mengikuti flag `FEATURE_*`. Tidak ada reset password self-service.
+- **Owner (penjual):** Onboarding klien baru lewat Telegram + form PIN + GitHub Actions, maintenance template/domain/cadangan lewat portal `PENGELOLA_KLIEN.bat`, dan reset password klien via `scripts/cloudflare/reset-customer-password.ts`.
+- **Klien (pembeli):** Self-service lewat panel `/workspace` (login `/workspace/login` di situsnya sendiri). Bisa mengedit profil/site, membuat/mengedit/menghapus project sendiri dalam batas quota, upload/ganti media, reorder project, dan publish/draft project miliknya. Fitur opsional (custom domain, AI, analytics, testimonial manager) mengikuti flag `FEATURE_*`. Tidak ada reset password self-service.
 - **Visitor:** Melihat desktop portfolio dengan project detail & narasi.
 
 ## MVP Definition (Minimum Viable Product)
-- Onboarding via portal `PENGELOLA_KLIEN.bat`: provisioning D1 + R2 di akun klien, penanaman skema + admin user, lalu build & deploy ke akun klien.
-- Panel `/admin` per situs → klien self-service edit profil/site dan CRUD project sesuai quota.
+- Onboarding via Telegram + form PIN + GitHub Actions: provisioning D1 + R2 di akun klien, penanaman skema + admin user, lalu build & deploy ke akun klien.
+- Panel `/workspace` per situs → klien self-service edit profil/site dan CRUD project sesuai quota.
 - Upload media ke Cloudflare R2 (path selalu `sites/{siteId}/...`).
 - Membuat project (draft -> publish).
 - Halaman `/` punya dua wajah sesuai deployment: storefront (halaman jualan) atau portofolio milik klien (data D1 `SITE_ID`; konsep rute `/{slug}` multi-tenant sudah dihapus — tidak ada kontrak HTTP public per-slug lagi).

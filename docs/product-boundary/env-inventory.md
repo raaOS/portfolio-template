@@ -68,7 +68,12 @@ These are platform-owned product integrations, not personal portfolio integratio
 - `ADMIN_WHATSAPP` (optional owner WhatsApp number `628xx` used by onboarding portal to seed `platform_settings.owner_whatsapp` into client D1)
 - Additional notification-specific variables if another provider is added later.
 - `CLOUDFLARE_R2_BINDING` (default `MEDIA_BUCKET`; only needed if the Worker binding name differs from `wrangler.jsonc`)
-- `CLOUDFLARE_EMAIL_ROUTING_API_TOKEN` (optional owner-only Cloudflare API token for `npm run client:alias`; permissions: Account > Email Routing Addresses: Read, Zone > Email Routing Rules: Edit, Zone > Zone: Read)
+- `CLOUDFLARE_EMAIL_ROUTING_API_TOKEN` (optional owner-only Cloudflare API token for client email aliases; permissions: Account > Email Routing Addresses: Read, Zone > Email Routing Rules: Edit, Zone > Zone: Read)
+- `ADMIN_PIN` (owner PIN for `/deploy-klien` and handover; Worker secret on the owner storefront)
+- `CLIENT_VAULT_MASTER_KEY` (owner-only 32-byte AES-256-GCM key for `client-vault/<slug>.enc` in owner R2; keep an offline backup; never deploy to client Workers)
+- `DEPLOY_CALLBACK_SECRET` (owner-only shared secret for GitHub Actions → `/api/owner/client-deploy/callback`)
+- `GITHUB_DEPLOY_REPO` / `GITHUB_DEPLOY_TOKEN` / `GITHUB_DEPLOY_REF` (owner-only; trigger `pengelola-klien.yml`)
+- `OWNER_CLOUDFLARE_ACCOUNT_ID` / `OWNER_CLOUDFLARE_D1_DATABASE_ID` / `OWNER_CLOUDFLARE_API_TOKEN` (owner D1/R2 access from CI; never reuse client `CLOUDFLARE_*` for owner data)
 - `NEXT_PUBLIC_ADMIN_WA` (optional fallback WhatsApp number for owner/storefront order flow when `platform_settings.owner_whatsapp` is empty in D1; client sites do not need this)
 - `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (optional Cloudflare Turnstile public site key for `/checkout` widget on storefront only; never needed on client sites)
 - `TURNSTILE_SECRET_KEY` (optional Cloudflare Turnstile server-side secret key; when set, `POST /api/billing/checkout` enforces Turnstile verification fail-closed. If the site key is set without this secret, checkout is rejected)

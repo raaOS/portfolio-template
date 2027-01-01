@@ -65,9 +65,9 @@ export interface OrderRecord {
   refunded_at?: string | null;
   terms_accepted_at?: string | null;
   status: 'pending_payment' | 'waiting_verification' | 'activating' | 'activated' | 'failed' | 'expired' | 'canceled';
-  /** URL asli hasil deploy (diisi portal; `activated` tanpa ini = belum online). */
+  /** URL asli hasil deploy; `activated` tanpa ini = belum online. */
   site_url?: string | null;
-  /** Waktu deploy sukses pertama (diisi portal onboarding). */
+  /** Waktu deploy sukses pertama. */
   provisioned_at?: string | null;
   expires_at: string;
   created_at: string;
@@ -848,12 +848,11 @@ async function notifyAutoCanceledOrder(order: {
  *
  * Keputusan owner (rencana hapus konsep tenant, 2026-10-07): email ini JUJUR.
  * Aktivasi hanya berarti "pembayaran masuk, website disiapkan" — website
- * BELUM online (dideploy manual lewat portal onboarding). Isinya: ringkasan
- * order + janji online maksimal 1×24 jam setelah email ini (antrean ramai
- * dikabari lewat WhatsApp) + akses login diserahkan lewat WhatsApp.
+ * BELUM online (deploy menyusul lewat alur Telegram + GitHub Actions). Isinya:
+ * ringkasan order + janji online maksimal 1×24 jam setelah email ini (antrean
+ * ramai dikabari lewat WhatsApp) + akses login diserahkan lewat WhatsApp.
  * TANPA tombol/link website — tidak ada URL yang bisa dibuka saat email ini
- * dikirim. Kabar "Website Sudah Online" dikirim portal setelah deploy sukses
- * (lihat scripts/onboarding/server.ts, PK2).
+ * dikirim. Kabar "Website Sudah Online" dikirim setelah deploy sukses.
  *
  * Best-effort: kegagalan email tidak boleh membatalkan aktivasi yang sudah
  * ter-commit ke D1, jadi pemanggilan dibungkus try/catch.
@@ -1836,39 +1835,22 @@ export async function uploadPaymentProof(
 }
 
 /**
- * Tiket kerja "kasir → bengkel".
+ * Kartu deploy Opsi A setelah aktivasi.
  *
- * Order sudah `activated` berarti pembayaran sudah masuk, jadi pekerjaan
- * berikutnya di tangan owner (di luar sistem): siapkan alias email klien
- * (`cf-<slug>@makeitbetter.my.id` via Cloudflare Email Routing, tanpa Gmail
- * baru), akun Cloudflare, provisioning lewat PENGELOLA_KLIEN.bat, deploy,
- * lalu serah-terima. Tiket ini dikirim ke chat Telegram admin sebagai
- * pengingat langkah kerja. Best-effort: kegagalan kirim tidak boleh
- * memengaruhi hasil aktivasi.
+ * Dipakai baik aktivasi dari panel maupun Telegram, supaya owner selalu
+ * mendapat satu kartu Langkah 1 (alias + daftar CF) tanpa tiket portal lama.
+ * Import dinamis menghindari siklus `orderService` ↔ `deployFlow`.
+ * Best-effort: kegagalan kirim tidak boleh memengaruhi hasil aktivasi.
  */
-async function sendWorkshopTicket(order: OrderRecord): Promise<void> {
-  const steps = [
-    '1. Siapkan alias email klien cf-<slug>@makeitbetter.my.id via Cloudflare Email Routing (tanpa Gmail baru).',
-    '2. Buat akun Cloudflare klien memakai alias itu (Account ID + API Token izin D1, R2, Workers (Edit)).',
-    '3. Jalankan PENGELOLA_KLIEN.bat → menu [1] Pendaftaran Klien Baru.',
-    '4. Deploy lewat portal yang sama → alamat asli (https://<slug>.<subdomain-akun>.workers.dev) tercatat otomatis ke order.',
-    '5. Kirim akses ke klien (URL + login /workspace).',
-    '6. Simpan datanya di arsip-klien/.',
-  ];
-
-  const text =
-    `🔧 <b>TIKET KERJA — ORDER AKTIF</b>\n\n` +
-    `ID: <code>${escapeTelegramHtml(order.id)}</code>\n` +
-    `Slug: <code>${escapeTelegramHtml(order.desired_slug)}</code>\n` +
-    `Pembeli: ${escapeTelegramHtml(order.buyer_name)}\n` +
-    `WA: ${escapeTelegramHtml(order.buyer_whatsapp)}\n` +
-    `Email: ${escapeTelegramHtml(order.buyer_email)}\n` +
-    `Alamat final: ditentukan subdomain akun Cloudflare klien — tercatat otomatis setelah deploy.\n\n` +
-    `☑️ <b>Langkah bengkel:</b>\n` +
-    steps.map((step) => `   ${escapeTelegramHtml(step)}`).join('\n') +
-    `\n\n📖 Panduan lengkap: docs/operations/BENGKEL_HANDOFF.md`;
-
-  await sendTelegramMessage({}, text);
+async function sendPostActivationDeployCard(order: OrderRecord): Promise<void> {
+  try {
+    const { buildPostActivationDeployCard } = await import('@/lib/telegram/deployFlow');
+    const card = await buildPostActivationDeployCard(order.id);
+    if (!card) return;
+    await sendTelegramMessage({}, card.text, card.reply_markup as Record<string, unknown> | undefined);
+  } catch (err) {
+    console.error(`[activateOrder] Deploy card Telegram failed for order ${order.id}:`, err);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -2090,11 +2072,10 @@ export async function activateOrder(
     };
   }
 
-  // Alamat final TIDAK bisa ditentukan dari sini: portal memakai subdomain akun
+  // Alamat final TIDAK bisa ditentukan dari sini: deploy memakai subdomain akun
   // Cloudflare klien (`https://<slug>.<subdomain>.workers.dev`), bukan
   // `<slug>.workers.dev` polos. Jangan pernah menebak alamat yang belum ada —
-  // alamat asli diisi portal ke `orders.site_url` setelah deploy sukses
-  // (`scripts/onboarding/notify-online.ts`).
+  // alamat asli diisi callback online ke `orders.site_url` setelah deploy sukses.
 
   // Email "pembayaran terverifikasi, website sedang disiapkan" ke pembeli.
   // Dibungkus try/catch: aktivasi sudah ter-commit ke D1 di atas, kegagalan
@@ -2109,10 +2090,9 @@ export async function activateOrder(
   } catch (err) {
     console.error(`[activateOrder] Activation email failed for order ${orderId}:`, err);
   }
-  // Tiket kerja kasir → bengkel (lihat sendWorkshopTicket).
-  await sendWorkshopTicket(order);
+  await sendPostActivationDeployCard(order);
 
-  const message = `Berhasil mengaktifkan pesanan ${order.id}. Menunggu deploy lewat portal (slug: ${actualSlug}).`;
+  const message = `Berhasil mengaktifkan pesanan ${order.id}. Lanjut deploy dari Telegram (slug: ${actualSlug}).`;
 
   return { success: true, message, siteId };
 }

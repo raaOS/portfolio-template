@@ -31,13 +31,13 @@ Standar kode: D1 parameterized (`?`), no `innerHTML`/`eval` tanpa sanitasi, no s
 
 - Managed service: 1 klien = 1 akun Cloudflare = 1 D1 + 1 R2 + 1 Worker. Bukan multi-tenant.
 - Target full Cloudflare. Jangan desain fitur baru di atas Vercel.
-- Owner menyiapkan alias email klien (`cf-<slug>@makeitbetter.my.id` via Cloudflare Email Routing → Gmail owner; jangan buat akun Gmail baru; `npm run client:alias -- <slug>` bila `CLOUDFLARE_EMAIL_ROUTING_API_TOKEN` ada) + akun Cloudflare klien, lalu deploy. Klien tidak menyerahkan Account ID/token. Satu-satunya langkah klien: aktivasi R2 (`?onboard=<token>`). Kartu owner dilarang di akun klien.
+- Owner menyiapkan alias email klien (`cf-<slug>@makeitbetter.my.id` via Cloudflare Email Routing → Gmail owner; jangan buat akun Gmail baru; alias otomatis dari kartu Telegram bila `CLOUDFLARE_EMAIL_ROUTING_API_TOKEN` ada) + akun Cloudflare klien, lalu deploy lewat Telegram → form `/deploy-klien` + PIN → GitHub Actions. Token 5 izin (Account Settings Read, D1 Edit, Workers Scripts Edit, KV Edit, R2 Edit) hanya diketik di form, jangan di chat. Klien tidak menyerahkan Account ID/token. Satu-satunya langkah klien: aktivasi R2 (`?onboard=<token>`). Kartu owner dilarang di akun klien. Portal `PENGELOLA_KLIEN.bat` tetap untuk beli/grant template, status, domain, cadangan.
 - Resource klien (Worker/D1/R2/KV/zona) tidak dihapus kecuali permintaan tegas klien, setelah cadangan, konfirmasi per item. Bersihkan resource uji hanya di akun uji owner.
 - Nomor WA owner: `platform_settings.owner_whatsapp` JSON `{number}`. Ganti via `npx tsx scripts/cloudflare/set-owner-whatsapp.ts`. Jangan hardcode.
 - Login klien: `/workspace/login`. `/admin/*` redirect ke `/workspace/*`. Kredensial ada di `arsip-klien/<slug>/config.env`. Jangan commit folder itu.
 - Domain owner, jangan ditukar/dipindah/dihapus: `makeitbetter.my.id` produksi, `makeitbatter.my.id` uji.
 - Harga template default Rp199.000, sama untuk semua template. Tidak ada paket Lite/Pro.
-- Deploy klien lewat `deployClient()` / portal, bukan `wrangler pages deploy`. Jangan pakai database owner di Worker klien.
+- Deploy klien baru lewat `deployClient()` di GitHub Actions setelah form PIN, bukan `wrangler pages deploy` dan bukan portal laptop. Jangan pakai database owner di Worker klien.
 
 ## 2. Uang, template, checkout
 
@@ -104,7 +104,7 @@ Efek/komponen yang hanya dipakai satu template demo tidak perlu disalin ke templ
 
 ## 7. Perintah & deploy
 
-`npm run dev` · `npm test` · `npm run lint` · `npm run deploy` (owner) · portal `PENGELOLA_KLIEN.bat`.
+`npm run dev` · `npm test` · `npm run lint` · `npm run deploy` (situs owner) · Telegram **Antrean Deploy** (klien baru) · portal `PENGELOLA_KLIEN.bat` (template/status/domain/cadangan).
 Env: `.env.example`. Jangan commit `.env.local` / `arsip-klien/`.
 Windows: crash workerd `CreateDirectory`/`TEMP` ditangani wrapper `scripts/cloudflare/run-opennext-cloudflare-*.js`. Pakai `npm run deploy`, jangan set `TEMP` manual dulu. Jika crash muncul lagi, cek wrapper itu.
 

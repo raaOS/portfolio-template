@@ -285,17 +285,6 @@ export async function POST(request: NextRequest) {
               parse_mode: 'HTML',
             }),
           });
-
-          // Kirim kartu deploy mandiri per order (Langkah 1: alias + daftar CF).
-          // Non-fatal: kegagalan cek alias tidak boleh menggagalkan aktivasi order.
-          try {
-            const deployCard = await buildPostActivationDeployCard(orderId);
-            if (deployCard) {
-              await tgSendMessage(botToken, chatId, deployCard.text, deployCard.reply_markup);
-            }
-          } catch (cardErr) {
-            console.warn('[TelegramWebhook] Post-activation deploy card skipped:', cardErr);
-          }
         }
       }
 

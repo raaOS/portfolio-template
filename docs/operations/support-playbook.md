@@ -25,7 +25,7 @@ Contoh: setelah `npx tsx scripts/cloudflare/set-site-status.ts --client <folder-
 Sebelum menangani tiket support, pastikan:
 
 - Akses admin tersedia: bisa login ke `/admin` di situs klien (kredensial ada di `arsip-klien/<slug>/config.env` dan di API portal `/api/clients`).
-- Akses portal onboarding `PENGELOLA_KLIEN.bat` (web `localhost:4567`) untuk provisioning dan status klien. Tidak ada panel pusat multi-klien — panel `clientDashboard`/`paymentConfig` sudah dibuang dari registry admin; panel **Pesanan** (`/admin/system/orders`, v1.3.29) milik site owner sendiri, bukan panel klien.
+- Telegram owner untuk deploy klien baru (`/menu` → **🚀 Antrean Deploy**) dan portal `PENGELOLA_KLIEN.bat` (`localhost:4567`) untuk status klien, template tambahan, domain, dan cadangan. Tidak ada panel pusat multi-klien — panel `clientDashboard`/`paymentConfig` sudah dibuang dari registry admin; panel **Pesanan** (`/workspace/system/orders`) milik site owner sendiri, bukan panel klien.
 - CLI tersedia di mesin lokal yang sudah clone repo dan `.env.local` menunjuk ke production Cloudflare.
 - Familiar dengan Cloudflare Dashboard untuk cek Worker logs dan D1/R2 status.
 
@@ -55,7 +55,7 @@ Alur owner (ringkas):
    Pembeli yang kehilangan link bisa dibantu lewat email struk (ada tautan yang sama).
 4. Pembeli bayar. Jika deteksi QRIS cocok, order masuk antrean cek tanpa unggah. Jika status belum berubah, pembeli bisa unggah foto bukti cadangan dari halaman order. Telegram masuk setelah deteksi atau unggah.
 5. **Cek mutasi rekening → baru klik Aktifkan** (lihat kotak peringatan di bawah).
-6. Lanjut ke Bengkel 6 langkah (deploy) → serah terima.
+6. Lanjut ke kartu deploy Telegram → form PIN → GitHub Actions → serah terima. Detail: `docs/operations/BENGKEL_HANDOFF.md`.
 
 ### ⚠️ Kebiasaan wajib: Cek Mutasi → Aktifkan → Deploy
 
